@@ -115,6 +115,10 @@ export class Programs<T extends KeyedTab> {
     const { ports } = this
     const print = (...all: readonly unknown[]): void =>
       void this.going?.printed.push(lineOf(all.map(toldOf)))
+    const rest = async (seconds: unknown): Promise<void> => {
+      const ms = Math.min(MOST_SLEEP, Math.max(0, Number(seconds) || 0)) * 1000
+      await ports.clock.rest(ms)
+    }
     return {
       ...namesOf(this.place(ports.now), this.watch),
       open: this.open,
@@ -140,10 +144,9 @@ export class Programs<T extends KeyedTab> {
         if (this.going !== null && is) this.going.isGranted = true
         return is
       },
-      sleep: async (seconds: unknown) => {
-        const ms = Math.min(MOST_SLEEP, Math.max(0, Number(seconds) || 0)) * 1000
-        await ports.clock.rest(ms)
-      },
+      sleep: rest,
+      // As the system's own scripts call it.
+      delay: rest,
     }
   }
 

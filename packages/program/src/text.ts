@@ -10,10 +10,25 @@ import { Fn } from './run.ts'
 const MOST_PARTS = 500_000
 const MOST_LETTERS = 8_000_000
 
+/** How a moment is written, where it is one. */
+type Moment = (at: Date) => string
+const inJson: Moment = (at) => at.toISOString()
+
+const two = (count: number): string => String(Math.trunc(Math.abs(count))).padStart(2, '0')
+/** As the person's own clock says it, with how far that is from Greenwich: who reads it tells them the hour, and the day. */
+const byTheClock: Moment = (at) => {
+  const ahead = -at.getTimezoneOffset()
+  const day = [at.getFullYear(), two(at.getMonth() + 1), two(at.getDate())].join('-')
+  const hour = [at.getHours(), at.getMinutes(), at.getSeconds()].map(two).join(':')
+  return `${day}T${hour}${ahead < 0 ? '-' : '+'}${two(ahead / 60)}:${two(ahead % 60)}`
+}
+
 /** Counts what is written of one value. */
 class Room {
   private parts = MOST_PARTS
   private letters = MOST_LETTERS
+
+  constructor(readonly moment: Moment = inJson) {}
 
   readonly takes = (words: string): string => {
     this.parts -= 1
@@ -36,10 +51,10 @@ const nameOf = (fn: unknown): string | null => {
 }
 
 /** What is told in one word however much is in it; undefined, it is told by what it holds. */
-function wordOf(one: object): unknown {
+function wordOf(one: object, { moment }: Room): unknown {
   const words = wordsOf(one)
   if (words !== null) return words
-  if (one instanceof Date) return Number.isNaN(one.getTime()) ? null : one.toISOString()
+  if (one instanceof Date) return Number.isNaN(one.getTime()) ? null : moment(one)
   if (one instanceof RegExp || one instanceof Maker) return String(one)
   return one instanceof Error ? `${one.name}: ${one.message}` : undefined
 }
@@ -55,7 +70,7 @@ export function jsonOf(value: unknown, space?: number, room = new Room()): strin
     }
     room.takes('')
     if (over.has(one)) return '…'
-    const word = wordOf(one as object)
+    const word = wordOf(one as object, room)
     if (word !== undefined) return word
     over.add(one)
     const as =
@@ -90,12 +105,15 @@ export function textOf(value: unknown, room = new Room()): string {
 }
 
 /** One of a list, on its line. */
-const lineOf = (one: unknown, room: Room): string =>
-  isPlain(one) ? textOf(one, room) : (wordsOf(one as object) ?? jsonOf(one, undefined, room))
+function lineOf(one: unknown, room: Room): string {
+  if (isPlain(one)) return textOf(one, room)
+  if (one instanceof Date) return Number.isNaN(one.getTime()) ? 'no day' : room.moment(one)
+  return wordsOf(one as object) ?? jsonOf(one, undefined, room)
+}
 
 /** As it is told in an answer: words as they are, a list a line each, anything else as JSON. */
 export function toldOf(value: unknown): string {
-  const room = new Room()
+  const room = new Room(byTheClock)
   if (typeof value === 'string') return value
   const all = value instanceof Set ? [...value] : value
   if (!Array.isArray(all)) return lineOf(all, room)

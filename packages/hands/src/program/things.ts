@@ -30,9 +30,12 @@ const KINDS: Readonly<Record<string, readonly string[]>> = {
   field: ['textbox', 'searchbox', 'combobox', 'spinbutton'],
   input: ['textbox', 'searchbox', 'combobox', 'spinbutton'],
   textfield: ['textbox', 'searchbox'],
+  textbox: ['textbox', 'searchbox'],
+  textarea: ['textbox'],
   dropdown: ['combobox'],
   popup: ['combobox'],
   toggle: ['switch', 'checkbox'],
+  checkbox: ['checkbox', 'switch'],
   image: ['img'],
   title: ['heading'],
   item: ['row', 'option', 'menuitem', 'cell', 'img'],
@@ -83,10 +86,10 @@ function kindsOf(word: string): readonly string[] | null {
     .trim()
     .toLowerCase()
     .replaceAll(/[\s_-]/g, '')
-  for (const one of [plain, plain.replace(/s$/, '')]) {
-    if (ROLES.has(one)) return [one]
+  for (const one of [plain, plain.replace(/s$/, ''), plain.replace(/es$/, '')]) {
     const kinds = KINDS[one]
     if (Object.hasOwn(KINDS, one) && kinds !== undefined) return kinds
+    if (ROLES.has(one)) return [one]
   }
   return null
 }
@@ -175,7 +178,7 @@ function thingOf(part: Part, epoch: string, does: Does): object {
       return act(thing, ...args)
     }
   const inside = (what: unknown): Found => ({ epoch, found: flat(part.kids).filter(finder(what)) })
-  const thing: object = Object.freeze({
+  const thing: object = {
     role: part.role,
     name: part.name,
     text,
@@ -194,9 +197,17 @@ function thingOf(part: Part, epoch: string, does: Does): object {
     all: (what?: unknown) => thingsOf(inside(what), does),
     one: (what?: unknown) => likeliest(inside(what), what, does),
     [TOLD]: lineOf(part, text),
-  })
+  }
+  // What a page calls the same is read by that too, and is not told among what it has.
+  const alike = {
+    checked: part.states.includes(STATES.on),
+    label: part.name,
+    title: part.name,
+    enabled: !part.states.includes(STATES.disabled),
+  }
+  for (const [name, value] of Object.entries(alike)) Object.defineProperty(thing, name, { value })
   if (part.ref !== null) given.set(thing, { ref: part.ref, epoch })
-  return thing
+  return Object.freeze(thing)
 }
 
 /** Where each thing that was given stands: a program that gives one back means that. */

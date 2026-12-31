@@ -11,8 +11,8 @@ import type { SpotShell } from '../platform/tauri-spot.ts'
 const worded = fields({ id: string, name: string, terms: (value: unknown) => value ?? null })
 
 export const appCommands = ({ tell }: Pick<SpotShell, 'tell'>): Commands => ({
-  terms: async (app) => {
-    const read = worded(await tell('terms', { app }))
+  terms: async (app, asks) => {
+    const read = worded(await tell('terms', { app, ...(asks === true ? { asks } : {}) }))
     if (read === null) throw new Error(`the words of ${app} could not be read`)
     return read
   },

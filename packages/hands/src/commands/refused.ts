@@ -34,14 +34,14 @@ export class Refusal extends Error {
   }
 }
 
-const DENIED = (app: string): string =>
+export const DENIED = (app: string): string =>
   `the person has not let Localix Code give ${app} commands (System Settings, Privacy & Security, Automation): work in its window, open('${app}')`
 
 /** So many seconds what only looks is waited for, and what does something, which may take its time. */
 const LOOKS_S = 20
 const DOES_S = 85
 
-const whyOf = (error: unknown): string =>
+export const whyOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/^Error: /, '')
 
 /** One command, with the system's own question to the person before the first to an app. */

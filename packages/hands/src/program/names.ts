@@ -4,6 +4,7 @@
  */
 import { TOLD, Unmet } from '@localix-code/program'
 
+import type { Acting, Target } from '../acting.ts'
 import { asksOf } from '../asks.ts'
 import type { ControlAct } from '../controls.ts'
 import { scrolled, sought, waitFor } from '../interact.ts'
@@ -62,21 +63,26 @@ function doesOf(work: Work): Does {
     drag: (at, to, how) => work.act('drag', at, asksOf(how, 'drag'), { to }),
     show: (at) =>
       work.doing('scroll to it', null, async (acting) => {
-        await scrolled(await callIn(work, acting, undefined), (await work.meant(at, 'hover')).ref)
+        const thing = await work.meant(at, 'hover')
+        await scrolled(callOf(acting, thing), thing.ref)
       }),
   }
 }
 
-/** What a scroll and a look for a text are carried out by, in one part of the window or in all of it. */
-const callIn = async (
-  work: Work,
-  acting: Pick<Call, 'page' | 'known'>,
-  part: unknown,
-): Promise<Call> => ({
-  ...acting,
-  input: part === undefined ? {} : { within: await work.within(part) },
+/** What a scroll and a look for a text are carried out by. `at`: what was found for it just now, whose ref is of that look and of none before, which a program may not have had. */
+const callOf = ({ page, known }: Acting, at?: Target, input: Call['input'] = {}): Call => ({
+  page,
+  known: at === undefined ? known : { ...known, issued: at.epoch },
+  input,
   report: [],
 })
+
+/** The same in one part of the window, or in all of it. */
+async function callIn(work: Work, acting: Acting, part: unknown): Promise<Call> {
+  if (part === undefined) return callOf(acting)
+  const pane = await work.meant(part, 'in')
+  return callOf(acting, pane, { within: pane.ref })
+}
 
 /** Waits for words, for what a function says, or for so many seconds. */
 async function waited(work: Work, what: unknown, seconds: unknown): Promise<unknown> {
@@ -169,8 +175,12 @@ const movesOf = (work: Work) => ({
   },
   scroll: (to: unknown, part?: unknown) =>
     work.doing('scroll', null, async (acting) => {
-      const at = placeOf(to)?.ref ?? wordsOf(to, 'scroll')
-      return !(await scrolled(await callIn(work, acting, part), at)).startsWith('Nothing moved')
+      const thing = placeOf(to)
+      const said =
+        thing === null
+          ? await scrolled(await callIn(work, acting, part), wordsOf(to, 'scroll'))
+          : await scrolled(callOf(acting, thing), thing.ref)
+      return !said.startsWith('Nothing moved')
     }),
   find: (text: unknown, part?: unknown) =>
     work.doing(`find “${String(text)}”`, null, async (acting) => {

@@ -14,7 +14,7 @@ Messages, Music, Photos, Finder's files, Safari's and Chrome's tabs, Pages, Numb
 Automation has them:
 \`const r = Application('Reminders'); r.reminders.byName('Call the bank').completed = true; r.reminders.whose({ completed: false }).name()\`
 A property is called to be read and assigned to be set. Of a list all answer at once: notes.name(), messages.slice(0, 20).pick('subject', 'sender').
-New: notes.push(app.Note({ body })), app.make({ new, at, withProperties }). A note is HTML and grows by note.body = note.body() + '<div>eggs</div>'. Path('~/a.txt') is a file. help() and help('note') tell an app's words.
+New: notes.push(app.Note({ body })), app.make({ new, at, withProperties }). A note is HTML and grows by note.body = note.body() + '<div>eggs</div>'. Path('~/a.txt') is a file. r.help() and r.help('reminder') tell an app's words.
 
 In windows: \`open('System Settings'); click('Appearance'); click('Light')\`
 open(X)  an app by its name, a file by its path, a page by its address: what follows works there. Kept, it is that app wherever you are: const mail = open('Mail'); mail.click('Send')

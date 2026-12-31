@@ -9,9 +9,11 @@ import type { Command, Wire } from './wire.ts'
 
 /** What commands go through. */
 export interface Commands {
-  /** The words of the app of that name, and what it is called itself. */
+  /** The words of the app of that name, and what it is called itself. One that tells them only as it runs is asked for them as for anything else: it throws `asks` where the
+   *  system would have to ask the person first, and does as it is told again with `asks`. */
   readonly terms: (
     app: string,
+    asks?: boolean,
   ) => Promise<{ readonly id: string; readonly name: string; readonly terms: unknown }>
   /** One command, and what the app answers; it throws `error -1728: …` where the app says no. */
   readonly tell: (command: Command) => Promise<Wire>

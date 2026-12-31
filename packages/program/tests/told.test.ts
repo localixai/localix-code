@@ -164,9 +164,7 @@ test('an answer is told in as few signs as it takes', () => {
   expect(toldOf('as it is')).toBe('as it is')
   expect(toldOf(['a', 'b\nc'])).toBe('a\nb ⏎ c')
   expect(toldOf([{ name: 'a', n: 1 }, { name: 'b' }])).toBe('{"name":"a","n":1}\n{"name":"b"}')
-  expect(toldOf({ a: new Map([['x', 1]]), b: new Set([1]), c: new Date(0) })).toBe(
-    '{"a":{"x":1},"b":[1],"c":"1970-01-01T00:00:00.000Z"}',
-  )
+  expect(toldOf({ a: new Map([['x', 1]]), b: new Set([1]) })).toBe('{"a":{"x":1},"b":[1]}')
   expect([toldOf([]), toldOf(null), toldOf(undefined), toldOf(5)]).toEqual([
     '[]',
     'null',
@@ -193,4 +191,17 @@ test('its answer is what the last line came to, within an `if` or a `try` too, a
   expect(await value("const f = () => { 'inside' }; f()")).toBeUndefined()
   expect(await value('5; const a = 1')).toBeUndefined()
   expect(await value('5;;')).toBe(5)
+})
+
+const two = (count: number) => String(Math.trunc(Math.abs(count))).padStart(2, '0')
+
+test('a moment is told by the person’s own clock, and is written into JSON as JSON has it', async () => {
+  const at = new Date(2027, 0, 1, 0, 30)
+  const ahead = -at.getTimezoneOffset()
+  const here = `2027-01-01T00:30:00${ahead < 0 ? '-' : '+'}${two(ahead / 60)}:${two(ahead % 60)}`
+  expect(toldOf(at)).toBe(here)
+  expect(toldOf([at, { at }])).toBe(`${here}\n{"at":"${here}"}`)
+  expect(toldOf(new Date(Number.NaN))).toBe('no day')
+  const run = await session({ at }).run('JSON.stringify({ at })')
+  expect(run.value).toBe(JSON.stringify({ at }))
 })

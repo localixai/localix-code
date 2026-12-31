@@ -2,12 +2,13 @@
  * The things of an app as a program goes from one to the next, `mail.inbox.messages[0].subject()`: each is where it is and nothing more, until it is called, and then
  * the app says what it holds. All of a kind answer at once: what they are told by is asked of every one of them in one trip.
  */
-import { Live } from '@localix-code/program'
+import { isOfLists, Live } from '@localix-code/program'
 
 import type { App, Thing } from './app.ts'
 import { asksOf } from '../asks.ts'
 import { toldApart } from './about.ts'
 import { insideOf, known, rootOf } from './app.ts'
+import { add, made } from './fresh.ts'
 import { mayBeSet } from './gate.ts'
 import { helpOf } from './help.ts'
 import { direct, looked } from './looked.ts'
@@ -18,16 +19,6 @@ import { saidOf, valueOf, wireOf } from './told.ts'
 import { run, verbOf } from './verbs.ts'
 import { BY, isSpec } from './wire.ts'
 import type { Spec, Wire } from './wire.ts'
-
-/** Something new that is not yet anywhere: `mail.Message({ subject: 'Hi' })`. */
-interface New {
-  readonly app: App
-  readonly kind: Kind
-  readonly fields: unknown
-}
-const news = new WeakMap<Live, New>()
-
-const nameless = (what: string) => (name: string) => `${what} has no \`${name}\``
 
 /** A thing as a program holds it. */
 function liveOf(thing: Thing): Live {
@@ -67,7 +58,10 @@ async function valued(thing: Thing): Promise<unknown> {
     const wire = await looked(thing)
     const kind = field === null ? null : app.terms.kind(field.type[0] ?? '')
     const value = valueOf(app, wire, (spec) => answered(app, spec), kind)
-    return many !== null && !Array.isArray(value) ? [value] : value
+    if (Array.isArray(value)) return value
+    // What it calls a list is one, though it answers with a thing alone, or with nothing.
+    if (field?.list === true) return value === null ? [] : [value]
+    return many === null ? value : [value]
   } catch (error) {
     // Of every one there are none.
     if (many !== null && error instanceof Refusal && error.isNone) return []
@@ -78,6 +72,9 @@ async function valued(thing: Thing): Promise<unknown> {
 async function all(thing: Thing): Promise<readonly unknown[]> {
   const value = await valued(thing)
   if (Array.isArray(value)) return value
+  // What is chosen in an app is a list by its words, and where that is one thing, or none, some answer with no list.
+  if (thing.kind !== null && (value === null || value instanceof Live))
+    return value === null ? [] : [value]
   throw new TypeError(`${thing.said} is no list`)
 }
 
@@ -225,6 +222,7 @@ const OF_MANY: Readonly<Record<string, (thing: Thing) => unknown>> = {
     some(thing, BY.test, testOf(thing.app, thing.kind, test), `.whose(${JSON.stringify(test)})`),
   where: (thing) => OF_MANY['whose']?.(thing),
   length: (thing) => count(thing),
+  count: (thing) => () => count(thing),
   // What a test has left the app may not count off: it is taken as a list then.
   slice: (thing) =>
     thing.many?.within === thing.spec
@@ -235,7 +233,7 @@ const OF_MANY: Readonly<Record<string, (thing: Thing) => unknown>> = {
     (thing) =>
     (added: unknown, how?: unknown, ...others: readonly unknown[]) => {
       only('push', others, 0)
-      return add(thing, added, asksOf(how, 'push'))
+      return add(liveOf(thing), added, asksOf(how, 'push'))
     },
 }
 
@@ -264,40 +262,6 @@ const OF_APP: Readonly<Record<string, (thing: Thing) => unknown>> = {
       app.acts.shows(app.name),
 }
 
-const made = (of: Thing, kind: Kind, fields: unknown): Live => {
-  const { app } = of
-  const thing: New = { app, kind, fields }
-  const live = new Live({
-    told: `a new ${kind.said}`,
-    lacks: nameless(`a new ${kind.said} is nowhere yet, and`),
-    part: (name) =>
-      name === 'make' ? (how?: unknown) => make(thing, asksOf(how, 'make')) : undefined,
-  })
-  news.set(live, thing)
-  return live
-}
-
-async function make({ app, kind, fields }: New, asks: string | null, at?: Live): Promise<unknown> {
-  const verb = verbOf(app, 'make')
-  if (verb === null) throw new Error(`${app.name} makes nothing`)
-  const given = {
-    new: kind.said,
-    ...(at === undefined ? {} : { at }),
-    ...(fields === undefined ? {} : { withProperties: fields }),
-    ...(asks === null ? {} : { asks }),
-  }
-  return run({ app, verb, of: null, args: [given] }, answered)
-}
-
-function add(thing: Thing, added: unknown, asks: string | null): Promise<unknown> {
-  const fresh = added instanceof Live ? news.get(added) : undefined
-  if (fresh === undefined)
-    throw new Error(
-      `only something new is added so: ${thing.said}.push(app.${thing.kind?.said ?? 'Kind'}({ … }))`,
-    )
-  return make(fresh, asks, liveOf(thing))
-}
-
 /** What stands by a name in several things. */
 function partOfMany(thing: Thing, name: string): unknown {
   if (thing.many === null) return undefined
@@ -311,7 +275,7 @@ function partOfApp(thing: Thing, name: string): unknown {
   if (spec !== null) return undefined
   if (Object.hasOwn(OF_APP, name)) return OF_APP[name]?.(thing)
   const fresh = /^\p{Lu}/u.test(name) ? app.terms.kind(name) : null
-  return fresh === null ? undefined : (fields?: unknown) => made(thing, fresh, fields)
+  return fresh === null ? undefined : (fields?: unknown) => made(thing, fresh, fields, answered)
 }
 
 /** What the app's own words have by a name: what a thing is told by, or what stands in it. */
@@ -330,10 +294,18 @@ function partOfOwn(thing: Thing, name: string): unknown {
 function partOfAny(thing: Thing, name: string): unknown {
   const { app, spec } = thing
   if (Object.hasOwn(OF_ANY, name)) return OF_ANY[name]?.(thing)
-  const verb = verbOf(app, name)
+  // Of several a list's own way is meant, though the app has a command called the same.
+  const verb = thing.many !== null && isOfLists(name) ? null : verbOf(app, name)
   if (verb === null) return undefined
   return (...args: readonly unknown[]) =>
     run({ app, verb, of: spec === null ? null : thing, args }, answered)
+}
+
+/** One of the things a property is, or how many they are, where the program has not called it: `mail.selection[0]`. */
+function partOfList(thing: Thing, name: string): Promise<unknown> | undefined {
+  if (thing.field === null) return undefined
+  if (/^\d+$/.test(name)) return all(thing).then((list) => list[Number(name)])
+  return name === 'length' ? all(thing).then((list) => list.length) : undefined
 }
 
 /** What stands by a name in a thing; undefined, nothing. */
@@ -343,7 +315,9 @@ const partOf = (thing: Thing, name: string): unknown =>
   partOfOwn(thing, name) ??
   partOfAny(thing, name) ??
   // An app may leave out of its words for a kind what others of it have.
-  (thing.app.terms.field(thing.kind, name) === null ? undefined : liveOf(fieldOf(thing, name)))
+  (thing.app.terms.field(thing.kind, name) === null
+    ? partOfList(thing, name)
+    : liveOf(fieldOf(thing, name)))
 
 /** The app as a program begins with it. */
 export const appOf = (app: App): Live => liveOf(rootOf(app))

@@ -43,8 +43,25 @@ struct Terms: Encodable, Sendable {
 
     private static let own = "file:///System/Library/"
 
-    /// Of the app at `place`; none, it takes no commands, or has to run to say what they are.
+    /// Of the app at `place`, as they are written in its bundle; none, they are not. One that has them written nowhere would be started by the system for them and sent an
+    /// event, with nobody asked, so they are never looked for by this.
     static func of(_ place: URL) throws(Words) -> Terms? {
+        guard says("OSAScriptingDefinition", place) != nil else { return nil }
+        return try read(from: place)
+    }
+
+    /// Whether it takes commands though its bundle does not say which: it tells them itself, as it runs.
+    static func tellsAsItRuns(_ place: URL) -> Bool {
+        let enabled = says("NSAppleScriptEnabled", place)
+        return enabled as? Bool == true || ["yes", "true", "1"].contains((enabled as? String)?.lowercased())
+    }
+
+    /// Of one that runs and may be told something from here: the system asks the app itself.
+    static func told(by place: URL) throws(Words) -> Terms? { try read(from: place) }
+
+    private static func says(_ key: String, _ place: URL) -> Any? { (CFBundleCopyInfoDictionaryInDirectory(place as CFURL) as? [String: Any])?[key] }
+
+    private static func read(from place: URL) throws(Words) -> Terms? {
         var told: Unmanaged<CFData>?
         guard OSACopyScriptingDefinitionFromURL(place as CFURL, 0, &told) == noErr, let data = told?.takeRetainedValue() as Data? else { return nil }
         do { return Terms(try read(data)) } catch { throw Words("its commands cannot be read: \(error.localizedDescription)") }

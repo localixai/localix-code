@@ -189,7 +189,7 @@ const isBare = ({ name, role }: Control, sought: string): boolean => {
 }
 
 /** What parts a menu command's path, whose last part is its own name. */
-const STEP = ' › '
+export const STEP = ' › '
 const lastOf = (name: string): string => name.split(STEP).at(-1) ?? name
 
 /** Whether a name has the other in it, or is the same command of another menu. */

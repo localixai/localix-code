@@ -24,6 +24,23 @@ export interface App {
 }
 
 const CHATS = ['Anna', 'Boris', 'Anna Smith', 'Clara']
+const MENUS = [
+  'File › New Chat',
+  'File › Export As…',
+  'Edit › Find › Find…',
+  'Edit › Undo',
+  'View › Find…',
+]
+
+/** The commands of its menus as controls, which is how one is found by its path. */
+const inMenus = (): Snapshot => ({
+  epoch: 'menu',
+  title: 'Chats',
+  url: '',
+  bare: true,
+  outline: '',
+  elements: MENUS.map((path) => ({ ref: `menu:${path}`, role: 'menuitem', name: path })),
+})
 
 /** Chats that are opened by a press, and a message that is sent by Return or the button. */
 export function chatApp() {
@@ -100,7 +117,9 @@ const each = (parts: readonly Raw[]): readonly Raw[] =>
 
 /** The port over such an app. `asked`: every question the person was to answer. */
 function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void): PagePort {
-  const snapshot = async (): Promise<Snapshot> => ({
+  const snapshot = async (wants?: { readonly named?: string }): Promise<Snapshot> =>
+    wants?.named?.includes(' › ') === true ? inMenus() : inWindow()
+  const inWindow = (): Snapshot => ({
     epoch: '1',
     title: 'Chats',
     url: 'app://chats',
@@ -149,7 +168,7 @@ function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void):
       tell(tree)
       return tree
     },
-    commands: async () => ['File › New Chat', 'File › Export As…', 'Edit › Undo'],
+    commands: async () => MENUS,
     told: () => [],
   }
 }

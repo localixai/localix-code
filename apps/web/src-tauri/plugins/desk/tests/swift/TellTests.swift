@@ -82,6 +82,27 @@ struct TellTests {
         #expect(notes.kinds.contains { $0.name == "window" && !$0.code.isEmpty })
     }
 
+    /// The system would start such an app to ask it, and the person with it.
+    @Test func wordsThatStandNowhereAreNotLookedForByStartingTheApp() throws {
+        let place = FileManager.default.temporaryDirectory.appending(path: "words-\(UUID().uuidString).app")
+        defer { try? FileManager.default.removeItem(at: place) }
+        func isTold(_ info: [String: Any]) throws -> (Terms?, Bool) {
+            let folder = place.appending(path: "Contents")
+            try? FileManager.default.removeItem(at: place)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: folder.appending(path: "Info.plist"))
+            return (try Terms.of(place), Terms.tellsAsItRuns(place))
+        }
+        for enabled in [true, "YES"] as [Any] {
+            let (terms, tells) = try isTold(["CFBundleIdentifier": "test.words", "NSAppleScriptEnabled": enabled])
+            #expect(terms == nil && tells)
+        }
+        #expect(try isTold(["CFBundleIdentifier": "test.words", "NSAppleScriptEnabled": false]).1 == false)
+        #expect(try isTold(["CFBundleIdentifier": "test.words"]).1 == false)
+        let edit = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        #expect(try Terms.of(edit) == nil && Terms.tellsAsItRuns(edit))
+    }
+
     @Test func aPathAndAnAddressAreOpenedAndAnAppIsCalledByItsName() {
         #expect(Opens("~/Letters/letter.txt")?.name == "letter.txt")
         #expect(Opens("https://example.com/a")?.name == "example.com")

@@ -8,24 +8,36 @@ import { wireOf } from './told.ts'
 import { BY } from './wire.ts'
 import type { Wire } from './wire.ts'
 
-/** The app's signs for how two values are compared, by the words of a program. */
+/** The app's signs for how two values are compared, by the words of a program; each may have a `_` before it, as the system's own scripts write them. */
 const SIGNS: Readonly<Record<string, string>> = {
-  _equals: '=   ',
+  equals: '=   ',
   '=': '=   ',
-  _contains: 'cont',
-  _beginsWith: 'bgwt',
-  _endsWith: 'ends',
-  _greaterThan: '>   ',
+  contains: 'cont',
+  includes: 'cont',
+  beginsWith: 'bgwt',
+  startsWith: 'bgwt',
+  endsWith: 'ends',
+  greaterThan: '>   ',
   '>': '>   ',
-  _greaterThanEquals: '>=  ',
+  greaterThanEquals: '>=  ',
   '>=': '>=  ',
-  _lessThan: '<   ',
+  lessThan: '<   ',
   '<': '<   ',
-  _lessThanEquals: '<=  ',
+  lessThanEquals: '<=  ',
   '<=': '<=  ',
 }
 const JOINS: Readonly<Record<string, string>> = { _and: 'AND ', _or: 'OR  ' }
-const NOT = new Set(['_not', '!=', '_notEquals'])
+const NOT = new Set(['not', '!=', 'notEquals'])
+const bare = (sign: string): string => sign.replace(/^_/, '')
+
+/** Words an app can look for in place of a pattern that says no more than them: where they stand, and which they are. */
+const WORDS = /^(\^?)([\p{L}\p{N} ,'-]+)(\$?)$/u
+function wordsIn({ source }: RegExp): Readonly<Record<string, string>> | null {
+  const [, begins = '', words, ends = ''] = WORDS.exec(source) ?? []
+  if (words === undefined) return null
+  if (begins !== '' && ends !== '') return { equals: words }
+  return { [begins === '' ? (ends === '' ? 'contains' : 'endsWith') : 'beginsWith']: words }
+}
 
 type Named = Readonly<Record<string, unknown>>
 const isNamed = (value: unknown): value is Named =>
@@ -72,20 +84,27 @@ function fieldTest(app: App, kind: Kind | null, name: string, value: unknown): W
     test: sign,
     of: [left, wireOf(app, one, field)],
   })
+  if (value instanceof RegExp) {
+    const words = wordsIn(value)
+    if (words !== null) return fieldTest(app, kind, name, words)
+    throw new Error(
+      `an app picks by words, not by ${String(value)}: .filter((one) => ${String(value)}.test(one.${field.name}()))`,
+    )
+  }
   if (!isNamed(value)) return against('=   ', value)
   return joined(
     'AND ',
     Object.entries(value).map(([sign, one]) => {
-      if (NOT.has(sign))
+      if (NOT.has(bare(sign)))
         return joined('NOT ', [
           isNamed(one) ? fieldTest(app, kind, name, one) : against('=   ', one),
         ])
-      const code = SIGNS[sign]
+      const code = Object.hasOwn(SIGNS, bare(sign)) ? SIGNS[bare(sign)] : undefined
       if (code === undefined)
         throw new Error(
           `there is no \`${sign}\` to pick by: ${Object.keys(SIGNS)
-            .filter((word) => word.startsWith('_'))
-            .join(', ')}, _not`,
+            .filter((word) => /^\w/.test(word))
+            .join(', ')}, not`,
         )
       return against(code, one)
     }),

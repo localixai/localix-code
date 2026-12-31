@@ -184,3 +184,54 @@ test('what there is to know beside that a thing was done is told with the answer
   const { report } = await run("click('Pin'); click('Pin'); print('pinned')")
   expect(report).toBe('Notes has come in front by it.\n\npinned')
 })
+
+test('a command of a menu is chosen by its path, however that is written, and by its name alone only where it does no more than open something', async () => {
+  const { app, state } = chatApp()
+  const { run } = programsOver({ Chats: app })
+  await run("click('File › New Chat'); click('File > New Chat'); click('File->Export As…')")
+  expect(state.acts).toEqual([
+    'click menu:File › New Chat',
+    'click menu:File › New Chat',
+    'click menu:File › Export As…',
+  ])
+  expect((await run("click('Export As')")).report).toContain(
+    '“Export As” is the command File › Export As….',
+  )
+  expect(state.acts.at(-1)).toBe('click menu:File › Export As…')
+  const done = state.acts.length
+  const { report, missed } = await run(
+    "for (const name of ['Find…', 'Undo']) { try { click(name) } catch (error) { print(error.message) } }",
+  )
+  expect(missed).toBe(false)
+  expect(report).toContain('its menus have Edit › Find › Find…, View › Find…')
+  expect(report).toContain('its menus have Edit › Undo')
+  expect(state.acts).toHaveLength(done)
+})
+
+test('a name that a thing or an app does not have is said, with what it has', async () => {
+  const { run } = programsOver({ Chats: chatApp().app })
+  expect((await run("one('row').children")).report).toContain(
+    '`one(…)` has no `children`: it has role, name, text, value, on, selected',
+  )
+  expect((await run("const chats = open('Chats'); chats.title")).report).toContain(
+    '`chats` has no `title`',
+  )
+  expect(
+    (await run("click('Clara'); fill('Mute', true); [one('Mute').checked, one('Mute').label]"))
+      .report,
+  ).toBe('true\nMute')
+})
+
+test('the very first program of a chat scrolls and looks in a part of the window as any later one', async () => {
+  const { run } = programsOver({ Chats: chatApp().app })
+  for (const line of [
+    "scroll('down', 'Chats')",
+    "scroll(all('row')[3])",
+    "all('row')[3].show()",
+    "find('Clara', 'Chats')",
+  ]) {
+    const { run: first } = programsOver({ Chats: chatApp().app })
+    expect((await first(line)).missed, line).toBe(false)
+  }
+  expect((await run("all('textboxes').length + all('checkboxes').length")).report).toBe('1')
+})

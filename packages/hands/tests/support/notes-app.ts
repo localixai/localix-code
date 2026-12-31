@@ -18,7 +18,10 @@ const TERMS = {
     {
       name: 'application',
       code: 'capp',
-      fields: [{ name: 'name', code: 'pnam', type: ['text'], fixed: true }],
+      fields: [
+        { name: 'name', code: 'pnam', type: ['text'], fixed: true },
+        { name: 'selection', code: 'sele', type: ['note'], list: true, fixed: true },
+      ],
       holds: ['folder', 'note'],
     },
     {
@@ -49,6 +52,7 @@ const TERMS = {
       fields: [{ name: 'to', code: 'to  ', type: ['text'] }],
     },
     { name: 'do script', code: 'miscdosc', direct: { type: ['text'] }, fields: [] },
+    { name: 'sort', code: 'DATASORT', direct: { type: ['note'] }, fields: [] },
     {
       name: 'export',
       code: 'noteexpt',
@@ -78,7 +82,7 @@ type Fields = Readonly<Record<string, Wire>>
 
 /** Its notes and folders, and the way to each by where it is said to be. */
 class Shelf {
-  readonly root: Item = { code: 'capp', of: null, fields: { pnam: 'Notes' } }
+  readonly root: Item = { code: 'capp', of: null, fields: { pnam: 'Notes', sele: null } }
   readonly all: Item[] = []
 
   add(code: string, of: Item, fields: Fields): Item {
@@ -197,9 +201,23 @@ function filled(): Shelf {
   return shelf
 }
 
-/** The app, and every command it was told. `asks`: the system is to ask the person before the first. */
-export function notesApp({ asks = false }: { readonly asks?: boolean } = {}) {
+/** The app, and every command it was told. `asks`: the system is to ask the person before the first. `tells`: it tells its words only as it runs, for which it asks too, and
+ *  the person says yes, or no. */
+export function notesApp({
+  asks = false,
+  tells,
+  chosen = [],
+}: {
+  readonly asks?: boolean
+  readonly tells?: 'yes' | 'no'
+  readonly chosen?: readonly string[]
+} = {}) {
   const shelf = filled()
+  const picked = shelf.all.filter(({ fields }) => chosen.some((name) => name === fields['pnam']))
+  const [one] = picked
+  // Of one alone it answers with no list, as some apps do.
+  if (one !== undefined)
+    shelf.root.fields['sele'] = picked.length === 1 ? shelf.specOf(one) : picked.map(shelf.specOf)
   const told: { command: string; direct?: Wire; fields?: Fields }[] = []
   const does: Readonly<Record<string, (direct: Wire | undefined, fields: Fields) => Wire>> = {
     coregetd: shelf.get,
@@ -214,8 +232,10 @@ export function notesApp({ asks = false }: { readonly asks?: boolean } = {}) {
   let isAllowed = !asks
   const counts = { terms: 0, asks: 0 }
   const port: Commands = {
-    terms: async (app) => {
+    terms: async (app, mayAsk) => {
       counts.terms += 1
+      if (tells !== undefined && mayAsk !== true) throw new Error('asks')
+      if (tells === 'no') throw new Error('denied')
       if (app.toLowerCase() !== 'notes')
         throw new Error(`there is no app called "${app}" on this Mac`)
       return { id: 'com.test.notes', name: 'Notes', terms: TERMS }

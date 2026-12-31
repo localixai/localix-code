@@ -2,7 +2,7 @@
  * What a program may read of a value, by what the value is: the things listed here, and of a thing it was given or has made,
  * what that holds itself. Everything else of a value (what made it, and by that all there is) is not there for it.
  */
-import { Bound, Live, Maker } from './given.ts'
+import { Bound, Live, Maker, TOLD } from './given.ts'
 import { LISTS } from './methods.ts'
 import { Fn, Thrown } from './run.ts'
 import type { Step } from './run.ts'
@@ -59,7 +59,8 @@ function ofLive(live: Live, name: string, said: string, isValue: boolean): unkno
   })
 }
 
-const isOfLists = (name: string): boolean =>
+/** Whether every list has it. */
+export const isOfLists = (name: string): boolean =>
   READS.some(({ is, methods }) => is([]) && methods.includes(name)) || Object.hasOwn(LISTS, name)
 
 /** What `value` holds by the name `key`; undefined, nothing. `said`: the value in the program's own words; `isValue`: the key was
@@ -80,8 +81,14 @@ export function read(value: unknown, key: unknown, said: string, isValue = false
       : method(value, name, reads)
   if (isCallable(value))
     return name === 'name' ? textOf(value).replace(/^function /, '') : undefined
+  // What it was given says what it is by all its names: one it does not have is a slip, and no part that is left out.
+  if (isGiven(value) && !Object.hasOwn(value, name)) throw without(value, name, said)
   return own(value, name)
 }
+
+/** Whether it is a thing of whoever runs the program, with a word of its own for what it is. */
+const isGiven = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && TOLD in value
 
 /** Puts something into a list: at a place, or as how long it is. */
 function writeList(list: unknown[], name: string, next: unknown, said: string): void {
@@ -126,10 +133,12 @@ function offers(value: unknown, reads: Reads | undefined): readonly string[] {
 /** What there is to call instead of what is not there. */
 export function without(value: unknown, name: string, said: string): TypeError {
   const reads = READS.find(({ is }) => is(value))
-  const instead = near(name, offers(value, reads))
+  const all = offers(value, reads)
+  const instead = near(name, all)
   const about = reads === undefined ? '' : `, which is ${reads.called},`
+  const has = isGiven(value) ? `: it has ${all.join(', ')}` : ''
   return new TypeError(
-    `\`${said}\`${about} has no \`${name}\`${instead === null ? '' : `: \`${instead}\` is meant`}`,
+    `\`${said}\`${about} has no \`${name}\`${instead === null ? has : `: \`${instead}\` is meant`}`,
   )
 }
 

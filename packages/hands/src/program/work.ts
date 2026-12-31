@@ -3,13 +3,14 @@
  * read is kept for as long as nothing may have changed it, so that a program may ask as many questions of a window as it likes.
  */
 import { actOn, byName } from '../acting.ts'
-import type { Acting, Target } from '../acting.ts'
-import { controlRef, isPoint, likelier } from '../controls.ts'
+import type { Acting, Found, Target } from '../acting.ts'
+import { controlRef, isPoint, likelier, named } from '../controls.ts'
 import type { Purpose } from '../control.ts'
 import type { ControlAct } from '../controls.ts'
 import type { Known } from '../known.ts'
 import { inTheView } from '../known.ts'
 import type { PagePort } from '../page.ts'
+import { commandsBy, pathIn } from './menus.ts'
 import { finder, isWanted, placeOf } from './things.ts'
 import type { Part, Tree } from './tree.ts'
 import { flat, namesakes, outermost, shortOf } from './tree.ts'
@@ -192,13 +193,38 @@ export class Work {
   }
 
   private readonly byWords = async (words: string, op: Purpose): Promise<Target> => {
+    const path = op === 'click' ? pathIn(words) : null
+    const command = path === null ? null : await this.byPath(path)
+    if (command !== null && 'ref' in command) return command
     let found = await byName(this.page, words, op)
     // A list may draw only what is near: it is gone through as a person would.
     if ('why' in found && found.none === true && op !== 'in' && (await this.isBrought(words)))
       found = await byName(this.page, words, op)
-    if ('why' in found) throw await this.whichOf(found.why, words)
-    if (found.near !== undefined) this.watch.took(words, found.near)
-    return found
+    if ('ref' in found) {
+      if (found.near !== undefined) this.watch.took(words, found.near)
+      return found
+    }
+    if (command !== null) throw new Error(command.why)
+    if (op === 'click' && found.none === true) return this.byCommand(words, found.why)
+    throw await this.whichOf(found.why, words)
+  }
+
+  /** The command of a menu that a path leads to; null, there are no menus here. */
+  private readonly byPath = async (path: string): Promise<Found | null> => {
+    if (this.page.commands === undefined) return null
+    const { elements, epoch } = await this.page.snapshot({ named: path, op: 'click' })
+    return { ...named(elements, path, 'click'), epoch }
+  }
+
+  /** What the window has no control for may be a command of the app's menus, which few know apart. */
+  private readonly byCommand = async (words: string, why: string): Promise<Target> => {
+    const { opens, told } = commandsBy((await this.page.commands?.()) ?? [], words)
+    const found = opens === null ? null : await this.byPath(opens)
+    if (found !== null && 'ref' in found) {
+      this.watch.took(words, `command ${opens}`)
+      return found
+    }
+    throw new Error(told.length === 0 ? why : `${why}; its menus have ${told.join(', ')}`)
   }
 
   private readonly isBrought = async (words: string): Promise<boolean> =>
@@ -278,9 +304,8 @@ function saidOf(what: unknown): string {
   if (what instanceof RegExp) return String(what)
   if (placeOf(what) !== null || !isWanted(what)) return 'it'
   const { role, name, text } = what
-  const named = name ?? text
-  const words =
-    typeof named === 'string' ? quoted(named) : named instanceof RegExp ? String(named) : ''
+  const said = name ?? text
+  const words = typeof said === 'string' ? quoted(said) : said instanceof RegExp ? String(said) : ''
   return [typeof role === 'string' ? role : '', words].filter(Boolean).join(' ')
 }
 

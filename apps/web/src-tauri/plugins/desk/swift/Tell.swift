@@ -4,7 +4,11 @@ import AppKit
 import ApplicationServices
 
 /// The question `terms`: the words of the app of that name.
-struct TermsAsk: Decodable, Sendable { let app: String }
+struct TermsAsk: Decodable, Sendable {
+    let app: String
+    /// As a command's: one that tells its words itself is asked for them only where the person lets it be.
+    var asks: Bool?
+}
 
 /// The question `tell`: one command to the app of that id.
 @available(macOS 13, *)
@@ -39,6 +43,8 @@ enum Tell {
     /// What runs what it is told: a command of the shell is no command of an app.
     private static let runners: Set = ["com.apple.ScriptEditor2", "com.apple.Automator", "com.apple.ScriptEditor", "com.latenightsw.ScriptDebugger8"]
     private static let starting = Duration.seconds(10)
+    /// So long an app is waited for that tells its words itself.
+    private static let telling = Duration.seconds(8)
 
     /// The app that is meant, and its words.
     static func terms(_ ask: TermsAsk) async throws(Words) -> Worded {
@@ -49,13 +55,23 @@ enum Tell {
         if Field.terminal(named.id) || runners.contains(named.id) { throw Words("\(name) runs what it is told, and is told nothing from here: commands of the shell are run by your own tools") }
         guard let place = named.place else { throw Words("nobody knows where \(name) stands") }
         var terms = try Terms.of(place)
-        if terms == nil {
-            // One that has only the words common to all says so once it runs.
-            _ = try await started(named.id)
-            terms = try Terms.of(place)
+        if terms == nil, Terms.tellsAsItRuns(place) {
+            try await allowed(try await started(named.id), asks: ask.asks == true)
+            terms = try await told(by: place, name)
         }
         guard let terms else { throw Words("\(name) takes no commands: work in its window, open('\(name)')") }
         return Worded(id: named.id, name: name, terms: terms)
+    }
+
+    private static func told(by place: URL, _ name: String) async throws(Words) -> Terms? {
+        do {
+            let answer = try await within(telling) {
+                await off { () -> Result<Terms?, Words> in
+                    do throws(Words) { return .success(try Terms.told(by: place)) } catch { return .failure(error) }
+                }
+            }
+            return try answer.get()
+        } catch let why as Words { throw why } catch { throw Words("\(name) does not say what commands it takes: work in its window, open('\(name)')") }
     }
 
     static func tell(_ ask: TellAsk) async throws(Words) -> Worth {

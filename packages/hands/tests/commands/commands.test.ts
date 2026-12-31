@@ -69,7 +69,7 @@ describe('what an app holds', () => {
       name: 'Groceries',
       isPinned: false,
       colour: 'light yellow',
-      creationDate: '1970-01-01T00:33:20.000Z',
+      creationDate: '1970-01-01T00:33:20+00:00',
     })
     expect(told).toHaveLength(4)
   })
@@ -320,7 +320,9 @@ test('it tells its words to a program that does not know them', async () => {
     "const app = Application('Notes'); print(app.help()); print(app.help('note')); print(app.help('export'))",
   )
   expect(report).toContain('kinds: application, folder, note')
-  expect(report).toContain('commands: send(note, { to }), doScript(text), export(note, { in, as })')
+  expect(report).toContain(
+    'commands: send(note, { to }), doScript(text), sort(note), export(note, { in, as })',
+  )
   expect(report).toContain('colour: plain | light yellow')
   expect(report).toContain('export({ in: file, as: PDF })')
 })
