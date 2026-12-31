@@ -21,6 +21,7 @@ export function openPage(): Window {
   Reflect.deleteProperty(page.Element.prototype, 'animate')
   Object.assign(globalThis, {
     window: page,
+    Window,
     document: page.document,
     navigator: page.navigator,
     HTMLElement: page.HTMLElement,

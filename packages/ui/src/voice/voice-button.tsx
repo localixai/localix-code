@@ -1,11 +1,12 @@
 /**
  * The composer's microphone, the same in every host: a press begins to listen, and goes on after it. Held, it
- * listens for as long as it is held, and not after that though it had not opened yet. While the computer knows no language yet it asks which to bring first; where
- * a message cannot be spoken at all, it is not there.
+ * listens for as long as it is held, and not after that though it had not opened yet. While the computer knows no language yet it asks which to bring first, or,
+ * where they are on their way, says how far they are; where a message cannot be spoken at all, it is not there.
  */
 import { IconButton } from '../controls/button.tsx'
 import { VoiceDialog } from './voice-step.tsx'
 import type { Dictate } from './dictation.ts'
+import { isComing } from './languages.ts'
 import { useVoice } from './voice-context.tsx'
 
 /** Held longer than this, it is held on purpose. */
@@ -62,7 +63,11 @@ export function VoiceButton(props: {
           start()
         }}
       />
-      <VoiceDialog open={asks} close={asked} />
+      <VoiceDialog
+        open={asks}
+        at={here.view.packs.some(isComing) ? 'words' : 'languages'}
+        close={asked}
+      />
     </>
   )
 }

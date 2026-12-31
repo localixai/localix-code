@@ -39,6 +39,12 @@
   flex-direction: column;
 }
 
+/* Its rows stand closer than a page's, and as far under its name whichever kind they are. */
+.lx-voice-group > .lx-settings-row {
+  min-height: 0;
+  padding-block: var(--lx-space-2);
+}
+
 .lx-voice-group + .lx-voice-group {
   margin-block-start: var(--lx-space-4);
 }

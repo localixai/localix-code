@@ -1,7 +1,6 @@
 /**
  * What the chosen languages bring, the models we advise for them: what hears the person, and what answers aloud, by a woman or a
- * man, each with who made it, its licence and what it is to download. Once it is on its way the same step says how far it has
- * come.
+ * man, each with who made it, its licence and what it is to download, or how much of it has come.
  */
 import type { VoiceModel, VoicePack, VoiceStand } from '@localix-code/contracts'
 import { SettingsRow } from '@localix-code/ui-kit'
@@ -10,7 +9,6 @@ import type { ReactNode } from 'react'
 import { SwitchRow } from '../home/daemon-rows.tsx'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { StepWords } from '../welcome/steps-frame.tsx'
-import { Coming } from './coming.tsx'
 import { brought, everyLanguage, named } from './languages.ts'
 import { FAULTS } from './voice-faults.ts'
 import { VoicePick } from './voice-pick.tsx'
@@ -98,33 +96,23 @@ const Group = (props: { readonly name: string; readonly children: ReactNode }) =
 )
 
 export function ModelsStep({ setup }: { readonly setup: VoiceSetup }) {
-  const { view, packs, comes } = setup
+  const { view, packs } = setup
   return (
     <>
       <StepWords
-        title={comes ? 'Your Languages Are Coming' : 'Models for Your Languages'}
-        lead={
-          comes
-            ? 'You can go on: this happens by itself.'
-            : 'Those we advise, from the people who made them. They work on your computer: no recording leaves your devices.'
-        }
+        title="Models for Your Languages"
+        lead="Those we advise, from the people who made them. They work on your computer: no recording leaves your devices."
       />
       <div className="lx-voice-welcome">
-        {comes ? (
-          <Coming view={view} />
-        ) : (
-          <>
-            <Group name="Hears You">
-              {packs.map((pack) => (
-                <Hears key={pack.id} pack={pack} model={view.hears} />
-              ))}
-            </Group>
-            {view.speech === null ? null : (
-              <Group name="Answers You">
-                <Answers setup={setup} />
-              </Group>
-            )}
-          </>
+        <Group name="Hears You">
+          {packs.map((pack) => (
+            <Hears key={pack.id} pack={pack} model={view.hears} />
+          ))}
+        </Group>
+        {view.speech === null ? null : (
+          <Group name="Answers You">
+            <Answers setup={setup} />
+          </Group>
         )}
       </div>
     </>

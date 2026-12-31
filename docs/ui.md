@@ -1560,14 +1560,19 @@ wait.
   (`engine-step.tsx`), since the agents already on it are found by that and then nothing is asked; a
   browser the person's computer (`add-computer.tsx`); and a computer on which no project was ever
   opened ends on Open Your First Project, one act. How much is not known turns a quarter of the ring.
-- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the languages a person speaks and
-  the models they bring; remote access; Localix Wing; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
+- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the languages a person speaks, the
+  models they bring and their first words; remote access; Localix Wing; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
   card that keeps its size from step to step, a phone on its whole screen (`steps-frame.tsx`, `steps-dialog.tsx`): Skip above, marks, Back and the way on at the foot, which
   names what the press does where it does something ("Download 432 MB"). They come once a computer has its agent, and all of them again from Settings, General, with the agents
-  among them, whatever was answered before (`first-run/again.ts`).
+  among them, whatever was answered before (`first-run/again.ts`). A step with a primary act of its own has a quiet way on (`FrameStep.on.quiet`), so a screen has one primary.
 - **A language brings its models** (`voice/voice-setup.ts`; owner, 2026-12-31): voice is asked in one way wherever that is, in the first steps, where the microphone is pressed with no language
   yet, and by Add a Language in Settings. First every language there is, those of the device on top, found by either name; then the models we advise for the ones chosen, what hears and what
   answers, each with its maker, its licence and its size, all brought by one press. They come from their makers' own pages; this product gives out no copy.
+- **The first words are said where the languages are waited for** (`voice/step-words.tsx`, TERM-204): the third of those steps says how far they have come, and as soon as one is here, while the voice for
+  answers is still on its way, the person presses Speak, sees their words come and falls silent, which ends it as on a call. Nothing is sent. So the system's question about the microphone, a refusal (with
+  Allow… where the app can show the place) and a microphone that hears nothing are met there, and not in the middle of a message. Then it names the two buttons, Speak and Call, each by its glyph. The voice is
+  the step's picture, the five lines of the message's own button; it, the title and the button keep their places in every state. Speaking is the step's one primary act until it was done; going on is quiet.
+  A download that was left to go on by itself is told of once, as it is here ("You can speak now", with Try It) or did not come (with why, and Try Again), and never beside open steps (`voice/voice-came.tsx`).
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the

@@ -1,12 +1,14 @@
 /**
  * One choice brings all of voice: the languages a person speaks, and with them the models that hear them and the one that answers
  * aloud, those we advise. Held here for the steps that ask it (`voice-step.tsx`), wherever they stand; what is chosen comes at one
- * press and goes on by itself.
+ * press and goes on by itself, what hears first (localixd keeps the voice for answers waiting till then).
  */
-import type { VoicePack, VoiceView } from '@localix-code/contracts'
+import type { VoiceFault, VoicePack, VoiceView } from '@localix-code/contracts'
 import { useState } from 'react'
 
+import type { UiHost } from '../host.tsx'
 import { useHost } from '../host.tsx'
+import { awaited, comesLater } from './comes-later.ts'
 import { heardHere, isComing, isReady, offered, packsFor } from './languages.ts'
 
 export interface VoiceSetup {
@@ -19,19 +21,39 @@ export interface VoiceSetup {
   /** The answers are to be read aloud. */
   readonly speaks: boolean
   readonly setSpeaks: (on: boolean) => void
-  /** The bytes the choice is still to bring. */
+  /** The bytes the choice is still to bring, those on their way left out. */
   readonly size: number
-  /** Something of it is on its way. */
-  readonly comes: boolean
+  /** Whether it can be spoken by now. */
+  readonly stands: Stands
   /** Brings all that was chosen. */
   readonly bring: () => void
+  /** The person has said their first words here. */
+  readonly isHeard: boolean
+  readonly setHeard: (is: boolean) => void
+}
+
+export type Stands =
+  | { readonly at: 'coming' }
+  | { readonly at: 'failed'; readonly why: VoiceFault }
+  | { readonly at: 'ready' }
+
+/** Where the languages stand: `asked`, the packs this page has just asked for, of which the computer may have said nothing yet. */
+export function standsOf(view: VoiceView, asked: readonly string[] = []): Stands {
+  const { engine, packs, languages } = view
+  const mine = packs.filter(({ id }) => asked.includes(id))
+  if (
+    engine.at === 'coming' ||
+    packs.some(isComing) ||
+    mine.some(({ state }) => state.at === 'absent')
+  )
+    return { at: 'coming' }
+  const states = [engine, ...(languages.length === 0 ? packs : mine).map(({ state }) => state)]
+  const [why] = states.flatMap((state) => (state.at === 'failed' ? [state.why] : []))
+  return why === undefined ? { at: 'ready' } : { at: 'failed', why }
 }
 
 const isThere = (view: VoiceView): boolean =>
   view.speech?.state.at === 'ready' || view.speech?.state.at === 'coming'
-
-const comesNow = (view: VoiceView): boolean =>
-  view.speech?.state.at === 'coming' || view.packs.some(isComing)
 
 /** The packs `chosen` is heard by: those here, then those to bring. */
 function packsOf(view: VoiceView, chosen: readonly string[]): readonly VoicePack[] {
@@ -39,31 +61,48 @@ function packsOf(view: VoiceView, chosen: readonly string[]): readonly VoicePack
   return [...view.packs.filter((pack) => isReady(pack) && has(pack)), ...packsFor(view, chosen)]
 }
 
+/** Turns on those of `chosen` that are here and asks for the others; the packs it asked for. */
+export function bringLanguages(
+  host: UiHost,
+  view: VoiceView,
+  chosen: readonly string[],
+): readonly string[] {
+  const here = heardHere(view)
+  const kept = chosen.filter((code) => here.has(code))
+  if (kept.length > 0 && kept.join() !== view.languages.join())
+    host.post({ type: 'voice.languages', languages: kept })
+  const missing = packsOf(view, chosen).filter((pack) => !isReady(pack))
+  for (const { id, languages } of missing) {
+    const mine = languages.map(({ code }) => code).filter((code) => chosen.includes(code))
+    host.post({ type: 'voice.add', pack: id, languages: mine })
+  }
+  if (missing.length > 0) comesLater(chosen)
+  return missing.map(({ id }) => id)
+}
+
 const sum = (sizes: readonly number[]): number => sizes.reduce((all, one) => all + one, 0)
 
-/** The choice as it begins: what there is, or, on a computer that hears nothing yet, the device's own first language. */
+/** The languages the choice begins with: those on their way, those there are, or, on a computer that hears nothing yet, the
+ *  device's own first. */
+function firstChosen(view: VoiceView): readonly string[] {
+  if (awaited().length > 0) return awaited()
+  if (view.languages.length > 0) return view.languages
+  return offered(view, navigator.languages.slice(0, 1)).map(({ code }) => code)
+}
+
 export function useVoiceSetup(view: VoiceView): VoiceSetup {
   const host = useHost()
-  const [chosen, setChosen] = useState<readonly string[]>(() =>
-    view.languages.length > 0
-      ? view.languages
-      : offered(view, navigator.languages.slice(0, 1)).map(({ code }) => code),
-  )
+  const [chosen, setChosen] = useState<readonly string[]>(() => firstChosen(view))
   // The voice comes with the languages, unless the person leaves it out; the button says the bytes of both.
   const [wanted, setSpeaks] = useState(true)
   const speaks = view.speech !== null && (wanted || isThere(view))
+  const [asked, setAsked] = useState<readonly string[]>([])
+  const [isHeard, setHeard] = useState(false)
   const packs = packsOf(view, chosen)
-  const missing = packs.filter((pack) => !isReady(pack))
-  const here = heardHere(view)
+  const away = packs.filter((pack) => !isReady(pack) && !isComing(pack))
   const bring = (): void => {
+    setAsked(bringLanguages(host, view, chosen))
     if (speaks && !isThere(view)) host.post({ type: 'voice.speech', on: true })
-    const kept = chosen.filter((code) => here.has(code))
-    if (kept.length > 0 && kept.join() !== view.languages.join())
-      host.post({ type: 'voice.languages', languages: kept })
-    for (const { id, languages } of missing) {
-      const mine = languages.map(({ code }) => code).filter((code) => chosen.includes(code))
-      host.post({ type: 'voice.add', pack: id, languages: mine })
-    }
   }
   return {
     view,
@@ -74,9 +113,11 @@ export function useVoiceSetup(view: VoiceView): VoiceSetup {
     speaks,
     setSpeaks,
     size:
-      sum(missing.map((pack) => pack.size)) +
+      sum(away.map((pack) => pack.size)) +
       (speaks && !isThere(view) ? (view.speech?.size ?? 0) : 0),
-    comes: comesNow(view),
+    stands: standsOf(view, asked),
+    isHeard,
+    setHeard,
     bring,
   }
 }

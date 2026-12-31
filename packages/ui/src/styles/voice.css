@@ -302,3 +302,85 @@
   width: min(100%, 28rem);
   text-align: start;
 }
+
+/*
+ * The first words (`voice/step-words.tsx`), in a column as high as it ever gets: from one state to the next the voice, the title and
+ * the button stay where they are.
+ */
+.lx-voice-try {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 29rem;
+}
+
+/* A window as large as what it holds (Wing's) says one line in the rows' place. */
+.lx-spot-page .lx-voice-try {
+  min-height: 18rem;
+}
+
+/* The voice is the step's picture: the lines of the message's own button, large. They are cut to their height and not squeezed, so
+   their ends stay round. */
+.lx-voice-hero {
+  display: grid;
+  height: 5.5rem;
+  margin-block-end: var(--lx-space-2);
+  place-items: center;
+}
+
+.lx-voice-hero > .lx-voice-bars {
+  --lx-bar: var(--lx-space-2);
+
+  height: 100%;
+  transition: color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-voice-hero > .lx-voice-bars > i {
+  --lx-off: calc((100% - var(--lx-bar)) / 2 * (1 - var(--lx-tall) * var(--lx-loud, 0)));
+
+  transform: none;
+  clip-path: inset(var(--lx-off) 0 round var(--lx-bar));
+  transition: clip-path var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-voice-hero:not([data-phase='listening']) > .lx-voice-bars > i {
+  --lx-loud: 0;
+}
+
+.lx-voice-hero[data-phase='idle'] > .lx-voice-bars {
+  color: var(--lx-fg-soft);
+}
+
+.lx-voice-hero:is([data-phase='opening'], [data-phase='finishing']) > .lx-voice-bars > i {
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+.lx-voice-hero > .lx-voice-bars > .lx-icon {
+  display: none;
+}
+
+/* A sentence and the person's own words change places in one spot, as high as two lines of the words from the start. */
+.lx-voice-try > :is(.lx-welcome-lead, .lx-voice-said) {
+  min-height: calc(2 * var(--lx-text-lg) * var(--lx-leading));
+  animation: lx-voice-instead var(--lx-duration-item) var(--lx-ease-soft) backwards;
+}
+
+/* The words begin at the column's edge, so a line that grows does not move under the eye. */
+.lx-voice-said {
+  width: min(100%, 28rem);
+  margin: 0;
+  font-size: var(--lx-text-lg);
+  line-height: var(--lx-leading);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.lx-voice-acts {
+  display: flex;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-lg);
+  margin-block-start: var(--lx-space-2);
+}

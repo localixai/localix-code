@@ -6,7 +6,7 @@
 
 - The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call or loses a change to Hold.
 - On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
-  Russian, Ukrainian and some other languages.
+  Russian, Ukrainian, Spanish, Italian and Portuguese.
 - Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. Wing keeps the newest words in view as you speak.
 - Where an answer cannot be read aloud a line says so, and the call goes on listening. An answer you stopped is not read.
 - Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Wing puts the call on hold.
@@ -19,7 +19,10 @@
   speaker is on every call, so you always see whether the answers are heard.
 - The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, Localix Wing, and where else it runs. Settings › General shows all of them again.
 - Choose your languages from the whole list, and what they need comes with them: the model that hears you and the voice that answers, each with who made it, its licence and its size. They are downloaded from
-  their makers. Add a Language in Settings › Voice is the same two steps.
+  their makers. Add a Language in Settings › Voice is the same steps.
+- Say your first words as you set voice up. The language comes first, a tenth of the download, and you can try it while the rest is on its way: press Speak, and your words come up as you say them. Nothing is
+  sent. If the microphone is not allowed you learn it there, with a button that opens the right page of the Mac's settings.
+- Go on with your work while your languages are downloaded: you are told when you can speak, or that they did not come, and why.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
 - “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
   line goes by itself after a moment, and the session waits in the corner.

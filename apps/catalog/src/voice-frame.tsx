@@ -33,6 +33,10 @@ export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   add: { label: 'Adding a language', view: 'none', draws: 'add' },
   'add-coming': { label: 'Adding, on its way', view: 'coming', draws: 'add' },
   'add-here': { label: 'Adding to what is here', view: 'ready', draws: 'add' },
+  words: { label: 'The first words', view: 'ready', draws: 'words' },
+  'words-coming': { label: 'The first words, on their way', view: 'coming', draws: 'words' },
+  'words-half': { label: 'The first words, answers on their way', view: 'half', draws: 'words' },
+  'words-failed': { label: 'The first words, not brought', view: 'failed', draws: 'words' },
   welcome: { label: 'The first steps, a computer', view: 'none', draws: 'welcome' },
   'welcome-phone': { label: 'The first steps, a phone', view: 'none', draws: 'phone' },
   settings: { label: 'Settings, no language yet', view: 'none', draws: 'settings' },
@@ -40,11 +44,12 @@ export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   'settings-many': { label: 'Settings, every state', view: 'many', draws: 'settings' },
 }
 
-type Draws = 'composer' | 'add' | 'welcome' | 'phone' | 'settings'
+type Draws = 'composer' | 'add' | 'words' | 'welcome' | 'phone' | 'settings'
 
 export const VOICE_FIT = {
   composer: 'window',
   add: 'page',
+  words: 'page',
   welcome: 'page',
   phone: 'page',
   settings: 'page',
@@ -69,6 +74,7 @@ const WING: Parameters<typeof setWing>[0] = {
 /** What a frame of its own shows, beside the composer. */
 const PAGES = {
   add: <VoiceDialog open close={() => undefined} />,
+  words: <VoiceDialog open at="words" close={() => undefined} />,
   welcome: <WelcomeOver here="desktop" done={() => undefined} again />,
   phone: <WelcomeOver here="mobile" done={() => undefined} />,
   settings: <VoiceSection />,
@@ -122,7 +128,7 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
   if (frame.draws === 'welcome') setWing(WING)
   root.className = 'lx-ground catalog-page'
   createRoot(root).render(
-    <UiScope state={state} host={store.host} place="editor">
+    <UiScope state={state} host={store.host} place="editor" slots={{ microphone: 'computer' }}>
       <div className="catalog-wide catalog-groups">{drawn}</div>
     </UiScope>,
   )

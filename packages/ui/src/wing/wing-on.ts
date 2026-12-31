@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { preferences, setPreference, watchPreferences } from '../lib/preferences.ts'
-import type { SpotLeaves } from '../spot/spot-port.ts'
+import type { SpotLeave, SpotLeaves } from '../spot/spot-port.ts'
 import { chatPlace } from './chat-place.ts'
 import type { WingPort } from './wing-port.ts'
 import { hearsWing } from './wing-port.ts'
@@ -77,8 +77,11 @@ export function openWing(): void {
   port?.open()
 }
 
-/** Has the system ask the person for its leave. */
-export const allowWing = (what: keyof SpotLeaves): void => port?.allow(what)
+/** Whether this app can take the person to where the system keeps its leaves. */
+export const canAllow = (): boolean => now !== null
+
+/** Has the system ask the person for its leave, or shows where that one is given. */
+export const allowWing = (what: SpotLeave): void => port?.allow(what)
 
 const look = (): void => port?.look()
 

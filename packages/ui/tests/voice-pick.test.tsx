@@ -175,9 +175,10 @@ test('a language brings what hears it and what answers in it, at one press', asy
   await press('Next')
   expect(document.body.textContent).toContain('Nets by Makers')
   await press('Download 432 MB')
+  // What hears comes first: the first words are waited for.
   expect(posted).toEqual([
-    { type: 'voice.speech', on: true },
     { type: 'voice.add', pack: 'en-ru', languages: ['en', 'ru'] },
+    { type: 'voice.speech', on: true },
   ])
 })
 

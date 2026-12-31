@@ -66,7 +66,24 @@ export const VOICES = {
     languages: [],
     microphone: true,
     hears: HEARS,
+    // It waits till what hears is here.
+    speech: { ...SPEECH, state: { at: 'coming', got: 0, size: SPEECH.size } },
+  },
+  half: {
+    engine: READY,
+    packs: packs({ [FIRST]: READY }),
+    languages: ['en', 'ru'],
+    microphone: true,
+    hears: HEARS,
     speech: { ...SPEECH, state: { at: 'coming', got: 121_000_000, size: SPEECH.size } },
+  },
+  failed: {
+    engine: READY,
+    packs: packs({ [FIRST]: { at: 'failed', why: 'offline' } }),
+    languages: [],
+    microphone: true,
+    hears: HEARS,
+    speech: { ...SPEECH, state: { at: 'failed', why: 'offline' } },
   },
   ready: {
     engine: READY,

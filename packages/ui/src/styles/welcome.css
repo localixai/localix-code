@@ -296,9 +296,13 @@
   flex-direction: column;
 }
 
-/* In one line with the rows around it, which have no field of their own. */
+/* In one line with the rows around it, which have no field of their own: a switch ends where their words do. */
 :is(.lx-steps-rows, .lx-voice-group) > .lx-setting {
   padding-inline: 0;
+}
+
+:is(.lx-steps-rows, .lx-voice-group) > .lx-setting > .lx-switch {
+  margin-right: 0;
 }
 
 .lx-languages,

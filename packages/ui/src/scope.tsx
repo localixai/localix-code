@@ -24,6 +24,7 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import { RemoteAccessProvider, remoteIn } from './machines/remote-access.tsx'
 import type { Slots } from './slots.tsx'
 import { SlotsProvider, useSlots } from './slots.tsx'
+import { VoiceCame } from './voice/voice-came.tsx'
 import { VoiceProvider } from './voice/voice-context.tsx'
 import { Toasts } from './toast/toaster.tsx'
 import { shallowEqual } from './workspace/snapshot.ts'
@@ -109,6 +110,7 @@ export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children
                         <IconThemeProvider>
                           {children}
                           <Toasts />
+                          <VoiceCame />
                         </IconThemeProvider>
                       </RemoteAccessProvider>
                     </MachineWaitProvider>

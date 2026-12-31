@@ -7,7 +7,7 @@
  */
 import type { SessionId } from '@localix-code/contracts'
 
-import type { SpotLeaves, SpotNow } from '../spot/spot-port.ts'
+import type { SpotLeave, SpotLeaves, SpotNow } from '../spot/spot-port.ts'
 
 /** What is open in the window: the chat, its own folder and agent; nulls where there is none, or it is
  *  another computer's. */
@@ -58,7 +58,7 @@ export interface WingPort {
   readonly lands: (at: WingPlace | null) => void
   /** Has it look again what the system lets it do; `hear` tells. */
   readonly look: () => void
-  /** Has the system ask the person for what Wing needs. */
-  readonly allow: (what: keyof SpotLeaves) => void
+  /** Has the system ask the person for what Wing needs, or show where the microphone is allowed. */
+  readonly allow: (what: SpotLeave) => void
   readonly now: (now: WingNow) => void
 }

@@ -12,10 +12,10 @@ import { createRoot } from 'react-dom/client'
 import { goThroughAgain } from '../src/first-run/again.ts'
 import { FirstSteps } from '../src/first-run/first-steps.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
-import type { UiHost } from '../src/host.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { RemoteModel } from '../src/machines/remote-access.tsx'
 import { RemoteAccessProvider } from '../src/machines/remote-access.tsx'
+import { createPageStore } from '../src/page/store.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import type { Product } from '../src/welcome/products.ts'
 import { openPage } from './support/page.ts'
@@ -76,7 +76,11 @@ async function draw(at: {
 }) {
   const { here = 'desktop', flags = {}, voice = VOICES.none, remote = REMOTE } = at
   const posted: Intent[] = []
-  const host = { post: (intent: Intent) => posted.push(intent) } as unknown as UiHost
+  const { host } = createPageStore({
+    post: (intent) => void posted.push(intent),
+    saved: null,
+    save: () => undefined,
+  })
   const element = document.createElement('div')
   document.body.append(element)
   root = createRoot(element)
@@ -117,11 +121,11 @@ async function walked(): Promise<readonly (string | null)[]> {
   return all
 }
 
-const LANGUAGES = ['languages', 'models']
+const VOICE = ['languages', 'models', 'words']
 
 test('a first start goes through every step of its place, and what it asked is answered', async () => {
   const posted = await draw({})
-  expect(await walked()).toEqual(['here', ...LANGUAGES, 'remote', 'everywhere'])
+  expect(await walked()).toEqual(['here', ...VOICE, 'remote', 'everywhere'])
   const flags = posted.flatMap((intent) => (intent.type === 'flag' ? intent.name : []))
   expect(flags).toEqual(['voice-step', 'remote-access.asked', 'welcome-seen.desktop'])
   expect(posted.map(({ type }) => type)).toContain('voice.add')
@@ -130,7 +134,7 @@ test('a first start goes through every step of its place, and what it asked is a
 test('a phone has its own, without what only a computer can turn on', async () => {
   await draw({ here: 'mobile', remote: null })
   expect(document.body.textContent).toContain('Your agents on your phone')
-  expect(await walked()).toEqual(['here', ...LANGUAGES, 'everywhere'])
+  expect(await walked()).toEqual(['here', ...VOICE, 'everywhere'])
 })
 
 test('from Settings all of them are there again, answered or not, the agents too', async () => {
@@ -142,7 +146,7 @@ test('from Settings all of them are there again, answered or not, the agents too
   await draw({ flags: done, voice: VOICES.ready, remote: { ...REMOTE, on: true } })
   expect(step()).toBeNull()
   await act(async () => goThroughAgain())
-  expect(await walked()).toEqual(['here', 'agents', ...LANGUAGES, 'remote', 'everywhere'])
+  expect(await walked()).toEqual(['here', 'agents', ...VOICE, 'remote', 'everywhere'])
   expect(step()).toBeNull()
 })
 
@@ -162,7 +166,7 @@ test('nothing shows before the computer has said what was answered', async () =>
   expect(step()).toBeNull()
 })
 
-test('with no language chosen the models are gone past', async () => {
+test('with no language chosen the models and the first words are gone past', async () => {
   await draw({})
   await press('Next')
   await act(async () => {

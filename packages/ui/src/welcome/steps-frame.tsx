@@ -8,6 +8,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { stepsStand } from './steps-open.ts'
 
 export interface FrameStep {
   readonly id: string
@@ -20,6 +21,8 @@ export interface FrameStep {
     readonly act?: () => void
     /** How many steps are gone past; none, one. */
     readonly by?: number
+    /** The step has a primary act of its own, and going on is the quieter of the two. */
+    readonly quiet?: boolean
   }
   /** The step stays under the press: what it began is seen there. */
   readonly stays?: boolean
@@ -53,11 +56,13 @@ export interface StepsFrameProps {
   readonly leave: string
   /** What the last step's way on is called. */
   readonly end: string
+  /** The step it opens on; none, the first. */
+  readonly from?: number
 }
 
 export function StepsFrame(props: StepsFrameProps) {
   const { steps, done } = props
-  const [at, setAt] = useState<{ index: number; way: Way }>({ index: 0, way: 'on' })
+  const [at, setAt] = useState<{ index: number; way: Way }>({ index: props.from ?? 0, way: 'on' })
   const root = useRef<HTMLElement>(null)
   const step = steps[at.index]
   const last = at.index >= steps.length - 1
@@ -73,6 +78,7 @@ export function StepsFrame(props: StepsFrameProps) {
     if (last) done()
     else go(at.index + (step.on?.by ?? 1))
   }
+  useEffect(stepsStand, [])
   // The steps take the keys from the first frame, so Escape and the arrows work at once.
   useEffect(() => root.current?.focus({ preventScroll: true }), [])
   const keys = (event: KeyboardEvent): void => {
@@ -109,7 +115,11 @@ export function StepsFrame(props: StepsFrameProps) {
               Back
             </Button>
           ) : null}
-          <Button look="ink" disabled={step.on?.off === true} onClick={goOn}>
+          <Button
+            look={step.on?.quiet === true ? 'quiet' : 'ink'}
+            disabled={step.on?.off === true}
+            onClick={goOn}
+          >
             {step.on?.label ?? (last ? props.end : 'Next')}
           </Button>
         </div>

@@ -90,7 +90,7 @@ export type SpotPut =
 
 /** What the system can be asked to let the app do: read other apps and act there, see their windows,
  *  hear the microphone. */
-type SpotLeave = keyof SpotLeaves | 'hears'
+export type SpotLeave = keyof SpotLeaves | 'hears'
 
 export interface SpotLeaves {
   readonly reads: boolean

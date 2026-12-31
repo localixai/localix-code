@@ -14,10 +14,10 @@ const OPEN_MS = 2500
 const STABLE_MS = 350
 const QUIET_MS = 650
 /** Told by the computer: at least so likely, they have finished, and a shorter silence is enough; less than the other, they are
- *  thinking. Measured on people's recordings: the first is said of 97 ends in a hundred and of 5 breaks in the middle of a
- *  thought, the other of a third of the breaks and of no end. */
-const FINISHED = 0.6
-const THINKING = 0.2
+ *  thinking. Measured on people's recordings in six languages: the first is said of 92 to 100 ends in a hundred and of 10 breaks
+ *  in the middle of a thought at the most, the other of 3 ends at the most. */
+const FINISHED = 0.5
+const THINKING = 0.25
 const SOON_MS = 450
 const SETTLED_MS = 200
 /** So long the voice may still be heard with no word come of it: past it, that is the room. */
