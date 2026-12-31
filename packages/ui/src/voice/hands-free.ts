@@ -101,8 +101,8 @@ function useOwnWords({ session, busy, covered }: Free): Does {
   }
 }
 
-/** "Stop" ends the work; what was said after it goes as the next message once the agent has stopped. True
- *  while that one waits. */
+/** "Stop" ends the work; what was said after it goes as the next message once the agent has stopped, or, with the call held or
+ *  over by then, stays in the message, unsent. True while that one waits. */
 function useStops(
   { session, voice, covered, written, restore }: Free,
   { listens, busy, speaks }: Record<'listens' | 'busy' | 'speaks', boolean>,
@@ -115,13 +115,13 @@ function useStops(
     stop()
     if (rest !== '') setNext(rest)
   })
-  const isDue = next !== '' && !busy
+  const isDue = next !== '' && (!busy || !listens)
   useEffect(() => {
     if (!isDue) return
     setNext('')
     restore([{ kind: 'text', text: next }])
     // Something is written there already: the person puts the two together.
-    if (!written) sends()
+    if (listens && !written) sends()
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isDue])
   return next !== ''

@@ -5,6 +5,7 @@
 import { expect, test } from 'bun:test'
 import { act } from 'react'
 
+import { endCall, holdCall } from '../src/voice/call.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
 const { said, fell, small, press, composer } = openSpokenChat()
@@ -42,6 +43,23 @@ test('what is said after "stop" in one breath is sent once the agent has stopped
   expect([chat.types().includes('cancel'), chat.prompts()]).toEqual([true, []])
   await chat.draws('idle')
   expect(chat.prompts()).toEqual([[{ kind: 'text', text: 'возьми другой файл' }]])
+})
+
+test('hung up or held before the agent has stopped, what was said after "stop" stays in the message, unsent', async () => {
+  for (const leaves of [endCall, () => holdCall(true)]) {
+    const chat = await small(true, true)
+    await chat.draws('running')
+    await chat.says('Stop, delete the branch')
+    await act(async () => leaves())
+    await chat.draws('idle')
+    expect([chat.prompts(), composer().draft.text]).toEqual([[], 'delete the branch'])
+    // Nor does it go by itself later: the next answer is over, and the call is on again.
+    await act(async () => holdCall(false))
+    await chat.draws('running')
+    await chat.draws('idle')
+    expect(chat.prompts()).toEqual([])
+    await act(async () => endCall())
+  }
 })
 
 test('typing while the agent works does not shut the ear for "stop", and a press speaks a message', async () => {
