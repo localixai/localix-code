@@ -6,6 +6,7 @@
 //! it (`os`). Nothing here is `unsafe`: the wide registers are the compiler's to use.
 
 mod dots;
+pub mod guard;
 pub mod kernels;
 pub mod numbers;
 mod os;

@@ -38,6 +38,11 @@ const LONGEST: usize = 20 * SECOND;
 /// Sound heard again before an open sentence: after one that ended, and after one that was cut.
 const BEFORE: [usize; 2] = [SECOND, 4 * SECOND];
 
+/// Moments of silence after which it is asked whether the speaker has finished: soon, and once more if they are silent still.
+const ASKED: [usize; 2] = [SECOND / 4, SECOND / 2];
+/// Of a long sentence so much is listened to for that.
+const LATELY: usize = 10 * SECOND;
+
 /// The voice.
 pub(crate) struct Talk<'a> {
     pack: &'a Pack,
@@ -57,6 +62,8 @@ pub(crate) struct Talk<'a> {
     speaks: bool,
     /// Moments of silence since somebody spoke; none, nobody has in this sentence.
     quiet: Option<usize>,
+    /// How likely they have finished, told once they are silent; none, somebody speaks or the pack does not tell.
+    done: Option<f32>,
     /// Where the open sentence begins, and how much before that is heard again with it.
     begins: usize,
     before: usize,
@@ -108,6 +115,7 @@ impl<'a> Talk<'a> {
             from: 0,
             speaks: false,
             quiet: None,
+            done: None,
             begins: 0,
             before: 0,
             until: 0,
@@ -138,6 +146,11 @@ impl<'a> Talk<'a> {
             first.text = raised(&first.text);
         }
         self.language.text(&open)
+    }
+
+    /// How likely who spoke has finished; none, they speak, have said nothing, or the pack does not tell.
+    pub(crate) const fn done(&self) -> Option<f32> {
+        self.done
     }
 
     /// The moment the sound has come to.
@@ -199,7 +212,7 @@ impl<'a> Talk<'a> {
         self.chunk = rest.to_vec();
         self.speech.push(self.speaks);
         if self.speaks {
-            (self.quiet, self.more) = (Some(0), true);
+            (self.quiet, self.more, self.done) = (Some(0), true, None);
         } else if let Some(quiet) = &mut self.quiet {
             *quiet += 1;
         }
@@ -217,9 +230,28 @@ impl<'a> Talk<'a> {
             self.hear();
             self.sentences();
         }
+        if self.quiet.is_some_and(|quiet| ASKED.contains(&quiet)) {
+            self.ask();
+        }
         if self.end() - self.begins > LONGEST {
             self.cut();
         }
+    }
+
+    /// Asks whether who spoke has finished: of the sound as it is, the silence after it no longer than it was.
+    fn ask(&mut self) {
+        if !self.search.tells_ends() || self.open.is_empty() {
+            return;
+        }
+        let from = self.begins.saturating_sub(self.before);
+        let from = from.max(self.end().saturating_sub(LATELY)).max(self.from);
+        let sound = &self.sound[(from - self.from) * MOMENT..];
+        let picture = self.pack.spectrum.of(sound);
+        let rows = self.pack.net.of(&picture, self.language.place);
+        let text = self
+            .search
+            .text(&rows, self.hopes.as_ref(), &mut self.remembered);
+        self.done = self.search.finished(&rows, &text);
     }
 
     /// Hears the open sentence again, all of it.

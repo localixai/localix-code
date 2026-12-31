@@ -179,6 +179,7 @@ impl Voice {
                 open,
                 level,
                 language,
+                done,
             } => {
                 if let Some(voice) = self.voices.get(&voice) {
                     let heard = VoiceHeard {
@@ -187,6 +188,7 @@ impl Voice {
                         open,
                         level,
                         language,
+                        done,
                     };
                     world.tell([voice.conn], VoiceHeardNote::NAME, &heard);
                 }

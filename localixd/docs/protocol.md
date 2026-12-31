@@ -2704,7 +2704,10 @@ most four times a second.
 
 `_ai.localix/voice/heard`: what was heard of a voice so far, to its connection alone. `settled` is what
 will not change any more, and only grows; `open` is what is still being decided; `level` is how loud
-it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known.
+it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known. `done`, where it is
+there, is how likely who speaks has finished what they say, from 0 to 1: it is told a quarter of a second into the
+silence after them and once more after half a second, from the sound and the words, and is left out again as they
+go on. The packs of some languages tell it. Near 1 there is nothing to wait for; near 0 they are thinking.
 
 `_ai.localix/voice/ended`: a voice ended by itself, to its connection alone, with `why`: `silent`,
 `too-long`, `microphone-refused` (the system lets the daemon record nothing), `no-microphone`, or `broken`: it

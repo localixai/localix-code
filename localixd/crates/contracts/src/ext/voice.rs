@@ -371,6 +371,11 @@ pub struct VoiceHeard {
     /// The language it is heard in, once it is known.
     #[serde(deserialize_with = "nullable")]
     pub language: Option<LanguageCode>,
+    /// How likely who speaks has finished what they say, told in the silence after it; left out while
+    /// they speak, and for a language whose pack does not tell.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<Share>,
 }
 
 /// `_ai.localix/voice/ended`: a voice ended before the client finished or cancelled it.

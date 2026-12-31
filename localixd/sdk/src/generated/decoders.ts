@@ -9049,6 +9049,12 @@ function VoiceHeardNotification$(v: unknown): unknown {
     if (!(x5 === null || typeof x5 === 'string')) return new Fail("/language", "expected null or string")
     if (typeof x5 === 'string' && !P198.test(x5)) return new Fail("/language", "expected a string matching /^[a-z]{2,3}$/")
   }
+  const x6 = v["done"]
+  if (x6 !== undefined) {
+    if (!(typeof x6 === 'number')) return new Fail("/done", "expected number")
+    if (x6 < 0) return new Fail("/done", "expected at least 0")
+    if (x6 > 1) return new Fail("/done", "expected at most 1")
+  }
   return v
 }
 

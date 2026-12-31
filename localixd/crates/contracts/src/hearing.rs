@@ -75,6 +75,8 @@ pub enum Said {
         level: Share,
         /// The language it is heard in, once it is known.
         language: Option<LanguageCode>,
+        /// How likely who speaks has finished; none while they speak, or where nothing tells it.
+        done: Option<Share>,
     },
     /// Its final words, after [`Order::Finish`]; nothing more is said of it.
     Finished {

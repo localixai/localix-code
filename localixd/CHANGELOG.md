@@ -15,6 +15,9 @@ Every change a person who runs localixd would notice. The format is
   first word is ready in some two tenths of a second. No text leaves the machine for it or is kept.
 - Where speaking stands also says what each model is, who made it, its licence and the page it comes from
   (`voice/read`), and which languages the machine speaks.
+- In the silence after somebody has spoken localixd tells how likely they have finished (`done` of `voice/heard`), by
+  the sound and the words. A client can then send at once what is finished and wait for who is thinking. The packs of
+  some languages tell it, among them English, Russian and Ukrainian.
 
 ### Changed
 

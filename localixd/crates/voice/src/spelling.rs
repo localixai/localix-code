@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::net::{Damaged, File};
-use crate::search::Written;
+use crate::search::{FINISHED, Written};
 
 /// A word, or as much as is written without a space, and the moments of its first and last piece.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,8 +33,6 @@ pub(crate) struct Language {
     trails: String,
 }
 
-/// The piece a net writes when it takes the speaker to have finished: it is no text, though the packs name a mark there.
-const FINISHED: u32 = 12;
 /// The quotes the nets write, whatever the language has.
 const QUOTES: [char; 2] = ['«', '»'];
 /// Marks a sentence ends in, in any language that has them.

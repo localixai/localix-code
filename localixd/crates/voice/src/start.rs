@@ -134,9 +134,11 @@ impl Start {
     /// Leaves of the silence before a short start as much as the recogniser needs to hear one word:
     /// with less it mostly hears nothing, and what is missing is added.
     pub(crate) fn short(&mut self) {
-        let old = self.begins.saturating_sub(BEFORE);
+        // Where no speech was made out, a word too short for that may be anywhere in it.
+        let begins = if self.speech.0 == 0 { 0 } else { self.begins };
+        let old = begins.saturating_sub(BEFORE);
         self.lose(old);
-        let missing = BEFORE.saturating_sub(self.begins);
+        let missing = BEFORE.saturating_sub(begins);
         self.heard.moved(0, missing);
         self.sound.splice(..0, std::iter::repeat_n(0.0, missing));
     }
@@ -229,6 +231,24 @@ mod tests {
         assert!(paused(PAUSE, SECOND / 2));
         start.short();
         assert_eq!(start.sound.len(), BEFORE + SECOND / 2 + 2 * PAUSE - 1);
+    }
+
+    /// The detection makes out no speech shorter than a quarter of a second, and "no" may be one.
+    #[test]
+    fn a_word_too_short_to_be_made_out_is_kept_whatever_came_after_it() {
+        let mut start = Start::new(false, false, &Answered::default());
+        for sample in [0.1, 0.0] {
+            start.hold(&vec![sample; SECOND]).unwrap();
+            assert!(!start.paused(0));
+            start.rest();
+        }
+        start.short();
+        assert_eq!(start.sound.len(), BEFORE + 2 * SECOND);
+        assert!(
+            start.sound[BEFORE..BEFORE + SECOND]
+                .iter()
+                .all(|one| *one > 0.0)
+        );
     }
 
     #[test]

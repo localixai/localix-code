@@ -159,14 +159,25 @@ impl Recalls {
         }
     }
 
-    /// What the search goes by after this text.
-    fn told(&self, now: &mut Recall) {
+    /// In how many numbers a text is remembered.
+    pub(super) fn wide(&self) -> usize {
+        self.takes.long()
+    }
+
+    /// What is remembered of a text, before it is told in the language.
+    pub(super) fn whole(&self, now: &Recall) -> Vec<f32> {
         let mut sum = self.looked(&now.last);
         if let Some(long) = &self.long {
             for (to, one) in sum.iter_mut().zip(long.takes.of(&now.long[0], 1)) {
                 *to = more(long.share, one, *to);
             }
         }
+        sum
+    }
+
+    /// What the search goes by after this text.
+    fn told(&self, now: &mut Recall) {
+        let mut sum = self.whole(now);
         for (to, one) in sum.iter_mut().zip(&self.language) {
             *to += one;
         }

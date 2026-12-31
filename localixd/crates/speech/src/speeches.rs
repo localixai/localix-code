@@ -12,6 +12,8 @@ use localixd_contracts::ext::speech::VoiceSpeaker;
 use localixd_contracts::ext::voice::{LanguageCode, VOICE_SOUND_BYTES, VoiceEnd, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Saying, Spoke, Text};
 
+use localixd_nets::guard::guarded;
+
 use crate::fault::Unspoken;
 use crate::speaker::{RATE, Speaker};
 use crate::text::sentences;
@@ -24,6 +26,9 @@ const TAUGHT: [&str; 31] = [
 /// A breath between two sentences, in samples.
 const BREATH: usize = RATE as usize / 5;
 
+/// The most texts on a thread at once, those told to end and not there yet among them: each holds nets of its own.
+const THREADS: usize = 4;
+
 type Tell = Arc<dyn Fn(Spoke) + Send + Sync>;
 type Trouble = Arc<dyn Fn(String) + Send + Sync>;
 
@@ -32,6 +37,8 @@ pub struct Speeches {
     folder: PathBuf,
     /// Whether each is still wanted.
     texts: BTreeMap<u32, Arc<AtomicBool>>,
+    /// Held by every thread too, so its count is theirs and one more.
+    running: Arc<()>,
     tell: Tell,
     trouble: Trouble,
 }
@@ -53,6 +60,7 @@ impl Speeches {
         Self {
             folder,
             texts: BTreeMap::new(),
+            running: Arc::new(()),
             tell: Arc::new(tell),
             trouble: Arc::new(trouble),
         }
@@ -61,6 +69,10 @@ impl Speeches {
     fn say(&mut self, text: Text) -> Result<(), VoiceEnd> {
         // Those that are over hold theirs no more.
         self.texts.retain(|_, wanted| Arc::strong_count(wanted) > 1);
+        if Arc::strong_count(&self.running) > THREADS {
+            (self.trouble)("texts that were ended have not stopped".to_owned());
+            return Err(VoiceEnd::Broken);
+        }
         let wanted = Arc::new(AtomicBool::new(true));
         let voice = text.voice;
         let one = One {
@@ -69,13 +81,15 @@ impl Speeches {
             wanted: Arc::clone(&wanted),
             tell: Arc::clone(&self.tell),
         };
-        let trouble = Arc::clone(&self.trouble);
+        let (trouble, running) = (Arc::clone(&self.trouble), Arc::clone(&self.running));
         let thread = Builder::new().name("speech".to_owned());
         let begun = thread.spawn(move || {
-            let why = one.say().err().map(|why| {
+            let said = guarded(|| one.say()).unwrap_or_else(|why| Err(why.into()));
+            let why = said.err().map(|why| {
                 trouble(why.to_string());
                 VoiceEnd::Broken
             });
+            drop(running);
             (one.tell)(Spoke::Over { voice, why });
         });
         begun.map_err(|why| {
@@ -128,13 +142,17 @@ impl One {
     fn say(&self) -> Result<(), Unspoken> {
         let code = self.text.language.as_str();
         let language = if TAUGHT.contains(&code) { code } else { "na" };
+        let on = || self.wanted.load(Ordering::Relaxed);
         let speaker = Speaker::open(&self.folder)?;
+        // The nets took a moment to read, and another text may have been asked for since.
+        if !on() {
+            return Ok(());
+        }
         let name = match self.text.speaker {
             VoiceSpeaker::Female => "F1",
             VoiceSpeaker::Male => "M1",
         };
         let manner = Speaker::manner(&self.folder, name)?;
-        let on = || self.wanted.load(Ordering::Relaxed);
         for sentence in sentences(&self.text.words) {
             let Some(mut sound) = speaker.say(&sentence, language, &manner, on)? else {
                 return Ok(());

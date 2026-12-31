@@ -6,7 +6,7 @@ use localixd_contracts::ext::speech::VoiceSpeaker;
 use localixd_contracts::ext::voice::{VoiceEnd, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Spoke};
 use localixd_core::{
-    Came, ConnId, VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePiece, VoiceSpeechFound,
+    Came, ConnId, Input, VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePiece, VoiceSpeechFound,
 };
 use serde_json::{Value, json};
 
@@ -155,4 +155,23 @@ fn a_text_is_said_to_who_may_write_to_an_agent_alone() {
         rig.done(guest, "say", words("x")).unwrap_err().0,
         ACCESS_REFUSED
     );
+}
+
+/// The page waits for the end of what it asked for: one that is taken away is told, as a voice is.
+#[test]
+fn who_may_write_to_no_agent_any_more_is_told_that_their_text_is_over() {
+    let (mut rig, _) = with(true);
+    let grant = Rig::grant(named("tok-guest"), |all| all);
+    let guest = rig.comes(3, grant, Came::Here);
+    let (text, number) = say(&mut rig, guest, "one");
+    rig.asked.clear();
+    rig.told.clear();
+    let denied = Rig::grant(named("tok-guest"), |all| {
+        all.with(Capability::SessionsPrompt, Decision::Deny)
+    });
+    rig.feed(Input::Grants(vec![DeviceGrant::owner(), denied]));
+    assert_eq!(rig.asked, [VoiceCall::Say(SayOrder::Cancel(number))]);
+    let over = json!({ "voice": text, "why": "broken" });
+    let told = rig.told.iter().find(|(_, what, _)| what == "spoken");
+    assert_eq!(told, Some(&(guest, "spoken".to_owned(), over)));
 }

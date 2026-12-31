@@ -161,7 +161,10 @@ impl<'a> Voice<'a> {
                 Some(Part::Sound(sound)) => sound,
             };
             start.refused(&sound)?;
-            if let Some(other) = self.other(start, &sound, spoken)? {
+            // Words that stay are in the language they were heard in.
+            if let Some(other) = self.other(start, &sound, spoken)?
+                && talk.settled().is_empty()
+            {
                 return Ok(End::Speaks(other.into()));
             }
             talk.push(&sound);
@@ -235,6 +238,9 @@ impl<'a> Voice<'a> {
             open,
             level,
             language: talk.map(|(_, spoken)| spoken.code.clone()),
+            done: talk
+                .and_then(|(talk, _)| talk.done())
+                .map(|done| Share::capped(done.into())),
         });
     }
 }

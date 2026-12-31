@@ -240,6 +240,7 @@ impl Rig {
             open: String::new(),
             level: Share::capped(0.5),
             language: None,
+            done: None,
         });
     }
 

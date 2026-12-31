@@ -66,9 +66,10 @@ fn a_voice_is_heard_word_by_word_and_finished() {
         open: " door".to_owned(),
         level: Share::capped(0.25),
         language: Some(LanguageCode::try_from("en".to_owned()).unwrap()),
+        done: Some(Share::capped(0.75)),
     });
     let heard = json!({ "voice": voice, "settled": "open the", "open": " door", "level": 0.25,
-                        "language": "en" });
+                        "language": "en", "done": 0.75 });
     assert_eq!(rig.told.pop(), Some((here, "heard".to_owned(), heard)));
     let finish = rig.ask(here, "finish", json!({ "voice": voice }));
     assert_eq!(rig.answers.get(&finish), None, "it waits for the words");

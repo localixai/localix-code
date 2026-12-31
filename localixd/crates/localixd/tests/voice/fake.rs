@@ -76,6 +76,7 @@ fn hear(orders: &Receiver<Order>, say: &Say) {
                         open: came.to_string(),
                         level: Share::capped(0.5),
                         language: asked.languages.first().map(|spoken| spoken.code.clone()),
+                        done: None,
                     }
                 });
             }

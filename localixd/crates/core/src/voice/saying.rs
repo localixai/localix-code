@@ -59,23 +59,27 @@ impl Voice {
         self.end_texts(world, |text| text.conn == conn);
     }
 
-    /// The grants changed.
+    /// The grants changed: to who may write to no agent any more nothing is said either, and they are told so.
     pub(super) fn regranted_texts(&mut self, world: &mut World) {
         let peers = world.peers();
-        let over: Vec<ConnId> = (self.texts.values())
-            .map(|text| text.conn)
-            .filter(|conn| {
-                peers.get(*conn).is_none_or(|peer| {
-                    peer.grant().decisions.of(Capability::SessionsPrompt) == Decision::Deny
-                })
+        let denied = |conn: ConnId| {
+            peers.get(conn).is_none_or(|peer| {
+                peer.grant().decisions.of(Capability::SessionsPrompt) == Decision::Deny
             })
+        };
+        let over_: Vec<u32> = (self.texts.iter())
+            .filter(|(_, text)| denied(text.conn))
+            .map(|(number, _)| *number)
             .collect();
-        for conn in over {
-            self.unheard(world, conn);
+        for number in over_ {
+            ask(world, [VoiceCall::Say(SayOrder::Cancel(number))]);
+            if let Some(text) = self.texts.remove(&number) {
+                over(world, text, Some(VoiceEnd::Broken));
+            }
         }
     }
 
-    /// Ends the texts that are `over` and tells their connections, whose own word it may be.
+    /// Ends the texts that are `over`: their connection is gone, or has asked for that or for another, so nobody is told.
     fn end_texts(&mut self, world: &mut World, over: impl Fn(&Text) -> bool) {
         let numbers: Vec<u32> = (self.texts.iter())
             .filter(|(_, text)| over(text))

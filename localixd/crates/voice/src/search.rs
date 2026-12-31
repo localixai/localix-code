@@ -9,9 +9,14 @@ use localixd_nets::numbers::{exp, sum, tanh};
 
 use crate::net::{Damaged, File, Through};
 
+mod best;
+mod ends;
 mod hopes;
 mod recall;
 
+use best::Best;
+use ends::Ends;
+pub(crate) use ends::FINISHED;
 pub(crate) use hopes::Hopes;
 use recall::{Recall, Recalls};
 
@@ -42,6 +47,8 @@ pub(crate) struct Search {
     pieces: Vec<u32>,
     /// How likely it is that a piece took so many moments; where the net does not say, each takes one.
     lasts: Option<Through>,
+    /// What tells that the speaker has finished, in a pack that has it.
+    ends: Option<Ends>,
 }
 
 /// A text as it is guessed: its last piece and the one before it, back to the first.
@@ -92,22 +99,6 @@ fn shares(row: &mut [f32]) {
     }
 }
 
-/// The `most` greatest of what is given, each with its place, the greatest first.
-#[derive(Debug, Default)]
-struct Best<T>(Vec<(f32, T)>);
-
-impl<T> Best<T> {
-    fn offer(&mut self, most: usize, likely: f32, what: T) {
-        let least = self.0.last().map_or(f32::NEG_INFINITY, |least| least.0);
-        if self.0.len() == most && likely <= least {
-            return;
-        }
-        let at = self.0.iter().position(|other| likely > other.0);
-        self.0.insert(at.unwrap_or(self.0.len()), (likely, what));
-        self.0.truncate(most);
-    }
-}
-
 impl Search {
     /// Reads it from a pack for the language `language`, which is written in `pieces`.
     pub(crate) fn read(
@@ -121,16 +112,34 @@ impl Search {
         let writes = file.through("joiner.output_linear", row)?;
         let lasts = file.has("joiner.duration_linear.weight");
         let lasts = lasts.then(|| file.through("joiner.duration_linear", row));
+        let recalls = Recalls::read(file, row, language)?;
         if pieces.first() != Some(&0) {
             return Err("a language that cannot be silent".into());
         }
         Ok(Self {
-            recalls: Recalls::read(file, row, language)?,
+            ends: Ends::read(file, wide, recalls.wide())?,
+            recalls,
             writes: writes.chosen(&pieces)?,
             hears,
             pieces,
             lasts: lasts.transpose()?,
         })
+    }
+
+    /// Whether the pack tells that a speaker has finished.
+    pub(crate) const fn tells_ends(&self) -> bool {
+        self.ends.is_some()
+    }
+
+    /// How likely the speaker has finished with `text`, of which `rows` is what the net made up to a short silence.
+    pub(crate) fn finished(&self, rows: &[f32], text: &[Written]) -> Option<f32> {
+        let ends = self.ends.as_ref().filter(|_| !rows.is_empty())?;
+        let pieces = text.iter().map(|written| written.piece);
+        let said = pieces.filter(|piece| *piece != FINISHED);
+        let recall = said.fold(self.recalls.nothing(), |now, piece| {
+            self.recalls.after(&now, piece)
+        });
+        Some(ends.likely(rows, &self.recalls.whole(&recall)))
     }
 
     /// The most likely text of `rows`, what the net made of a sound. `hopes` are phrases that are likelier than others.
@@ -332,15 +341,6 @@ impl Going<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_best_are_kept_in_order_and_the_first_of_two_alike() {
-        let mut best = Best(Vec::new());
-        for (likely, what) in [(1.0, 'a'), (3.0, 'b'), (2.0, 'c'), (3.0, 'd'), (0.5, 'e')] {
-            best.offer(3, likely, what);
-        }
-        assert_eq!(best.0, [(3.0, 'b'), (3.0, 'd'), (2.0, 'c')]);
-    }
 
     #[test]
     fn shares_are_logarithms_that_add_up_to_one() {

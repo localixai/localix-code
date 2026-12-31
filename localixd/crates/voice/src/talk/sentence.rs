@@ -79,7 +79,10 @@ impl Talk<'_> {
             let cut = self.open[at].to.midpoint(self.open[at + 1].from);
             self.settle(at + 1, cut, BEFORE[1]);
         } else {
-            self.settle(self.open.len(), self.end() - BEFORE[1], BEFORE[0]);
+            // What is heard again keeps its word open, or it would be there twice.
+            let cut = self.end() - BEFORE[1];
+            let count = self.open.iter().take_while(|word| word.from < cut);
+            self.settle(count.count(), cut, BEFORE[0]);
         }
     }
 
