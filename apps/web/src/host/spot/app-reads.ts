@@ -49,6 +49,9 @@ export function readsOf(ask: Ask, known: Known) {
     known.controls.add(seen)
     return { ...seen, bare: true }
   }
+  /** The desk counts whole milliseconds: with a part of one it takes the question for another. */
+  const waited = async (text: string, most: number) =>
+    readWaited(await ask('around', { waits: text, within: Math.ceil(most) }))
   const whole = async (): Promise<string> => {
     const seen = texts(await ask('around', { most: MOST_TEXT, whole: true }))
     if (seen === null) throw new Error('its text could not be read')
@@ -57,8 +60,8 @@ export function readsOf(ask: Ask, known: Known) {
   return {
     outline,
     /** Until something has changed, or for so long: whether something has. */
-    changed: async (most: number): Promise<boolean> =>
-      readWaited(await ask('around', { waits: '', within: most })).shown,
+    changed: async (most: number): Promise<boolean> => (await waited('', most)).shown,
+    waitFor: (text: string, most: number) => waited(text, most),
     seek: seeker(ask, outline, whole),
     read: async (offset, limit) => {
       const text = await whole()
@@ -70,5 +73,7 @@ export function readsOf(ask: Ask, known: Known) {
       known.controls.add({ epoch, title: '', url: '', outline: '', elements: controlsOf(parts) })
       return seen
     },
-  } satisfies Pick<PagePort, 'changed' | 'seek' | 'read' | 'tree'> & { readonly outline: Outline }
+  } satisfies Pick<PagePort, 'changed' | 'waitFor' | 'seek' | 'read' | 'tree'> & {
+    readonly outline: Outline
+  }
 }

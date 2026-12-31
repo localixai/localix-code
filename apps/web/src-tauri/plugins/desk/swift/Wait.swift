@@ -6,7 +6,7 @@ import Foundation
 /// The question `around` with words that are waited for, for at most `within` milliseconds; with no words, any change is.
 struct WaitAsk: Decodable, Sendable {
     let waits: String
-    var within: Int?
+    var within: Double?
     var place: Where?
 }
 
@@ -67,7 +67,7 @@ extension Front {
     /// It holds up no other question: the person may ask for something else meanwhile.
     func wait(_ ask: WaitAsk, in seen: Seen) async throws(Words) -> Waited {
         let (from, wanted) = (ContinuousClock.now, Wanted(ask.waits))
-        let most = Duration.milliseconds(min(Self.longest, max(0, ask.within ?? 10_000)))
+        let most = Duration.milliseconds(min(Self.longest, max(0, Int((ask.within ?? 10_000).rounded(.up)))))
         let ear = ear(of: seen.id)
         if ask.waits.isEmpty {
             let told = ear.told

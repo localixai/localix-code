@@ -68,3 +68,14 @@ test('a text of no control is looked for in the lists that draw only what is nea
   await app.seek({ text: 'Item 8432', ref: 'e4', epoch: '1' })
   expect(at.of('seek')).toEqual([['seek', { text: 'Item 8432', ref: 'e4', epoch: '1' }]])
 })
+
+test('the desk is asked to wait for whole milliseconds, however little is left', async () => {
+  const at = shell()
+  const app = page(at.port, false)
+  await app.changed?.(249.3)
+  await app.waitFor('Sent', 1004.9999)
+  expect(at.of('around').map(([, args]) => args)).toEqual([
+    { waits: '', within: 250 },
+    { waits: 'Sent', within: 1005 },
+  ])
+})

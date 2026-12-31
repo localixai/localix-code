@@ -7,7 +7,7 @@
  */
 import { boolean, fields } from '@localix-code/contracts'
 import type { Acted, PagePort, ProbeAct, Snapshot } from '@localix-code/hands'
-import { named as namedIn, readActed, readStand, readWaited } from '@localix-code/hands'
+import { named as namedIn, readActed, readStand } from '@localix-code/hands'
 import type { MenuCommand } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
@@ -109,7 +109,6 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     },
     came: () => came,
     idle: () => isIdle,
-    waitFor: async (text, most) => readWaited(await ask('around', { waits: text, within: most })),
     changed,
     ...reads,
     commands: async () => (await shell.commands(desk)).filter(({ on }) => on).map(pathOf),

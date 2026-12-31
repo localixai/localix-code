@@ -63,9 +63,11 @@ const outlineOf = (args: Asked, over: readonly object[]): unknown => {
   return args['tree'] === true ? treeOf(seen) : seen
 }
 
-/** The words of the window, or that what was waited for is there. */
-const aroundOf = ({ whole }: Asked): unknown =>
-  whole === true ? { before: 'All the words ', after: 'of it' } : { shown: true, ms: 0 }
+/** The words of the window, or that what was waited for is there. As the desk does it: a wait that is not told in whole milliseconds is no wait to it, but the other question. */
+const aroundOf = ({ waits, within }: Asked): unknown =>
+  typeof waits === 'string' && Number.isInteger(within ?? 0)
+    ? { shown: true, ms: 0 }
+    : { before: 'All the words ', after: 'of it' }
 
 /** `over`: what stands under a place of the picture; `chosen`: what is chosen in the app. */
 export function shell(over: readonly object[] = [], chosen: readonly string[] = []) {
