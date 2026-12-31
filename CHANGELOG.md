@@ -8,6 +8,7 @@
 - On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
   Russian, Ukrainian, Spanish, Italian and Portuguese.
 - Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. Wing keeps the newest words in view as you speak.
+- On a call you hear an answer begin while your agent is still writing the rest of it. A long one used to be silent until its last word.
 - Where an answer cannot be read aloud a line says so, and the call goes on listening. An answer you stopped is not read.
 - Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Wing puts the call on hold.
 

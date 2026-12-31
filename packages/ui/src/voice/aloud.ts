@@ -3,7 +3,7 @@
  * the other window can silence the very same answer, and listens for a message only once the player has finished.
  */
 import type { Item, VoiceView } from '@localix-code/contracts'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
 import { listenTo } from '../composer/signals.ts'
 import type { UiHost } from '../host.tsx'
@@ -11,10 +11,10 @@ import { useHost } from '../host.tsx'
 import { preferences } from '../lib/preferences.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { useSlots } from '../slots.tsx'
-import { answeredIn } from '../spot/spot-face.ts'
-import { aloud, languageOf } from './aloud-words.ts'
+import { answerIn, lastAsked } from '../spot/spot-face.ts'
+import { aloud, languageOf, opening } from './aloud-words.ts'
 import type { Call } from './call.ts'
-import { callNow, quiet, speaking } from './call.ts'
+import { callNow, passOver, quiet, speaking } from './call.ts'
 import { openPlayer } from './player.ts'
 import { useVoice } from './voice-context.tsx'
 import type { Fell } from './voice-ends.ts'
@@ -24,14 +24,18 @@ import { sayEnd } from './voice-ends.ts'
 export const canSpeak = (view: VoiceView | null | undefined): boolean =>
   view?.speech?.state.at === 'ready'
 
-/** The last samples can come after the person has gone to the other window. `falls`: it could not be said, or be heard here. */
-function say(
-  host: UiHost,
-  text: string,
-  languages: readonly string[],
-  falls: (why: Fell) => void,
-): void {
-  if (text === '') return
+/** What is said, by whom it is heard, and who is told where it could not be. */
+interface Saying {
+  readonly host: UiHost
+  /** The answer it is the beginning of. */
+  readonly of: string
+  readonly text: string
+  readonly languages: readonly string[]
+  readonly falls: (why: Fell) => void
+}
+
+/** The last samples can come after the person has gone to the other window. */
+function say({ host, of, text, languages, falls }: Saying): void {
   const id = newPromptKey()
   const player = openPlayer((isHeard) => {
     if (isHeard) release()
@@ -49,7 +53,7 @@ function say(
       }
     },
   })
-  const stop = speaking(id, () => {
+  const stop = speaking(id, of, () => {
     release()
     player.stop()
     host.post({ type: 'voice.hush', id })
@@ -71,7 +75,43 @@ function say(
   })
 }
 
-/** Says each answer of a call's session as it is whole. */
+/** Whether something was asked after that answer: it is of no use any more. */
+const isPast = (items: readonly Item[], last: string | null | undefined): boolean => {
+  const at = items.findIndex((item) => 'id' in item && item.id === last)
+  return at !== -1 && lastAsked(items) > at
+}
+
+/** What is to be done of the last answer now. */
+type Due =
+  | { readonly does: 'waits' }
+  /** It is not to be said, now or later. */
+  | { readonly does: 'passes'; readonly last: string | null }
+  | { readonly does: 'says'; readonly of: string; readonly text: string }
+
+function dueOf(
+  call: Call,
+  at: {
+    readonly items: readonly Item[]
+    readonly busy: boolean
+    readonly isUnwanted: boolean
+    readonly isAble: boolean
+  },
+): Due {
+  const { items, busy, isUnwanted, isAble } = at
+  const answer = answerIn(items)
+  const last = answer?.id ?? null
+  // What stood there before the call was read.
+  if (call.last === undefined) return { does: 'passes', last: busy ? null : last }
+  if (answer === null || last === call.last) return { does: 'waits' }
+  if (isUnwanted) return { does: 'passes', last }
+  const text = busy ? opening(answer.markdown) : aloud(answer.markdown)
+  if (!isAble || text === '') return busy ? { does: 'waits' } : { does: 'passes', last }
+  // One at a time: the next is said as this one was heard.
+  return call.speech ? { does: 'waits' } : { does: 'says', of: answer.id, text }
+}
+
+/** Says the beginning of each answer of a call's session: as soon as it is written, while the agent writes the rest, and what is
+ *  short as it is whole. */
 export function useAnswersAloud(at: {
   readonly call: Call | null
   readonly items: readonly Item[]
@@ -88,14 +128,14 @@ export function useAnswersAloud(at: {
   const hush = () => {
     if (id) quiet(id)
   }
-  const wasBusy = useRef(false)
   useEffect(() => {
-    const done = wasBusy.current && !busy
-    wasBusy.current = busy
     if (!call || callNow() !== call) return
-    if (busy || taken || call.held || call.silent) hush()
-    else if (done && !halted && !id && canSpeak(view))
-      say(host, aloud(answeredIn(items) ?? ''), view?.languages ?? [], falls)
+    const isUnwanted = taken || call.held || call.silent === true || (halted && !busy)
+    if (isUnwanted || isPast(items, call.last)) hush()
+    const due = dueOf(call, { items, busy, isUnwanted, isAble: canSpeak(view) })
+    if (due.does === 'passes') passOver(due.last)
+    else if (due.does === 'says')
+      say({ host, of: due.of, text: due.text, languages: view?.languages ?? [], falls })
   })
   return { speaks: Boolean(id), hush }
 }

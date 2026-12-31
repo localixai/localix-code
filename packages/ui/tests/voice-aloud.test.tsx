@@ -7,7 +7,7 @@ import { act } from 'react'
 
 import { setPreference } from '../src/lib/preferences.ts'
 import { toastNow } from '../src/toast/store.ts'
-import { callNow, hands, holdCall, silenceCall, takeCall } from '../src/voice/call.ts'
+import { beginCall, callNow, hands, holdCall, silenceCall, takeCall } from '../src/voice/call.ts'
 import { samplesOf } from '../src/voice/player.ts'
 import { other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
@@ -83,6 +83,58 @@ test('an answer is said by who was chosen, and the microphone is open again once
   expect(composer().voice.phase).toBe('idle')
   await heard()
   expect([composer().voice.waits(), open]).toEqual([true, 0])
+})
+
+test('the opening is said while the agent writes the rest, once, and the microphone waits for both', async () => {
+  const chat = await talking()
+  await chat.writes('Draft saved. Nothing')
+  expect(chat.said()).toEqual([])
+  await chat.writes('Draft saved. Nothing sent.\n\nThe details')
+  expect(chat.said()).toMatchObject([{ text: 'Draft saved. Nothing sent.' }])
+  await chat.utters({ at: 'spoke', data: 'AAA=' })
+  await chat.utters(WHOLE)
+  await heard()
+  expect(composer().voice.phase).toBe('idle')
+  await chat.writes('Draft saved. Nothing sent.\n\nThe details are here.', 'idle')
+  expect([chat.said().length, composer().voice.waits()]).toEqual([1, true])
+})
+
+test('what the agent says between its steps and what it says at the end are each said in their turn', async () => {
+  const chat = await talking()
+  await chat.writes('I found it. The cache is old. Now I mend it.')
+  const step = { id: 'b', markdown: 'Mended.', subagent: null }
+  await chat.writes('I found it. The cache is old. Now I mend it.', 'idle', [step])
+  // The first is still heard: the second waits for its end.
+  expect(chat.said()).toHaveLength(1)
+  await chat.utters(WHOLE)
+  expect(chat.said().map(({ text }) => text)).toEqual(['I found it. The cache is old.', 'Mended.'])
+  await chat.utters(WHOLE)
+  expect(chat.said()).toHaveLength(2)
+})
+
+test('a stop, and the next message, silence what is said while the agent still writes', async () => {
+  const chat = await talking()
+  await chat.writes('Draft saved. Nothing sent. And')
+  await chat.writes('Draft saved. Nothing sent. And', 'idle', [], true)
+  expect(chat.types().filter((type) => type === 'voice.hush')).toHaveLength(1)
+  await chat.writes('Draft saved. Nothing sent. And', 'idle', [], false)
+  expect(chat.said()).toHaveLength(1)
+  const next = await talking()
+  await next.writes('Draft saved. Nothing sent. And')
+  await next.writes('Draft saved. Nothing sent. And', 'running', [{ echo: 'n', parts: [] }])
+  expect(next.types()).toContain('voice.hush')
+})
+
+test('an answer that stood before the call, or came on a muted one, is not read afterwards', async () => {
+  const chat = await small(false, true, false, true)
+  await chat.writes('Long done.', 'idle')
+  await act(async () => beginCall(chat.id))
+  await chat.writes('Long done.', 'idle')
+  await act(async () => silenceCall(true))
+  await chat.writes('Said to nobody. It was muted. So', 'running')
+  await chat.writes('Said to nobody. It was muted. So', 'idle')
+  await act(async () => silenceCall(false))
+  expect(chat.said()).toEqual([])
 })
 
 test('what could not be said leaves nobody waiting, and the person is told once, where they are', async () => {

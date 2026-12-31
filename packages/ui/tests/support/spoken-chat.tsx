@@ -133,6 +133,23 @@ function overApps(): Small {
   return window as unknown as Small
 }
 
+/** All that was said in a chat: each time the agent begins to work it is on another message, and answers that by "Done.", or by
+ *  what is given. */
+function talkOf() {
+  let before: readonly unknown[] = []
+  let answer: readonly unknown[] = []
+  let was = 'idle'
+  let turns = 0
+  return (state: 'idle' | 'running', markdown?: string, after: readonly unknown[] = []) => {
+    if (state !== was && (was = state) === 'running') {
+      before = [...before, ...answer, { echo: `k${(turns += 1)}`, parts: [] }]
+      answer = [{ id: `a${turns}`, markdown: 'Done.', subagent: null }]
+    }
+    if (markdown !== undefined) answer = [{ id: `a${turns}`, markdown, subagent: null }, ...after]
+    return [...before, ...answer]
+  }
+}
+
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
 /** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak. */
@@ -163,15 +180,11 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
       : null,
     hears: null,
   }
-  let items: readonly unknown[] = []
+  const talk = talkOf()
   const draws = (state: 'idle' | 'running', asks: boolean | string = '', halted = false) =>
     act(async () => {
-      if (state === 'running')
-        items = [
-          { echo: 'k', parts: [] },
-          { id: 'a', markdown: 'Done.', subagent: null },
-        ]
       const turn = { state, since: 1, stopReason: null }
+      const items = talk(state)
       const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
@@ -198,6 +211,16 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
   return {
     id,
     draws,
+    /** The agent has written so much of its answer, and `after` it is what came then. */
+    writes: async (
+      markdown: string,
+      state: 'idle' | 'running' = 'running',
+      after: readonly unknown[] = [],
+      halted = false,
+    ) => {
+      talk(state, markdown, after)
+      await draws(state, '', halted)
+    },
     /** The computer is there again after its connection went, and tells anew what it hears. */
     returns: async (state: 'idle' | 'running') => {
       view = { ...view }

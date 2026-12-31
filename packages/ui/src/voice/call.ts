@@ -24,6 +24,9 @@ export interface Call {
   readonly silent?: boolean
   /** The window that began playing this answer keeps the audio. Only its identity travels. */
   readonly speech?: string | null
+  /** The last answer that was said, or passed over, so none is said twice, nor one that was there before the call; not known until
+   *  its session's composer is there. */
+  readonly last?: string | null | undefined
 }
 
 /** An offer is not authority to start listening: the source supplies the current call only once the destination is ready. */
@@ -204,13 +207,18 @@ export function quiet(id: string): void {
   rests()
 }
 
-/** Keeps the sound's owner listening until the last sample, including after a handoff. */
-export function speaking(id: string, hush: () => void): () => void {
+/** Keeps the sound's owner listening until the last sample, including after a handoff; `last`, the answer it is of. */
+export function speaking(id: string, last: string, hush: () => void): () => void {
   const stop = hears((said) => {
     if (said.quiet === id) hush()
   })
-  if (call !== null) put({ ...call, speech: id })
+  if (call !== null) put({ ...call, speech: id, last })
   return stop
+}
+
+/** That answer is not to be said any more; null, there is none yet. */
+export function passOver(last: string | null): void {
+  if (call !== null && call.last !== last) put({ ...call, last })
 }
 
 function finishSpeech(id: string): void {
@@ -334,7 +342,8 @@ export const callGoesOn = (): void => {
 
 /** That session's composer is there; `always`: whatever session stands in this window has its call. */
 export function callComes(session: SessionId, always: boolean): void {
-  if (call !== null && (goesOn || always) && call.session !== session) put({ ...call, session })
+  if (call !== null && (goesOn || always) && call.session !== session)
+    put({ ...call, session, last: undefined })
   if (call?.session === session) goesOn = false
 }
 

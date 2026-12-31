@@ -26,18 +26,27 @@ const wordsOf = (line: string): string =>
 const ended = (line: string): string =>
   /[\p{Terminal_Punctuation}…][\p{Pe}\p{Pf}"']*$/u.test(line) ? line : `${line}.`
 
+interface Lead {
+  readonly words: string
+  /** Something of another kind follows: it does not grow any more. */
+  readonly isOver: boolean
+}
+
 /** The opening paragraph, or the first list if that is how the answer begins. Do not read section titles as prose. */
-function leadOf(markdown: string): string {
+function leadOf(markdown: string): Lead {
   const lines = markdown.replaceAll(/(```|~~~)[\s\S]*?(?:\1|$)/g, '\n').split('\n')
+  let isOver = false
   let title = ''
   let lead = ''
   let list = false
-  for (const line of lines) {
+  for (const [at, line] of lines.entries()) {
     const heading = /^\s*#{1,6}\s/u.test(line)
     const item = /^\s*(?:[-*+]|\d+[.)])\s/u.test(line)
     const words = isDrawn(line) ? '' : wordsOf(line)
     const empty = !/[\p{L}\p{N}]/u.test(words)
-    if (lead && (heading || empty || item !== list)) break
+    // The last line may still be written: only one that is whole ends what is before it.
+    isOver = at < lines.length - 1
+    if (lead && (heading || empty || item !== list)) return { words: lead, isOver }
     if (empty) continue
     if (heading) {
       title = ended(words)
@@ -47,7 +56,7 @@ function leadOf(markdown: string): string {
     lead = `${lead} ${ended(words)}`.trim()
     if (lead.length >= LONGEST) break
   }
-  return lead || title
+  return { words: lead || title, isOver: false }
 }
 
 /** Even a single sentence can run on without a break. Keep a combined character together. */
@@ -61,10 +70,21 @@ function shortened(text: string): string {
 }
 
 /** The beginning of `markdown` as it is said; empty where there is nothing to say. */
-export function aloud(markdown: string): string {
+export const aloud = (markdown: string): string => twoOf(leadOf(markdown).words)
+
+/** The same while the rest is still written: empty until nothing that comes can change it, the paragraph being over, or a third
+ *  sentence begun. A letter tells that it is one: a number may still belong to the sentence before. */
+export function opening(markdown: string): string {
+  const { words, isOver } = leadOf(markdown)
+  const third = [...sentences.segment(words)][2]
+  return isOver || (third !== undefined && /\p{L}/u.test(third.segment)) ? twoOf(words) : ''
+}
+
+/** Its first two sentences, or as much of one as is said. */
+function twoOf(words: string): string {
   let said = ''
   let count = 0
-  for (const { segment } of sentences.segment(leadOf(markdown))) {
+  for (const { segment } of sentences.segment(words)) {
     const next = said + segment
     if (next.trimEnd().length > LONGEST) return said.trimEnd() || shortened(segment)
     said = next

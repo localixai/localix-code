@@ -26,7 +26,8 @@ export function faceOf(at: {
   return at.asked ? 'answer' : 'fresh'
 }
 
-const lastAsked = (items: readonly Item[]): number => items.findLastIndex((item) => 'echo' in item)
+export const lastAsked = (items: readonly Item[]): number =>
+  items.findLastIndex((item) => 'echo' in item)
 
 /** Said to the person: a thought is timed, and is not. */
 const isSaid = (item: Item): item is Extract<Item, { readonly markdown: string }> =>
@@ -56,13 +57,14 @@ export function saysOf(items: readonly Item[]): string | null {
   )
 }
 
-/** What the agent has answered last, as it wrote it; null, nothing. */
-export const answeredIn = (items: readonly Item[]): string | null =>
-  items.slice(lastAsked(items) + 1).findLast(isSaid)?.markdown ?? null
+/** What the agent has answered last, or writes now; null, nothing yet. */
+export const answerIn = (items: readonly Item[]) =>
+  items.slice(lastAsked(items) + 1).findLast(isSaid) ?? null
 
 /** The same from its beginning, as plain words. */
 export function repliedIn(items: readonly Item[]): string | null {
-  const words = answeredIn(items)?.split('\n').map(plain).filter(Boolean).join(' ') ?? ''
+  const answer = answerIn(items)?.markdown ?? ''
+  const words = answer.split('\n').map(plain).filter(Boolean).join(' ')
   return words === '' ? null : words
 }
 
