@@ -55,22 +55,52 @@ function* argsOf(all: readonly AnyNode[], scope: Scope, run: Run): Step<unknown[
 const SPREAD: ReadonlySet<string> = new Set(['SpreadElement'])
 const isSpread = (node: AnyNode): node is Of<'SpreadElement'> => SPREAD.has(node.type)
 
+/** A part of a thing, found once: what is read there and what is put there is of the same thing, by the same name. */
+interface Part {
+  readonly node: Of<'MemberExpression'>
+  readonly of: unknown
+  readonly key: unknown
+}
+
+function* keyOf(node: Of<'MemberExpression'>, scope: Scope, run: Run): Step<unknown> {
+  return node.computed ? yield* run.value(node.property, scope) : saidOf(node.property)
+}
+
+function* valueAt({ node, of, key }: Part, run: Run): Step<unknown> {
+  run.at(node)
+  const value = read(of, key, saidOf(node.object), node.computed)
+  // Of a thing that is elsewhere even its length is asked for.
+  return value instanceof Promise ? held(yield value) : value
+}
+
+function* putAt({ node, of, key }: Part, given: unknown, run: Run): Step<void> {
+  run.at(node)
+  const value = held(of instanceof Live ? yield* asked(given) : given)
+  const done = write(of, key, value, saidOf(node.object))
+  if (done instanceof Promise) yield done
+}
+
 /** A thing's part, or what is there to be called: the value it is of, and its name. */
 function* memberOf(
   node: Of<'MemberExpression'>,
   scope: Scope,
   run: Run,
-): Step<typeof NOTHING | { readonly of: unknown; readonly key: unknown; readonly value: unknown }> {
+): Step<typeof NOTHING | (Part & { readonly value: unknown })> {
   const of = yield* run.value(node.object, scope)
   if (of === NOTHING || (node.optional && (of === null || of === undefined))) return NOTHING
-  const key: unknown = node.computed
-    ? yield* run.value(node.property, scope)
-    : saidOf(node.property)
-  run.at(node)
-  const value = read(of, key, saidOf(node.object), node.computed)
-  // Of a thing that is elsewhere even its length is asked for.
-  return { of, key, value: value instanceof Promise ? held(yield value) : value }
+  const part = { node, of, key: yield* keyOf(node, scope, run) }
+  return { ...part, value: yield* valueAt(part, run) }
 }
+
+/** Where a value is put, before it is known: a part of a thing, or a name. */
+function* placeOf(target: AnyNode, scope: Scope, run: Run): Step<Part | AnyNode> {
+  if (!('object' in target)) return target
+  const node = target as Of<'MemberExpression'>
+  const of = yield* run.value(node.object, scope)
+  return { node, of, key: yield* keyOf(node, scope, run) }
+}
+
+const isPart = (place: Part | AnyNode): place is Part => 'node' in place
 
 function functionOf(node: FunctionNode, scope: Scope, name = ''): Fn {
   const own = node.id?.name
@@ -89,26 +119,20 @@ export function* namedValue(node: AnyNode, name: string, scope: Scope, run: Run)
 
 /** Puts a value where a name or a part of a thing stands. */
 function putter(scope: Scope, run: Run) {
-  return function* put(target: AnyNode, value: unknown): Step<void> {
-    if (!('object' in target)) {
-      run.at(target)
-      scope.write(saidOf(target), value)
+  return function* put(target: Part | AnyNode, value: unknown): Step<void> {
+    const place = isPart(target) ? target : yield* placeOf(target, scope, run)
+    if (isPart(place)) {
+      yield* putAt(place, value, run)
       return
     }
-    const node = target as Of<'MemberExpression'>
-    const of = yield* run.value(node.object, scope)
-    const key: unknown = node.computed
-      ? yield* run.value(node.property, scope)
-      : saidOf(node.property)
-    run.at(node)
-    const done = write(
-      of,
-      key,
-      held(of instanceof Live ? yield* asked(value) : value),
-      saidOf(node.object),
-    )
-    if (done instanceof Promise) yield done
+    run.at(place)
+    scope.write(saidOf(place), value)
   }
+}
+
+/** What is there before it is changed. */
+function* standing(place: Part | AnyNode, scope: Scope, run: Run): Step<unknown> {
+  return isPart(place) ? yield* valueAt(place, run) : yield* run.value(place, scope)
 }
 
 /** Whether an assignment that has a condition (`??=`) is made. */
@@ -218,9 +242,10 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = table
     return SIGNS[operator]?.(yield* asked(yield* run.value(argument, scope)))
   },
   *UpdateExpression({ operator, prefix, argument }, scope, run) {
-    const was = numberOf(yield* asked(yield* run.value(argument, scope)))
+    const place = yield* placeOf(argument, scope, run)
+    const was = numberOf(yield* asked(yield* standing(place, scope, run)))
     const now = operator.startsWith('+') ? was + 1 : was - 1
-    yield* putter(scope, run)(argument, now)
+    yield* putter(scope, run)(place, now)
     return prefix ? now : was
   },
   *BinaryExpression({ operator, left, right }, scope, run) {
@@ -242,17 +267,20 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = table
   *AssignmentExpression({ operator, left, right }, scope, run) {
     const put = putter(scope, run)
     const name = 'name' in left ? left.name : ''
+    // It is known where before it is known what: `list[at++] = at` and `list[at++] += at` go by the first `at`.
+    const place = yield* placeOf(left, scope, run)
     if (operator.length === 1) {
       const value = yield* namedValue(right, name, scope, run)
-      yield* taken(left, value, { run, scope, put })
+      if (isPart(place)) yield* put(place, value)
+      else yield* taken(place, value, { run, scope, put })
       return value
     }
-    const was = yield* asked(yield* run.value(left, scope))
+    const was = yield* asked(yield* standing(place, scope, run))
     const where = WHERE[operator]
     if (where !== undefined && !where(was)) return was
     const given = yield* asked(yield* namedValue(right, name, scope, run))
     const value = where === undefined ? run.made(PAIRS[operator.slice(0, -1)]?.(was, given)) : given
-    yield* put(left, value)
+    yield* put(place, value)
     return value
   },
   *SequenceExpression({ expressions }, scope, run) {

@@ -40,7 +40,12 @@ export interface ProgramPorts<T extends KeyedTab> {
   readonly asks: (question: string) => Promise<boolean>
   /** Takes back the question that stands before them. */
   readonly unasks?: () => void
-  readonly clock: { readonly now: () => number; readonly rest: (ms: number) => Promise<unknown> }
+  /** `now` counts how long a thing takes; `date` is what day and hour it is. */
+  readonly clock: {
+    readonly now: () => number
+    readonly date: () => number
+    readonly rest: (ms: number) => Promise<unknown>
+  }
 }
 
 type Input = Readonly<Record<string, unknown>>
@@ -74,6 +79,7 @@ export class Programs<T extends KeyedTab> {
     this.windows = new Told(() => ports.reads.known)
     this.session = new Session(this.given(), {
       now: clock.now,
+      date: clock.date,
       rest: () => clock.rest(0),
     })
   }
@@ -155,7 +161,7 @@ export class Programs<T extends KeyedTab> {
     going.does = 'ask'
     const words = question.replaceAll(/\s+/g, ' ').trim()
     const is = await this.ports.asks(words)
-    if (is) going.agreed = words
+    going.agreed = is ? words : null
     return is
   }
 

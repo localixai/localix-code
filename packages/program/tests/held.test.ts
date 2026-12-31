@@ -8,6 +8,7 @@ import { Refused, Session, Stop } from '../src/index.ts'
 
 const ports = {
   now: () => performance.now(),
+  date: Date.now,
   rest: () => new Promise((done) => void setImmediate(done)),
 }
 const run = (source: string, given: Readonly<Record<string, unknown>> = {}) =>

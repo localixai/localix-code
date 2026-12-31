@@ -21,8 +21,10 @@ import { askedIn, hasAway } from './away.ts'
 import { held } from './ways.ts'
 
 export interface Ports {
-  /** The time, in milliseconds. */
+  /** How long it takes is counted by this, in milliseconds from any moment. */
   readonly now: () => number
+  /** What day and hour it is, as `Date.now()` has it: a program's own `new Date()`. */
+  readonly date: () => number
   /** Lets the rest of the page have its turn. */
   readonly rest: () => Promise<unknown>
 }
@@ -254,7 +256,7 @@ export class Session {
     private readonly ports: Ports,
   ) {
     const root = new Scope()
-    for (const [name, value] of Object.entries({ ...standard(ports.now), ...given }))
+    for (const [name, value] of Object.entries({ ...standard(ports.date), ...given }))
       root.give(name, value, true)
     this.kept = new Scope(root)
   }

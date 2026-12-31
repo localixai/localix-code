@@ -151,7 +151,7 @@ const pattern = (source: unknown, flags?: unknown): RegExp =>
     ? new RegExp(source.source, flags === undefined ? source.flags : textOf(flags))
     : new RegExp(textOf(source), flags === undefined ? undefined : textOf(flags))
 
-/** `now`: the time, for a date that is made of nothing. */
+/** `now`: the day and hour it is, for a date that is made of nothing. */
 export function standard(now: () => number): Readonly<Record<string, unknown>> {
   /** By the time, by words, by another's time, or by its parts. */
   const dated = (...all: readonly unknown[]): Date => {

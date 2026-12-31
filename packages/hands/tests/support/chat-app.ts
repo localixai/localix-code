@@ -201,6 +201,7 @@ export function programsOver(
     asks: async () => true,
     clock: {
       now: () => performance.now(),
+      date: Date.now,
       rest: (ms) => new Promise((done) => void setTimeout(done, ms)),
     },
     ...more,

@@ -6,7 +6,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { Live, Session, Stop } from '../src/index.ts'
 
-const ports = { now: () => performance.now(), rest: () => Promise.resolve() }
+const ports = { now: () => performance.now(), date: Date.now, rest: () => Promise.resolve() }
 const session = (given: Readonly<Record<string, unknown>> = {}) => new Session(given, ports)
 const value = async (source: string, given: Readonly<Record<string, unknown>> = {}) =>
   (await session(given).run(source)).value

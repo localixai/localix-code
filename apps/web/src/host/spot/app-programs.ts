@@ -119,6 +119,7 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): Win
     unasks: () => dropHandsAsk(chat),
     clock: {
       now: () => performance.now(),
+      date: Date.now,
       rest: (ms) => new Promise((done) => void setTimeout(done, ms)),
     },
   })

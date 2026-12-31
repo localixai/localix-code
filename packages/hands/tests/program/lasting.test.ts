@@ -12,6 +12,7 @@ function clock() {
   let waits: { readonly at: number; readonly done: () => void }[] = []
   return {
     now: () => time,
+    date: Date.now,
     rest: (ms: number) =>
       ms === 0
         ? Promise.resolve()

@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test'
 
 import { Session } from '../src/index.ts'
 
-const ports = { now: () => performance.now(), rest: () => Promise.resolve() }
+const ports = { now: () => performance.now(), date: Date.now, rest: () => Promise.resolve() }
 /** The same text as an async function's body; its last line is what it comes to. */
 const itself = async (source: string): Promise<unknown> => {
   const Async = Object.getPrototypeOf(async () => undefined).constructor as FunctionConstructor
@@ -24,6 +24,10 @@ const PROGRAMS: Readonly<Record<string, string>> = {
     'let a = 1; const b = 2; var c = 3; a += b; a -= 1; a *= c; a **= 2; let d; d ??= a; d ||= 9; d &&= 4; return [a, b, c, d]',
   'up and down':
     'let i = 5; const all = [i++, ++i, i--, --i]; const o = { n: 1 }; o.n++; o.n += 4; return [all, i, o]',
+  'a place is found once, and before what is put there':
+    'const a = [1, 2, 3, 4]; let i = 0; a[i++] += 10; a[i++]++; --a[i++]; a[i++] = i; let k = 0; a[k] = k = 2; let asked = 0; const at = () => { asked += 1; return a }; at()[1] *= 2; at()[9] ??= 7; at()[0]--; return [a, i, k, asked]',
+  'today, and the time there is now':
+    'const now = Date.now(); const today = new Date(); return [today.getFullYear(), Math.abs(today - now) < 5, new Date(now).getDate()]',
   lists:
     'const a = [3, 1, 2]; a.push(9); a[5] = 7; const [x, , y = 8, ...rest] = a; return [a.length, x, y, rest, a.slice(1, 3), [...a, ...[1]].length, a.at(-1)]',
   things:

@@ -7,7 +7,7 @@ import { assert, asyncProperty, constantFrom, integer, letrec, oneof, tuple } fr
 
 import { Session } from '../src/index.ts'
 
-const ports = { now: () => performance.now(), rest: () => Promise.resolve() }
+const ports = { now: () => performance.now(), date: Date.now, rest: () => Promise.resolve() }
 const itself = (source: string): (() => Promise<unknown>) => {
   const Async = Object.getPrototypeOf(async () => undefined).constructor as FunctionConstructor
   return Async(source) as () => Promise<unknown>

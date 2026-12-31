@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test'
 
 import { Refused, Session, TOLD, toldOf, Unmet } from '../src/index.ts'
 
-const ports = { now: () => performance.now(), rest: () => Promise.resolve() }
+const ports = { now: () => performance.now(), date: Date.now, rest: () => Promise.resolve() }
 const session = (given: Readonly<Record<string, unknown>> = {}) => new Session(given, ports)
 const refused = async (source: string, given: Readonly<Record<string, unknown>> = {}) => {
   try {

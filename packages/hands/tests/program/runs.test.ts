@@ -11,6 +11,7 @@ import { notesApp } from '../support/notes-app.ts'
 const FAST = 50
 const clock = {
   now: () => performance.now() * FAST,
+  date: Date.now,
   rest: (ms: number) => new Promise((done) => void setTimeout(done, ms / FAST)),
 }
 
@@ -33,6 +34,7 @@ test('one that was ended and comes back late leaves the next one its names as th
   const { app } = chatApp()
   const fast = {
     now: () => performance.now() * 500,
+    date: Date.now,
     rest: (ms: number) => new Promise((done) => void setTimeout(done, ms / 500)),
   }
   const { run } = programsOver({ Chats: app }, { clock: fast })

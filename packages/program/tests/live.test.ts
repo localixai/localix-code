@@ -5,7 +5,7 @@ import { Live, Session } from '../src/index.ts'
 
 /** Runs a program over them, and throws why it ended early. */
 const programs = (given: Readonly<Record<string, unknown>>) => async (source: string) => {
-  const ports = { now: () => performance.now(), rest: () => Promise.resolve() }
+  const ports = { now: () => performance.now(), date: Date.now, rest: () => Promise.resolve() }
   const { value, fault } = await new Session(given, ports).run(source)
   if (fault !== null) throw new Error(fault.why)
   return value

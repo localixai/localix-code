@@ -121,6 +121,15 @@ test('a program under way does nothing more once they have left it', async () =>
   expect(at.of('act').map(([, args]) => (args as Asked)['ref'])).toEqual(['e3'])
 })
 
+test('a program knows what day it is', async () => {
+  const { run } = toolOver(shell().port)
+  const { text } = await run(
+    'const now = new Date(); print(now.getFullYear(), now.getMonth(), Date.now() - now < 1000)',
+  )
+  const today = new Date()
+  expect(text).toEndWith(`${today.getFullYear()} ${today.getMonth()} true`)
+})
+
 test('a call that is said to be the last is carried out as any other', async () => {
   const [one, other] = [shell(), shell()]
   const plain = await toolOver(one.port).run(`click('Next')`)
