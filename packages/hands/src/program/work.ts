@@ -56,6 +56,8 @@ export interface Watch {
   readonly looked: (look: Look) => void
   /** A picture that goes with the answer. */
   readonly pictured: (picture: Picture) => void
+  /** So long a thing is waited for that is not there: what the program has done may still bring it. */
+  readonly late: () => number
   readonly now: () => number
   readonly rest: (ms: number) => Promise<unknown>
 }
@@ -64,8 +66,6 @@ export interface Watch {
 const FRESH_MS = 250
 /** So often at most what is waited for is looked at. */
 const SOON_MS = 30
-/** So long a thing is waited for that the line before may still bring. */
-const LATE_MS = 1500
 
 /** An act with what goes with it: what is written or picked, where a drag lets go. */
 export type More = Pick<ControlAct, 'value'> & { readonly to?: unknown }
@@ -235,10 +235,10 @@ export class Work {
     const path = op === 'click' ? pathIn(words) : null
     const command = path === null ? null : await this.byPath(path)
     if (command !== null && 'ref' in command) return command
-    let found = await byName(this.page, words, op)
-    // A list may draw only what is near: it is gone through as a person would.
+    let found = await byName(this.page, words, op, this.watch.late())
+    // A list may draw only what is near: it is gone through as a person would, and what that has brought is there.
     if ('why' in found && found.none === true && op !== 'in' && (await this.isBrought(words)))
-      found = await byName(this.page, words, op)
+      found = await byName(this.page, words, op, 0)
     if ('ref' in found) {
       if (found.near !== undefined) this.watch.took(words, found.near)
       return found
@@ -271,7 +271,7 @@ export class Work {
 
   /** By a pattern or by what it is: looked for again while there is none, as one that is named is. */
   private readonly byLooks = async (what: RegExp | object, op: Purpose): Promise<Target> => {
-    const end = this.watch.now() + LATE_MS
+    const end = this.watch.now() + this.watch.late()
     for (;;) {
       const { epoch, found } = await this.parts(what, 'any')
       const meant = outermost(

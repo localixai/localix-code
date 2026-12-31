@@ -227,6 +227,10 @@ extension Front {
             guard ask.op == "insert" else { throw Words("to \(ask.op.first(20)) a control, its ref is needed") }
             return try await hand.insert(ask.value ?? "")
         }
+        if seen.app.bundleIdentifier == Self.settings, ask.op != "hover" {
+            let (node, window) = (try refs.node(ref, ask.epoch), seen.root)
+            if await off({ Theirs.isSet(node, in: window) }) { throw Theirs.words }
+        }
         return try await act(ask, on: ref, of: refs, hand)
     }
 

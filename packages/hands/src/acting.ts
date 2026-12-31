@@ -41,10 +41,15 @@ async function look(page: PagePort, name: string, op: Purpose): Promise<Named & 
   return { ...named(whole.elements, name, op), epoch: whole.epoch }
 }
 
-/** The one control of that name, looked for again as the page changes while there is none. One that only comes near is taken once it
+/** The one control of that name, looked for again as the page changes while there is none, for so long as something may still bring it (`late`). One that only comes near is taken once it
  *  has been looked for twice: the one that is called so may be about to come. */
-export async function byName(page: PagePort, name: string, op: Purpose): Promise<Found> {
-  const end = Date.now() + LATE_MS
+export async function byName(
+  page: PagePort,
+  name: string,
+  op: Purpose,
+  late = LATE_MS,
+): Promise<Found> {
+  const end = Date.now() + late
   for (let isLast = page.changed === undefined; ;) {
     const found = await look(page, name, op)
     const left = end - Date.now()

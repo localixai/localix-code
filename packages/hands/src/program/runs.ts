@@ -11,6 +11,11 @@ import type { Watch } from './work.ts'
 const LANDS_MS = 1000
 const SAID_NO = 'the person said no: leave it, and tell them what is left for them to do'
 
+/** So long a thing is waited for that the lines before may still bring; and where nothing was done yet: the window is as the agent was told it, and a name that is not there is
+ *  most likely none. */
+const LATE_MS = 1500
+const AT_FIRST_MS = 400
+
 interface Ports {
   readonly did?: () => Promise<void>
   readonly asks: (question: string) => Promise<boolean>
@@ -42,6 +47,7 @@ export const watchOf = (going: Going, { did, clock }: Ports, goesOn: GoesOn): Wa
   lands: (page) => lands(going, page),
   took: (words, control) => void going.took.set(words, control),
   adds: (words) => void going.adds.add(words),
+  late: () => (going.acts > 0 ? LATE_MS : AT_FIRST_MS),
   now: clock.now,
   rest: clock.rest,
   looked: (look) => void going.looks.push(look),

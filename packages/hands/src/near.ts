@@ -52,6 +52,8 @@ export function nearest(all: readonly Control[], name: string, op: Purpose): Con
     (one) => isTold(one) && wholesOf(one).includes(sought),
     (one) => isMany && isTold(one) && placeOf(sought, said(one)) === 0,
     (one) => isMany && isTold(one) && placeOf(sought, said(one)) > 0,
+    // The beginning of its words, for a field alone: “Gift wrap” is Gift wrapping.
+    (one) => isField && isTold(one) && said(one).startsWith(sought),
   ]
   for (const isIt of levels) {
     const fitting = all.filter(isIt)
