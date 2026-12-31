@@ -89,17 +89,23 @@ function useCompact(session: SessionView): (() => void) | null {
 function RoundButton(props: ToolbarProps) {
   const { session, voice, stop, queues, ready, sent, press } = props
   const { small } = useSlots()
-  const isMeant = useMeant(stop ? 'stop' : ready ? 'send' : '')
-  const isSend = ready && !stop
+  const last = stop ? 'stop' : ready ? 'send' : null
+  const isMeant = useMeant(String(last))
   const pressed = useCallback(() => {
-    if (isSend || isMeant()) press()
-  }, [isSend, isMeant, press])
+    if (last === 'send' || isMeant()) press()
+  }, [last, isMeant, press])
+  const isSpeakMeant = useCallback(() => last !== null || isMeant(), [last, isMeant])
   // One that waits is the call's, which has its own buttons over the field.
   if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
       <CallButton session={session.id} />
-      <VoiceButton voice={voice} title={small?.speak} restore={props.restore} isMeant={isMeant} />
+      <VoiceButton
+        voice={voice}
+        title={small?.speak}
+        restore={props.restore}
+        isMeant={isSpeakMeant}
+      />
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={pressed} />
       ) : null}

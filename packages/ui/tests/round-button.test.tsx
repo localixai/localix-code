@@ -82,10 +82,12 @@ function row() {
         </HostProvider>,
       ),
     )
-  /** A press as a mouse makes it, on the last button of the row. */
-  const press = () =>
+  /** A press as a mouse makes it, on the last button of the row or on one by its name. */
+  const press = (name?: string) =>
     act(async () => {
-      const last = [...node.querySelectorAll('.lx-composer-foot button')].at(-1)
+      const last = [...node.querySelectorAll('.lx-composer-foot button')]
+        .filter((one) => name === undefined || one.getAttribute('aria-label') === name)
+        .at(-1)
       const how = { bubbles: true, button: 0, detail: 1 }
       last?.dispatchEvent(new page.PointerEvent('pointerdown', how) as unknown as Event)
       last?.dispatchEvent(new page.MouseEvent('click', how) as unknown as Event)
@@ -124,4 +126,12 @@ test('what the person has written is sent as soon as they press', async () => {
   await stands('send')
   await press()
   expect(pressed).toEqual(['send'])
+})
+
+test('the microphone beside a button that has just come is pressed at once', async () => {
+  const { stands, press, pressed } = row()
+  await stands('empty')
+  await stands('send')
+  await press('Speak')
+  expect(pressed).toEqual(['speak'])
 })
