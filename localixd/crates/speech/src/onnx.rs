@@ -3,15 +3,16 @@
 mod bytes;
 mod pack;
 
-use bytes::{Field, Fields, SHORT, Stream};
+use bytes::Stream;
 pub use pack::{Bits, pack};
 
 use crate::fault::Unspoken;
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use crate::numbers::half;
 use crate::tensor::Tensor;
+use localixd_nets::numbers::half;
+use localixd_nets::wire::{Field, Fields, Torn, fours};
 
 /// What a step is told beside its inputs.
 #[derive(Debug, Clone)]
@@ -75,7 +76,7 @@ fn gather(into: &mut Vec<i64>, field: &Field) -> Result<(), Unspoken> {
                 into.push(all.number()?.cast_signed());
             }
         }
-        Field::Four(_) => return Err("the net's file is damaged".into()),
+        Field::Four(_) => return Err(Torn::Unknown.into()),
     }
     Ok(())
 }
@@ -103,7 +104,7 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
     let mut fields = Fields(bytes);
     let (mut dims, mut kind, mut name) = (Vec::new(), 0, String::new());
     let (mut raw, mut reals, mut wholes) = (None, Vec::new(), Vec::new());
-    while let Some(field) = fields.next()? {
+    while let Some(field) = fields.field()? {
         match field {
             (1, field) => gather(&mut dims, &field)?,
             (2, Field::Number(is)) => kind = is,
@@ -175,18 +176,11 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
     Ok((name, Kept::Plain(tensor)))
 }
 
-fn fours(raw: &[u8]) -> impl Iterator<Item = f32> {
-    raw.as_chunks()
-        .0
-        .iter()
-        .map(|four| f32::from_le_bytes(*four))
-}
-
 fn told(bytes: &[u8]) -> Result<(String, Told), Unspoken> {
     let mut fields = Fields(bytes);
     let (mut name, mut kind, mut wholes) = (String::new(), 0, Vec::new());
     let mut one = None;
-    while let Some(field) = fields.next()? {
+    while let Some(field) = fields.field()? {
         match field {
             (1, Field::Bytes(is)) => name = word(is),
             (2, Field::Four(is)) => one = Some(Told::Real(f32::from_le_bytes(is))),
@@ -216,7 +210,7 @@ fn told(bytes: &[u8]) -> Result<(String, Told), Unspoken> {
 fn step(bytes: &[u8]) -> Result<Step, Unspoken> {
     let mut fields = Fields(bytes);
     let mut step = Step::default();
-    while let Some(field) = fields.next()? {
+    while let Some(field) = fields.field()? {
         match field {
             (1, Field::Bytes(is)) => step.takes.push(word(is)),
             (2, Field::Bytes(is)) => step.gives.push(word(is)),
@@ -233,7 +227,7 @@ fn step(bytes: &[u8]) -> Result<Step, Unspoken> {
 
 fn named(bytes: &[u8]) -> Result<String, Unspoken> {
     let mut fields = Fields(bytes);
-    while let Some(field) = fields.next()? {
+    while let Some(field) = fields.field()? {
         if let (1, Field::Bytes(is)) = field {
             return Ok(word(is));
         }
@@ -255,8 +249,10 @@ pub(crate) fn read(from: impl BufRead) -> Result<File, Unspoken> {
         }
         let mut left = long;
         while left > 0 {
-            let (what, long, said) = model.next()?.ok_or(SHORT)?;
-            left = left.checked_sub(long.saturating_add(said)).ok_or(SHORT)?;
+            let (what, long, said) = model.next()?.ok_or(Torn::Short)?;
+            left = left
+                .checked_sub(long.saturating_add(said))
+                .ok_or(Torn::Short)?;
             let is = model.take(long)?;
             match what {
                 1 => file.steps.push(step(is)?),

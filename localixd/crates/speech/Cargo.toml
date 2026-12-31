@@ -9,19 +9,14 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
+localixd-nets = { path = "../nets" }
 bytemuck.workspace = true
 memmap2.workspace = true
-ndarray.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true
-
-# The one system with a matrix unit its own library reaches (`src/kernels.rs`).
-[target.'cfg(target_os = "macos")'.dependencies]
-ndarray = { workspace = true, features = ["blas"] }
-blas-src.workspace = true
 
 [[test]]
 name = "spoken"

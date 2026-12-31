@@ -1,4 +1,4 @@
-//! One voice from its first sound to its final words. The recogniser hears in one language, so the
+//! One voice from its first sound to its final words. A talk is heard in one language, so the
 //! start is held until enough speech tells which, or until a pause ends a short one; it is asked once
 //! more a little later, and a start heard in the wrong one is heard again from its beginning.
 
@@ -8,21 +8,17 @@ use std::sync::{Arc, OnceLock};
 use localixd_contracts::ext::voice::{VoiceEnd, VoicePhrase, VoiceSource};
 use localixd_contracts::hearing::{Asked, Said, Spoken};
 use localixd_contracts::wire::Share;
-use tinyasr::Session;
 
 use crate::fault::Fell;
 use crate::models::Models;
-use crate::speech::Speech;
-use crate::start::{Answered, HELD, SECOND, Start, after_silence};
-use crate::words::Words;
+use crate::start::{Answered, HELD, SECOND, Start};
+use crate::talk::Talk;
 
 /// Speech enough to name the language at first, and to be sure of it.
 const FIRST: usize = SECOND;
 const SURE: usize = 3 * SECOND;
 /// Another language has to be this likely to take the first one's place.
 const CLEARLY: f32 = 0.6;
-/// Of a voice with no settled word yet, this much is kept, to hear a lone word again.
-const LONE: usize = 5 * SECOND;
 
 /// What reaches a voice, in order.
 pub(crate) enum Part {
@@ -57,14 +53,11 @@ enum End<'a> {
     Speaks(Opening<'a>),
 }
 
-/// A recogniser that has heard something, and its words.
-type Begun<'a> = (Session<'a>, Words);
-
 /// A voice's start in one language.
 pub(crate) struct Opening<'a> {
     pub(crate) spoken: &'a Spoken,
-    /// The recogniser that heard the start already, and its words; none where it is to hear it yet.
-    pub(crate) begun: Option<Box<Begun<'a>>>,
+    /// The talk that has the start already; none where it is to hear it yet.
+    pub(crate) begun: Option<Box<Talk<'a>>>,
 }
 
 impl<'a> From<&'a Spoken> for Opening<'a> {
@@ -126,7 +119,7 @@ impl<'a> Voice<'a> {
                 Part::Sound(sound) => {
                     start.hold(&sound)?;
                     start.listen(&listener.speech, &sound);
-                    self.heard(&Words::default(), None, level(&sound));
+                    self.heard(None, level(&sound));
                 }
             }
             let speech = start.spoken();
@@ -155,10 +148,9 @@ impl<'a> Voice<'a> {
     /// Hears the start and all that follows in one language.
     fn words(&self, start: &mut Start, opening: Opening<'a>) -> Result<End<'a>, Fell> {
         let Opening { spoken, begun } = opening;
-        let (mut session, mut words) =
+        let mut talk =
             begun.map_or_else(|| self.begin(spoken, &start.sound), |begun| Ok(*begun))?;
-        self.heard(&words, Some(spoken), level(&start.sound));
-        let mut lone = start.sound.clone();
+        self.heard(Some((&talk, spoken)), level(&start.sound));
         while !start.finishing {
             let sound = match self.next()? {
                 None => return Ok(End::Over),
@@ -172,35 +164,10 @@ impl<'a> Voice<'a> {
             if let Some(other) = self.other(start, &sound, spoken)? {
                 return Ok(End::Speaks(other.into()));
             }
-            words.take(session.push(&sound));
-            self.heard(&words, Some(spoken), level(&sound));
-            if words.settled.is_empty() {
-                lone.extend_from_slice(&sound);
-                lone.drain(..lone.len().saturating_sub(LONE));
-            } else {
-                lone = Vec::new();
-            }
+            talk.push(&sound);
+            self.heard(Some((&talk, spoken)), level(&sound));
         }
-        let seen = !words.whole().is_empty();
-        let mut text = words.end(session.finish());
-        if seen && text.is_empty() {
-            text = self.again(&lone, spoken)?;
-        }
-        Ok(self.finished(text, spoken))
-    }
-
-    /// What a word is once it is heard by itself. The recogniser shows a lone "да" and, where it falls
-    /// badly over its frames, takes it back at the end: what was shown is no answer, for a noise is
-    /// shown so too, but the sound is still here to be judged once more.
-    fn again(&self, lone: &[f32], spoken: &Spoken) -> Result<String, Fell> {
-        let mut speech = Speech::default();
-        speech.hear(&self.models.listener()?.speech, lone);
-        let word = speech.of(lone);
-        if word.is_empty() {
-            return Ok(String::new());
-        }
-        let (mut session, mut words) = self.begin(spoken, &after_silence(&word))?;
-        Ok(words.end(session.finish()))
+        Ok(self.finished(talk.finish(), spoken))
     }
 
     /// Says the final words.
@@ -214,24 +181,16 @@ impl<'a> Voice<'a> {
         End::Over
     }
 
-    /// A recogniser of `spoken` that has heard `sound`, and its words.
-    pub(crate) fn begin(&self, spoken: &Spoken, sound: &[f32]) -> Result<Begun<'a>, Fell> {
-        let mut session = self.session(spoken)?;
-        let mut words = Words::default();
-        words.take(session.push(sound));
-        Ok((session, words))
-    }
-
-    /// A recogniser of `spoken`, told what is likely to be said.
-    fn session(&self, spoken: &Spoken) -> Result<Session<'a>, Fell> {
-        let recognizer = self.models.recognizer(spoken)?;
-        let options = tinyasr::Options::default();
-        let mut session =
-            Session::new(recognizer, spoken.code.as_str(), options).map_err(Fell::broken)?;
+    /// A talk in `spoken` that has heard `sound`, told what is likely to be said.
+    pub(crate) fn begin(&self, spoken: &Spoken, sound: &[f32]) -> Result<Talk<'a>, Fell> {
         let phrases = self.asked.phrases.iter().map(VoicePhrase::as_str);
         let phrases: Vec<&str> = phrases.collect();
-        session.set_context_phrases(&phrases, tinyasr::DEFAULT_CONTEXT_SCORE);
-        Ok(session)
+        let pack = self.models.pack(spoken)?;
+        let pauses = &self.models.listener()?.speech;
+        let talk = Talk::new(pack, pauses, spoken.code.as_str(), &phrases);
+        let mut talk = talk.map_err(|error| Fell::broken(error.to_string()))?;
+        talk.push(sound);
+        Ok(talk)
     }
 
     /// Asked once more with three seconds of speech: the language, where it is clearly another.
@@ -262,24 +221,20 @@ impl<'a> Voice<'a> {
     fn likeliest(&self, speech: &[f32]) -> Result<Option<(&'a Spoken, f32)>, Fell> {
         let languages = self.asked.languages.iter();
         let codes: Vec<&str> = languages.map(|spoken| spoken.code.as_str()).collect();
-        let told = self.models.listener()?.languages.detect(speech, &codes);
-        let Some((code, share)) = told else {
-            return Ok(None);
-        };
-        // The model may name a language by its script too (`uz-Cyrl`): ours are plain.
-        let plain = code.split(['-', '_']).next().unwrap_or(&code);
-        let mut languages = self.asked.languages.iter();
-        let known = languages.find(|spoken| spoken.code.as_str().eq_ignore_ascii_case(plain));
-        Ok(known.map(|spoken| (spoken, share)))
+        let told = self.models.listener()?.languages.likeliest(speech, &codes);
+        Ok(told.and_then(|(at, share)| Some((self.asked.languages.get(at)?, share))))
     }
 
-    fn heard(&self, words: &Words, spoken: Option<&Spoken>, level: Share) {
+    /// Says how far the words have come, of what is heard in a language by now.
+    fn heard(&self, talk: Option<(&Talk<'_>, &Spoken)>, level: Share) {
+        let words = talk.map(|(talk, _)| (talk.settled().to_owned(), talk.open()));
+        let (settled, open) = words.unwrap_or_default();
         (self.say)(Said::Heard {
             voice: self.asked.voice,
-            settled: words.settled.clone(),
-            open: words.open.clone(),
+            settled,
+            open,
             level,
-            language: spoken.map(|spoken| spoken.code.clone()),
+            language: talk.map(|(_, spoken)| spoken.code.clone()),
         });
     }
 }

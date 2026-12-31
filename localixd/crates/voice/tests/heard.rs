@@ -257,7 +257,7 @@ fn a_lone_word_that_was_taken_back_is_heard_once_more() {
     let Said::Finished { text, .. } = rig.last(1).0 else {
         panic!("it is finished")
     };
-    assert_eq!(text, "Да");
+    assert_eq!(text.trim_end_matches('.'), "Да");
 }
 
 #[test]

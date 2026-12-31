@@ -17,6 +17,12 @@ impl From<&str> for Unspoken {
     }
 }
 
+impl From<localixd_nets::wire::Torn> for Unspoken {
+    fn from(why: localixd_nets::wire::Torn) -> Self {
+        Self(why.to_string())
+    }
+}
+
 impl Unspoken {
     /// The same, said of `what`.
     pub(crate) fn of(self, what: &str) -> Self {

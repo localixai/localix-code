@@ -4,10 +4,10 @@ use super::fuse::{self, BLOCK};
 use super::sound::{conv, known};
 use super::{Made, Now};
 use crate::fault::Unspoken;
-use crate::numbers::{self, real as as_real, whole};
 use crate::onnx::Told;
 use crate::tensor::{Data, Tensor};
 use crate::{math, shapes};
+use localixd_nets::numbers::{self, real as as_real, whole};
 
 pub(super) fn split(now: &Now) -> Result<Vec<Tensor>, Unspoken> {
     let (a, side) = (now.input(0)?, now.side(0)?);

@@ -57,10 +57,13 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // The Windows side of its ports is made of `os`'s safe Windows pieces (R6, P5).
     ("process", Some(&["contracts", "os"])),
     ("http", Some(&["contracts", "os"])),
-    // A text spoken: the nets of a voice, computed.
-    ("speech", Some(&["contracts"])),
-    // A voice heard: the recogniser, and in its `os` module a Mac's microphone.
-    ("voice", Some(&["contracts"])),
+    // What the nets of a voice are computed with, under both that follow; what multiplies on this
+    // system is its own port.
+    ("nets", Some(&[])),
+    // A text spoken: its nets, computed.
+    ("speech", Some(&["contracts", "nets"])),
+    // A voice heard: its nets, and in its `os` module a Mac's microphone.
+    ("voice", Some(&["contracts", "nets"])),
     // 3: the app
     ("localixd", None),
     // tests

@@ -13,7 +13,6 @@ trained on YODAS v3 (CC BY 3.0); and silero_vad.onnx, Silero VAD, MIT, Copyright
 Silero Team (https://github.com/snakers4/silero-vad).
 
 == Apache License 2.0 (Apache-2.0)
-- tinyasr 0.1.0
 - cmov 0.5.4
 - ctutils 0.4.8
 - ghostty-vt-sys 0.9.0+ghostty-vt.1.0.1

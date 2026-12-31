@@ -1,6 +1,6 @@
 //! A start of a word or two, mostly an answer: too little speech to tell its language by, which is named
 //! wrong for one word in three. It is heard in each language that may be spoken, and the one it is a
-//! word in is the person's: the recogniser that heard it goes on with the voice.
+//! word in is the person's: the talk that heard it goes on with the voice.
 
 use localixd_contracts::ext::voice::VoicePhrase;
 use localixd_contracts::hearing::Spoken;
@@ -42,13 +42,16 @@ impl<'a> Voice<'a> {
         let others = self.asked.languages.iter();
         let others = others.filter(|spoken| *spoken != likeliest);
         for spoken in std::iter::once(likeliest).chain(others).take(TRIED) {
-            let (mut session, mut words) = self.begin(spoken, &start.sound)?;
-            if start.finishing {
-                words.take(session.finish());
-            }
-            let stood = stands(&words.whole(), phrases, spoken == likeliest);
+            let mut talk = self.begin(spoken, &start.sound)?;
+            // Nothing more may come for a while: what is there already is heard to its end.
+            let text = if start.finishing {
+                talk.finish()
+            } else {
+                talk.now()
+            };
+            let stood = stands(&text, phrases, spoken == likeliest);
             if stood > best.0 {
-                let begun = Some(Box::new((session, words)));
+                let begun = Some(Box::new(talk));
                 best = (stood, Some(Opening { spoken, begun }));
             }
             // Nothing stands before an answer that was expected.

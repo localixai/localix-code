@@ -14,7 +14,7 @@ const OS_PLACES: [&str; 6] = [
     "process/src/os",
     "transport/src/os",
     "fs/src/os",
-    "speech/src/os",
+    "nets/src/os",
     "voice/src/os",
 ];
 

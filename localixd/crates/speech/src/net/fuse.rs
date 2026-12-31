@@ -5,9 +5,9 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{Made, Now};
-use crate::kernels;
 use crate::onnx::{Step, Told};
 use crate::tensor::Tensor;
+use localixd_nets::kernels;
 
 /// The name of the step, which is none of the format's.
 pub(super) const BLOCK: &str = "Block";
@@ -111,13 +111,13 @@ pub(super) fn run(now: &Now) -> Made {
     kernels::placed(
         input.reals()?,
         widen.0,
-        &mut wide,
+        (&mut wide, 0.0),
         (channels, widen.1.len()),
     );
     kernels::bent(&mut wide, widen.1);
     let goes = narrow.1.len();
     let mut out = vec![0.0; times * long * goes];
-    kernels::placed(&wide, narrow.0, &mut out, (widen.1.len(), goes));
+    kernels::placed(&wide, narrow.0, (&mut out, 0.0), (widen.1.len(), goes));
     let mut turned = Vec::with_capacity(out.len());
     for places in out.chunks_exact(long * goes) {
         kernels::turned(places, goes, Some(narrow.1), &mut turned);

@@ -1,8 +1,8 @@
 //! Steps that compute nothing and only put numbers elsewhere.
 use crate::fault::Unspoken;
-use crate::kernels;
-use crate::numbers::whole;
 use crate::tensor::{Data, Tensor, rows, spread, strides};
+use localixd_nets::kernels;
+use localixd_nets::numbers::whole;
 
 type Made = Result<Tensor, Unspoken>;
 

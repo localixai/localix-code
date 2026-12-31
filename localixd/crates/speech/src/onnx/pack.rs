@@ -4,11 +4,12 @@
 
 use std::io::BufRead;
 
-use super::bytes::{SHORT, Stream};
+use super::bytes::Stream;
 use super::{Kept, numbers};
 use crate::fault::Unspoken;
-use crate::numbers::{half, halved, whole};
 use crate::tensor::Tensor;
+use localixd_nets::numbers::{half, halved, whole};
+use localixd_nets::wire::Torn;
 
 /// Fewer numbers than this are not worth it: they stay as they are.
 const FEW: usize = 4096;
@@ -168,8 +169,10 @@ pub fn pack(from: impl BufRead, bits: Bits) -> Result<Vec<u8>, Unspoken> {
         }
         let mut left = long;
         while left > 0 {
-            let (what, long, said) = model.next()?.ok_or(SHORT)?;
-            left = left.checked_sub(long.saturating_add(said)).ok_or(SHORT)?;
+            let (what, long, said) = model.next()?.ok_or(Torn::Short)?;
+            left = left
+                .checked_sub(long.saturating_add(said))
+                .ok_or(Torn::Short)?;
             let is = model.take(long)?;
             match what {
                 1 => piece(&mut out.steps, 1, is),

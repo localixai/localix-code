@@ -9,7 +9,8 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
-tinyasr.workspace = true
+localixd-nets = { path = "../nets" }
+thiserror.workspace = true
 
 # The one system whose microphone the daemon opens itself (`src/os/macos.rs`, AGENTS.md R6).
 [target.'cfg(target_os = "macos")'.dependencies]

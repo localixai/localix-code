@@ -4,9 +4,9 @@
 use std::sync::{Arc, OnceLock};
 
 use localixd_contracts::ext::voice::VoiceEnd;
-use tinyasr::Vad;
 
 use crate::fault::Fell;
+use crate::pauses::Pauses;
 use crate::speech::Speech;
 
 /// Samples in a second of what the models hear.
@@ -30,13 +30,6 @@ const ASKED: usize = 30 * SECOND;
 /// a sound once, or was silent for all of [`ASKED`]. One for every voice, for it is asked once.
 #[derive(Clone, Default)]
 pub(crate) struct Answered(Arc<OnceLock<()>>);
-
-/// `word` with as much silence before it as the recogniser needs to hear one word.
-pub(crate) fn after_silence(word: &[f32]) -> Vec<f32> {
-    let mut sound = vec![0.0; BEFORE];
-    sound.extend_from_slice(word);
-    sound
-}
 
 /// What a voice began with.
 pub(crate) struct Start {
@@ -94,8 +87,8 @@ impl Start {
     }
 
     /// Listens for speech in what the sound grew by.
-    pub(crate) fn listen(&mut self, vad: &Vad, sound: &[f32]) {
-        self.heard.hear(vad, sound);
+    pub(crate) fn listen(&mut self, pauses: &Pauses, sound: &[f32]) {
+        self.heard.hear(pauses, sound);
     }
 
     /// How much of the sound is speech.

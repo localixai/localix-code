@@ -4,9 +4,9 @@ use std::cmp::Ordering;
 
 use rayon::prelude::*;
 
-use crate::kernels::product;
-use crate::numbers::{count, exp};
 use crate::tensor::{Data, Tensor, rows, spread, strides, together};
+use localixd_nets::kernels::product;
+use localixd_nets::numbers::{self, count, more, sum};
 
 /// So many numbers at a time go to a thread.
 const PART: usize = 16_384;
@@ -118,29 +118,10 @@ pub(crate) fn either(is: &Tensor, a: &Tensor, b: &Tensor) -> Made {
 pub(crate) fn shares(a: &Tensor) -> Made {
     let long = a.dims.last().copied().unwrap_or(1).max(1);
     let mut out = a.reals()?.to_vec();
-    out.par_chunks_mut(long).with_min_len(256).for_each(|row| {
-        let most = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-        for one in row.iter_mut() {
-            *one = exp(*one - most);
-        }
-        let sum: f32 = row.iter().sum();
-        for one in row.iter_mut() {
-            *one /= sum;
-        }
-    });
+    out.par_chunks_mut(long)
+        .with_min_len(256)
+        .for_each(numbers::shares);
     Ok(Tensor::real(a.dims.clone(), out))
-}
-
-/// The sum of a row, eight numbers side by side, as the processor adds them fastest.
-fn total(row: &[f32], of: impl Fn(f32) -> f32) -> f32 {
-    let (eights, rest) = row.as_chunks::<8>();
-    let mut sums = [0.0; 8];
-    for eight in eights {
-        for (sum, &one) in sums.iter_mut().zip(eight) {
-            *sum += of(one);
-        }
-    }
-    sums.iter().sum::<f32>() + rest.iter().map(|&one| of(one)).sum::<f32>()
 }
 
 /// Each row along the last side is brought to a middle of nought and a width of one, then to its own scale.
@@ -150,11 +131,11 @@ pub(crate) fn level(a: &Tensor, scale: &Tensor, shift: &Tensor, least: f32) -> M
     let long = scale.len();
     out.par_chunks_mut(long).with_min_len(64).for_each(|row| {
         let count = count(long);
-        let middle = total(row, |one| one) / count;
-        let wide = total(row, |one| (one - middle) * (one - middle)) / count;
+        let middle = sum(row, |one| one) / count;
+        let wide = sum(row, |one| (one - middle) * (one - middle)) / count;
         let by = (wide + least).sqrt().recip();
         for ((one, scale), shift) in row.iter_mut().zip(scale).zip(shift) {
-            *one = ((*one - middle) * by).mul_add(*scale, *shift);
+            *one = more((*one - middle) * by, *scale, *shift);
         }
     });
     Ok(Tensor::real(a.dims.clone(), out))

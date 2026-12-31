@@ -8,9 +8,9 @@ use serde::Deserialize;
 
 use crate::fault::Unspoken;
 use crate::net::Net;
-use crate::numbers::{count, real, whole};
 use crate::tensor::Tensor;
 use crate::text::signs;
+use localixd_nets::numbers::{count, real, whole};
 
 /// Samples a second.
 pub const RATE: u32 = 44_100;

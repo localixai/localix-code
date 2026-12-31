@@ -1,8 +1,9 @@
 //! The steps over a sound's channels.
 
 use super::{Made, Now};
-use crate::kernels;
 use crate::tensor::Tensor;
+use localixd_nets::kernels;
+use localixd_nets::numbers::more;
 
 /// Each channel brought to the middle and width it was taught to have.
 pub(super) fn known(now: &Now) -> Made {
@@ -20,7 +21,7 @@ pub(super) fn known(now: &Now) -> Made {
             scale[at % channels] / (wide[at % channels] + least).sqrt(),
         );
         for one in row {
-            *one = (*one - middle[at]).mul_add(by, shift[at]);
+            *one = more(*one - middle[at], by, shift[at]);
         }
     }
     Ok(Tensor::real(a.dims.clone(), out))

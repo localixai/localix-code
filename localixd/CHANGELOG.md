@@ -18,9 +18,15 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
-- The localixd executable is under the MIT License again, as its code is. What hears a voice and its models
-  are now under the Apache License 2.0, and nothing else in it is under the GPL. There is one build of
-  localixd, and it hears: the feature `voice` is gone.
+- localixd hears a voice with an engine of its own, the one it speaks with. On a Mac the words come with half the
+  work and settle a third as often to something else as you speak, and the last of them are there as you stop.
+  The packs of languages are the same files. A single word such as "yes" is no longer missed after a silence.
+- The localixd executable is under the MIT License again, as its code is: nothing in it is under the GPL. There is
+  one build of localixd, and it hears: the feature `voice` is gone.
+
+### Fixed
+
+- On Linux with an x86-64 processor a text took many times as long to be spoken as it had to.
 
 ## [0.22.0] - 2026-12-30
 

@@ -1,0 +1,22 @@
+[package]
+name = "localixd-nets"
+description = "What the nets of a voice are computed with, heard or spoken: products, curves, and weights of a few bits"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+memmap2.workspace = true
+ndarray.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+
+# The one system with a matrix unit its own library reaches (`src/kernels.rs`).
+[target.'cfg(target_os = "macos")'.dependencies]
+ndarray = { workspace = true, features = ["blas"] }
+blas-src.workspace = true
+
+[lints]
+workspace = true

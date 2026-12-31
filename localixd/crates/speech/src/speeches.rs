@@ -157,7 +157,7 @@ impl One {
 /// Sound as 16-bit samples, the low byte first.
 fn samples(sound: &[f32]) -> Vec<u8> {
     let whole = sound.iter().map(|one| {
-        let one = crate::numbers::whole((one * 32_768.0).round());
+        let one = localixd_nets::numbers::whole((one * 32_768.0).round());
         let most = one.clamp(i16::MIN.into(), i16::MAX.into());
         i16::try_from(most).unwrap_or_default()
     });

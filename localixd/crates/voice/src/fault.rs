@@ -9,8 +9,6 @@ use localixd_contracts::ext::voice::VoiceEnd;
 
 /// The name of a voice's threads.
 pub(crate) const VOICE: &str = "voice";
-/// The name the recogniser gives the threads it splits its work over.
-const HELPER: &str = "tinyasr";
 
 /// Why a voice ended by itself, and the log's words for it where there are any.
 #[derive(Debug, PartialEq, Eq)]
@@ -47,7 +45,7 @@ fn quiet() {
         let others = take_hook();
         set_hook(Box::new(move |panic| {
             let thread = std::thread::current();
-            if matches!(thread.name(), Some(VOICE | HELPER)) {
+            if thread.name() == Some(VOICE) {
                 PLACE.replace(panic.location().map(ToString::to_string));
             } else {
                 others(panic);
