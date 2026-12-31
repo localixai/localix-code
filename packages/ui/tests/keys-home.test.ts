@@ -235,6 +235,24 @@ test('what opens over the frame has its presses, and the keys by them', async ()
   expect(has()).toBe('models')
 })
 
+test('a card that was opened by a press is open still as the person comes back from another app', async () => {
+  chat()
+  await press('fold')
+  const card = document.createElement('div')
+  card.className = 'lx-popover'
+  document.body.append(card)
+  // The field taking the caret would be the focus gone elsewhere, which shuts the card (`popover.tsx`).
+  page.dispatchEvent(new page.Event('focus'))
+  expect(has()).toBe('')
+  // Who writes is done with the card.
+  key('KeyH')
+  expect(has()).toBe('field')
+  await press('said')
+  card.remove()
+  page.dispatchEvent(new page.Event('focus'))
+  expect(has()).toBe('field')
+})
+
 test('a key somebody has taken goes nowhere else', async () => {
   chat()
   await press('said')

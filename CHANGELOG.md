@@ -57,6 +57,7 @@
 - A message sent from Wing goes with what the app it was asked over shows, however fast you are in the next one. Opened over a third app before the message was on its way, Wing sent what stood in that one.
 - What you have half written in Wing's new session stays there while you look something up in another window of Localix Code. With two windows open, leaving the second one emptied it.
 - Say “Stop, delete the branch” on a call and hang up or hold it before the agent has stopped: the words stay in the message, and you send them or not. They used to go by themselves.
+- The usage card, or any card you opened with the mouse, is still open as you come back from another app. It shut by itself.
 - As Wing folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - While the agent asks you something, no tip about writing a message stands over its question.

@@ -22,6 +22,8 @@ const WRITTEN_IN = 'textarea, [contenteditable="true"]'
 const GROUND = '.lx-composer-field, .lx-composer-foot'
 /** What opens over it has the presses on it, and the keys by them. */
 const OVER = '.lx-popover, .lx-in-page, [role="dialog"], [role="menu"]'
+/** A card a press has opened, whose keys nobody holds. The caret coming to the field shuts it. */
+const CARD = '.lx-popover, .lx-in-page'
 /** Paste, undo and Select All, by their places on the keyboard. */
 const CHORDS: ReadonlySet<string> = new Set(['KeyV', 'KeyZ', 'KeyA'])
 
@@ -85,6 +87,8 @@ export function keysHome(field: () => Field | null, mac: boolean): () => void {
     focus: () => {
       const own = field()
       if (own !== null && areChosen(own.node)) return
+      // They come back to what they were reading there.
+      if (document.querySelector(CARD) !== null) return
       if (isOwed) toField()
       else toWriter()
     },

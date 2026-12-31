@@ -902,7 +902,8 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
   - a press on what is read leaves the keys with nobody, so that words can be chosen and copied. The next letter, ⌘V, ⌘Z
     or ⌘A goes to the field all the same, after what is written there and never in place of words chosen in it before;
   - what holds the keys keeps them: a search, a list walked with the arrows, a menu, a dialog. A terminal or a file that
-    was written in last has them back before the chat, until the chat is pressed;
+    was written in last has them back before the chat, until the chat is pressed. A card that is open is open still as the
+    window comes to the person, and the first letter goes to the field and shuts it;
   - under a finger nothing of this happens: a keyboard comes up by a tap in the field alone.
 - **What is let go over the window brings it the keys.** A drag begun in the Finder leaves the Finder in front, which would
   have the next letters; the window comes forward as the drag ends in it (`drop.rs`, `followDrops`), and Wing takes the
