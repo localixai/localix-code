@@ -54,6 +54,7 @@
 - Wing opens at once over an app that has not told of itself yet. Over Chrome, and any app built on it, the first time took 2.4 seconds with nothing to be seen, and over one that had just started a second. After 0.15 of a second
   the window is there now by the app's name, and what you are at comes into it. An app that never answers is said not to.
 - What you had copied stays yours. Where an app shows what is chosen in it only by a copy, such as a page that is drawn, Wing made one and left it on your clipboard.
+- A message sent from Wing goes with what the app it was asked over shows, however fast you are in the next one. Opened over a third app before the message was on its way, Wing sent what stood in that one.
 - As Wing folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - While the agent asks you something, no tip about writing a message stands over its question.

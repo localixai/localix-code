@@ -8,7 +8,7 @@ import { setPreference } from '../src/lib/preferences.ts'
 import type { Idea } from '../src/spot/idea.ts'
 import type { SpotPut } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { machine, opened, shell, turns } from './support/spot.ts'
+import { machine, opened, presses, says, shell, turns } from './support/spot.ts'
 
 afterEach(() => setPreference('keepIdeas', false))
 
@@ -40,7 +40,7 @@ test('a text put in leaves; an idea is kept only where the person has it on, and
   const talk = new SpotTalk(at.store, port, () => ['en'])
   tell(opened())
   at.answer()
-  expect(await talk.view('own')).not.toContain('IDEA:')
+  expect(await (await says(at, talk))()).not.toContain('IDEA:')
   const thought = {
     category: 'feature',
     priority: 'P2',
@@ -53,18 +53,18 @@ test('a text put in leaves; an idea is kept only where the person has it on, and
   // Nobody asked for one: an answer that brings it all the same writes nothing.
   expect(talk.state().kept).toBeNull()
   setPreference('keepIdeas', true)
-  expect(await talk.view('own')).toContain('IDEA:')
-  expect(await talk.view('fix')).not.toContain('IDEA:')
+  expect(await (await presses(at, talk, 'fix'))()).not.toContain('IDEA:')
+  expect(await (await says(at, talk))()).toContain('IDEA:')
   talk.puts.idea(thought as Idea)
   await turns()
   expect(talk.state().kept?.title).toBe('Dark')
   talk.puts.undo()
   talk.puts.put('the cat', 'instead')
   await turns()
-  expect(called.slice(-4)).toEqual([
+  // Something was asked here, so the talk keeps its hold on the app.
+  expect(called.slice(-3)).toEqual([
     'unkeep /w/shop/ideas/2026-12/27-a.md',
     'put instead the cat',
-    'release 1',
     'folds',
   ])
   expect(talk.state().stage).toBe('gone')

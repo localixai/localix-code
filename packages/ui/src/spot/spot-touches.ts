@@ -29,10 +29,8 @@ interface Window {
 }
 
 export class SpotTouches {
-  /** An app that is still to tell of itself. */
-  private tells: Promise<void> | null = null
-  /** What such a one told, by the hold on it: a message that went before goes with that. */
-  private readonly late = new Map<number, Look>()
+  /** What the app under the window tells of itself, of one that had not as the window opened; null, it never does. */
+  private tells: Promise<Look | null> = Promise.resolve(null)
 
   constructor(
     private readonly port: SpotPort,
@@ -78,37 +76,38 @@ export class SpotTouches {
 
   /** The window is open over a place; `askedIn`: what was asked last in its chat, where that is of what stands there. */
   opened(desk: number, look: Look, askedIn: (look: Look) => Asked | null): void {
-    for (const id of this.late.keys()) if (id !== this.turns.sent?.desk) this.late.delete(id)
-    this.tells = look.late === true ? this.comes(desk, askedIn) : null
+    this.tells = look.late === true ? this.comes(desk, askedIn) : Promise.resolve(null)
   }
 
-  /** The window as a message goes from it, or as the last one went where it is folded: with what the app has told of itself, or
-   *  as it is where that never does. */
+  /** The window as it is now, for a message that goes from it: with what the app under it tells of itself, or as it is where
+   *  that never does. Wherever the window is by then, it is of this app and no other. */
   async told(): Promise<SpotState> {
-    const open = this.window.state()
-    const went = open.look === null ? (this.turns.sent ?? open) : open
-    await this.tells
-    const look = went.desk === null ? undefined : this.late.get(went.desk)
-    return went.look?.late === true && look !== undefined ? { ...went, look } : went
+    const went = this.window.state()
+    if (went.look?.late !== true) return went
+    const look = await this.tells
+    return look === null ? went : { ...went, look }
   }
 
-  private async comes(desk: number, askedIn: (look: Look) => Asked | null): Promise<void> {
+  private async comes(desk: number, askedIn: (look: Look) => Asked | null): Promise<Look | null> {
     const { state, set, sight } = this.window
     const { turn, asked } = state()
     const look = await this.port.again(desk, true).catch((error: unknown) => {
       this.port.warn(`the app did not tell of itself: ${String(error)}`)
       return null
     })
-    if (look === null) return
+    if (look === null) return null
     const now = state()
     const isHere = now.desk === desk && now.look?.late === true
-    if (look.late === true) return isHere ? this.unanswered(now, turn) : undefined
-    this.late.set(desk, look)
-    if (!isHere) return
+    if (look.late === true) {
+      if (isHere) this.unanswered(now, turn)
+      return null
+    }
+    if (!isHere) return look
     // What was asked meanwhile stands, and so does a chat they went to.
     const stands = now.turn !== turn || now.asked !== asked || now.starting
     set({ look, ...(stands ? {} : { asked: askedIn(look) }) })
     sight(look)
+    return look
   }
 
   /** The app never answered. The window says so in its place, and a chat that came along with it waits in the corner. It stays
@@ -116,7 +115,7 @@ export class SpotTouches {
   private unanswered({ desk, look, session, turn: now }: SpotState, turn: number): void {
     const { isWritten, speaks, set } = this.window
     const isBusy = session !== null && this.turns.isBusy(session)
-    const isAt = isWritten() || speaks() || isBusy || this.turns.sent?.desk === desk || now !== turn
+    const isAt = isWritten() || speaks() || isBusy || this.turns.sentOver === desk || now !== turn
     if (desk === null || look === null) return
     if (isAt) return set({ note: `${look.spot.app.name} does not answer` })
     this.port.silent(desk)

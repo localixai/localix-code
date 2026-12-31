@@ -9,7 +9,7 @@ import { askHands, handsAskNow } from '../src/spot/hands-ask.ts'
 import type { Look } from '../src/spot/spot-port.ts'
 import { STILL_MS } from '../src/spot/spot-kept.ts'
 import { atRest } from '../src/spot/spot-state.ts'
-import { LOOK, NOW, opened, turns } from './support/spot.ts'
+import { LOOK, NOW, opened, presses, turns } from './support/spot.ts'
 import { begun, inApp, titled, turn } from './support/spot-begun.ts'
 
 afterEach(() => void setSystemTime())
@@ -211,16 +211,15 @@ test('put away, the folded window is back the next time it is opened', () => {
 })
 
 test('one just asked is at work before its agent has said so', async () => {
-  const { tell, talk, answer } = begun()
+  const { tell, talk, answer, of } = begun()
   tell(opened())
   answer()
-  talk.press('fix')
-  await turns()
+  const brief = await presses({ of }, talk, 'fix')
   expect(talk.state().starting).toBe(true)
   talk.leave()
   expect(talk.state().works).toHaveLength(1)
   // What the message is about is still told, though the window is shut.
-  expect(await talk.view('fix')).toContain('1| teh cat')
+  expect(await brief()).toContain('1| teh cat')
 })
 
 test('a question of its hands goes with the turn that asked it, seen or not', async () => {

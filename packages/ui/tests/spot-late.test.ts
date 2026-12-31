@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 
 import type { Look } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
+import { LOOK, machine, NOW, opened, says, shell, turns } from './support/spot.ts'
 
 const LATE: Look = {
   text: '',
@@ -38,18 +38,12 @@ function over(desk: number, chat: string | null = null) {
   return { at, talk, tell, called, tells }
 }
 
-const OWN = {
-  type: 'prompt',
-  key: 'k' as never,
-  parts: [{ kind: 'text', text: 'What is it?' }],
-} as const
-
 test('it opens by the app’s name, and takes the rest as the app tells', async () => {
-  const { talk, called, tells } = over(4)
+  const { at, talk, called, tells } = over(4)
   expect(talk.state()).toMatchObject({ stage: 'open', desk: 4, look: LATE })
   expect(called).toContain('again 4 any')
   // Asked before the app has told: the message waits for what the person sees there.
-  const brief = talk.view('own')
+  const brief = (await says(at, talk))()
   await tells(LOOK)
   expect(await brief).toContain('teh cat')
   expect(talk.state().look).toEqual(LOOK)
@@ -64,18 +58,39 @@ test('a chat they have gone to in it meanwhile has what the app tells too', asyn
 
 test('a question that was sent is of what they saw, though the window is folded by then', async () => {
   const { at, talk, tells } = over(4)
-  const session = talk.state().session
-  if (session === null) throw new Error('no session')
-  talk.post({ ...OWN, session })
-  await turns()
+  const brief = await says(at, talk)
   expect(at.of('prompt')).toHaveLength(1)
-  const brief = talk.view('own')
   talk.leave()
   await tells(LOOK)
   expect(talk.state().look).toBeNull()
-  expect(await brief).toContain('teh cat')
   // The page may ask for the message's text only after all that.
-  expect(await talk.view('own')).toContain('teh cat')
+  expect(await brief()).toContain('teh cat')
+})
+
+const MINE: Look = { ...LOOK, text: 'private mail' }
+
+test('a message has the app it was asked over, though the window is over another before its text is read', async () => {
+  const { at, talk, tell, tells } = over(4)
+  const first = await says(at, talk)
+  // The next app answers at once, and a second message goes from there, behind the first.
+  tell(opened({ ...LOOK, text: 'of the second' }, 5))
+  const second = await says(at, talk)
+  // They are at a third, where nothing was asked.
+  tell(opened(MINE, 6))
+  await tells(LOOK)
+  expect(await first()).toContain('teh cat')
+  expect(await second()).toContain('of the second')
+  talk.leave()
+  tell(opened(MINE, 7))
+  const third = await says(at, talk)
+  talk.leave()
+  expect(await third()).toContain('private mail')
+})
+
+test('a chip no message went with says nothing of what stands there', async () => {
+  const { talk, tell } = over(4)
+  tell(opened(MINE, 5))
+  expect(await talk.view('own')).toBeNull()
 })
 
 test('what comes late is not of a window that is over another app by then', async () => {
@@ -118,11 +133,7 @@ test('nothing of a person’s own gives way to that: words that are written, or 
   await writes.tells(LATE)
   expect(writes.called).not.toContain('silent 4')
   const asks = over(4)
-  const session = asks.talk.state().session
-  if (session === null) throw new Error('no session')
-  asks.talk.post({ ...OWN, session })
-  await turns()
-  const brief = asks.talk.view('own')
+  const brief = (await says(asks.at, asks.talk))()
   await asks.tells(LATE)
   expect(asks.called).not.toContain('silent 4')
   // It goes with the app's name, which is all there is.

@@ -8,7 +8,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { setPreference } from '../src/lib/preferences.ts'
 import { SpotSessions } from '../src/spot/spot-session.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
+import { LOOK, machine, NOW, opened, presses, says, shell, turns } from './support/spot.ts'
 
 afterEach(() => setPreference('keepIdeas', false))
 
@@ -50,13 +50,13 @@ test('a button is a message with the app as its chip, pressed too soon or not', 
     {
       session: 's1',
       parts: [
-        { kind: 'ref', ref: { kind: 'view', at: 'fix', label: 'Mail: Cats' } },
+        { kind: 'ref', ref: { kind: 'view', label: 'Mail: Cats' } },
         { kind: 'text', text: ' Fix' },
       ],
     },
   ])
   // Its chip's text: the lines by their numbers, and nothing of the window that Fix has no use for.
-  const brief = await talk.view('fix')
+  const brief = await (await presses(at, talk, 'fix'))()
   expect(brief).toContain('1| teh cat')
   expect(brief).not.toContain('Do you like it?')
   expect(called).toEqual([])
@@ -68,10 +68,10 @@ test('one’s own words take the window’s text, once while it stays the same',
   const talk = new SpotTalk(at.store, port, () => ['en'])
   tell(opened())
   at.answer()
-  const first = await talk.view('own')
+  const first = await (await says(at, talk))()
   expect(first).toContain('Do you like it?')
   expect(first).toContain('writes to you from Localix Wing')
-  const second = await talk.view('own')
+  const second = await (await says(at, talk))()
   expect(second).not.toContain('Do you like it?')
   expect(second).not.toContain('writes to you from Localix Wing')
   expect(second).toContain('teh cat')
@@ -83,11 +83,11 @@ test('a text written for them is told what the project has, once; a corrected on
   const talk = new SpotTalk(at.store, port, () => ['en'])
   tell(opened())
   at.answer()
-  expect(await talk.view('fix')).not.toContain('prices.md')
-  const reply = await talk.view('reply')
+  expect(await (await presses(at, talk, 'fix'))()).not.toContain('prices.md')
+  const reply = await (await presses(at, talk, 'reply'))()
   expect(reply).toContain('<project-files>\nprices.md\n</project-files>')
   expect(reply).toContain('Before you write')
-  expect(await talk.view('reply')).not.toContain('prices.md')
+  expect(await (await presses(at, talk, 'reply'))()).not.toContain('prices.md')
 })
 
 test('localixd gone and back, the sessions are those there were', () => {

@@ -24,6 +24,9 @@ import { deedOf, PICTURED, pictureOf } from './spot-view.ts'
 /** How long an agent may take to begin. */
 const STARTS_MS = 30_000
 
+/** The most messages whose text the page may still ask for. */
+const GOING = 32
+
 /** The chip's address for the person's own words; a deed's is its id. */
 export const OWN = 'own'
 
@@ -35,6 +38,14 @@ interface Window {
   /** The agents are looked at anew: one of them may be done. */
   readonly follow: () => void
   readonly holds: SpotHolds
+  /** The window as it is now, once the app under it has told of itself. */
+  readonly told: () => Promise<SpotState>
+}
+
+/** A message that went from the window: what was asked, and the window it was asked in. */
+export interface Went {
+  readonly at: DeedId | typeof OWN
+  readonly state: SpotState
 }
 
 const PNG = 'data:image/png;base64,'
@@ -47,8 +58,12 @@ export class SpotTurns {
   private readonly starting = new Map<SessionId, number>()
   /** Chats whose agent asks something of an app just now: at work, though the page may not have them yet. */
   private readonly calling = new Map<SessionId, number>()
-  /** The window as something was last asked in it: it may be left before the message goes. */
-  sent: SpotState | null = null
+  /** The hold on the app something was asked over last. */
+  sentOver: number | null = null
+  /** The last messages, by their chip's address: each keeps the window it went from, which may be left, or be over an app that
+   *  is none of the message's business, before the page asks for its text. */
+  private readonly going = new Map<string, Promise<Went>>()
+  private count = 0
 
   constructor(
     private readonly store: PageStore,
@@ -114,6 +129,25 @@ export class SpotTurns {
     if (finished !== null && !this.isBusy(finished)) this.finishes(finished, false)
   }
 
+  /** The message whose chip has that address; null, none went with it. */
+  async went(address: string): Promise<Went | null> {
+    return (await this.going.get(address)) ?? null
+  }
+
+  /** The message with its app's chip addressed to the window as it stands: the page asks for the text by that. */
+  private goes(at: Went['at'], parts: readonly DraftPart[]): readonly DraftPart[] {
+    const address = `${at}:${(this.count += 1)}`
+    this.going.set(
+      address,
+      this.window.told().then((state) => ({ at, state })),
+    )
+    const [oldest] = this.going.keys()
+    if (this.going.size > GOING && oldest !== undefined) this.going.delete(oldest)
+    return parts.map((part) =>
+      'ref' in part && 'at' in part.ref ? { ...part, ref: { ...part.ref, at: address } } : part,
+    )
+  }
+
   /** A button is pressed: a message with its words, the app its chip. */
   press(id: DeedId): void {
     const { look } = this.window.state()
@@ -144,8 +178,8 @@ export class SpotTurns {
       follow()
     }, STARTS_MS)
     set({ asked: at, starting: true, finished: null, note: null, fell: null, kept: null })
-    this.sent = state()
-    const all = [...parts, ...pictureOf(picture)]
+    this.sentOver = desk
+    const all = [...this.goes(at, parts), ...pictureOf(picture)]
     this.store.host.post({ type: 'prompt', session, key: newPromptKey(), parts: all })
   }
 

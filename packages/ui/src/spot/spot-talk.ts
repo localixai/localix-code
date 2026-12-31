@@ -100,6 +100,7 @@ export class SpotTalk {
       },
       follow: () => this.follow(),
       holds: this.holds,
+      told: () => this.touches.told(),
     })
     this.controls = new SpotControls(store, port, { ...window, places: this.places })
     const { speaks } = this.voice
@@ -134,9 +135,10 @@ export class SpotTalk {
     return () => void this.listeners.delete(listener)
   }
 
-  /** The text of the chip at that address, as its message goes: it waits for an app that has not told of itself yet. */
-  readonly view = async (at: string): Promise<string | null> =>
-    this.views(await this.touches.told(), at)
+  /** The text of the chip at that address, as its message goes, of the window it went from: it waits for an app that has not
+   *  told of itself yet. */
+  readonly view = async (address: string): Promise<string | null> =>
+    this.turns.went(address).then((went) => went && this.views(went.state, went.at))
 
   readonly press = (id: DeedId): void => {
     const { look, session } = this.now

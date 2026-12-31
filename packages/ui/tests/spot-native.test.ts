@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test'
 
 import { nativeIn, nativeLike } from '../src/spot/native.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
+import { LOOK, machine, opened, says, shell, turns } from './support/spot.ts'
 
 const command = (path: string, on = true) => ({ path: path.split(' › '), keys: '', on })
 const MENU = [
@@ -77,7 +77,7 @@ test('the menu is read once for the app under the window, and a command is given
   expect(called).toContain('choose File › New Private Window')
   expect(talk.state().note).toBe('Chose “File › New Private Window”')
   expect(at.of('prompt')).toEqual([])
-  expect(await talk.view('own')).not.toContain('Private')
+  expect(await (await says(at, talk))()).not.toContain('Private')
   tell({ kind: 'closed' })
   expect(talk.state().native).toEqual([])
 })

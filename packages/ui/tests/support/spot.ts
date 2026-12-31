@@ -2,12 +2,15 @@
  * What the tests of the window over other apps stand on: a place in an app, a machine that makes the
  * sessions it is asked for, and a shell that writes down what it is told.
  */
-import type { Intent, SessionRow, SessionView } from '@localix-code/contracts'
+import type { DraftPart, Intent, SessionRow, SessionView } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
+import type { DeedId } from '../../src/spot/deeds.ts'
+import { chipOf } from '../../src/spot/spot-scope.ts'
+import type { SpotTalk } from '../../src/spot/spot-talk.ts'
 import type { Look, SpotNow, SpotPort, SpotPut, SpotTold } from '../../src/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
@@ -201,4 +204,42 @@ export function shell(
 
 export const turns = async () => {
   for (let at = 0; at < 6; at += 1) await Promise.resolve()
+}
+
+/** The person's own words go from the window, with the chip its field has. What the page asks for as the message goes. */
+export async function says(
+  { of }: Pick<ReturnType<typeof machine>, 'of'>,
+  talk: SpotTalk,
+  words = 'What is it?',
+): Promise<() => Promise<string | null>> {
+  const { look, session } = talk.state()
+  if (look === null || session === null) throw new Error('the window is over nothing')
+  const parts: readonly DraftPart[] = [
+    { kind: 'ref', ref: chipOf(look, 'own') },
+    { kind: 'text', text: words },
+  ]
+  talk.post({ type: 'prompt', session: session, key: 'k' as never, parts })
+  await turns()
+  return chipText(of('prompt').at(-1), talk)
+}
+
+/** The same of a button's message. */
+export async function presses(
+  { of }: Pick<ReturnType<typeof machine>, 'of'>,
+  talk: SpotTalk,
+  id: DeedId,
+): Promise<() => Promise<string | null>> {
+  talk.press(id)
+  await turns()
+  return chipText(of('prompt').at(-1), talk)
+}
+
+/** The text of the app's chip in a message that went, as the page asks for it. */
+function chipText(prompt: Intent | undefined, talk: SpotTalk): () => Promise<string | null> {
+  const parts = prompt?.type === 'prompt' ? prompt.parts : []
+  const [at] = parts.flatMap((part) =>
+    part.kind === 'ref' && part.ref.kind === 'view' ? [part.ref.at] : [],
+  )
+  if (at === undefined) throw new Error('no chip of an app went')
+  return () => talk.view(at)
 }
