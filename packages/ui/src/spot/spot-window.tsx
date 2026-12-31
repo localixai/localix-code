@@ -7,18 +7,21 @@
  */
 import type { ViewState } from '@localix-code/contracts'
 import type { MouseEvent } from 'react'
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { usePreferences } from '../lib/preferences.ts'
 import { useCallOf } from '../voice/call.ts'
+import { onMac } from '../workspace/key-table.ts'
 import { SpotFold } from './spot-fold.tsx'
+import { spotKeys } from './spot-keys.ts'
 import { useLeaves, usePictured } from './spot-leaves.ts'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 import { atRest } from './spot-state.ts'
+import type { Stood } from './spot-stack.tsx'
 import { SpotFolded, SpotStack, StackAsk, useStack } from './spot-stack.tsx'
 
 const REFUSED: { readonly [W in SpotRefusal]: string } = {
@@ -27,12 +30,27 @@ const REFUSED: { readonly [W in SpotRefusal]: string } = {
   silent: 'This app does not answer',
 }
 
+/** Whether the window has the keys. A call's card leaves them to the app under it, but for a question that stood there as the
+ *  person called the window: that is what they came for. One that comes later takes none, for they may be typing. */
+function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Stood | undefined): boolean {
+  const isCard = useCallOf(session)?.small === true
+  const [called, setCalled] = useState<{ turn: number; to: string | undefined }>({
+    turn,
+    to: undefined,
+  })
+  if (called.turn !== turn) setCalled({ turn, to: by === 'person' ? asks?.id : undefined })
+  const isCalledTo = asks !== undefined && called.turn === turn && called.to === asks.id
+  return stage !== 'gone' && (!isCard || isCalledTo)
+}
+
 /** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that. `quiet`: nothing goes
- *  on in the stack nor asks.
+ *  on in the stack nor asks; `keys`: it has the keys.
  *  Nothing while a text is put in, which it is out of sight for, and its size anew after. */
-function useSize(port: SpotPort, state: SpotState, away: boolean, quiet: boolean) {
-  // A call's card leaves the keys to the app under it.
-  const keys = useCallOf(state.session)?.small !== true
+function useSize(
+  port: SpotPort,
+  state: SpotState,
+  { away, quiet, keys }: Readonly<Record<'away' | 'quiet' | 'keys', boolean>>,
+) {
   const corner = state.stage === 'gone'
   const none = corner && quiet && away
   const box = useRef<HTMLDivElement>(null)
@@ -47,7 +65,7 @@ function useSize(port: SpotPort, state: SpotState, away: boolean, quiet: boolean
       const size = {
         width: Math.ceil(width),
         height: Math.ceil(height),
-        keys: keys && stage === 'open',
+        keys,
         corner,
         quiet,
       }
@@ -75,6 +93,24 @@ function Refused(props: {
     port.allow('reads')
     talk.leave()
   }
+  const offers: { readonly [W in SpotRefusal]?: () => void } = {
+    reads: allow,
+    silent: () => port.open(null, true),
+  }
+  // It folds by the keys the open window does, and Return does what it offers.
+  useEffect(() =>
+    spotKeys(onMac(), {
+      empty: () => true,
+      enter: () => offers[why]?.(),
+      deed: () => undefined,
+      refuse: () => false,
+      voice: () => null,
+      write: null,
+      anew: () => undefined,
+      list: () => undefined,
+      leave: talk.leave,
+    }),
+  )
   return (
     <div ref={box} className="lx-spot-refused lx-arrive">
       <span role="status">{REFUSED[why]}</span>
@@ -84,7 +120,7 @@ function Refused(props: {
         </Button>
       ) : null}
       {why === 'silent' ? (
-        <Button small onClick={() => port.open(null, true)}>
+        <Button small onClick={offers.silent}>
           Try Again
         </Button>
       ) : null}
@@ -119,7 +155,8 @@ export function SpotWindow(props: {
   const works = atRest(state.works)
   const { asks, rest, fold, unfold } = useStack(works, { talk, view, state })
   const quiet = asks === undefined && rest.length === 0
-  const box = useSize(port, state, away, quiet)
+  const keys = useTakesKeys(state, asks)
+  const box = useSize(port, state, { away, quiet, keys })
   useLeaves(box, gone && asks === undefined)
   if (gone && quiet && away) return null
   const stack = { all: rest, talk, port, unfold }
@@ -132,29 +169,31 @@ export function SpotWindow(props: {
         onPointerDownCapture={talk.coming.stay}
         onKeyDownCapture={talk.coming.stay}
       >
+        {asks === undefined ? null : (
+          <StackAsk
+            stood={asks}
+            alone={state.stage !== 'open'}
+            fold={fold}
+            talk={talk}
+            port={port}
+          />
+        )}
         {state.stage === 'refused' ? (
           <Refused why={state.why ?? 'silent'} port={port} talk={talk} />
+        ) : gone ? (
+          // A question alone is enough to look at.
+          asks === undefined || rest.length > 0 ? (
+            <SpotFolded {...stack} lines={state.news} />
+          ) : null
         ) : (
-          <>
-            {asks === undefined ? null : (
-              <StackAsk stood={asks} alone={gone} fold={fold} talk={talk} port={port} />
-            )}
-            {gone ? (
-              // A question alone is enough to look at.
-              asks === undefined || rest.length > 0 ? (
-                <SpotFolded {...stack} lines={state.news} />
-              ) : null
-            ) : (
-              <SpotOpen
-                key={state.drawn}
-                state={state}
-                talk={talk}
-                port={port}
-                view={view}
-                others={<SpotStack {...stack} lines={false} />}
-              />
-            )}
-          </>
+          <SpotOpen
+            key={state.drawn}
+            state={state}
+            talk={talk}
+            port={port}
+            view={view}
+            others={<SpotStack {...stack} lines={false} />}
+          />
         )}
       </div>
     </div>

@@ -367,7 +367,7 @@ export class SpotTalk {
     held: ({ is }) => this.set({ held: is }),
     home: () => this.home(false),
     // The person is in another app now.
-    closed: () => (this.now.seeks ? this.coming.follows() : this.call.along()),
+    closed: () => (this.now.seeks ? this.coming.follows() : this.call.along(this.now.stage)),
   }
 
   private set(next: Partial<SpotState>): void {

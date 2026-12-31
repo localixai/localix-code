@@ -222,7 +222,14 @@ async function windowed(languages: readonly string[] = ['en']) {
   const fell = (why: VoiceEnd) => void told.push(why)
   const view = {
     engine: { at: 'ready' },
-    packs: [],
+    packs: [
+      {
+        id: 'en',
+        languages: [{ code: 'en', name: 'English' }],
+        size: 1,
+        state: { at: languages.length > 0 ? 'ready' : 'absent' },
+      },
+    ],
     languages,
     microphone: true,
     speech: null,

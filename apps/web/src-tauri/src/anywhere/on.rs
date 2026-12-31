@@ -235,9 +235,9 @@ impl Drop for On {
 
 /// Whether a press of the shortcut shuts the window, or opens one. One that is `open` and was `looked` for but is not `seen`
 /// is no window to the person, whatever its page is at: a text was being put in, or the page never drew it. It is opened
-/// anew.
-fn shuts(open: bool, looked: bool, seen: bool) -> bool {
-    open && (seen || !looked)
+/// anew. One that only says why it could not open is over nothing, and goes by what is seen too.
+const fn shuts(open: bool, looked: bool, seen: bool) -> bool {
+    if looked { seen } else { open }
 }
 
 /// Has the system do that with the window: at once, on the main thread.
@@ -261,5 +261,8 @@ mod tests {
         assert!(shuts(true, true, true));
         // A text did not go in and nobody showed the window after.
         assert!(!shuts(true, true, false));
+        // It says why it could not open, over nothing: pressed again it folds, and opens over the app they have gone to since.
+        assert!(shuts(false, true, true));
+        assert!(!shuts(false, true, false));
     }
 }

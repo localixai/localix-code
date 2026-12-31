@@ -131,16 +131,15 @@ impl On {
 
     /// It cannot open. Who asked for it is told why; a window that nobody called stays folded as it was.
     fn fails(&mut self, asked: bool, why: &'static str) {
-        // Said, and over: pressed again, it is tried again.
+        // Said, and over: nothing is worked in from here.
         if let Some(desk) = self.turns.front() {
             self.release(desk);
         }
         self.turns.leaves();
         if asked {
-            // One that opened by its app's name says so where it is.
-            if self.stands {
-                self.takes = true;
-            } else {
+            // One that opened by its app's name says so where it is, with the keys where it had them: one that opened by itself
+            // takes none.
+            if !self.stands {
                 self.stands_at(None, true);
             }
             tell(&self.app, "anywhere://refused", json!({ "why": why }));

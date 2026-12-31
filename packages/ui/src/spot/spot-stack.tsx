@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Button, IconButton } from '../controls/button.tsx'
 import type { Marks, SessionMarkProps } from '../controls/session-mark.tsx'
 import { marksOf, picturesOf } from '../controls/session-mark.tsx'
-import { useHasKeys, useYesNoKeys } from '../dock/ask-focus.ts'
+import { focusAsked, useHasKeys, useYesNoKeys } from '../dock/ask-focus.ts'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
 import { focusLost, typingIn } from '../lib/caret.ts'
@@ -303,6 +303,12 @@ export function StackAsk({
   const keyed = useHasKeys()
   const box = usePictured<HTMLElement>()
   useKeysBack()
+  useEffect(() => {
+    // The keys come to the window after it is drawn, and its web view then takes its first button.
+    const takes = () => void focusAsked(box.current)
+    window.addEventListener('focus', takes)
+    return () => window.removeEventListener('focus', takes)
+  }, [box])
   const open = () => goes(talk, stood)
   // The folded window has no keys: words of the person's own are written in the open one.
   const writes = (event: PointerEvent) => {
