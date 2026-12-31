@@ -3,8 +3,10 @@
  * bell, and at the top centre on phones, in the menus' one material (`.lx-popover`'s fill,
  * backdrop and shadow; solid where less transparency is asked for, a firmer hairline under
  * Increase Contrast). The layer takes the pointer only where the toast is. Leading glyph, text
- * stack, optional action and close share one horizontal centerline. The sentence wraps and is
- * never cut. A serious failure's glyph is the error's colour; every other glyph is quiet.
+ * stack, optional action and close share one horizontal centerline. It lies over what the person
+ * does, so it is a small card whatever it says: a chat that asks is four lines at most, what was
+ * done two and where, and a failure longer than its greatest height scrolls in it. A serious
+ * failure's glyph is the error's colour; every other glyph is quiet.
  */
 .lx-toaster {
   position: fixed;
@@ -95,15 +97,43 @@ html[data-contrast] .lx-toast {
 }
 
 .lx-toast-body {
+  --lx-fade: var(--lx-space-5);
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  max-height: min(var(--lx-toast-tallest), 40dvh);
   gap: var(--lx-space-0);
+}
+
+.lx-toast-body > * {
+  flex: none;
+}
+
+/* A finger moves up and down the words that go on; sideways it still throws the toast away. */
+.lx-toast-body:is([data-fade-start], [data-fade-end]) {
+  touch-action: pan-y;
 }
 
 .lx-toast-text {
   min-width: 0;
+}
+
+/* A chat's name is as long as its first message, a question as its agent put it, and a saved file's name as it came: what is
+   over in a glance is cut at its end, the name on one line and a sentence on two. */
+.lx-toast[data-look='waits'] .lx-toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-toast:is([data-look='waits'], [data-look='done']) .lx-toast-detail,
+.lx-toast[data-look='done'] .lx-toast-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .lx-toast-body[data-has-detail] .lx-toast-text {

@@ -1328,9 +1328,13 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **A failure in the shared pages** (`packages/ui`: the browser, the Mac's and the phone's app) is
   their one toast (`toast/store.ts`, `showToast`), docked in the window's top corner under the bell, whose
   list keeps what waits, and at the top centre under the status bar on phone/compact touch, so it
-  never lies over the lists, the composer, the keyboard, or full-screen sheets. What a chat asks is
-  its name, the question and one line of what it is about, cut at its end: the whole is read in
-  the chat, and the toast goes as the question is answered anywhere; every element (leading glyph, title and optional muted detail,
+  never lies over the lists, the composer, the keyboard, or full-screen sheets. It lies over what the
+  person does, so it is a small card whatever it has to say (`ToastWords`). What a chat asks is its
+  name on one line, the question on two and one line of what it is about, each cut at its end: the
+  whole is read in the chat, and the toast goes as the question is answered anywhere. Something done
+  is two lines, and where it is. A failure is never cut: past the card's greatest height it scrolls
+  in it, the edge with more past it faded; a finger moves it up and down, and still throws the toast
+  away sideways. Every element (leading glyph, title and optional muted detail,
   optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
   closed only when serious; never a block drawn in the part's place. A field's own validation stays by
   its field, and a routine state (no repository, nothing to read) is no error at all.

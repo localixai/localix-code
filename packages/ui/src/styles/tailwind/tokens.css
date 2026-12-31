@@ -20,7 +20,8 @@
   --duration-normal: 200ms;
   --viewport-height: 100dvh;
   --keyboard-height: 0px;
-  /* The one toast (`toast.css`): its widest and its least height. */
+  /* The one toast (`toast.css`): its widest, its least height and the greatest of its words. */
   --lx-toast-widest: 380px;
   --lx-toast-least: 40px;
+  --lx-toast-tallest: 160px;
 }

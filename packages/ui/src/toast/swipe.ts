@@ -3,8 +3,8 @@
  * screens it docks at the top centre so it clears bottom sheets, the composer and the keyboard,
  * tracking drags sideways or up; elsewhere it docks in the top corner, under the bell, and tracks
  * the same. Past 64px or on a quick flick the toast is dismissed; otherwise it settles
- * back (at once under reduced motion). A mouse keeps the close button and the timer; only a touch
- * or a pen drags.
+ * back (at once under reduced motion), as it does where the page takes the finger for a scroll of
+ * its longer words. A mouse keeps the close button and the timer; only a touch or a pen drags.
  */
 import type { PointerEvent } from 'react'
 import { useRef } from 'react'
@@ -42,15 +42,21 @@ function paint(element: HTMLElement, offset: { x: number; y: number }, transitio
 
 export function useToastSwipe(onDismiss: () => void, still: boolean) {
   const start = useRef<Start | null>(null)
+  const settle = (event: PointerEvent<HTMLElement>): void => {
+    if (start.current === null) return
+    start.current = null
+    paint(event.currentTarget, { x: 0, y: 0 }, still ? 'none' : SETTLE)
+  }
   const end = (event: PointerEvent<HTMLElement>): void => {
     const from = start.current
-    start.current = null
     if (!from) return
     const offset = offsetOf(from, event)
     const travelled = Math.hypot(offset.x, offset.y)
     const speed = travelled / Math.max(1, performance.now() - from.at)
-    if (travelled > DISMISS_PX || (travelled > 16 && speed > FLICK_PX_PER_MS)) return onDismiss()
-    paint(event.currentTarget, { x: 0, y: 0 }, still ? 'none' : SETTLE)
+    const isThrown = travelled > DISMISS_PX || (travelled > 16 && speed > FLICK_PX_PER_MS)
+    if (!isThrown) return settle(event)
+    start.current = null
+    onDismiss()
   }
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -63,7 +69,7 @@ export function useToastSwipe(onDismiss: () => void, still: boolean) {
       if (start.current) paint(event.currentTarget, offsetOf(start.current, event), 'none')
     },
     onPointerUp: end,
-    onPointerCancel: end,
+    onPointerCancel: settle,
   }
 }
 

@@ -45,6 +45,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'run-ask',
     'multiline-run-ask',
     'long-run-ask',
+    'asks-elsewhere',
     'shop-work',
     'shop-ask',
     'shop-run',
