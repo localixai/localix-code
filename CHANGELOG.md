@@ -32,6 +32,7 @@
 - Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - A chat no longer freezes on a long run of tool calls. With its steps unfolded, the window drew every one of them again on each word the agent wrote: a run of thousands stood still for more than a second as it opened
   and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are.
+- A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - While the agent asks you something, no tip about writing a message stands over its question.
 - A question from another chat stays a small card over the chat you are in, on a phone and in a window. It showed the whole name of that chat and the whole question, and with a long one it covered over a third of
   a phone's screen. The name of a saved file is two lines at most too, and a long failure scrolls inside its card.

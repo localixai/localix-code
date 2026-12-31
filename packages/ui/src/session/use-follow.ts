@@ -11,6 +11,7 @@
  * chat gets another width (a phone folded, a side dragged) its words wrap anew: the reader's row
  * stays at the top, at the same share of it. A step the person opens lets go of the end too, and its
  * line stays under the press while it opens (`hold-place.ts`), until they scroll or fold it.
+ * What the person sends (`sent`) brings the chat to its end from wherever they were.
  * In a small window an answer is read from its beginning (`start`, its first row), also while the rest of
  * it comes, what was said before it standing above; another answer starts at its own. A move of the
  * person's lets go of that, up or down, and from then on it is a chat like any other.
@@ -57,6 +58,8 @@ export const stay = (scroller: Element): void => followed.get(scroller)?.()
 interface Read {
   readonly firstId: string | undefined
   readonly start: string | undefined
+  /** The message this page has sent last (`sent-here.ts`). */
+  readonly sent: string | undefined
 }
 
 export interface Follow {
@@ -273,7 +276,7 @@ export function useFollow(
   session: string,
   read: Read,
 ): Follow {
-  const { firstId, start } = read
+  const { firstId, start, sent } = read
   const width = useRef(0)
   const pinned = useRef(true)
   const fromBottom = useRef(0)
@@ -327,17 +330,28 @@ export function useFollow(
   usePrependFollow({ scroller, firstId, refs, toEnd })
   useResizeFollow({ scroller, content, session, refs, toEnd, settle })
 
-  const jump = useCallback(() => {
-    const node = scroller.current
-    if (!node) return
+  /** The end is followed from now on, whatever was held or read. */
+  const follows = useCallback(() => {
     pinned.current = true
     held.current = null
     from.current = null
     fromBottom.current = 0
     scrollMemory.set(session, { pinned: true, ...NO_ANCHOR })
     setAway(false)
+  }, [session])
+  const jump = useCallback(() => {
+    const node = scroller.current
+    if (!node) return
+    follows()
     node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
-  }, [scroller, session])
+  }, [scroller, follows])
+  const told = useRef(sent)
+  useLayoutEffect(() => {
+    if (sent === undefined || sent === told.current) return
+    told.current = sent
+    follows()
+    toEnd()
+  }, [sent, follows, toEnd])
 
   return { away, onScroll, jump }
 }

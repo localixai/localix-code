@@ -38,6 +38,7 @@ import { useSlots } from '../slots.tsx'
 import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
+import { useSentHere } from './sent-here.ts'
 import { useFollow } from './use-follow.ts'
 import { fillsScreen, wantsOlder } from './older-history.ts'
 import { useRowWindow } from './row-window.ts'
@@ -275,6 +276,7 @@ export function Transcript(props: {
   const follow = useFollow(scroller, content, session.id, {
     firstId: rows[0]?.id,
     start: restsAt(small !== undefined, last, all),
+    sent: useSentHere(session),
   })
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])

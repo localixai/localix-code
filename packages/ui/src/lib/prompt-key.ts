@@ -16,5 +16,16 @@ export function uuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** So many of the keys made last are remembered: more than one asks after at once. */
+const REMEMBERED = 32
+let made: readonly string[] = []
+
 /** A key for a prompt the person sends now. */
-export const newPromptKey = (): PromptKey => promptKey(uuid()) as PromptKey
+export function newPromptKey(): PromptKey {
+  const key = promptKey(uuid()) as PromptKey
+  made = [...made.slice(1 - REMEMBERED), key]
+  return key
+}
+
+/** Whether this page made that key: what it sent is told by it from what another device did. */
+export const isMadeHere = (key: string): boolean => made.includes(key)

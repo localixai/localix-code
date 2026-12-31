@@ -694,8 +694,9 @@ weight goes no further than 500 on a control and 600 on a title.
   of the window tall, and Show less folds it back.
 - **What was pressed stays where it was pressed** (`session/hold-place.ts`): a chat at its end lets
   go of it for a step the person opens, and the step's line does not move while it opens, however
-  much comes under it; Show all keeps the text's first line. Scrolling, or Jump to latest, gives the
-  end back. Only a chat shorter than its window, which stands at its foot, first takes the room over
+  much comes under it; Show all keeps the text's first line. Scrolling, Jump to latest, or a message
+  sent, gives the end back: what the person sends brings the chat to its end from wherever they read,
+  but not one that waited in the queue or came from another device (`session/sent-here.ts`). Only a chat shorter than its window, which stands at its foot, first takes the room over
   it.
 - **What can be done with a step is a glyph in its line**, there while the step is open
   (`session/tools/tool-acts.tsx`): open the file, open the diff, undo, copy the output, stop. Under a
