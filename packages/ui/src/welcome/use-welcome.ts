@@ -10,10 +10,10 @@ import { useState } from 'react'
 
 import { goThroughAgain, useAgain } from '../first-run/again.ts'
 import { usePageFlag } from '../flags.tsx'
-import type { Welcomed } from './products.ts'
+import type { Product, Welcomed } from './products.ts'
 
 /** The flag that marks a product's welcome seen. */
-export function welcomeFlag(here: Welcomed | undefined): string {
+export function welcomeFlag(here: Product | undefined): string {
   return `welcome-seen.${here ?? 'none'}`
 }
 
@@ -30,7 +30,7 @@ export function shouldWelcome(
 export function useWelcome(
   here: Welcomed | undefined,
   phase: Phase,
-): { readonly show: boolean; readonly done: () => void } {
+): { readonly show: boolean; readonly again: boolean; readonly done: () => void } {
   const seen = usePageFlag(welcomeFlag(here))
   // Once finished it stays gone in this page, whatever the flag reads back.
   const [finished, setFinished] = useState(false)
@@ -41,5 +41,5 @@ export function useWelcome(
     seen.set(true)
     setFinished(true)
   }
-  return { show, done }
+  return { show, again, done }
 }

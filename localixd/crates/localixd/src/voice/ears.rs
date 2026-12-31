@@ -7,6 +7,7 @@ use localixd_contracts::hearing::{Hearing, Said};
 use localixd_contracts::saying::{Saying, Spoke};
 
 use super::Lines;
+use super::manifest::Bits;
 
 /// Where what is said of a voice goes: called on a thread that may wait, never on the runtime's.
 pub type Say = Box<dyn Fn(Said) + Send + Sync>;
@@ -45,6 +46,29 @@ pub fn ears(folder: &Path, (say, tell): (Say, Tell), log: Lines) -> Option<Ears>
         microphone: localixd_voice::records(),
         saying: Some(Box::new(speeches)),
     })
+}
+
+/// The net in the file `from`, kept in so few bits.
+///
+/// # Errors
+/// Why it could not be read.
+#[cfg(feature = "voice")]
+pub(super) fn pack(from: &Path, bits: Bits) -> Result<Vec<u8>, String> {
+    let bits = match bits {
+        Bits::Four => localixd_speech::Bits::Four,
+        Bits::Eight => localixd_speech::Bits::Eight,
+    };
+    let file = std::fs::File::open(from).map_err(|error| error.to_string())?;
+    localixd_speech::pack(std::io::BufReader::new(file), bits).map_err(|error| error.to_string())
+}
+
+/// None: this daemon was built without speaking, and brings nothing to speak with.
+///
+/// # Errors
+/// Always.
+#[cfg(not(feature = "voice"))]
+pub(super) fn pack(_: &Path, _: Bits) -> Result<Vec<u8>, String> {
+    Err("this daemon was built without speaking".to_owned())
 }
 
 /// None: this daemon was built without hearing.

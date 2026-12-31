@@ -22,7 +22,7 @@ use crate::ext::screens::ScreenDevice;
 use crate::ext::sessions::SessionEntry;
 use crate::ext::setups::{ScreenProblem, ScreenSetup, SetupAct, SetupLicense, SetupStep};
 use crate::ext::sign_in::HarnessAuthMethod;
-use crate::ext::speech::VoiceSpeech;
+use crate::ext::speech::{VoiceModel, VoiceSpeech};
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ext::terminal_frame::{
     TerminalColor, TerminalColors, TerminalColumns, TerminalCursor, TerminalFound, TerminalLine,
@@ -145,6 +145,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<OpenKind<VoiceStand>>("VoiceStand");
     visit.shape::<VoiceLanguage>("VoiceLanguage");
     visit.shape::<VoicePack>("VoicePack");
+    visit.shape::<VoiceModel>("VoiceModel");
     visit.shape::<VoiceSpeech>("VoiceSpeech");
     visit.shape::<VoiceState>("VoiceState");
     each_method(visit);

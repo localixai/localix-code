@@ -1,8 +1,10 @@
 //! Reads a net from its file: what is computed from what, and the numbers it was taught. Only the fields it needs of the
 //! format (protocol buffers) are looked at.
 mod bytes;
+mod pack;
 
 use bytes::{Field, Fields, SHORT, Stream};
+pub use pack::{Bits, pack};
 
 use crate::fault::Unspoken;
 use std::collections::HashMap;

@@ -6,8 +6,9 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
-import { usePreferences } from '../lib/preferences.ts'
+import { askSettings } from '../home/settings-at.ts'
 import { useClock } from '../motion/use-clock.ts'
+import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'
 import { canSpeak } from './aloud.ts'
 import { endCall, holdCall, silenceCall, talked } from './call.ts'
@@ -42,11 +43,20 @@ export const CallHold = ({ held }: { readonly held: boolean }) => (
   />
 )
 
-/** Whether the answers are heard; where the computer cannot say them, or nobody is to, it is not there. */
+/** Whether the answers are heard, always in sight where the computer can speak: a call is never silent for a reason nobody sees.
+ *  Where the voice is not here yet, a press leads to it. */
 export function CallSound({ silent }: { readonly silent: boolean }) {
-  const can = canSpeak(useVoice()?.view)
-  const { answersBy } = usePreferences()
-  if (!can || answersBy === 'off') return null
+  const view = useVoice()?.view
+  const { small } = useSlots()
+  if (!view?.speech) return null
+  if (!canSpeak(view))
+    return (
+      <IconButton
+        icon="silent"
+        label="Get the Voice for Answers"
+        onClick={small?.settings ?? (() => askSettings('voice'))}
+      />
+    )
   return (
     <IconButton
       icon={silent ? 'silent' : 'sound'}

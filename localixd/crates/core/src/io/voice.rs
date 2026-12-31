@@ -3,6 +3,7 @@
 //! (`localixd_contracts::hearing`). A bring and a voice are numbered by the core, so a word about
 //! one that was let go is known for what it is and passed by.
 
+use localixd_contracts::ext::speech::VoiceModel;
 use localixd_contracts::ext::voice::{LanguageCode, VoiceFault, VoiceLanguage, VoicePackId};
 use localixd_contracts::hearing::{Order, Said};
 use localixd_contracts::saying::{SayOrder, Spoke};
@@ -20,15 +21,21 @@ pub struct VoiceFound {
     pub microphone: bool,
     /// What it speaks with; none, this daemon was built without speaking.
     pub speech: Option<VoiceSpeechFound>,
+    /// What the packs are of.
+    pub hears: Option<VoiceModel>,
 }
 
 /// What the machine speaks with, as the shell found it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoiceSpeechFound {
     /// How many bytes it is to download, here or not.
     pub size: u64,
     /// Whether it is here.
     pub here: bool,
+    /// The languages it speaks well.
+    pub languages: Vec<LanguageCode>,
+    /// What it is.
+    pub model: Option<VoiceModel>,
 }
 
 /// Whether something is on this machine.

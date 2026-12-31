@@ -50,6 +50,17 @@ export function offered(view: VoiceView, device: readonly string[]): readonly Vo
   return [...new Set(codes)].flatMap((code) => all.get(code) ?? []).slice(0, 4)
 }
 
+/** What a language calls itself, where that is not its English name; null where the system does not know it. */
+export function ownName({ code, name }: VoiceLanguage): string | null {
+  // A language the system does not write in would be named in the system's own.
+  if (Intl.DisplayNames.supportedLocalesOf([code]).length === 0) return null
+  const own = new Intl.DisplayNames([code], { type: 'language', fallback: 'none' }).of(code)
+  if (own === undefined) return null
+  const [first = '', ...rest] = own
+  const written = first.toLocaleUpperCase(code) + rest.join('')
+  return written === name ? null : written
+}
+
 /** "English, Russian and Ukrainian". */
 export const named = (languages: readonly VoiceLanguage[]): string =>
   new Intl.ListFormat('en', { type: 'conjunction' }).format(languages.map(({ name }) => name))

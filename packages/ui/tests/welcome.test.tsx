@@ -11,6 +11,8 @@ import { createRoot } from 'react-dom/client'
 
 import { isFlagName } from '@localix-code/contracts'
 
+import type { UiHost } from '../src/host.tsx'
+import { HostProvider } from '../src/host.tsx'
 import { hereStep, PRODUCTS, productFace, WELCOMED } from '../src/welcome/products.ts'
 import type { Welcomed } from '../src/welcome/products.ts'
 import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
@@ -45,7 +47,11 @@ async function drawn(here: Welcomed): Promise<{ root: Element; done: () => numbe
   page.document.body.append(root)
   let done = 0
   await act(async () => {
-    createRoot(root as unknown as Element).render(<Welcome here={here} done={() => (done += 1)} />)
+    createRoot(root as unknown as Element).render(
+      <HostProvider value={{ post: () => undefined } as unknown as UiHost}>
+        <Welcome here={here} done={() => (done += 1)} />
+      </HostProvider>,
+    )
   })
   return { root: root as unknown as Element, done: () => done }
 }

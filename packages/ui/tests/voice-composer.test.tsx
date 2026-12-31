@@ -54,6 +54,7 @@ const HERE = {
   languages: ['en'],
   microphone: true,
   speech: null,
+  hears: null,
 } as const
 const SLOTS = { microphone: 'computer' } as const
 

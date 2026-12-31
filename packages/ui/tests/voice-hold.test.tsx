@@ -85,6 +85,7 @@ const HERE = {
   languages: ['en'],
   microphone: true,
   speech: null,
+  hears: null,
 } as const
 
 let composer: ReturnType<typeof useComposer>

@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::ext::speech::VoiceSpeech;
+use crate::ext::speech::{VoiceModel, VoiceSpeech};
 use crate::ids::VoiceId;
 use crate::wire::base64::{decode, encode};
 use crate::wire::{
@@ -168,6 +168,10 @@ pub struct VoiceState {
     #[serde(default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub speech: Option<VoiceSpeech>,
+    /// What the packs are of.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hears: Option<VoiceModel>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

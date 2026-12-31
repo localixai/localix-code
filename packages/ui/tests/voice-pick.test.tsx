@@ -1,6 +1,6 @@
 /**
- * Who answers is picked by ear: a voice is heard before it is chosen and before anything is downloaded, one at a time; a choice brings
- * what it needs and nothing more; and the first steps can be gone through once more from Settings.
+ * Voice is asked in one way: the languages, and with them the models that hear them and answer in them. Who answers is picked by
+ * ear, before anything is downloaded, and is never nobody.
  */
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
 import type { Intent, VoiceStand, VoiceView } from '@localix-code/contracts'
@@ -10,7 +10,7 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { HostProvider } from '../src/host.tsx'
-import { preferences, setPreference } from '../src/lib/preferences.ts'
+import { followOtherWindows, preferences, setPreference } from '../src/lib/preferences.ts'
 import { createPageStore } from '../src/page/store.ts'
 import { AnswersSection } from '../src/voice/answers-by.tsx'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
@@ -60,6 +60,13 @@ afterAll(async () => {
   await page.happyDOM.close()
 })
 
+const MODEL = {
+  name: 'Nets',
+  maker: 'Makers',
+  license: 'MIT',
+  page: 'https://a.example/nets',
+}
+
 const viewOf = (state: VoiceStand): VoiceView => ({
   engine: { at: 'ready' },
   packs: [
@@ -75,8 +82,24 @@ const viewOf = (state: VoiceStand): VoiceView => ({
   ],
   languages: ['en'],
   microphone: true,
-  speech: { size: 59_000_000, state },
+  speech: { size: 399_000_000, state, languages: ['en', 'ru'], model: MODEL },
+  hears: MODEL,
 })
+
+/** A computer that hears nothing yet, and one more language to bring. */
+const NONE: VoiceView = {
+  ...viewOf({ at: 'absent' }),
+  packs: [
+    ...viewOf({ at: 'absent' }).packs,
+    {
+      id: 'zh',
+      languages: [{ code: 'zh', name: 'Chinese' }],
+      size: 37_000_000,
+      state: { at: 'absent' },
+    },
+  ].map((pack) => ({ ...pack, state: { at: 'absent' } }) as const),
+  languages: [],
+}
 
 async function draw(view: VoiceView, node: ReactNode) {
   const store = createPageStore({
@@ -95,57 +118,75 @@ async function draw(view: VoiceView, node: ReactNode) {
     ),
   )
 }
+const words = (it: HTMLElement) => it.getAttribute('aria-label') ?? it.textContent
 const press = (label: string) =>
   act(async () => {
     const all = [...document.querySelectorAll<HTMLElement>('button')]
-    const found = all.find((it) => (it.getAttribute('aria-label') ?? it.textContent) === label)
+    const found =
+      all.find((it) => words(it) === label) ?? all.find((it) => words(it)?.startsWith(label))
     if (found === undefined) throw new Error(`no ${label}`)
     found.click()
     await Bun.sleep(5)
   })
 const chosen = () => document.querySelector('[aria-checked="true"][role="radio"]')?.textContent
 
-test('a voice is heard before anything is here, one at a time, and choosing it is what brings it', async () => {
+test('a voice is heard before anything is here, one at a time, and choosing one downloads nothing', async () => {
   const view = viewOf({ at: 'absent' })
   await draw(view, <AnswersSection view={view} />)
-  expect(chosen()).toBe('Nobody')
+  expect(chosen()).toBe('Woman')
   await press('Listen to the Woman')
   await press('Listen to the Man')
   expect([sounds.length, open, posted]).toEqual([2, 1, []])
   await act(async () => void sounds.at(-1)?.dispatchEvent(new Event('ended')))
   expect(open).toBe(0)
   await press('Man')
+  expect([posted, preferences().answersBy]).toEqual([[], 'male'])
+  await press('Download 399 MB')
   expect(posted).toEqual([{ type: 'voice.speech', on: true }])
-  expect(preferences().answersBy).toBe('male')
 })
 
-test('one that is here is changed with nothing brought, and a page that is left is silent', async () => {
+test('there are two voices and no third choice that is silence; a page that is left is silent', async () => {
   const view = viewOf({ at: 'ready' })
   await draw(view, <AnswersSection view={view} />)
-  expect(chosen()).toBe('Woman')
-  await press('Nobody')
+  expect([...document.querySelectorAll('[role="radio"]')].map((it) => it.textContent)).toEqual([
+    'Woman',
+    'Man',
+  ])
   await press('Listen to the Man')
-  expect([posted, open]).toEqual([[], 1])
+  expect(open).toBe(1)
   await act(async () => root?.unmount())
   expect(open).toBe(0)
 })
 
-test('gone through once more it begins with what there is, and only Done is left to press', async () => {
-  setPreference('answersBy', 'male')
-  let closed = 0
-  const view = { ...viewOf({ at: 'ready' }), languages: ['ru', 'en'] }
-  await draw(view, <VoiceDialog open again close={() => void (closed += 1)} />)
-  expect(chosen()).toBe('Man')
-  const spoken = document.querySelectorAll('[role="switch"][aria-checked="true"]')
-  expect([...spoken].map((row) => row.textContent)).toEqual(['Russian', 'English'])
-  await press('Woman')
-  await press('Done')
-  expect([posted, closed, preferences().answersBy]).toEqual([[], 1, 'female'])
+test('one that was kept as nobody is heard again', () => {
+  const was = globalThis.localStorage
+  Object.assign(globalThis, { localStorage: page.localStorage })
+  page.localStorage.setItem('lx-preferences', JSON.stringify({ answersBy: 'off' }))
+  followOtherWindows(page as unknown as EventTarget)
+  page.dispatchEvent(Object.assign(new page.Event('storage'), { key: 'lx-preferences' }))
+  expect(preferences().answersBy).toBe('female')
+  Object.assign(globalThis, { localStorage: was })
 })
 
-test('where the voices are not here yet the step says all it will download', async () => {
-  const view = viewOf({ at: 'absent' })
-  await draw(view, <VoiceDialog open again close={() => undefined} />)
-  await press('Download 59 MB')
-  expect(posted).toEqual([{ type: 'voice.speech', on: true }])
+test('a language brings what hears it and what answers in it, at one press', async () => {
+  await draw(NONE, <VoiceDialog open close={() => undefined} />)
+  expect(document.querySelectorAll('[role="checkbox"]')).toHaveLength(3)
+  await press('Russian')
+  await press('Next')
+  expect(document.body.textContent).toContain('Nets by Makers')
+  await press('Download 432 MB')
+  expect(posted).toEqual([
+    { type: 'voice.speech', on: true },
+    { type: 'voice.add', pack: 'en-ru', languages: ['en', 'ru'] },
+  ])
+})
+
+test('answers can be left written, and a language the voice does not speak is said to be so', async () => {
+  await draw(NONE, <VoiceDialog open close={() => undefined} />)
+  await press('Chinese')
+  await press('Next')
+  expect(document.body.textContent).toContain('In Chinese answers are only written')
+  await press('Read answers aloud on a call')
+  await press('Download 70 MB')
+  expect(posted.map(({ type }) => type)).toEqual(['voice.add', 'voice.add'])
 })

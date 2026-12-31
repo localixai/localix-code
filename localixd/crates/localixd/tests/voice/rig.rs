@@ -60,6 +60,9 @@ fn with(mut entry: Value, more: &Value) -> Value {
     entry
 }
 
+/// A file that is not zipped where it is.
+const PLAIN: &[u8] = b"as its authors have it";
+
 impl Rig {
     /// A daemon that hears with the fake.
     pub(crate) async fn start() -> Self {
@@ -77,7 +80,7 @@ impl Rig {
             (PACK_PATH.to_owned(), pack.clone()),
             ("/shared.bin.gz".to_owned(), shared.clone()),
             ("/one.onnx.gz".to_owned(), pack.clone()),
-            ("/two.json.gz".to_owned(), shared.clone()),
+            ("/two.json".to_owned(), PLAIN.to_vec()),
         ]);
         let server = Server::start(routes).await;
         let base = &server.base;
@@ -87,7 +90,7 @@ impl Rig {
             "shared": [with(listed(base, "/shared.bin.gz", &shared), &json!({ "file": "shared.bin" }))],
             "packs": [with(listed(base, PACK_PATH, &pack), &json!({ "id": "en-ru", "languages": languages }))],
             "speech": [with(listed(base, "/one.onnx.gz", &pack), &json!({ "file": "one.onnx" })),
-                       with(listed(base, "/two.json.gz", &shared), &json!({ "file": "two.json" }))],
+                       with(listed(base, "/two.json", PLAIN), &json!({ "file": "two.json" }))],
         });
         let mut rig = Self {
             home: tempfile::tempdir().unwrap(),

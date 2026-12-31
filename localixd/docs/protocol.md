@@ -1965,9 +1965,13 @@ written to a file or to the log.
 - `finish` ends a voice and answers its final words, `text`, and the `language` they were taken for,
   `null` where it could not be told; the client puts them where the person was typing. A word that was
   heard and then taken back is not among them.
-- `speech` brings what the machine speaks with (`on`), one download of some 60 MB, or deletes it, and
-  answers at once. Where it stands is `speech` of the state, with its `size`; a daemon built without
+- `speech` brings what the machine speaks with (`on`), one download of some 400 MB, or deletes it, and
+  answers at once. The machine makes it small as it comes and keeps some 70 MB. Where it stands is `speech` of the state, with
+  its `size` to download and the `languages` it speaks well; a daemon built without
   speaking has none, and brings nothing. It needs `daemon.update`.
+- `hears` of the state, and `model` of its `speech`, say what the packs and the voice are: a `name`, their `maker`, the
+  `license` and the `page` they are given out at. Every file is downloaded from that page, at a revision and a digest this build
+  has pinned; localixd gives out none of them.
 - `say` has the machine say a `text` of at most 2000 characters, in plain words, by the `speaker` `female`
   or `male`, in a `language`, and answers its id. The sound is worked out on the machine and told as
   `voice/spoke`, a sentence at a time and faster than it lasts: the client plays the pieces one after

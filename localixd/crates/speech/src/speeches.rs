@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::Builder;
 
 use localixd_contracts::ext::speech::VoiceSpeaker;
-use localixd_contracts::ext::voice::{VOICE_SOUND_BYTES, VoiceEnd, VoiceSound};
+use localixd_contracts::ext::voice::{LanguageCode, VOICE_SOUND_BYTES, VoiceEnd, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Saying, Spoke, Text};
 
 use crate::fault::Unspoken;
@@ -88,6 +88,13 @@ impl Speeches {
 }
 
 impl Saying for Speeches {
+    fn languages(&self) -> Vec<LanguageCode> {
+        let codes = TAUGHT.into_iter().map(str::to_owned);
+        codes
+            .filter_map(|code| LanguageCode::try_from(code).ok())
+            .collect()
+    }
+
     fn order(&mut self, order: SayOrder) -> Result<(), VoiceEnd> {
         match order {
             SayOrder::Say(text) => self.say(text),

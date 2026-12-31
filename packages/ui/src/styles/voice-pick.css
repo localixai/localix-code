@@ -50,16 +50,6 @@
   font-weight: 600;
 }
 
-/* Nobody makes no sound: its mark stands where the others' buttons do. */
-.lx-voice-none {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: var(--lx-control-md);
-  height: var(--lx-control-md);
-  color: var(--lx-fg-faint);
-}
-
 .lx-voice-wave {
   display: flex;
   flex: 1;

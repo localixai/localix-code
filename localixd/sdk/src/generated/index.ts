@@ -674,6 +674,7 @@ export type {
   VoiceStand,
   VoiceLanguage,
   VoicePack,
+  VoiceModel,
   VoiceSpeech,
   VoiceState,
   VoiceReadParams,

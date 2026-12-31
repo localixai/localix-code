@@ -1,6 +1,7 @@
 /**
  * Who answers aloud, picked by ear: a row for each voice, which plays a sentence of it, drawn as loud as it is, and fills as it is
- * heard; and one for nobody. The sentence is in the app itself, so a voice is heard before anything is downloaded.
+ * heard. The sentence is in the app itself, so a voice is heard before anything is downloaded. To have none is not one of them: a
+ * call is made silent by its own button.
  */
 import type { VoiceSpeaker } from '@localix-code/contracts'
 import { VOICE_SPEAKERS } from '@localix-code/contracts'
@@ -10,13 +11,9 @@ import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { feelTouch } from '../lib/feel.ts'
-import type { AnswersBy } from '../lib/preferences.ts'
-import { ANSWERS_BY } from '../lib/preferences.ts'
 import { clipLanguage, clipOf, playClip } from './voice-clips.ts'
 
-const WHO: { readonly [B in AnswersBy]: string } = { female: 'Woman', male: 'Man', off: 'Nobody' }
-
-const isSpeaker = (by: AnswersBy): by is VoiceSpeaker => VOICE_SPEAKERS.some((each) => each === by)
+const WHO: { readonly [S in VoiceSpeaker]: string } = { female: 'Woman', male: 'Man' }
 
 /** One voice's sentence at a time; the row it plays in. */
 function useClips(language: ReturnType<typeof clipLanguage>) {
@@ -64,8 +61,8 @@ function Wave({
 }
 
 export function VoicePick(props: {
-  readonly by: AnswersBy
-  readonly set: (by: AnswersBy) => void
+  readonly by: VoiceSpeaker
+  readonly set: (by: VoiceSpeaker) => void
   /** What the person speaks: a voice shows itself in it. */
   readonly languages: readonly string[]
 }) {
@@ -78,25 +75,20 @@ export function VoicePick(props: {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
     if (step === undefined) return
     event.preventDefault()
-    const next = ANSWERS_BY.at((ANSWERS_BY.indexOf(by) + step) % ANSWERS_BY.length) ?? by
+    const next =
+      VOICE_SPEAKERS.at((VOICE_SPEAKERS.indexOf(by) + step) % VOICE_SPEAKERS.length) ?? by
     set(next)
     place.current?.querySelector<HTMLElement>(`[data-by='${next}']`)?.focus()
   }
   return (
     <div ref={place} className="lx-voice-pick" role="radiogroup" aria-label="Answers Read Aloud By">
-      {ANSWERS_BY.map((each) => (
+      {VOICE_SPEAKERS.map((each) => (
         <div key={each} className="lx-voice-who" data-playing={playing === each || undefined}>
-          {isSpeaker(each) ? (
-            <IconButton
-              icon={playing === each ? 'stop' : 'play'}
-              label={`${playing === each ? 'Stop' : 'Listen to'} the ${WHO[each]}`}
-              onClick={() => play(each)}
-            />
-          ) : (
-            <span className="lx-voice-none" aria-hidden="true">
-              <Icon name="silent" />
-            </span>
-          )}
+          <IconButton
+            icon={playing === each ? 'stop' : 'play'}
+            label={`${playing === each ? 'Stop' : 'Listen to'} the ${WHO[each]}`}
+            onClick={() => play(each)}
+          />
           <button
             type="button"
             role="radio"
@@ -111,7 +103,7 @@ export function VoicePick(props: {
             }}
           >
             <span className="lx-setting-name">{WHO[each]}</span>
-            {isSpeaker(each) ? <Wave who={each} language={language} /> : null}
+            <Wave who={each} language={language} />
             <span className="lx-voice-chosen">{each === by ? <Icon name="check" /> : null}</span>
           </button>
         </div>

@@ -60,11 +60,13 @@ test('with no language yet the window asks which to bring, whole and with nothin
   page,
 }) => {
   await page.goto('/?spot=speaks-first')
-  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Languages You Speak' })).toBeVisible()
   const [window, card] = [await boxOf(page, '.lx-spot'), await boxOf(page, '.lx-dialog-card')]
   expect(card.height).toBeCloseTo(window.height, 0)
+  // The list of every language scrolls in it, and never makes it as tall as the screen.
+  expect(window.height).toBeLessThan(560)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Languages You Speak' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
 })
 

@@ -1,6 +1,6 @@
 //! One item brought: its files downloaded and held to their digests by the same download every
-//! agent's build takes (`localixd_http`), unpacked, and left whole in a folder of its own for the
-//! keeper to move into place. Whatever ends it, let go included, that folder is removed, so nothing
+//! agent's build takes (`localixd_http`), unpacked, a large net made small (`ears::pack`), and left whole in a folder of its own
+//! for the keeper to move into place. Whatever ends it, let go included, that folder is removed, so nothing
 //! half brought is ever where a model is read from. Its bytes are told as they
 //! come, a few times a second at most (`crate::progress`).
 
@@ -15,12 +15,12 @@ use localixd_http::{Client, HttpError, Pinned};
 use localixd_os::{Native, PrivateFiles as _, RemoveOnDrop};
 use tokio::sync::mpsc;
 
-use super::folder::{COMING, Plan};
-use super::manifest::Release;
+use super::ears::pack;
+use super::folder::{COMING, Part, Plan};
 use crate::progress::Progress;
 
-/// How long one download may take: the largest is under 40 MB, on a line of a tenth of a megabit.
-const DOWNLOAD_WITHIN: Duration = Duration::from_secs(3600);
+/// How long one download may take: the largest is 257 MB, on a line of a fifth of a megabit.
+const DOWNLOAD_WITHIN: Duration = Duration::from_hours(3);
 /// The most bytes a file unpacks to (S6).
 const UNPACKED_MAX: u64 = 1 << 30;
 
@@ -142,40 +142,46 @@ async fn download(
     let folder = builds::fresh_folder(root, COMING)?;
     let folder = RemoveOnDrop::new(folder, |path| std::fs::remove_dir_all(path));
     let client = Client::new(DOWNLOAD_WITHIN);
-    for (name, release) in &plan.0 {
-        file(&client, folder.path(), name, release, progress).await?;
+    for part in &plan.0 {
+        file(&client, folder.path(), part, progress).await?;
     }
     Ok(folder)
 }
 
-/// Downloads a gzipped file into `folder` and unpacks it there as `name`.
+/// Downloads a file into `folder` and leaves it there under its name, unpacked and as small as it is to be.
 async fn file(
     client: &Client,
     folder: &Path,
-    name: &str,
-    release: &Release,
+    Part {
+        name,
+        release,
+        bits,
+    }: &Part,
     progress: &Progress,
 ) -> Result<(), NotBrought> {
     let pinned = Pinned::from_hex(release.sha256.as_hex()).ok_or_else(|| broken(&"no checksum"))?;
-    let packed = folder.join(format!("{name}.gz"));
-    let fetched = client.download_seen(
-        &release.url,
-        &pinned,
-        release.size,
-        &packed,
-        progress.seen(),
-    );
+    let came = folder.join(format!("{name}.came"));
+    let fetched = client.download_seen(&release.url, &pinned, release.size, &came, progress.seen());
     progress
         .download(format!("Downloading {name}"), fetched)
         .await?;
-    let to = folder.join(name);
-    let unpacked = tokio::task::spawn_blocking(move || {
-        localixd_fs::archive::gunzip(&packed, &to, UNPACKED_MAX)?;
-        std::fs::remove_file(&packed).map_err(|source| Unpacked::Io {
-            path: packed,
-            source,
-        })
+    let (to, bits) = (folder.join(name), *bits);
+    let zipped = Path::new(&release.url).extension() == Some("gz".as_ref());
+    let left = tokio::task::spawn_blocking(move || {
+        let io = |path: &Path| {
+            let path = path.to_owned();
+            move |source| Unpacked::Io { path, source }
+        };
+        if let Some(bits) = bits {
+            let small = pack(&came, bits).map_err(|error| broken(&error))?;
+            builds::replace_private(&to, &small)?;
+        } else if zipped {
+            localixd_fs::archive::gunzip(&came, &to, UNPACKED_MAX)?;
+        } else {
+            return Ok(std::fs::rename(&came, &to).map_err(io(&to))?);
+        }
+        // Not left to the end: the largest of them is four times all that stays.
+        Ok(std::fs::remove_file(&came).map_err(io(&came))?)
     });
-    unpacked.await.map_err(|stopped| broken(&stopped))??;
-    Ok(())
+    left.await.map_err(|stopped| broken(&stopped))?
 }

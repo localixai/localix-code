@@ -13426,6 +13426,29 @@
       },
       "required": ["id", "languages", "size", "state"]
     },
+    "VoiceModel": {
+      "description": "A model this machine works with, as its makers say of it.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "What it is called.",
+          "type": "string"
+        },
+        "maker": {
+          "description": "Who made it.",
+          "type": "string"
+        },
+        "license": {
+          "description": "The licence it is given out under.",
+          "type": "string"
+        },
+        "page": {
+          "description": "Where it is given out, and downloaded from.",
+          "type": "string"
+        }
+      },
+      "required": ["name", "maker", "license", "page"]
+    },
     "VoiceSpeech": {
       "description": "What this machine speaks with: one download, two speakers, some thirty languages.",
       "type": "object",
@@ -13438,9 +13461,21 @@
         },
         "state": {
           "$ref": "#/$defs/VoiceStand"
+        },
+        "languages": {
+          "description": "The languages it speaks well.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$"
+          }
+        },
+        "model": {
+          "description": "What it is.",
+          "$ref": "#/$defs/VoiceModel"
         }
       },
-      "required": ["size", "state"]
+      "required": ["size", "state", "languages"]
     },
     "VoiceState": {
       "description": "Speaking on this machine, whole: `engine` is the files every pack needs, brought with the first; failed and unsupported where the daemon was built without hearing. Sent whole at every change.",
@@ -13471,6 +13506,10 @@
         "speech": {
           "description": "What it speaks with; absent where the daemon cannot speak.",
           "$ref": "#/$defs/VoiceSpeech"
+        },
+        "hears": {
+          "description": "What the packs are of.",
+          "$ref": "#/$defs/VoiceModel"
         },
         "_meta": {
           "type": "object",

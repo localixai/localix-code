@@ -1,5 +1,5 @@
 /**
- * The welcome's second step: the four places Localix Code is in, for information. A card a
+ * The welcome's last step: the four places Localix Code is in, for information. A card a
  * place: its picture on top, then where it runs in a word or two; this one comes first and says
  * "You’re here", so a row that scrolls shows it at once, and every other one, in its order, is a
  * link to where to get it, opened in the browser. The cards stand in one row
@@ -11,6 +11,7 @@ import { useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { useEdges } from '../lib/use-edges.ts'
+import { StepWords } from './steps-frame.tsx'
 import { ProductPicture } from './pictures.tsx'
 import type { Product } from './products.ts'
 import { PRODUCTS, productFace } from './products.ts'
@@ -46,17 +47,15 @@ function Card({ product, here }: { readonly product: Product; readonly here: boo
   )
 }
 
-export function Everywhere({ here }: { readonly here: Product }) {
+export function Everywhere({ here }: { readonly here: Product | null }) {
   const row = useRef<HTMLUListElement>(null)
   const edges = useEdges(row)
   return (
     <>
-      <h1 id="lx-welcome-title" className="lx-welcome-title">
-        Localix Code, wherever you work
-      </h1>
-      <p className="lx-welcome-lead">
-        The same agents and chats in the window, the editor, the browser and on your phone.
-      </p>
+      <StepWords
+        title="Localix Code, wherever you work"
+        lead="The same agents and chats in the window, the editor, the browser and on your phone."
+      />
       <ul
         ref={row}
         className="lx-welcome-cards lx-across"
@@ -66,7 +65,7 @@ export function Everywhere({ here }: { readonly here: Product }) {
         // Reached by the keyboard only while it scrolls, so its arrows can move it.
         tabIndex={edges.start || edges.end ? 0 : undefined}
       >
-        {[here, ...PRODUCTS.filter((product) => product !== here)].map((product) => (
+        {PRODUCTS.toSorted((a, b) => Number(b === here) - Number(a === here)).map((product) => (
           <Card key={product} product={product} here={product === here} />
         ))}
       </ul>

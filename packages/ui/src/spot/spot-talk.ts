@@ -70,7 +70,7 @@ export class SpotTalk {
     languages: () => readonly string[] = () => navigator.languages,
     wait: Later = later,
   ) {
-    this.views = spotViews(port, languages, (session) => this.holds.places(session))
+    this.views = spotViews(port, languages, store, (session) => this.holds.places(session))
     const window = {
       state: this.state,
       set: (next: Partial<SpotState>) => this.set(next),

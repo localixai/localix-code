@@ -11988,12 +11988,31 @@ export type VoicePack = {
 };
 
 /**
+ * A model this machine works with, as its makers say of it.
+ */
+export type VoiceModel = {
+  /** What it is called. */
+  name: string;
+  /** Who made it. */
+  maker: string;
+  /** The licence it is given out under. */
+  license: string;
+  /** Where it is given out, and downloaded from. */
+  page: string;
+  [key: string]: unknown;
+};
+
+/**
  * What this machine speaks with: one download, two speakers, some thirty languages.
  */
 export type VoiceSpeech = {
   /** How many bytes it is to download. */
   size: number;
   state: VoiceStand;
+  /** The languages it speaks well. */
+  languages: string[];
+  /** What it is. */
+  model?: VoiceModel;
   [key: string]: unknown;
 };
 
@@ -12010,6 +12029,8 @@ export type VoiceState = {
   microphone: boolean;
   /** What it speaks with; absent where the daemon cannot speak. */
   speech?: VoiceSpeech;
+  /** What the packs are of. */
+  hears?: VoiceModel;
   _meta?: {
     [key: string]: unknown;
   };

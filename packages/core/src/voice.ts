@@ -35,8 +35,24 @@ function standOf(value: unknown): VoiceView['engine'] {
   return read[at ?? ''] ?? { at: 'absent' }
 }
 
+function modelOf(said: Obj | null): VoiceView['hears'] {
+  const [name, maker] = [str(said, 'name'), str(said, 'maker')]
+  const [license, page] = [str(said, 'license'), str(said, 'page')]
+  // The page becomes a link: an address of the web, or nothing.
+  if (name === null || maker === null || license === null || !page?.startsWith('https://'))
+    return null
+  return { name, maker, license, page }
+}
+
 const speechOf = (said: Obj | null): VoiceView['speech'] =>
-  said === null ? null : { size: num(said, 'size') ?? 0, state: standOf(said['state']) }
+  said === null
+    ? null
+    : {
+        size: num(said, 'size') ?? 0,
+        state: standOf(said['state']),
+        languages: strings(said, 'languages'),
+        model: modelOf(obj(said['model'])),
+      }
 
 /** The whole of what localixd says of voice. */
 function voiceOf(body: Obj | null): VoiceView | null {
@@ -55,6 +71,7 @@ function voiceOf(body: Obj | null): VoiceView | null {
     languages: strings(body, 'languages'),
     microphone: bool(body, 'microphone') === true,
     speech: speechOf(obj(body['speech'])),
+    hears: modelOf(obj(body['hears'])),
   }
 }
 

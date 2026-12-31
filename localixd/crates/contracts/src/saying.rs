@@ -61,6 +61,9 @@ pub enum Spoke {
 /// What speaks. An order is taken without waiting: what comes of it is told later, by a way of its
 /// own the shell gave it.
 pub trait Saying: Send {
+    /// The languages it speaks well.
+    fn languages(&self) -> Vec<LanguageCode>;
+
     /// Takes an order; one for a text that is over is passed by.
     ///
     /// # Errors

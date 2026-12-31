@@ -100,7 +100,11 @@ function remoteOf(name: string): Partial<ViewState> {
     : { on: false, link: 'offline' as const }
   const state = here.account ?? 'signedIn'
   const signed = { state, email: state === 'signedIn' ? 'ana@example.com' : null, remote }
-  const flags = here.asked ? { 'remote-access.asked': true as const } : {}
+  // Not asked yet, a computer's first steps are over the window; a phone's are a frame of their own.
+  const flags = {
+    'welcome-seen.mobile': true as const,
+    ...(here.asked ? { 'remote-access.asked': true as const } : {}),
+  }
   return { account: { ...listState(0).account, ...signed }, flags }
 }
 

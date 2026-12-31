@@ -16,7 +16,7 @@ use localixd_fs::builds;
 use serde::{Deserialize, Serialize};
 
 use super::Lines;
-use super::manifest::{Manifest, Pack, Release};
+use super::manifest::{Bits, Manifest, Pack, Release, Shared};
 
 /// What the folder holds and was chosen.
 const KEPT: &str = "kept.json";
@@ -42,14 +42,34 @@ pub(super) struct Folder {
     log: Lines,
 }
 
-/// The files an item is brought as, by their names in the folder.
+/// A file an item is brought as.
+#[derive(Debug, Clone)]
+pub(super) struct Part {
+    /// Its name in the folder.
+    pub(super) name: String,
+    pub(super) release: Release,
+    /// It is a net to be kept in so few bits.
+    pub(super) bits: Option<Bits>,
+}
+
+impl From<&Shared> for Part {
+    fn from(shared: &Shared) -> Self {
+        Self {
+            name: shared.file.clone(),
+            release: shared.release.clone(),
+            bits: shared.bits,
+        }
+    }
+}
+
+/// The files an item is brought as.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Plan(pub(super) Vec<(String, Release)>);
+pub(super) struct Plan(pub(super) Vec<Part>);
 
 impl Plan {
     /// The bytes to download.
     pub(super) fn size(&self) -> u64 {
-        self.0.iter().map(|(_, release)| release.size).sum()
+        self.0.iter().map(|part| part.release.size).sum()
     }
 }
 
@@ -101,25 +121,27 @@ impl Folder {
             VoiceItem::Shared => {
                 let shared = self.manifest.shared.iter();
                 let files = shared.filter(|shared| !self.has(&shared.file, &shared.release));
-                let files = files.map(|shared| (shared.file.clone(), shared.release.clone()));
-                Some(Plan(files.collect()))
+                Some(Plan(files.map(Part::from).collect()))
             }
             VoiceItem::Pack(id) => {
                 let pack = self.manifest.packs.iter().find(|pack| pack.id == *id)?;
-                Some(Plan(vec![(pack.file(), pack.release.clone())]))
+                Some(Plan(vec![Part {
+                    name: pack.file(),
+                    release: pack.release.clone(),
+                    bits: None,
+                }]))
             }
             VoiceItem::Speech => {
                 let speech = self.manifest.speech.iter();
                 let files = speech.filter(|one| !self.has(&one.file, &one.release));
-                let files = files.map(|one| (one.file.clone(), one.release.clone()));
-                Some(Plan(files.collect()))
+                Some(Plan(files.map(Part::from).collect()))
             }
         }
     }
 
     /// What the core starts with, where a voice can be heard; `microphone`, whether this machine
-    /// records one itself.
-    pub(super) fn found(&self, microphone: bool, speaks: bool) -> VoiceFound {
+    /// records one itself; `speaks`, the languages a text can be said in, where one can.
+    pub(super) fn found(&self, microphone: bool, speaks: Option<Vec<LanguageCode>>) -> VoiceFound {
         let shared = self.plan(&VoiceItem::Shared).map(|plan| {
             if plan.0.is_empty() {
                 VoicePiece::Here
@@ -135,14 +157,20 @@ impl Folder {
         });
         let files = &self.manifest.speech;
         let size = files.iter().map(|one| one.release.size).sum();
-        let speech = (speaks && !files.is_empty()).then_some(size);
+        let speaks = speaks.filter(|_| !files.is_empty());
         let here = files.iter().all(|one| self.has(&one.file, &one.release));
         VoiceFound {
             shared,
             packs: packs.collect(),
             languages: self.kept.languages.clone(),
             microphone,
-            speech: speech.map(|size| VoiceSpeechFound { size, here }),
+            speech: speaks.map(|languages| VoiceSpeechFound {
+                size,
+                here,
+                languages,
+                model: self.manifest.speaks.clone(),
+            }),
+            hears: self.manifest.hears.clone(),
         }
     }
 
@@ -163,7 +191,7 @@ impl Folder {
     /// [`builds::Unpacked::Io`]: nothing more of it is here than was.
     pub(super) fn put(&mut self, plan: &Plan, from: &Path) -> Result<(), builds::Unpacked> {
         let mut next = self.kept.clone();
-        for (name, release) in &plan.0 {
+        for Part { name, release, .. } in &plan.0 {
             let to = self.root.join(name);
             std::fs::rename(from.join(name), &to)
                 .map_err(|source| builds::Unpacked::Io { path: to, source })?;

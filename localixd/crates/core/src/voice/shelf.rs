@@ -7,7 +7,7 @@
 //! has it, so removing a pack takes away the ones no other has. It is told and heard only while the
 //! shared files are here as well ([`Shelf::ready`]), and is kept chosen until they are.
 
-use localixd_contracts::ext::speech::VoiceSpeech;
+use localixd_contracts::ext::speech::{VoiceModel, VoiceSpeech};
 use localixd_contracts::ext::voice::{
     LanguageCode, VoiceFault, VoiceLanguage, VoicePack, VoicePackId, VoiceStand,
 };
@@ -94,7 +94,18 @@ pub(super) struct Shelf {
     packs: Vec<Pack>,
     languages: Vec<LanguageCode>,
     /// What the machine speaks with, all its bytes; none, this daemon was built without speaking.
-    speech: Option<Shared>,
+    speech: Option<Speech>,
+    /// What the packs are of.
+    hears: Option<VoiceModel>,
+}
+
+/// What the machine speaks with.
+#[derive(Debug)]
+struct Speech {
+    size: u64,
+    at: At,
+    languages: Vec<LanguageCode>,
+    model: Option<VoiceModel>,
 }
 
 /// Adds the codes `to` does not have yet; whether it had not all of them.
@@ -126,10 +137,13 @@ impl Shelf {
             shared: shared.map(|(size, at)| Shared { size, at }),
             packs: packs.collect(),
             languages: Vec::new(),
-            speech: found.speech.map(|speech| Shared {
+            speech: found.speech.map(|speech| Speech {
                 size: speech.size,
                 at: At::found(speech.here),
+                languages: speech.languages,
+                model: speech.model,
             }),
+            hears: found.hears,
         };
         let mut chosen = found.languages;
         chosen.retain(|code| shelf.is_here(code));
@@ -265,7 +279,14 @@ impl Shelf {
         self.speech.as_ref().map(|speech| VoiceSpeech {
             size: Count::capped(speech.size),
             state: speech.at.told().into(),
+            languages: speech.languages.clone(),
+            model: speech.model.clone(),
         })
+    }
+
+    /// What the packs are of.
+    pub(super) const fn hears(&self) -> Option<&VoiceModel> {
+        self.hears.as_ref()
     }
 
     fn keep(&self) -> VoiceCall {

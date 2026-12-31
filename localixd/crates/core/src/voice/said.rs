@@ -33,6 +33,7 @@ impl Voice {
             languages: self.shelf.languages().to_vec(),
             microphone: self.microphone && self.shelf.supported(),
             speech: self.shelf.speech(),
+            hears: self.shelf.hears().cloned(),
             meta: None,
         }
     }

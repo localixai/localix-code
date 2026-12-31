@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use localixd::voice::{Say, Tell};
-use localixd_contracts::ext::voice::{VoiceEnd, VoicePhrase, VoiceSound};
+use localixd_contracts::ext::voice::{LanguageCode, VoiceEnd, VoicePhrase, VoiceSound};
 use localixd_contracts::hearing::{Asked, Hearing, Order, Said};
 use localixd_contracts::saying::{SayOrder, Saying, Spoke};
 use localixd_contracts::wire::Share;
@@ -105,6 +105,10 @@ fn words(asked: &Asked) -> String {
 pub(crate) struct Parrot(pub(crate) Tell);
 
 impl Saying for Parrot {
+    fn languages(&self) -> Vec<LanguageCode> {
+        vec!["en".to_owned().try_into().unwrap()]
+    }
+
     fn order(&mut self, order: SayOrder) -> Result<(), VoiceEnd> {
         let SayOrder::Say(text) = order else {
             return Ok(());

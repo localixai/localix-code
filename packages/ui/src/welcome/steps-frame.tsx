@@ -1,0 +1,129 @@
+/**
+ * The frame every set of first steps stands in, on every host: Skip at the top, one step in the middle, how far along it is and
+ * Back and the way on at the foot, which stays at the thumb on a phone. The step names its way on, since a press there may do
+ * something (a download begun); Escape leaves and the arrow keys step. One column on a narrow panel, more room as the place
+ * grows (container queries in `welcome.css`).
+ */
+import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { Button } from '../controls/button.tsx'
+
+export interface FrameStep {
+  readonly id: string
+  readonly view: ReactNode
+  /** The way on, where it is more than Next. */
+  readonly on?: {
+    readonly label?: string
+    readonly off?: boolean
+    /** Done as the person goes on. */
+    readonly act?: () => void
+    /** How many steps are gone past; none, one. */
+    readonly by?: number
+  }
+  /** The step stays under the press: what it began is seen there. */
+  readonly stays?: boolean
+}
+
+/** Which way the last move went, for the step's slide. */
+type Way = 'on' | 'back'
+
+/** The steps' marks: one short line a step, the current one in the text's colour. */
+function Marks({ steps, at }: { readonly steps: readonly FrameStep[]; readonly at: number }) {
+  return (
+    <ol className="lx-welcome-marks" aria-label="Steps">
+      {steps.map(({ id }, index) => (
+        <li
+          key={id}
+          className="lx-welcome-mark"
+          aria-current={index === at ? 'step' : undefined}
+          aria-label={`Step ${index + 1} of ${steps.length}`}
+        >
+          <span className="lx-sr">{index + 1}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export interface StepsFrameProps {
+  readonly steps: readonly FrameStep[]
+  readonly done: () => void
+  /** What leaving in the middle is called. */
+  readonly leave: string
+  /** What the last step's way on is called. */
+  readonly end: string
+}
+
+export function StepsFrame(props: StepsFrameProps) {
+  const { steps, done } = props
+  const [at, setAt] = useState<{ index: number; way: Way }>({ index: 0, way: 'on' })
+  const root = useRef<HTMLElement>(null)
+  const step = steps[at.index]
+  const last = at.index >= steps.length - 1
+  const go = (index: number): void =>
+    setAt({
+      index: Math.max(0, Math.min(steps.length - 1, index)),
+      way: index > at.index ? 'on' : 'back',
+    })
+  const goOn = (): void => {
+    if (step === undefined || step.on?.off === true) return
+    step.on?.act?.()
+    if (step.stays === true) return
+    if (last) done()
+    else go(at.index + (step.on?.by ?? 1))
+  }
+  // The steps take the keys from the first frame, so Escape and the arrows work at once.
+  useEffect(() => root.current?.focus({ preventScroll: true }), [])
+  const keys = (event: KeyboardEvent): void => {
+    // A field and a set of choices have the keys they use.
+    if (event.defaultPrevented || event.target instanceof HTMLInputElement) return
+    if (event.key === 'Escape') done()
+    else if (event.key === 'ArrowRight' && !last && step?.on?.act === undefined) goOn()
+    else if (event.key === 'ArrowLeft' && at.index > 0) go(at.index - 1)
+    else return
+    event.preventDefault()
+  }
+  if (step === undefined) return null
+  return (
+    <section
+      ref={root}
+      className="lx-welcome"
+      aria-labelledby="lx-welcome-title"
+      tabIndex={-1}
+      onKeyDown={keys}
+    >
+      <header className="lx-welcome-top">
+        <Button look="quiet" onClick={done}>
+          {props.leave}
+        </Button>
+      </header>
+      <div key={step.id} className="lx-welcome-body" data-way={at.way} data-step={step.id}>
+        {step.view}
+      </div>
+      <footer className="lx-welcome-foot">
+        <Marks steps={steps} at={at.index} />
+        <div className="lx-welcome-moves">
+          {at.index > 0 ? (
+            <Button look="quiet" onClick={() => go(at.index - 1)}>
+              Back
+            </Button>
+          ) : null}
+          <Button look="ink" disabled={step.on?.off === true} onClick={goOn}>
+            {step.on?.label ?? (last ? props.end : 'Next')}
+          </Button>
+        </div>
+      </footer>
+    </section>
+  )
+}
+
+/** A step's title and its one sentence. */
+export const StepWords = (props: { readonly title: string; readonly lead: string }) => (
+  <>
+    <h1 id="lx-welcome-title" className="lx-welcome-title">
+      {props.title}
+    </h1>
+    <p className="lx-welcome-lead">{props.lead}</p>
+  </>
+)

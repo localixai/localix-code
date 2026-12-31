@@ -174,8 +174,12 @@ export function listState(now: number): ViewState {
     },
     apps: APP_PICTURES,
     favourites: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],
-    // The welcome was seen, as localixd would say: the dev page opens on the list.
-    flags: { 'welcome-seen.vscode': true },
+    // The welcome was seen in every place, as localixd would say: the dev page opens on the list.
+    flags: {
+      'welcome-seen.vscode': true,
+      'welcome-seen.desktop': true,
+      'welcome-seen.mobile': true,
+    },
     settings: {
       ...EMPTY_STATE.settings,
       recentModels: [

@@ -150,7 +150,10 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
     packs: [],
     languages: ['en'],
     microphone: true,
-    speech: aloud ? { size: 1, state: { at: 'ready' } } : null,
+    speech: aloud
+      ? { size: 1, state: { at: 'ready' }, languages: ['en', 'ru'], model: null }
+      : null,
+    hears: null,
   }
   let items: readonly unknown[] = []
   const draws = (state: 'idle' | 'running', asks: boolean | string = '') =>

@@ -226,6 +226,7 @@ async function windowed(languages: readonly string[] = ['en']) {
     languages,
     microphone: true,
     speech: null,
+    hears: null,
   } as const
   const draws = (held: boolean, covered = false) =>
     act(async () => {

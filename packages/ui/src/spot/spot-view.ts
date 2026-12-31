@@ -5,6 +5,7 @@
  */
 import type { DraftPart, SessionId } from '@localix-code/contracts'
 
+import type { PageStore } from '../page/store.ts'
 import { preferences } from '../lib/preferences.ts'
 import { languageName, targetOf } from '../wing/language.ts'
 import type { Seen } from './brief.ts'
@@ -72,6 +73,7 @@ export function wantsIdea(state: SpotState): boolean {
 export function spotViews(
   port: SpotPort,
   languages: () => readonly string[],
+  store: Pick<PageStore, 'snapshot'>,
   /** The apps that talk is and was in. */
   placesOf: (session: SessionId) => readonly { readonly app: Spot['app'] }[],
 ) {
@@ -113,7 +115,7 @@ export function spotViews(
     })
     const asks = [
       ...(keepsIdeas(state, deed) ? [IDEA_ASK] : []),
-      ...(isHeardAloud(session) ? [ALOUD_ASK] : []),
+      ...(isHeardAloud(session, store.snapshot().view.voice) ? [ALOUD_ASK] : []),
     ]
     return [brief, ...asks].join('\n\n')
   }

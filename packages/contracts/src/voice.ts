@@ -49,12 +49,26 @@ export interface VoiceView {
   readonly microphone: boolean
   /** What it answers aloud with; null, it cannot speak. */
   readonly speech: VoiceSpeech | null
+  /** What the packs are of; null, an older localixd does not say. */
+  readonly hears: VoiceModel | null
+}
+
+/** A model the computer works with, as its makers say of it. */
+export interface VoiceModel {
+  readonly name: string
+  readonly maker: string
+  readonly license: string
+  /** Where it is given out, and downloaded from. */
+  readonly page: string
 }
 
 /** What the computer speaks with: one download, a woman's voice and a man's. */
 export interface VoiceSpeech {
   readonly size: number
   readonly state: VoiceStand
+  /** The languages it speaks well, by code. */
+  readonly languages: readonly string[]
+  readonly model: VoiceModel | null
 }
 
 export const VOICE_SPEAKERS = ['female', 'male'] as const

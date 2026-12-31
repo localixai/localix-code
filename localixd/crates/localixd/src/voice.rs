@@ -90,7 +90,7 @@ impl Voice {
         let spoke = events.clone();
         let tell: Tell = Box::new(move |it| drop(spoke.blocking_send(VoiceEvent::Spoke(it))));
         let Some(ears) = ears(folder.root(), (say, tell), log.clone()) else {
-            let packs = folder.found(false, false);
+            let packs = folder.found(false, None);
             return (
                 None,
                 VoiceFound {
@@ -99,7 +99,8 @@ impl Voice {
                 },
             );
         };
-        let found = folder.found(ears.microphone, ears.saying.is_some());
+        let spoken = ears.saying.as_ref().map(|saying| saying.languages());
+        let found = folder.found(ears.microphone, spoken);
         let (wanted, wants) = watch::channel(Wanted::default());
         let voice = Self {
             wanted,

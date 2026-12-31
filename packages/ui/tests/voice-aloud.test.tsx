@@ -97,7 +97,7 @@ test('"stop" silences it and is no message', async () => {
   expect([chat.types().includes('voice.hush'), chat.prompts(), open]).toEqual([true, [], 0])
 })
 
-test('with no call, on a muted one, or where nobody is to answer, nothing is said', async () => {
+test('with no call, or on a muted one, nothing is said', async () => {
   const quiet = await small(false, true, false, true)
   await quiet.draws('running')
   await quiet.draws('idle')
@@ -105,9 +105,7 @@ test('with no call, on a muted one, or where nobody is to answer, nothing is sai
   await act(async () => silenceCall(true))
   await muted.draws('running')
   await muted.draws('idle')
-  setPreference('answersBy', 'off')
-  const nobody = await answered()
-  expect([quiet.said(), muted.said(), nobody.said()]).toEqual([[], [], []])
+  expect([quiet.said(), muted.said()]).toEqual([[], []])
 })
 
 test('the samples are read as they are written', () => {

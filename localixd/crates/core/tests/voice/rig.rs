@@ -58,6 +58,7 @@ pub(crate) fn found(shared: Option<VoicePiece>, languages: &[&str]) -> VoiceFoun
             .collect(),
         microphone: true,
         speech: None,
+        hears: None,
     }
 }
 

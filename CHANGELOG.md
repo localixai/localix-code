@@ -6,8 +6,11 @@
   small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,
   and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
 - On a call the agent answers aloud: the beginning of each answer, by a woman or a man, in some thirty languages. Choose who by ear, before anything is
-  downloaded, in Settings › Voice or as you first add a language; one download of 59 MB, and everything is worked out on your computer. Say "stop" or press the speaker to silence it.
-- Settings › General shows the first steps again: your phone, speaking, and who answers.
+  downloaded, in Settings › Voice or as you first add a language; one download of 399 MB, of which 70 MB stay, and everything is worked out on your computer. Say "stop" or press the speaker to silence it; the
+  speaker is on every call, so you always see whether the answers are heard.
+- The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, Localix Wing, and where else it runs. Settings › General shows all of them again.
+- Choose your languages from the whole list, and what they need comes with them: the model that hears you and the voice that answers, each with who made it, its licence and its size. They are downloaded from
+  their makers. Add a Language in Settings › Voice is the same two steps.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
 - “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
   line goes by itself after a moment, and the session waits in the corner.

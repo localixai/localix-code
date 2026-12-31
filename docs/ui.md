@@ -1193,9 +1193,9 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into Wing's field: the voice begins there first, then the one it was in ends, and what that had heard
   comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
   Its answers are heard (`voice/aloud.ts`): once the agent has answered, the beginning of it, in whole sentences and with nothing that is for the eye alone
-  (`aloud-words.ts`), by a woman or a man, whichever is chosen in Settings, Voice, and where a language is first asked for; both are one download, which comes with
-  that choice, and until it is here nobody speaks. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
-  loud as it is and taking the text's ink as it is heard. The first steps are gone through once more from Settings, General (`first-run/again.ts`). The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
+  (`aloud-words.ts`), by a woman or a man, whichever is chosen in Settings, Voice, and with the first language; both are one download. There is no third choice that is silence: a call is made
+  silent by its own speaker, which is in sight on every call of a computer that can speak, and where the voice is not here yet leads to it, so a call is never silent for a reason nobody sees. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
+  loud as it is and taking the text's ink as it is heard. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
   the person's words, and "stop" is listened for as at work. A hold, the mute beside it, something written and the next work silence it at once. In Wing the agent is told
   that its beginning is heard (`aloud-ask.ts`), so it says there what matters.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
@@ -1549,6 +1549,14 @@ wait.
   (`engine-step.tsx`), since the agents already on it are found by that and then nothing is asked; a
   browser the person's computer (`add-computer.tsx`); and a computer on which no project was ever
   opened ends on Open Your First Project, one act. How much is not known turns a quarter of the ring.
+- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the languages a person speaks and
+  the models they bring; remote access; Localix Wing; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
+  card that keeps its size from step to step, a phone on its whole screen (`steps-frame.tsx`, `steps-dialog.tsx`): Skip above, marks, Back and the way on at the foot, which
+  names what the press does where it does something ("Download 432 MB"). They come once a computer has its agent, and all of them again from Settings, General, with the agents
+  among them, whatever was answered before (`first-run/again.ts`).
+- **A language brings its models** (`voice/voice-setup.ts`; owner, 2026-12-31): voice is asked in one way wherever that is, in the first steps, where the microphone is pressed with no language
+  yet, and by Add a Language in Settings. First every language there is, those of the device on top, found by either name; then the models we advise for the ones chosen, what hears and what
+  answers, each with its maker, its licence and its size, all brought by one press. They come from their makers' own pages; this product gives out no copy.
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the
@@ -1785,16 +1793,15 @@ yet, and its editor has no place for them then):
   browser." and Sign In…, a push button that starts the account's own sign-in
   (`home/sign-in-page.ts`); while signing in, "Signing in…" and no button. Signed out, the
   composer's Remote Access page says "Remote Access Is Off" with Sign In to Turn On… and
-  Settings…; the turn's hint and the first run wait until the account is signed in.
+  Settings…; the turn's hint waits until the account is signed in, and the first steps offer the sign-in.
 - **Remote Access in the composer** is the last row of the agent's options (`composer/
   remote-page.tsx`), Off or On; its page says what it does, or what the link is doing, then Turn
   On; or Open on Your Phone…, Turn Off and Settings….
 - **Asked once, at the moment** (TERM-150): a turn past a minute on a computer whose remote access
   is off shows one quiet line under the turn's time, "Turn on Remote Access to follow this from
   your phone.", Turn On and the close glyph (`session/remote-hint.tsx`, keyed off the turn line's
-  own clock); the Mac's window asks once after sign-in, as a story dialog (the phone's picture,
-  Turn On over Not Now; turned on, the address and its code; `first-run/remote-step.tsx`, drawn
-  by the window's foot with its other asks, `workspace/window-asks.tsx`). Each is kept answered
+  own clock); the Mac's window has it among its first steps (the phone's picture and
+  Turn On; turned on, the address and its code; `first-run/remote-step.tsx`). Each is kept answered
   by a page flag (`remote-access.hint-done`, `remote-access.asked`) on every client.
 - **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
   the title and its line, each step above the last a way back and Back one step up

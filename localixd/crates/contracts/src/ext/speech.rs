@@ -31,6 +31,20 @@ pub enum VoiceSpeaker {
     Male,
 }
 
+/// A model this machine works with, as its makers say of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct VoiceModel {
+    /// What it is called.
+    pub name: String,
+    /// Who made it.
+    pub maker: String,
+    /// The licence it is given out under.
+    pub license: String,
+    /// Where it is given out, and downloaded from.
+    pub page: String,
+}
+
 /// What this machine speaks with, whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -39,6 +53,12 @@ pub struct VoiceSpeech {
     pub size: Count,
     /// Where it stands.
     pub state: OpenKind<VoiceStand>,
+    /// The languages it speaks well.
+    pub languages: Vec<LanguageCode>,
+    /// What it is.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<VoiceModel>,
 }
 
 /// `_ai.localix/voice/speech`'s params.
@@ -91,6 +111,7 @@ pub struct VoiceSpoken {
 }
 
 crate::wire::objects!(
+    VoiceModel,
     VoiceSpeech,
     VoiceSpeechParams,
     VoiceSayParams,

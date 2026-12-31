@@ -21,6 +21,7 @@ mod text;
 
 pub use fault::Unspoken;
 pub use net::Net;
+pub use onnx::{Bits, pack};
 pub use speaker::{FILES, Manner, RATE, Speaker};
 pub use speeches::Speeches;
 pub use tensor::{Data, Tensor};

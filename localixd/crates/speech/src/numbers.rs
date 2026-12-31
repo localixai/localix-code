@@ -41,6 +41,15 @@ pub(crate) fn half(bits: u16) -> f32 {
     f32::from_bits(size.to_bits() | sign)
 }
 
+/// The nearest number of sixteen bits to `x`, which is not below nought; past the largest, the largest.
+pub(crate) fn halved(x: f32) -> u16 {
+    const LARGEST: u16 = 0x7bff;
+    // Its power counted from the other nought, so what the shorter number has stands in the higher bits, the smallest ones too.
+    let bits = (x * f32::from_bits(0x0780_0000)).to_bits();
+    let near = (bits + 0xfff + (bits >> 13 & 1)) >> 13;
+    u16::try_from(near).map_or(LARGEST, |near| near.min(LARGEST))
+}
+
 /// `p` at `x`, its highest power first.
 fn at<const N: usize>(p: [f32; N], x: f32) -> f32 {
     p.into_iter().fold(0.0, |sum: f32, p| sum.mul_add(x, p))
@@ -151,6 +160,13 @@ mod tests {
             (0x7c00, f32::INFINITY),
         ] {
             assert_eq!(half(bits).to_bits(), f32::to_bits(x), "{bits:x}");
+        }
+        for bits in 0..0x7c00 {
+            assert_eq!(halved(half(bits)), bits);
+        }
+        // Between two, the one that is even; past the last, the last.
+        for (x, bits) in [(1.000_488_3, 0x3c00), (1.001_464_8, 0x3c02), (1e9, 0x7bff)] {
+            assert_eq!(halved(x), bits, "{x}");
         }
     }
 

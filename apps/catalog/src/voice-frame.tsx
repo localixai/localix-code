@@ -1,13 +1,13 @@
 /**
  * Speaking a message (`?voice=<state>`): the composer while it listens, over a stand-in for the
  * computer that tells what a real engine told (`voice-heard.ts`) at its own pace; Settings' section
- * and the first run's step; and a question answered aloud, by who talks by voice. `at=<ms>` stops the voice at that moment, for a still picture;
+ * and the first steps; and a question answered aloud, by who talks by voice. `at=<ms>` stops the voice at that moment, for a still picture;
  * `repeat` begins it again for who watches;
  * `from=page` records with the page's own microphone and hears nothing.
  */
 import { story, VOICES } from '@localix-code/fixtures'
-import { createPageStore, mount, UiScope } from '@localix-code/ui'
-import { beginCall, VoiceDialog, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
+import { createPageStore, mount, setWing, UiScope } from '@localix-code/ui'
+import { beginCall, VoiceDialog, VoiceSection, WelcomeOver } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
@@ -30,27 +30,47 @@ export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   question: { label: 'A question, aloud', view: 'ready', draws: 'composer', chat: 'questions' },
   form: { label: 'A form, aloud', view: 'ready', draws: 'composer', chat: 'form' },
   first: { label: 'The microphone, no language yet', view: 'none', draws: 'composer' },
-  step: { label: 'The first run’s step', view: 'none', draws: 'step' },
-  'step-coming': { label: 'The step, a language comes', view: 'coming', draws: 'step' },
-  'step-again': { label: 'The step once more', view: 'ready', draws: 'again' },
+  add: { label: 'Adding a language', view: 'none', draws: 'add' },
+  'add-coming': { label: 'Adding, on its way', view: 'coming', draws: 'add' },
+  'add-here': { label: 'Adding to what is here', view: 'ready', draws: 'add' },
+  welcome: { label: 'The first steps, a computer', view: 'none', draws: 'welcome' },
+  'welcome-phone': { label: 'The first steps, a phone', view: 'none', draws: 'phone' },
   settings: { label: 'Settings, no language yet', view: 'none', draws: 'settings' },
   'settings-ready': { label: 'Settings, languages here', view: 'ready', draws: 'settings' },
   'settings-many': { label: 'Settings, every state', view: 'many', draws: 'settings' },
 }
 
-type Draws = 'composer' | 'step' | 'again' | 'settings'
+type Draws = 'composer' | 'add' | 'welcome' | 'phone' | 'settings'
 
 export const VOICE_FIT = {
   composer: 'window',
-  step: 'page',
-  again: 'page',
+  add: 'page',
+  welcome: 'page',
+  phone: 'page',
   settings: 'page',
 } as const
 
+const none = (): void => undefined
+
+/** A Mac's own window over other apps, which the system does not let read them yet. */
+const WING: Parameters<typeof setWing>[0] = {
+  there: () => Promise.resolve({ reads: false, sees: false }),
+  hear: () => none,
+  on: none,
+  full: none,
+  open: none,
+  from: none,
+  lands: none,
+  look: none,
+  now: none,
+  allow: none,
+}
+
 /** What a frame of its own shows, beside the composer. */
 const PAGES = {
-  step: <VoiceStep />,
-  again: <VoiceDialog open again close={() => undefined} />,
+  add: <VoiceDialog open close={() => undefined} />,
+  welcome: <WelcomeOver here="desktop" done={() => undefined} again />,
+  phone: <WelcomeOver here="mobile" done={() => undefined} />,
   settings: <VoiceSection />,
 } as const
 
@@ -99,6 +119,7 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
     if (query.has('repeat')) setTimeout(() => location.reload(), LAST + 3000)
     return
   }
+  if (frame.draws === 'welcome') setWing(WING)
   root.className = 'lx-ground catalog-page'
   createRoot(root).render(
     <UiScope state={state} host={store.host} place="editor">

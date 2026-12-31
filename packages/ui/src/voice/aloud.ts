@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { listenTo } from '../composer/signals.ts'
 import { useHost } from '../host.tsx'
-import { preferences, usePreferences } from '../lib/preferences.ts'
+import { preferences } from '../lib/preferences.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { answeredIn } from '../spot/spot-face.ts'
 import { aloud, languageOf } from './aloud-words.ts'
@@ -49,7 +49,7 @@ function useSpeaks(): Speaks {
   const say = useCallback(
     (text: string): void => {
       const speaker = preferences().answersBy
-      if (text === '' || speaker === 'off') return
+      if (text === '') return
       hush()
       const id = newPromptKey()
       const player = openPlayer(() => {
@@ -97,8 +97,7 @@ export function useAnswersAloud(at: {
   const { call, items, busy, taken } = at
   const { speaks, say, hush } = useSpeaks()
   const can = canSpeak(useVoice()?.view)
-  const { answersBy } = usePreferences()
-  const isHeard = can && call !== null && !call.held && call.silent !== true && answersBy !== 'off'
+  const isHeard = can && call !== null && !call.held && call.silent !== true
   // Only what was answered on this call, and once: the turn is over where it was not a moment ago.
   const wasBusy = useRef(false)
   useEffect(() => {

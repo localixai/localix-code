@@ -13,7 +13,12 @@ use serde_json::{Value, json};
 use super::rig::{Rig, found, named};
 
 fn with(here: bool) -> (Rig, ConnId) {
-    let speech = Some(VoiceSpeechFound { size: 590, here });
+    let speech = Some(VoiceSpeechFound {
+        size: 590,
+        here,
+        languages: vec!["ru".to_owned().try_into().unwrap()],
+        model: None,
+    });
     Rig::with(VoiceFound {
         speech,
         ..found(Some(VoicePiece::Here), &["en"])
@@ -49,7 +54,7 @@ fn what_it_speaks_with_is_brought_told_as_it_comes_and_deleted() {
     let state = rig.done(here, "read", json!({})).unwrap();
     assert_eq!(
         state["speech"],
-        json!({ "size": 590, "state": { "at": "absent" } })
+        json!({ "size": 590, "state": { "at": "absent" }, "languages": ["ru"] })
     );
     assert_eq!(rig.done(here, "say", words("hello")).unwrap_err().0, -32600);
     let state = rig.done(here, "speech", json!({ "on": true })).unwrap();

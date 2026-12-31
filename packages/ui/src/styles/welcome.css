@@ -197,6 +197,7 @@
    card's "You’re here", so it stands on the line its neighbours' links stand on. */
 @media (pointer: coarse) {
   .lx-welcome .lx-button,
+  .lx-welcome .lx-setting,
   .lx-welcome-offer {
     min-height: var(--lx-touch);
   }
@@ -223,6 +224,92 @@
   .lx-welcome-title {
     font-size: calc(var(--lx-text-xl) * 1.25);
   }
+}
+
+/* Over a window: one card for every step, so nothing around them moves; a phone's whole screen. */
+.lx-steps-card {
+  --lx-dialog-width: 52rem;
+  height: min(40rem, 100%);
+}
+
+.lx-steps-card > .lx-welcome {
+  border-radius: inherit;
+}
+
+.lx-dialog[data-phone]:has(> .lx-steps-card) {
+  padding: 0;
+}
+
+.lx-dialog[data-phone] > .lx-steps-card {
+  height: 100%;
+  max-height: none;
+  padding-block-start: var(--lx-safe-top);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A window as large as what it holds (Wing's) takes the step's own height: a list there has a height of its own. */
+.lx-spot-page .lx-steps-card {
+  height: auto;
+}
+
+.lx-spot-page .lx-languages-list {
+  flex: none;
+  height: 16rem;
+}
+
+/* The languages: the words and the search stand, the list alone goes under them. */
+.lx-welcome-body[data-step='languages'] {
+  overflow: hidden;
+}
+
+/* Steps that hold a list begin at one height, so the words stay put from one to the next. */
+.lx-welcome-body:is([data-step='agents'], [data-step='languages'], [data-step='models']) {
+  justify-content: flex-start;
+}
+
+.lx-languages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: min(100%, 28rem);
+  min-height: 0;
+  text-align: start;
+}
+
+.lx-languages-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-block: var(--lx-space-1);
+  overflow-y: auto;
+}
+
+.lx-languages-list > .lx-setting {
+  gap: var(--lx-space-3);
+}
+
+.lx-steps-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* In one line with the rows around it, which have no field of their own. */
+:is(.lx-steps-rows, .lx-voice-group) > .lx-setting {
+  padding-inline: 0;
+}
+
+.lx-languages,
+.lx-welcome-body > .lx-voice-welcome {
+  margin-block-start: var(--lx-space-3);
+}
+
+.lx-steps-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-3);
 }
 
 /* The pictures: two sizes, by height, so every picture of a size is as tall as the others and
@@ -308,6 +395,20 @@
 
 .lx-pic-mark {
   fill: currentColor;
+}
+
+/* Wing's own window, over the lines of the one under it. */
+.lx-pic-over {
+  fill: var(--lx-popover-solid, var(--lx-popover-bg));
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.lx-pic-voice {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.7;
 }
 
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */

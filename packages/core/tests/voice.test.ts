@@ -222,6 +222,13 @@ const cancels = (driver: Driver) =>
     .filter(({ method }) => method === '_ai.localix/voice/cancel')
     .map(({ params }) => params)
 
+const MODEL = {
+  name: 'Nets',
+  maker: 'Makers',
+  license: 'MIT',
+  page: 'https://a.example/nets',
+}
+
 describe('a text said aloud', () => {
   const SAY = {
     type: 'voice.say',
@@ -235,9 +242,17 @@ describe('a text said aloud', () => {
     const driver = new Driver().ready()
     driver.answer('_ai.localix/voice/read', {
       ...STATE,
-      speech: { size: 59, state: { at: 'absent' } },
+      speech: { size: 59, state: { at: 'absent' }, languages: ['en'], model: MODEL },
+      hears: { ...MODEL, page: 'javascript:alert(1)' },
     })
-    expect(driver.replayed().voice?.speech).toEqual({ size: 59, state: { at: 'absent' } })
+    expect(driver.replayed().voice?.speech).toEqual({
+      size: 59,
+      state: { at: 'absent' },
+      languages: ['en'],
+      model: MODEL,
+    })
+    // Its page becomes a link: one that is no address of the web is none.
+    expect(driver.replayed().voice?.hears).toBeNull()
     driver.intent({ type: 'voice.speech', on: true })
     driver.answer('_ai.localix/voice/speech', STATE)
     expect(driver.replayed().voice?.speech).toBeNull()

@@ -10,33 +10,25 @@ import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 
 import { Button } from '../controls/button.tsx'
 import { goThroughAgain } from '../first-run/again.ts'
-import { usePhoneWindow } from '../lib/screen.ts'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
-import { useVoice } from '../voice/voice-context.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
 import { SwitchRow } from './daemon-rows.tsx'
 import { BrowserAlertsSetting, FinishedCommands, NotificationsSetting } from './settings-look.tsx'
 import { StarredModels } from './starred-models.tsx'
 
-/** The first run once more; none where the page shows none (a phone's window). */
-function FirstStepsSection() {
-  const { here } = useSlots()
-  const phone = usePhoneWindow()
-  const voice = useVoice()
-  if (here === undefined && (phone || voice === null)) return null
-  return (
-    <SettingsSection title="Introduction">
-      <SettingsRow
-        label="First steps"
-        hint="What was asked as Localix Code first opened: this computer from your phone, speaking, and who answers."
-        inline
-      >
-        <Button onClick={() => goThroughAgain()}>Show Again</Button>
-      </SettingsRow>
-    </SettingsSection>
-  )
-}
+/** The first steps once more, all of them. */
+const FirstStepsSection = () => (
+  <SettingsSection title="Introduction">
+    <SettingsRow
+      label="First steps"
+      hint="What Localix Code does here, your agents, your languages and your other devices."
+      inline
+    >
+      <Button onClick={() => goThroughAgain()}>Show Again</Button>
+    </SettingsRow>
+  </SettingsSection>
+)
 
 export function GeneralSection({ state }: { readonly state: ViewState }) {
   const prefs = usePreferences()
