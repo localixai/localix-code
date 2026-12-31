@@ -153,3 +153,23 @@ test('a new chat’s words come back to the window they were left in alone', () 
     'of the last, and more',
   ])
 })
+
+test('a window with nothing written in its new chat strikes out no words in Wing as it is left', () => {
+  const page = pages()
+  const [first, last] = [page('code', null), page('code', null)]
+  const wing = page('wing', null)
+  last.leaves()
+  wing.writes(NEW_CHAT_DRAFT, 'half a thought')
+  wing.leaves()
+  // They look something up in the other window, and come back.
+  first.leaves()
+  expect(wing.written(NEW_CHAT_DRAFT)).toBe('half a thought')
+  // From then on the words are with the window they were in last.
+  wing.writes(NEW_CHAT_DRAFT, 'half a thought, and more')
+  wing.leaves()
+  expect(first.written(NEW_CHAT_DRAFT)).toBe('half a thought, and more')
+  // Struck out there, they are struck out in Wing too.
+  first.writes(NEW_CHAT_DRAFT, '')
+  first.leaves()
+  expect(wing.written(NEW_CHAT_DRAFT)).toBe('')
+})

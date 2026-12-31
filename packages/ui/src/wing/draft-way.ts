@@ -5,7 +5,7 @@
  * (`NEW_CHAT_DRAFT`); of Localix Code's windows only the one the person was in last takes them from Wing, since
  * each has a new chat of its own.
  */
-import { fields, string } from '@localix-code/contracts'
+import { boolean, fields, string } from '@localix-code/contracts'
 
 import type { Draft, UiHost } from '../host.tsx'
 import type { PageChannel } from '../lib/page-channel.ts'
@@ -31,10 +31,10 @@ const settled: Later = (run) => {
 const nothing = () => {}
 const isBlank = ({ text, parts }: Draft): boolean => text === '' && parts.length === 0
 
-const head = fields({ from: string, key: string })
+const head = fields({ from: string, key: string, left: boolean })
 
 /** What a page said; null, it cannot be read. */
-function toldBy(data: unknown): { from: string; key: string; draft: Draft } | null {
+function toldBy(data: unknown): { from: string; key: string; left: boolean; draft: Draft } | null {
   const read = head(data)
   const draft = (data as { readonly draft?: unknown } | null)?.draft
   if (read === null || typeof draft !== 'object' || draft === null) return null
@@ -52,10 +52,11 @@ export function followDraftWay(
   // One that was never in front, as after a sign-in, is the one they come to too, till another says it was theirs.
   let wasLeftLast = true
   let stopWait = nothing
-  const say = (key: string) => {
+  /** `left`: it is said as this window is left, whether it has changed or not. */
+  const say = (key: string, left = false) => {
     const draft = host.readDraft(key)
     last.set(key, draft)
-    wire.say({ from, key, draft })
+    wire.say({ from, key, left, draft })
   }
   const sayNew = () => {
     // The chat they were at a moment ago is among those said before, and its last words count too.
@@ -72,7 +73,7 @@ export function followDraftWay(
     stopWait()
     sayNew()
     // The others hear by it that this window is the one the person was in.
-    if (from === 'code') say(NEW_CHAT_DRAFT)
+    if (from === 'code') say(NEW_CHAT_DRAFT, true)
     wasLeftLast = true
   }
   const hears = (data: unknown) => {
@@ -83,6 +84,8 @@ export function followDraftWay(
       if (told.from === 'code') wasLeftLast = false
       if (!wasLeftLast) return
     }
+    // A window with nothing written in it was left: what stands here was struck out by nobody.
+    if (told.left && isBlank(draft)) return
     if (isBlank(draft) && isBlank(host.readDraft(key))) return
     host.writeDraft(key, draft)
     last.set(key, host.readDraft(key))
