@@ -29,6 +29,24 @@ test('one that was ended and comes back late does nothing in the next', async ()
   expect((await first).report).not.toContain('from the first')
 })
 
+test('one that was ended and comes back late leaves the next one its names as they are', async () => {
+  const { app } = chatApp()
+  const fast = {
+    now: () => performance.now() * 500,
+    rest: (ms: number) => new Promise((done) => void setTimeout(done, ms / 500)),
+  }
+  const { run } = programsOver({ Chats: app }, { clock: fast })
+  await run("let who = 'nobody'")
+  // Its call is answered while it goes on; the next program ends it, and is itself over before the sleep is.
+  const first = await run(
+    "var where = 'first'; who = 'Anna'; let when = 'then'; " + 'sleep(28); '.repeat(4),
+  )
+  expect(first.report).toStartWith('The program still runs')
+  await run("var where = 'second'; let when = 'now'; who = 'Boris'")
+  await fast.rest(40_000)
+  expect((await run('print(who, where, when)')).report).toEndWith('Boris second now')
+})
+
 test('one that was ended while it looked for a thing does not press it as it comes', async () => {
   const { app, state } = chatApp()
   const shown = { late: false }

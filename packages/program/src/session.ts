@@ -245,6 +245,8 @@ const whyOf = (error: unknown): string =>
 export class Session {
   /** What the programs before have named. */
   private readonly kept: Scope
+  /** The one that was begun last. */
+  private latest: Going | null = null
 
   /** `given`: what every program of it has by name, over the language's own. */
   constructor(
@@ -261,6 +263,7 @@ export class Session {
   async run(source: string, goesOn: () => void = () => undefined): Promise<Outcome> {
     const { body } = read(source, this.kept.names)
     const going = new Going(this.ports, goesOn)
+    this.latest = going
     const scope = new Scope(this.kept)
     const statements = body as readonly Statement[]
     const all = function* (): Step<unknown> {
@@ -282,7 +285,8 @@ export class Session {
       return { value: undefined, fault: { line, said, why: whyOf(error) } }
     } finally {
       going.ends()
-      scope.leave(this.kept)
+      // One that is over only once another has begun leaves nothing: that one began without it, and goes on so.
+      if (this.latest === going) scope.leave(this.kept)
     }
   }
 }
