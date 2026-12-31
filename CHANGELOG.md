@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Open the app or choose a chat and write: the caret is in the message field. It used to come only by a click on the very line of words, and until then what you typed was lost and ⌘A chose the whole window. A press
+  on the frame of the field gives it the caret, Send and the other buttons there no longer take it away, and a letter, ⌘V, ⌘Z or ⌘A pressed after a look through the conversation goes to your message.
+- Drop a file from the Finder and go on writing. The Finder used to stay in front and have your next keys. The layer that says where to drop is gone in half a second instead of more than one.
+- Wing takes files too: drop one on it from the app you are in. A file dropped there went nowhere.
+- Chosen words are clearly seen, in the light and the dark and under Increase Contrast. In the dark they stood on 8% of white.
+
 - In chat and Wing, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
 
 - The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call or loses a change to Hold.

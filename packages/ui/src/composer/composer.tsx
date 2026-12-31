@@ -24,6 +24,7 @@ import { useHandsAsks } from '../spot/hands-ask.ts'
 import { HandsAsked } from '../spot/hands-asked.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
+import { useKeysHome } from './keys-home.ts'
 import { OfferedRow } from './offered-row.tsx'
 import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
@@ -227,6 +228,7 @@ export function Composer(props: ComposerProps) {
   )
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
+  useKeysHome(c.field)
   const covered = Boolean(stands)
   const [place, setPlace] = useState<Element | null>(null)
   const free = useHeard(props, c, covered)

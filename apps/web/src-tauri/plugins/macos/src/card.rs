@@ -239,6 +239,22 @@ pub fn has_keys() -> bool {
     has
 }
 
+/// The keys go to the card and to its page.
+fn takes(held: &Held) {
+    held.panel.makeKeyAndOrderFront(None);
+    held.panel
+        .makeFirstResponder(Some(first(&held.page).as_deref().unwrap_or(&held.page)));
+}
+
+/// Gives the card in sight the keys, as a press on it does.
+pub fn takes_keys() {
+    with(|held| {
+        if held.panel.isVisible() && held.panel.canBecomeKeyWindow() {
+            takes(held);
+        }
+    });
+}
+
 /// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of a chat that stands
 /// there.
 pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
@@ -267,9 +283,7 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
             moves::bring(&held.panel, to, grows);
         }
         if keys == Keys::Taken {
-            held.panel.makeKeyAndOrderFront(None);
-            held.panel
-                .makeFirstResponder(Some(first(&held.page).as_deref().unwrap_or(&held.page)));
+            takes(held);
         } else {
             held.panel.orderFrontRegardless();
         }

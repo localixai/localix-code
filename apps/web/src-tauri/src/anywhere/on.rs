@@ -83,6 +83,8 @@ impl On {
             .transparent(true)
             .skip_taskbar(true)
             .accept_first_mouse(true)
+            // What is dropped on it is its page's to take, as in the app's windows (`drop.rs`).
+            .disable_drag_drop_handler()
             .build()
             .map_err(|why| why.to_string())?;
         let keys = Arc::new(AtomicBool::new(false));

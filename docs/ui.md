@@ -868,6 +868,9 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
     keyboard is the accent, as the system's menus are.
   - In an inactive window every selection is grey
     (`-apple-system-unemphasized-selected-content-background`), with the normal ink.
+  - Words that are chosen (`--lx-selection`) stand on a grey as far from the ground as the system's own selection is: 20% of
+    the ink in light, 28% in dark, 12% and 16% in an inactive window, 40% under Increase Contrast. A thing among them (a
+    file, a picture) is in the same even stretch. A list's pick is the fainter fill (`--lx-suggest-selected-bg`).
 - **The inactive window recedes** (`data-inactive`):
   - glyphs drop to about 60% opacity;
   - the accent turns the system's grey, and selection turns grey;
@@ -891,6 +894,19 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
     held, or under the keyboard; their width never changes.
   - Under Increase Contrast the ring and the line are the text's colour in full, the line two
     points.
+- **The keys nobody holds are the chat's** (`composer/keys-home.ts`), wherever there is a keyboard:
+  - its field has the caret as the chat comes on the screen (the app opened, a chat chosen in the list or in ⌘P), and as
+    the window comes to the person;
+  - a press on the ground of its frame gives it the caret, and a press on a button there never takes it away, Send
+    the first of them;
+  - a press on what is read leaves the keys with nobody, so that words can be chosen and copied. The next letter, ⌘V, ⌘Z
+    or ⌘A goes to the field all the same, after what is written there and never in place of words chosen in it before;
+  - what holds the keys keeps them: a search, a list walked with the arrows, a menu, a dialog. A terminal or a file that
+    was written in last has them back before the chat, until the chat is pressed;
+  - under a finger nothing of this happens: a keyboard comes up by a tap in the field alone.
+- **What is let go over the window brings it the keys.** A drag begun in the Finder leaves the Finder in front, which would
+  have the next letters; the window comes forward as the drag ends in it (`drop.rs`, `followDrops`), and Wing takes the
+  keys and leaves the app under it in front. The layer that said where to let go is gone half a second later.
 - **The keyboard reaches everything:**
   - Tab and Shift-Tab move through the controls;
   - the arrow keys move inside a list or a menu;

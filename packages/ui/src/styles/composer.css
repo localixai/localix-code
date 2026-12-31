@@ -136,9 +136,14 @@
   height: 100%;
 }
 
-/* Inside a selection it is selected with the words round it. */
-.lx-in-text[data-picked] .lx-chip {
+/* Inside a selection it is selected with the words round it, in one even stretch with them and for as
+   long as they are, while the field has the keys: the system would paint its name alone, over this. */
+.lx-composer-input:focus .lx-in-text[data-picked] {
   background: var(--lx-selection);
+}
+
+.lx-in-text ::selection {
+  background: transparent;
 }
 
 /* Its × takes the place of its picture while it is pointed at; the keyboard has Backspace. */

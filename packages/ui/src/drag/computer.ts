@@ -2,7 +2,9 @@
  * Files dropped from the computer, where the host knows their real places (a computer's app: the
  * macOS shell reads them for the page). The page's drop is the same drop (`use-drag.ts`); this
  * port only adds what a browser cannot: each dropped file's path, a folder's contents, a file's
- * bytes read by the host. Where no host gives it (a browser), a drop goes on with the files the
+ * bytes read by the host. A drag begun in another app leaves that one in front with the keys: the
+ * host brings the window forward as it ends here (`followDrops`), for what is written next is
+ * written in it. Where no host gives it (a browser), a drop goes on with the files the
  * browser hands over. The steps that write dropped places into a project's folder are planned
  * here, purely: each folder made before what goes into it, files over the drops' limit left out.
  */
@@ -31,6 +33,8 @@ export interface ComputerFiles {
   readonly read: (path: string) => Promise<string>
   /** Everything under a dropped folder, each folder before what is in it. */
   readonly walk: (path: string) => Promise<readonly Walked[]>
+  /** Something was let go here while another app had the keys: the window takes them. */
+  readonly takesKeys: () => void
 }
 
 let port: ComputerFiles | null = null
@@ -42,6 +46,16 @@ export const setComputerFiles = (given: ComputerFiles | null): void => {
 
 /** The host's port, or null where drops bring the browser's files alone. */
 export const computerFiles = (): ComputerFiles | null => port
+
+/** Brings the window the keys with each drop that comes from another app, until the returned call. */
+export function followDrops({ takesKeys }: Pick<ComputerFiles, 'takesKeys'>): () => void {
+  const landed = () => {
+    if (!document.hasFocus()) takesKeys()
+  }
+  // Before the page has read it: what it puts into the field then finds the window its own.
+  window.addEventListener('drop', landed, true)
+  return () => window.removeEventListener('drop', landed, true)
+}
 
 /** The largest file a drop writes or attaches. */
 export const MAX_DROP_BYTES = 25 * 1024 * 1024

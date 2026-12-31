@@ -2,7 +2,8 @@
  * What the screen shows while a drag it can use is over it, ported from motion-brew-components'
  * file drop (MIT, see NOTICE): a dashed outline whose dashes march while the drag is over, a tile
  * in the middle whose cloud lifts its arrow, and words that blur in. On the drop a ripple spreads
- * from where it fell and the tile gulps it down, then the layer fades. Reduced motion keeps the
+ * from where it fell and the tile gulps it down, and the layer is gone with it, in half a second:
+ * the field under it has the caret by then. Reduced motion keeps the
  * states and drops the movement. It never takes the pointer: the zone under it gets the drop.
  */
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'motion/react'
@@ -11,6 +12,8 @@ import { useEffect } from 'react'
 /** The lab's soft ease, as motion-brew's file drop glides. */
 const GLIDE = [0.22, 1, 0.36, 1] as const
 const POP = { type: 'spring', stiffness: 520, damping: 30 } as const
+/** How long what was let go takes to land, in seconds. */
+const LANDS = 0.36
 
 export interface Landing {
   /** Where the drop fell, in the layer's own pixels. */
@@ -80,7 +83,7 @@ export function DropOverlay(props: {
     void tile.start({
       y: [0, 7, -3, 0],
       scale: [1, 0.86, 1.06, 1],
-      transition: { duration: 0.5, ease: GLIDE },
+      transition: { duration: LANDS, ease: GLIDE },
     })
   }, [landing, still, tile])
   return (
@@ -92,7 +95,7 @@ export function DropOverlay(props: {
           aria-hidden="true"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.25, delay: still ? 0 : 0.15 } }}
+          exit={{ opacity: 0, transition: { duration: 0.16 } }}
           transition={{ duration: 0.18 }}
         >
           <Outline over={over} still={still} />
@@ -103,7 +106,7 @@ export function DropOverlay(props: {
               style={{ left: landing.x - 280, top: landing.y - 280 }}
               initial={{ scale: 0, opacity: 1 }}
               animate={{ scale: 1, opacity: 0 }}
-              transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: LANDS, ease: [0.16, 1, 0.3, 1] }}
               onAnimationComplete={landed}
             />
           ) : null}

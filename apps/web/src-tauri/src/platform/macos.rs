@@ -124,6 +124,7 @@ impl Platform for Macos {
                 drop::dropped,
                 drop::dropped_read,
                 drop::dropped_walk,
+                drop::dropped_here,
                 update::commands::update_state,
                 update::commands::update_check,
                 update::commands::update_app,

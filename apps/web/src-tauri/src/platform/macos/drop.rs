@@ -5,18 +5,23 @@
 //! (`dropped`): the drag's pasteboard still holds the Finder's file addresses until the next drag,
 //! and each is matched to a file the page got by its name. What the page may read after (a file's
 //! bytes, a folder's contents) is held to those places alone: the page never names another path.
+//! The Finder stays in front as its drag ends in another app, and would have what the person types
+//! next; so the window that was dropped on takes the keys (`dropped_here`).
 
 mod walk;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use localix_macos::card;
+use localix_steady::steady;
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSString, NSURL};
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager as _, State, WebviewWindow};
 
 use super::keeper::held;
+use crate::anywhere::CARD;
 
 pub(crate) use walk::Walked;
 
@@ -91,6 +96,21 @@ pub(crate) fn dropped(dropped: State<'_, Dropped>, names: Vec<String>) -> Vec<Pl
     let places = paths.iter().filter_map(|path| place(path)).collect();
     *held(&dropped.0) = paths;
     places
+}
+
+/// Something was let go over `window` while another app had the keys: they are this window's now. The card over another app
+/// takes them as by a press, and leaves that app in front.
+#[tauri::command]
+pub(crate) fn dropped_here(window: WebviewWindow) {
+    let done = match window.label() {
+        CARD => (window.app_handle()).run_on_main_thread(|| {
+            steady(card::takes_keys);
+        }),
+        _ => window.set_focus(),
+    };
+    if let Err(why) = done {
+        eprintln!("Localix Code: the window dropped on has no keys: {why}");
+    }
 }
 
 /// Whether `path` is one of the last drop's places or lies inside one.

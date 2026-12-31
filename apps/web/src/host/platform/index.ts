@@ -4,6 +4,7 @@
  */
 import type { PageStore } from '@localix-code/ui'
 import {
+  followDrops,
   setComputerFiles,
   setFileSaver,
   setMediaStream,
@@ -42,6 +43,14 @@ export const browseOf =
   (url: string): Promise<void> =>
     platform.links === null ? Promise.reject(new Error('no browser')) : platform.links.open(url)
 
+/** What is dropped on the page is known by its place on the computer, and brings the window the keys:
+ *  the app's window, and the one over other apps. */
+export function takeDrops({ computerFiles }: Pick<Platform, 'computerFiles'>): void {
+  if (computerFiles === null) return
+  setComputerFiles(computerFiles)
+  followDrops(computerFiles)
+}
+
 /** Starts each capability `platform` has; the chats' cues once a store is there. */
 export function startPlatform(platform: Platform): {
   readonly cues: (store: PageStore) => () => void
@@ -58,7 +67,7 @@ export function startPlatform(platform: Platform): {
   if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
   if (platform.wing !== null) setWing(platform.wing)
   platform.followTitle?.()
-  if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
+  takeDrops(platform)
   setFileSaver(platform.saveFile)
   setDevicePages(platform.pages)
   setDeviceLoopback(platform.loopback)

@@ -54,6 +54,8 @@ export interface MessageField {
    *  change puts the file `arrived` in the place it was awaited in. */
   readonly show: (message: Draft, caret?: number, arrived?: string) => void
   readonly caret: () => { readonly from: number; readonly to: number }
+  /** What is chosen in it is chosen no more: the caret stands where that ended. */
+  readonly letGo: () => void
   /** Where the file `id` is awaited; null when it is not. */
   readonly awaitedAt: (id: string) => number | null
   readonly expect: (ids: readonly string[]) => void
@@ -238,6 +240,7 @@ export function openField(args: {
   return {
     ...seatOf(view),
     caret: () => view.state.selection.main,
+    letGo: () => view.dispatch({ selection: { anchor: view.state.selection.main.to } }),
     awaitedAt: (id) => awaitedIn(view.state).find((file) => file.id === id)?.at ?? null,
     expect: (ids) => {
       const now = awaitedIn(view.state)
