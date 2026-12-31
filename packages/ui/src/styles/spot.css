@@ -621,7 +621,6 @@ button.lx-spot-switch:active,
 .lx-hands-of {
   display: block;
   max-height: 10lh;
-  overflow-y: auto;
   color: var(--lx-fg-soft);
   white-space: pre-wrap;
 }

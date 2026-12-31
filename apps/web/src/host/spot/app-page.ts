@@ -103,7 +103,7 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
     type: async (text) => {
       pressWords().acted(desk, null)
-      await word({ does: 'Type', to: textOf(text) })
+      await word({ does: 'Type', to: textOf(text), isLong: true })
       came = readActed(await ask('act', { op: 'insert', value: text })).adds ?? null
     },
     keys: async (keys, delay) => {

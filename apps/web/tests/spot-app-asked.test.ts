@@ -76,7 +76,7 @@ test('keys, a text, a command and a place wait the same way', async () => {
   expect(await asks(() => no.keys(['Meta+Enter'], 0))).toBe(
     'Sure?\nPress ⌘↩, “a.txt” chosen in Safari',
   )
-  expect(await asks(() => no.type('Hello'))).toBe('Sure?\nType “Hello” in Safari')
+  expect(await asks(() => no.type('Hello'))).toBe('Sure?\nType in Safari: “Hello”')
   const trash = { op: 'click', ref: 'menu:File › Move to Trash', epoch: 'menu' } as const
   expect(await asks(() => no.act(trash))).toBe(
     'Sure?\nChoose “File › Move to Trash”, “a.txt” chosen in Safari',
@@ -243,8 +243,8 @@ test('a text is asked about with all its lines, and one that is too long by how 
   app.asks?.('Write it?')
   await app.type('x'.repeat(700))
   expect(said).toEqual([
-    'Write it?\nType “Dear Anna,\nsee you.\nAda” in Safari',
-    `Write it?\nType “${'x'.repeat(599)}…” and 101 characters more in Safari`,
+    'Write it?\nType in Safari: “Dear Anna,\nsee you.\nAda”',
+    `Write it?\nType in Safari: “${'x'.repeat(599)}…” and 101 characters more`,
   ])
 })
 
@@ -256,5 +256,5 @@ test('a form is asked about whole, and once', async () => {
   await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Ada' })
   app.asks?.(null)
   await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Patras' })
-  expect(said).toEqual(['Fill it in?\nFill In “Name”: “Ada”, “City”: “Patras” in Safari'])
+  expect(said).toEqual(['Fill it in?\nFill in the form in Safari: “Name”: “Ada”, “City”: “Patras”'])
 })

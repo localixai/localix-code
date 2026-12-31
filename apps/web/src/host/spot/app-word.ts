@@ -24,6 +24,8 @@ export interface Fact {
   /** The word of the button that lets it, which the line begins with. */
   readonly does: string
   readonly to: string
+  /** It is as long as somebody wrote it: the app is named before it, or it would stand where nobody has scrolled to. */
+  readonly isLong?: true
   /** What is chosen there, which is to be the same as they answer. */
   readonly of?: () => Promise<Of>
 }

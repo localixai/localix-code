@@ -53,15 +53,21 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
   let wanted: { readonly words: string; readonly all: string | undefined } | null = null
   const wants = (words: string | null, all?: string) =>
     void (wanted = words === null ? null : { words, all })
-  const word = async ({ does: one, to, of = nothing }: Fact): Promise<boolean> => {
+  const word = async ({ does: one, to, of = nothing, isLong }: Fact): Promise<boolean> => {
     if (wanted === null) return false
     const { words, all } = wanted
     const about = await of()
     // The window takes the keys for its question, and an open menu shuts by that; it is opened again after.
     if (known.menu !== null) await ask('shut', { within: 0 })
+    const { name } = appNow(under, known)
     const does = all === undefined ? one : 'Fill In'
-    const question = `${words}\n${does} ${all ?? `${to}${about.said}`} in ${appNow(under, known).name}`
-    const said = await asks(question, does)
+    const fact =
+      all !== undefined
+        ? `Fill in the form in ${name}: ${all}`
+        : isLong === true
+          ? `${does} in ${name}: ${to}`
+          : `${does} ${to}${about.said} in ${name}`
+    const said = await asks(`${words}\n${fact}`, does)
     if (said === false) known.menu = null
     if (said !== true) throw new Error(said === null ? NOT_YET : SAID_NO)
     const now = await of()
