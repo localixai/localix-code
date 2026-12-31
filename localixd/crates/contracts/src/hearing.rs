@@ -13,6 +13,9 @@ pub struct Spoken {
     pub code: LanguageCode,
     /// The file's plain name in the daemon's folder of them.
     pub file: String,
+    /// The per cent at which that file, asked whether one who speaks it has finished, is right as often as not; none, it was
+    /// never measured, and nothing is told of it.
+    pub ends: Option<u8>,
 }
 
 /// A voice to be heard.

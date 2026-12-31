@@ -15,8 +15,8 @@ mod hopes;
 mod recall;
 
 use best::Best;
-use ends::Ends;
 pub(crate) use ends::FINISHED;
+use ends::{Ends, evened};
 pub(crate) use hopes::Hopes;
 use recall::{Recall, Recalls};
 
@@ -126,20 +126,19 @@ impl Search {
         })
     }
 
-    /// Whether the pack tells that a speaker has finished.
-    pub(crate) const fn tells_ends(&self) -> bool {
-        self.ends.is_some()
-    }
-
-    /// How likely the speaker has finished with `text`, of which `rows` is what the net made up to a short silence.
-    pub(crate) fn finished(&self, rows: &[f32], text: &[Written]) -> Option<f32> {
+    /// How likely the speaker has finished with `text`, of which `rows` is what the net made up to a short silence; the pack's
+    /// own word is right as often as not at `evens`.
+    pub(crate) fn finished(&self, rows: &[f32], text: &[Written], evens: f32) -> Option<f32> {
         let ends = self.ends.as_ref().filter(|_| !rows.is_empty())?;
         let pieces = text.iter().map(|written| written.piece);
         let said = pieces.filter(|piece| *piece != FINISHED);
         let recall = said.fold(self.recalls.nothing(), |now, piece| {
             self.recalls.after(&now, piece)
         });
-        Some(ends.likely(rows, &self.recalls.whole(&recall)))
+        Some(evened(
+            ends.likely(rows, &self.recalls.whole(&recall)),
+            evens,
+        ))
     }
 
     /// The most likely text of `rows`, what the net made of a sound. `hopes` are phrases that are likelier than others.

@@ -40,6 +40,7 @@ pub(crate) fn asked(voice: u32, codes: &[&str], file: &str) -> Order {
     let languages = codes.iter().map(|code| Spoken {
         code: LanguageCode::try_from((*code).to_owned()).unwrap(),
         file: file.to_owned(),
+        ends: Some(70),
     });
     Order::Start(Asked {
         voice,

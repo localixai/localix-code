@@ -3,8 +3,10 @@
 //! digest of what comes: gzipped, where the address ends so. All of it is where its authors have it, and this product gives out
 //! no copy of its own; a net that is large there is made small here (`Shared::bits`).
 
+use std::collections::BTreeMap;
+
 use localixd_contracts::ext::speech::VoiceModel;
-use localixd_contracts::ext::voice::{VoiceLanguage, VoicePackId};
+use localixd_contracts::ext::voice::{LanguageCode, VoiceLanguage, VoicePackId};
 use localixd_registry::entry::Sha256;
 use serde::{Deserialize, Deserializer};
 
@@ -46,6 +48,10 @@ pub(super) struct Shared {
 pub(super) struct Pack {
     pub(super) id: VoicePackId,
     pub(super) languages: Vec<VoiceLanguage>,
+    /// The per cent from which its word that somebody has finished is taken, for each language it was measured in
+    /// (`benches/results/2026-12-31-hearing.md`).
+    #[serde(default)]
+    pub(super) ends: BTreeMap<LanguageCode, u8>,
     #[serde(flatten)]
     pub(super) release: Release,
 }
@@ -136,6 +142,10 @@ mod tests {
                 codes.join("-"),
                 "a pack is named by its languages"
             );
+            for (code, from) in &pack.ends {
+                assert!(codes.contains(&code.as_str()), "{}: {code:?}", pack.id);
+                assert!((1..100).contains(from), "{}: {from}", pack.id);
+            }
         }
         // What `localixd-voice` opens beside a pack.
         assert!(files.contains(&"silero_vad.onnx".to_owned()));

@@ -190,7 +190,7 @@ impl<'a> Voice<'a> {
         let phrases: Vec<&str> = phrases.collect();
         let pack = self.models.pack(spoken)?;
         let pauses = &self.models.listener()?.speech;
-        let talk = Talk::new(pack, pauses, spoken.code.as_str(), &phrases);
+        let talk = Talk::new(pack, pauses, spoken, &phrases);
         let mut talk = talk.map_err(|error| Fell::broken(error.to_string()))?;
         talk.push(sound);
         Ok(talk)

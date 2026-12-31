@@ -23,6 +23,15 @@ pub(super) struct Ends {
     tells: Through,
 }
 
+/// `likely` with `evens`, where it is right as often as not, moved to a half: languages differ in it, and who reads it does not.
+pub(super) fn evened(likely: f32, evens: f32) -> f32 {
+    if likely < evens {
+        likely / evens / 2.0
+    } else {
+        0.5 + (likely - evens) / (1.0 - evens) / 2.0
+    }
+}
+
 /// Every number bent.
 fn bent(mut all: Vec<f32>) -> Vec<f32> {
     for one in &mut all {
@@ -75,5 +84,23 @@ impl Ends {
         all.extend(bent(self.reads.of(text, 1)));
         let told = self.tells.of(&bent(self.both.of(&all, 1)), 1);
         told.first().copied().map_or(0.0, sigmoid)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::evened;
+
+    #[test]
+    fn where_a_language_is_right_as_often_as_not_is_a_half_in_every_one() {
+        for evens in [0.7, 0.85] {
+            let told = [0.0, evens / 2.0, evens, f32::midpoint(evens, 1.0), 1.0];
+            for (likely, is) in told.into_iter().zip([0.0, 0.25, 0.5, 0.75, 1.0]) {
+                assert!(
+                    (evened(likely, evens) - is).abs() < 1e-6,
+                    "{evens}: {likely}"
+                );
+            }
+        }
     }
 }

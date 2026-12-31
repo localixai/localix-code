@@ -1966,7 +1966,7 @@ written to a file or to the log.
   `null` where it could not be told; the client puts them where the person was typing. A word that was
   heard and then taken back is not among them.
 - `speech` brings what the machine speaks with (`on`), one download of some 400 MB, or deletes it, and
-  answers at once. The machine makes it small as it comes and keeps some 70 MB. Where it stands is `speech` of the state, with
+  answers at once. While a pack is on its way it waits for that, so the first word can be spoken soonest. The machine makes it small as it comes and keeps some 70 MB. Where it stands is `speech` of the state, with
   its `size` to download and the `languages` it speaks well; a daemon built without
   speaking has none, and brings nothing. It needs `daemon.update`.
 - `hears` of the state, and `model` of its `speech`, say what the packs and the voice are: a `name`, their `maker`, the
@@ -2707,7 +2707,8 @@ will not change any more, and only grows; `open` is what is still being decided;
 it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known. `done`, where it is
 there, is how likely who speaks has finished what they say, from 0 to 1: it is told a quarter of a second into the
 silence after them and once more after half a second, from the sound and the words, and is left out again as they
-go on. The packs of some languages tell it. Near 1 there is nothing to wait for; near 0 they are thinking.
+go on. From a half on it is likelier than not, in every language it is told in: English, Russian, Ukrainian, Spanish,
+Italian and Portuguese (`crates/localixd/src/voice/manifest.json`, `ends`). Near 1 there is nothing to wait for; under a quarter they are thinking.
 
 `_ai.localix/voice/ended`: a voice ended by itself, to its connection alone, with `why`: `silent`,
 `too-long`, `microphone-refused` (the system lets the daemon record nothing), `no-microphone`, or `broken`: it

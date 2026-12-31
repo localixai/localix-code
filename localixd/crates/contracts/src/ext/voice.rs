@@ -371,8 +371,9 @@ pub struct VoiceHeard {
     /// The language it is heard in, once it is known.
     #[serde(deserialize_with = "nullable")]
     pub language: Option<LanguageCode>,
-    /// How likely who speaks has finished what they say, told in the silence after it; left out while
-    /// they speak, and for a language whose pack does not tell.
+    /// How likely who speaks has finished what they say, told in the silence after it: from a half on it
+    /// is likelier than not, in every language. Left out while they speak, and for a language it was not
+    /// measured in.
     #[serde(default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub done: Option<Share>,

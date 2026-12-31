@@ -13881,7 +13881,7 @@
           "pattern": "^[a-z]{2,3}$"
         },
         "done": {
-          "description": "How likely who speaks has finished what they say, told in the silence after it. Left out while they speak, and for a language whose pack does not tell.",
+          "description": "How likely who speaks has finished what they say, told in the silence after it: from a half on it is likelier than not, in every language. Left out while they speak, and for a language it was not measured in.",
           "type": "number",
           "minimum": 0,
           "maximum": 1

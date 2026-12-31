@@ -224,3 +224,41 @@ async fn what_speaks_is_brought_whole_says_a_text_and_is_deleted() {
     ask(&mut me, "speech", json!({ "on": false })).await;
     rig.holds(&["kept.json"]).await;
 }
+
+/// The first word is waited for, and what hears it is a tenth of what speaks: the line is its own till it is here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_hears_is_brought_before_what_speaks() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    rig.server.hold(true);
+    let add = json!({ "pack": "en-ru", "languages": ["ru"] });
+    ask(&mut me, "add", add).await;
+    let state = ask(&mut me, "speech", json!({ "on": true })).await;
+    assert_eq!(state["speech"]["state"]["at"], "coming", "it is on its way");
+    let coming = |state: &Value| pack(state)["got"].as_u64().is_some_and(|got| got > 0);
+    until(&mut me, coming).await;
+    let speech = "/one.onnx.gz".to_owned();
+    assert!(!rig.server.asked().contains(&speech));
+    rig.server.hold(false);
+    let ready = json!({ "at": "ready" });
+    until(&mut me, |state| state["speech"]["state"] == ready).await;
+    assert!(rig.server.asked().contains(&speech));
+
+    // One that is let go while it waits is not brought after all.
+    ask(&mut me, "remove", json!({ "pack": "en-ru" })).await;
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    let before = rig.server.asked().len();
+    rig.server.hold(true);
+    ask(
+        &mut me,
+        "add",
+        json!({ "pack": "en-ru", "languages": ["ru"] }),
+    )
+    .await;
+    ask(&mut me, "speech", json!({ "on": true })).await;
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    rig.server.hold(false);
+    until(&mut me, |state| *pack(state) == ready).await;
+    rig.nothing_coming().await;
+    assert!(!rig.server.asked()[before..].contains(&speech));
+}

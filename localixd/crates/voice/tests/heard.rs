@@ -234,7 +234,9 @@ fn who_has_finished_is_told_from_who_is_thinking() {
             done(&mut rig, voice, code, whole),
             done(&mut rig, voice + 1, code, half),
         );
-        assert!(whole.is_some_and(|done| done > 0.6), "{name}: {whole:?}");
-        assert!(half.is_some_and(|done| done < 0.5), "{name}: {half:?}");
+        let (Some(whole), Some(half)) = (whole, half) else {
+            panic!("{name}: {whole:?} {half:?}")
+        };
+        assert!(half < 0.3 && whole > half + 0.2, "{name}: {whole} {half}");
     }
 }

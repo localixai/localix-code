@@ -22,6 +22,7 @@ struct Mood {
 pub(crate) struct Server {
     pub(crate) base: String,
     mood: watch::Sender<Mood>,
+    asked: watch::Sender<Vec<String>>,
 }
 
 impl Server {
@@ -30,13 +31,21 @@ impl Server {
         let base = format!("http://{}", listener.local_addr().unwrap());
         let (mood, moods) = watch::channel(Mood::default());
         let routes = Arc::new(routes);
+        let asked = watch::Sender::new(Vec::new());
+        let paths = asked.clone();
         tokio::spawn(async move {
             while let Ok((socket, _)) = listener.accept().await {
                 // One that goes away before its answer is whole is what a case is about.
-                tokio::spawn(answer(socket, Arc::clone(&routes), moods.clone()));
+                let answers = answer(socket, Arc::clone(&routes), moods.clone(), paths.clone());
+                tokio::spawn(answers);
             }
         });
-        Self { base, mood }
+        Self { base, mood, asked }
+    }
+
+    /// The paths that were asked for, in order.
+    pub(crate) fn asked(&self) -> Vec<String> {
+        self.asked.borrow().clone()
     }
 
     /// Whether the second half of the pack is kept back.
@@ -54,6 +63,7 @@ async fn answer(
     mut socket: TcpStream,
     routes: Arc<BTreeMap<String, Vec<u8>>>,
     mut moods: watch::Receiver<Mood>,
+    paths: watch::Sender<Vec<String>>,
 ) -> std::io::Result<()> {
     let mut request = Vec::new();
     while !request.windows(4).any(|window| window == b"\r\n\r\n") {
@@ -63,6 +73,7 @@ async fn answer(
     }
     let line = String::from_utf8_lossy(&request).into_owned();
     let path = line.split(' ').nth(1).unwrap_or("/").to_owned();
+    paths.send_modify(|paths| paths.push(path.clone()));
     let Some(mut body) = routes.get(&path).cloned() else {
         return (socket.write_all(b"HTTP/1.1 404 X\r\ncontent-length: 0\r\n\r\n")).await;
     };

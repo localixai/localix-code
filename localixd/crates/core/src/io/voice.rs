@@ -3,6 +3,8 @@
 //! (`localixd_contracts::hearing`). A bring and a voice are numbered by the core, so a word about
 //! one that was let go is known for what it is and passed by.
 
+use std::collections::BTreeMap;
+
 use localixd_contracts::ext::speech::VoiceModel;
 use localixd_contracts::ext::voice::{LanguageCode, VoiceFault, VoiceLanguage, VoicePackId};
 use localixd_contracts::hearing::{Order, Said};
@@ -57,6 +59,8 @@ pub struct VoicePackFound {
     pub id: VoicePackId,
     /// Its languages.
     pub languages: Vec<VoiceLanguage>,
+    /// Those it can be asked of whether who speaks has finished ([`Spoken::ends`](localixd_contracts::hearing::Spoken)).
+    pub ends: BTreeMap<LanguageCode, u8>,
     /// How many bytes it is to download, here or not.
     pub size: u64,
     /// Whether it is here.

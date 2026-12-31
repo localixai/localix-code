@@ -16,8 +16,10 @@ Every change a person who runs localixd would notice. The format is
 - Where speaking stands also says what each model is, who made it, its licence and the page it comes from
   (`voice/read`), and which languages the machine speaks.
 - In the silence after somebody has spoken localixd tells how likely they have finished (`done` of `voice/heard`), by
-  the sound and the words. A client can then send at once what is finished and wait for who is thinking. The packs of
-  some languages tell it, among them English, Russian and Ukrainian.
+  the sound and the words. A client can then send at once what is finished and wait for who is thinking. It does so in
+  English, Russian, Ukrainian, Spanish, Italian and Portuguese.
+- A language and the voice that speaks, asked for together, come one after the other: the language first, a tenth of
+  the download, so that you can speak while the rest is on its way.
 
 ### Changed
 

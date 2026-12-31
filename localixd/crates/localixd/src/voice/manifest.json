@@ -42,6 +42,7 @@
           "name": "Ukrainian"
         }
       ],
+      "ends": { "en": 70, "ru": 70, "uk": 70 },
       "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-ru-uk.tzf.gz",
       "size": 33400935,
       "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
@@ -66,6 +67,7 @@
           "name": "Portuguese"
         }
       ],
+      "ends": { "en": 70, "es": 85, "it": 70, "pt": 70 },
       "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-es-it-pt.tzf.gz",
       "size": 32201841,
       "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"

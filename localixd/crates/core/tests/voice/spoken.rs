@@ -22,6 +22,8 @@ fn speaking() -> (Rig, ConnId, String, u32) {
 #[test]
 fn a_start_names_the_languages_with_their_files_and_the_phrases() {
     let (mut rig, here) = Rig::ready();
+    rig.done(here, "languages", json!({ "languages": ["en", "es"] }))
+        .unwrap();
     let asked = json!({ "source": "client", "phrases": ["localixd"] });
     rig.done(here, "start", asked).unwrap();
     let ordered = rig.ordered();
@@ -29,9 +31,13 @@ fn a_start_names_the_languages_with_their_files_and_the_phrases() {
         panic!("{ordered:?}")
     };
     let languages: Vec<_> = (asked.languages.iter())
-        .map(|spoken| (spoken.code.as_str(), spoken.file.as_str()))
+        .map(|spoken| (spoken.code.as_str(), spoken.file.as_str(), spoken.ends))
         .collect();
-    assert_eq!(languages, [("en", "en-es.tzf")]);
+    let told = [("en", "en-es.tzf", None), ("es", "en-es.tzf", Some(85))];
+    assert_eq!(
+        languages, told,
+        "whether they have finished is asked in what was measured"
+    );
     assert_eq!(asked.phrases[0].as_str(), "localixd");
     assert_eq!(asked.source, VoiceSource::Client);
 }

@@ -7,7 +7,9 @@
 //! has it, so removing a pack takes away the ones no other has. It is told and heard only while the
 //! shared files are here as well ([`Shelf::ready`]), and is kept chosen until they are.
 
-use localixd_contracts::ext::speech::{VoiceModel, VoiceSpeech};
+use std::collections::BTreeMap;
+
+use localixd_contracts::ext::speech::VoiceModel;
 use localixd_contracts::ext::voice::{
     LanguageCode, VoiceFault, VoiceLanguage, VoicePack, VoicePackId, VoiceStand,
 };
@@ -15,6 +17,10 @@ use localixd_contracts::hearing::{Order, Spoken};
 use localixd_contracts::wire::{Count, Open};
 
 use crate::io::{VoiceCall, VoiceFound, VoiceItem, VoicePiece};
+
+mod speech;
+
+use speech::Speech;
 
 /// Why a call cannot be done: its params name what is not here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +73,7 @@ impl At {
 struct Pack {
     id: VoicePackId,
     languages: Vec<VoiceLanguage>,
+    ends: BTreeMap<LanguageCode, u8>,
     size: u64,
     at: At,
     /// The languages to turn on once it is here.
@@ -99,15 +106,6 @@ pub(super) struct Shelf {
     hears: Option<VoiceModel>,
 }
 
-/// What the machine speaks with.
-#[derive(Debug)]
-struct Speech {
-    size: u64,
-    at: At,
-    languages: Vec<LanguageCode>,
-    model: Option<VoiceModel>,
-}
-
 /// Adds the codes `to` does not have yet; whether it had not all of them.
 fn join(to: &mut Vec<LanguageCode>, codes: impl IntoIterator<Item = LanguageCode>) -> bool {
     let before = to.len();
@@ -129,6 +127,7 @@ impl Shelf {
         let packs = found.packs.into_iter().map(|pack| Pack {
             id: pack.id,
             languages: pack.languages,
+            ends: pack.ends,
             size: pack.size,
             at: At::found(pack.here),
             wanted: Vec::new(),
@@ -137,12 +136,7 @@ impl Shelf {
             shared: shared.map(|(size, at)| Shared { size, at }),
             packs: packs.collect(),
             languages: Vec::new(),
-            speech: found.speech.map(|speech| Speech {
-                size: speech.size,
-                at: At::found(speech.here),
-                languages: speech.languages,
-                model: speech.model,
-            }),
+            speech: found.speech.map(Speech::found),
             hears: found.hears,
         };
         let mut chosen = found.languages;
@@ -243,47 +237,6 @@ impl Shelf {
         Ok(vec![self.keep()])
     }
 
-    /// Brings what the machine speaks with, or deletes it. A daemon built without speaking brings
-    /// nothing: the state says so.
-    pub(super) fn speak(&mut self, on: bool, number: impl FnOnce() -> u32) -> Vec<VoiceCall> {
-        let Some(speech) = &mut self.speech else {
-            return Vec::new();
-        };
-        if on == speech.at.wanted() {
-            return Vec::new();
-        }
-        if on {
-            let job = number();
-            speech.at = At::Coming {
-                job,
-                got: 0,
-                size: speech.size,
-            };
-            let item = VoiceItem::Speech;
-            return vec![VoiceCall::Bring { job, item }];
-        }
-        let was = std::mem::replace(&mut speech.at, At::Absent);
-        (was != At::Absent)
-            .then_some(VoiceCall::Drop(VoiceItem::Speech))
-            .into_iter()
-            .collect()
-    }
-
-    /// Whether a text can be said here.
-    pub(super) fn speaks(&self) -> bool {
-        (self.speech.as_ref()).is_some_and(|speech| speech.at == At::Ready)
-    }
-
-    /// What the machine speaks with, as a client is told of it.
-    pub(super) fn speech(&self) -> Option<VoiceSpeech> {
-        self.speech.as_ref().map(|speech| VoiceSpeech {
-            size: Count::capped(speech.size),
-            state: speech.at.told().into(),
-            languages: speech.languages.clone(),
-            model: speech.model.clone(),
-        })
-    }
-
     /// What the packs are of.
     pub(super) const fn hears(&self) -> Option<&VoiceModel> {
         self.hears.as_ref()
@@ -336,6 +289,7 @@ impl Shelf {
                 Some(Spoken {
                     code: code.clone(),
                     file: format!("{}.tzf", pack.id),
+                    ends: pack.ends.get(code).copied(),
                 })
             })
             .collect();

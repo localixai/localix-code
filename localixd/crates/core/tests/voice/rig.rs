@@ -40,6 +40,7 @@ fn pack(id: &str, codes: &[(&str, &str)], here: bool) -> VoicePackFound {
     VoicePackFound {
         id: VoicePackId::try_from(id.to_owned()).unwrap(),
         languages: languages.collect(),
+        ends: BTreeMap::from([(LanguageCode::try_from("es".to_owned()).unwrap(), 85)]),
         size: 90,
         here,
     }

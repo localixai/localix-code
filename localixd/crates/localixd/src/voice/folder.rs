@@ -152,6 +152,7 @@ impl Folder {
         let packs = self.manifest.packs.iter().map(|pack| VoicePackFound {
             id: pack.id.clone(),
             languages: pack.languages.clone(),
+            ends: pack.ends.clone(),
             size: pack.release.size,
             here: self.has(&pack.file(), &pack.release),
         });

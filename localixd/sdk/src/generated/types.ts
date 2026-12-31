@@ -12191,7 +12191,7 @@ export type VoiceHeardNotification = {
   level: number;
   /** The language it is heard in; null while none is known. */
   language: string | null;
-  /** How likely who speaks has finished what they say, told in the silence after it. Left out while they speak, and for a language whose pack does not tell. */
+  /** How likely who speaks has finished what they say, told in the silence after it: from a half on it is likelier than not, in every language. Left out while they speak, and for a language it was not measured in. */
   done?: number;
   [key: string]: unknown;
 };

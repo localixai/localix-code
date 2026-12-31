@@ -4,6 +4,8 @@
 
 use std::time::Instant;
 
+use localixd_contracts::hearing::Spoken;
+
 use crate::net::Damaged;
 use crate::pauses::{CHUNK, Heard, Pauses};
 use crate::search::{Hopes, Remembered, Search};
@@ -47,6 +49,8 @@ const LATELY: usize = 10 * SECOND;
 pub(crate) struct Talk<'a> {
     pack: &'a Pack,
     pauses: &'a Pauses,
+    /// From where the pack's word that somebody has finished is right as often as not; none, it is not asked.
+    evens: Option<f32>,
     language: Language,
     search: Search,
     hopes: Option<Hopes>,
@@ -62,7 +66,7 @@ pub(crate) struct Talk<'a> {
     speaks: bool,
     /// Moments of silence since somebody spoke; none, nobody has in this sentence.
     quiet: Option<usize>,
-    /// How likely they have finished, told once they are silent; none, somebody speaks or the pack does not tell.
+    /// How likely they have finished, told once they are silent; none, somebody speaks or nothing tells it.
     done: Option<f32>,
     /// Where the open sentence begins, and how much before that is heard again with it.
     begins: usize,
@@ -85,14 +89,14 @@ pub(crate) struct Talk<'a> {
 }
 
 impl<'a> Talk<'a> {
-    /// Begins to hear with `pack` in the language `code`, where `phrases` are likely to be said.
+    /// Begins to hear with `pack` what is `spoken`, where `phrases` are likely to be said.
     pub(crate) fn new(
         pack: &'a Pack,
         pauses: &'a Pauses,
-        code: &str,
+        spoken: &Spoken,
         phrases: &[&str],
     ) -> Result<Self, Damaged> {
-        let language = Language::read(&pack.file, code)?;
+        let language = Language::read(&pack.file, spoken.code.as_str())?;
         let pieces = language.pieces.clone();
         let search = Search::read(&pack.file, pack.net.wide(), language.place, pieces)?;
         let hopes = if phrases.is_empty() {
@@ -103,6 +107,7 @@ impl<'a> Talk<'a> {
         Ok(Self {
             pack,
             pauses,
+            evens: spoken.ends.map(|ends| f32::from(ends) / 100.0),
             language,
             search,
             hopes,
@@ -240,9 +245,9 @@ impl<'a> Talk<'a> {
 
     /// Asks whether who spoke has finished: of the sound as it is, the silence after it no longer than it was.
     fn ask(&mut self) {
-        if !self.search.tells_ends() || self.open.is_empty() {
+        let Some(evens) = self.evens.filter(|_| !self.open.is_empty()) else {
             return;
-        }
+        };
         let from = self.begins.saturating_sub(self.before);
         let from = from.max(self.end().saturating_sub(LATELY)).max(self.from);
         let sound = &self.sound[(from - self.from) * MOMENT..];
@@ -251,7 +256,7 @@ impl<'a> Talk<'a> {
         let text = self
             .search
             .text(&rows, self.hopes.as_ref(), &mut self.remembered);
-        self.done = self.search.finished(&rows, &text);
+        self.done = self.search.finished(&rows, &text, evens);
     }
 
     /// Hears the open sentence again, all of it.
