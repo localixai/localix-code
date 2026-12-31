@@ -3,6 +3,8 @@
  * not come (`voice-came.tsx`), and what was chosen is remembered until then. A step that is open says it itself.
  */
 let chosen: readonly string[] = []
+/** The packs of them that were on their way since: one that is not even that any more was taken away. */
+const begun = new Set<string>()
 /** What the person is still to hear: how it ended, or, where they were told that it did not come, that it did after all. */
 let untold: Untold = null
 type Untold = 'the end' | 'that it came' | null
@@ -18,6 +20,21 @@ const LEFT = {
 export function comesLater(codes: readonly string[]): void {
   chosen = codes
   untold = 'the end'
+  begun.clear()
+}
+
+/** Those packs are on their way by now. */
+export function begins(packs: readonly string[]): void {
+  for (const pack of packs) begun.add(pack)
+}
+
+/** Whether all of `packs` have been on their way since they were asked for. */
+export const haveBegun = (packs: readonly string[]): boolean => packs.every((id) => begun.has(id))
+
+/** The person has taken those languages away themselves: nobody waits for them. */
+export function forgone(codes: readonly string[]): void {
+  chosen = chosen.filter((code) => !codes.includes(code))
+  if (chosen.length === 0) untold = null
 }
 
 /** The languages that were asked for and are not here yet. */

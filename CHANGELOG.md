@@ -40,7 +40,8 @@
 - Say your first words as you set voice up. The language comes first, a tenth of the download, and you can try it while the rest is on its way: press Speak, and your words come up as you say them. Nothing is
   sent. If the microphone is not allowed you learn it there, with a button that opens the right page of the Mac's settings.
 - Go on with your work while your languages are downloaded: you are told when you can speak, or that they did not come, and why.
-- Where a computer lets a device add no language, the connection goes as you ask for one, or another device stops it, you are told so. The steps used to wait for ever, and as you left them said “You can speak now”. A device
+- Where a computer lets a device add no language, the connection goes as you ask for one, or another device stops it, you are told so. The steps used to wait for ever, and as you left them said “You can speak now”. So are you once you went on with your work, and a download
+  you stop yourself is not spoken of again. A device
   that may not add to a computer no longer offers it.
 - Go to another app while the keyboard is in the usage card or a notice, and it is there as you come back. The card shut, and the keyboard was at the top of the page again.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.

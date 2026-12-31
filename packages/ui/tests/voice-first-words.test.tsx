@@ -15,6 +15,7 @@ import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'
 import { dismissToast, toastNow } from '../src/toast/store.ts'
 import { came, takesTelling } from '../src/voice/comes-later.ts'
+import { VoiceSection } from '../src/voice/settings-voice.tsx'
 import { VoiceCame } from '../src/voice/voice-came.tsx'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { VoiceDialog } from '../src/voice/voice-step.tsx'
@@ -215,6 +216,38 @@ const withFrench = (state: VoiceStand): VoiceView => {
   const french = { id: 'fr', languages: [{ code: 'fr', name: 'French' }], size: 9e6, state }
   return { ...view, packs: [...view.packs, french], languages: ['en'] }
 }
+
+test('one that was taken away on its way is told as stopped, and later news is not taken for its end', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  await draws(viewOf({ at: 'absent' }), chooses)
+  await press('Next')
+  await press('Download 432 MB')
+  await draws(viewOf(COMING), chooses)
+  await draws(viewOf(COMING), null)
+  // Another device takes it away, or the computer is started anew before its end.
+  await draws(viewOf({ at: 'absent' }), null)
+  expect(toastNow()).toMatchObject({
+    text: 'Your languages did not come',
+    detail: 'The download stopped before its end.',
+  })
+  dismissToast(toastNow()?.id ?? 0)
+  await draws({ ...viewOf({ at: 'absent' }) }, null)
+  expect(toastNow()).toBeNull()
+})
+
+test('who takes it away here is told nothing of it, now or when somebody else brings it', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  await draws(viewOf({ at: 'absent' }), chooses)
+  await press('Next')
+  await press('Download 432 MB')
+  await draws(viewOf(COMING), <VoiceSection />)
+  await press('Stop Downloading English')
+  expect(posted.at(-1)).toEqual({ type: 'voice.remove', pack: 'en' })
+  for (const state of [{ at: 'absent' }, COMING, READY] as const) {
+    await draws(viewOf(state), null)
+    expect([state.at, toastNow()]).toEqual([state.at, null])
+  }
+})
 
 test('a second language that did not come is told as such, though the first is here', async () => {
   const chooses = <VoiceDialog open close={() => undefined} />

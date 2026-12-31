@@ -11,6 +11,7 @@ import { Button, IconButton } from '../controls/button.tsx'
 import { SwitchRow } from '../home/daemon-rows.tsx'
 import { useHost } from '../host.tsx'
 import { AnswersSection } from './answers-by.tsx'
+import { forgone } from './comes-later.ts'
 import { brought, everyLanguage, heardHere, named } from './languages.ts'
 import { ModelBy } from './step-models.tsx'
 import { useMayBring, useVoice } from './voice-context.tsx'
@@ -77,7 +78,10 @@ function Downloads({ view }: { readonly view: VoiceView }) {
       state,
       again: () =>
         host.post({ type: 'voice.add', pack: id, languages: languages.map(({ code }) => code) }),
-      remove: () => host.post({ type: 'voice.remove', pack: id }),
+      remove: () => {
+        forgone(languages.map(({ code }) => code))
+        host.post({ type: 'voice.remove', pack: id })
+      },
     })),
     ...(speech === null
       ? []
