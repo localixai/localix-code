@@ -139,6 +139,16 @@ struct Round: Sendable {
 
     static func address(of page: Node) -> String? { (page.value(kAXURLAttribute) as? URL).flatMap(address) }
 
+    /// Localix Code's own pages: in one an agent would answer its own questions.
+    private static let ours: Set = ["code.localix.ai", "id.localix.ai"]
+
+    /// Whether a control stands in one of them.
+    static func isOurs(_ node: Node) -> Bool {
+        let isPage = { (node: Node) in node.string(kAXRoleAttribute) == "AXWebArea" }
+        let page = isPage(node) ? node : node.upwards().first(where: isPage)
+        return page.flatMap(address).flatMap { URL(string: $0)?.host?.lowercased() }.map(ours.contains) == true
+    }
+
     /// A page of an app's own making has an address that is nobody's.
     private static func address(_ url: URL) -> String? {
         ["http", "https"].contains(url.scheme?.lowercased()) ? url.absoluteString : nil

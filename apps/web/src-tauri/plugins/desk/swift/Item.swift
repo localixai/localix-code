@@ -132,7 +132,7 @@ struct Item: Equatable, Sendable {
 
 /// As a program is given it: what it has and no more, by names as short as a window is large.
 extension Item: Encodable {
-    private enum Key: String, CodingKey { case role = "r", name = "n", value = "v", states = "s", ref = "e", away = "a", kids = "k" }
+    private enum Key: String, CodingKey { case role = "r", name = "n", value = "v", states = "s", ref = "e", away = "a", dialog = "d", loose = "l", kids = "k" }
 
     func encode(to encoder: Encoder) throws {
         var all = encoder.container(keyedBy: Key.self)
@@ -142,6 +142,8 @@ extension Item: Encodable {
         if !states.isEmpty { try all.encode(states, forKey: .states) }
         try all.encodeIfPresent(ref, forKey: .ref)
         if away { try all.encode(true, forKey: .away) }
+        if dialog { try all.encode(true, forKey: .dialog) }
+        if dialog, isLoose { try all.encode(true, forKey: .loose) }
         if !kids.isEmpty { try all.encode(kids, forKey: .kids) }
     }
 }

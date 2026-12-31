@@ -168,6 +168,8 @@ extension Hand {
         let app = app
         let caret = await off { (try? Field.focus(in: app)).flatMap { Facts($0) } }
         if caret?.isSecret == true { throw Words("it holds a secret: the person types that themself") }
+        // An app of keys alone, a calculator, may say of nothing that it has the caret.
+        if caret == nil, Self.isReckoned(text), await off({ Self.hasKeypad(app) }) { return await reckon(text) }
         // A terminal says of no field that it takes a text.
         if let caret, !Self.isTerminal(app), await !off({
             let round = [caret.role] + caret.node.upwards().compactMap { $0.string(kAXRoleAttribute) }

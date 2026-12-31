@@ -25,6 +25,12 @@ struct TellAsk: Decodable, Sendable {
     /// The system may ask the person whether the app is to be told anything from here, which it does once for each. Without it the answer is
     /// `asks` where it would.
     var asks: Bool?
+
+    /// Every file that is named in it; to open one by its path alone is to name it too.
+    var files: [URL] {
+        let all = [direct].compactMap(\.self) + (fields ?? [:]).values
+        return all.flatMap { $0.files(texts: command == "aevtodoc") }
+    }
 }
 
 /// The answer to `terms`.
@@ -76,6 +82,11 @@ enum Tell {
 
     static func tell(_ ask: TellAsk) async throws(Words) -> Worth {
         guard ask.command.unicodeScalars.count == 8 else { throw Words("a command has eight letters") }
+        for file in ask.files {
+            // A document is opened by any app; a program by none, whatever it is called.
+            if ask.command == "aevtodoc", Opens.isProgram(file) { throw Words("\"\(file.lastPathComponent.first(60))\" is a program, or starts one: nothing is started from here") }
+            if Opens.isBegun(file.path) { throw Words("what stands in \"\(file.path.first(200))\" begins by itself: that is the person's to put there") }
+        }
         if let why = Named(id: ask.app, names: [], place: nil).refusal { throw why }
         let app = try await started(ask.app)
         try await allowed(app, asks: ask.asks == true)

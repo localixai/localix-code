@@ -9,14 +9,14 @@ type Turn = 'idle' | 'running' | 'waiting'
 
 /** A machine's chats: `chat` as the list tells of it and as the page has it open. */
 function chats(row: Turn | null, open: { readonly state: Turn; readonly since: number } | null) {
-  const now = { row, open }
+  const now = { row, open, orderAt: 1 }
   const view = () =>
     ({
       sessions:
         now.row === null
           ? []
           : [
-              { id: 'chat', turn: now.row },
+              { id: 'chat', turn: now.row, orderAt: now.orderAt },
               { id: 'other', turn: 'idle' },
             ],
       open: now.open === null ? {} : { a: { id: 'chat', turn: now.open } },
@@ -50,5 +50,13 @@ test('the next turn is another one, though nothing was seen between the two', ()
   const isOver = at.ends()
   expect(isOver()).toBe(false)
   at.now.open = { state: 'running', since: 2 }
+  expect(isOver()).toBe(true)
+})
+
+test('a chat the page has not open begins another turn by what the person writes', () => {
+  const at = chats('running', null)
+  const isOver = at.ends()
+  expect(isOver()).toBe(false)
+  at.now.orderAt = 2
   expect(isOver()).toBe(true)
 })

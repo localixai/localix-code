@@ -235,8 +235,11 @@ extension Front {
         // It may be named of another outline than the one it is dragged from.
         let to = ask.op == "drag" ? try refs.node(ask.value ?? "", nil) : nil
         if await off({ node.gone }) { throw Words("stale: the control is gone") }
+        if await off({ Round.isOurs(node) }) { throw Self.ours }
         return try await hand.act(ask.op, on: node, to: to, ask.value ?? "", asked: ask.asked == true)
     }
+
+    private static let ours = Words("this page is Localix Code itself: nothing is done in it from here")
 
     /// Presses where no control stands. The person has said yes to that alone: one that has come there since is not pressed.
     private func press(_ op: String, _ at: At, _ hand: Hand, _ seen: Seen) async throws(Words) {
@@ -254,7 +257,9 @@ extension Front {
     private func press(_ ask: KeysAsk, _ hand: Hand, _ seen: Seen) async throws(Words) -> Int {
         let (chords, id) = (try ask.chords(), seen.id)
         try await hand.front()
-        let isSecret = await off { (try? Field.focus(in: id)).flatMap { Facts($0) }?.isSecret == true }
+        let focus = await off { try? Field.focus(in: id) }
+        if let focus, await off({ Round.isOurs(focus) }) { throw Self.ours }
+        let isSecret = await off { focus.flatMap { Facts($0) }?.isSecret == true }
         if isSecret, chords.contains(where: \.types) { throw Words("it holds a secret: the person types that themself") }
         let (wait, end) = (Duration.milliseconds(min(2000, max(0, ask.delay ?? 60))), ContinuousClock.now + KeysAsk.time)
         var pressed = 0

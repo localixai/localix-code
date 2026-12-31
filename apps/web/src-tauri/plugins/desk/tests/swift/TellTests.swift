@@ -109,6 +109,18 @@ struct TellTests {
         for name in ["Safari", "/Applications/Safari.app", "mailto:ada@example.com", "file:///etc/hosts", "https://"] { #expect(Opens(name) == nil, "\(name)") }
     }
 
+    @Test func aProgramIsNotOpenedHoweverItIsCalledAndNothingIsPutWhereItBeginsByItself() throws {
+        for name in ["/tmp/a.command", "/tmp/Helper.APP", "/tmp/a.workflow", "/tmp/a.pkg", "/tmp/a.fileloc", "/tmp/a.shortcut"] {
+            #expect(Opens.isProgram(URL(fileURLWithPath: name)), "\(name)")
+        }
+        for name in ["/tmp/a.txt", "/tmp/a.pdf", "/tmp/a.html", "/tmp/a.pages", "/tmp/a", "/tmp/a.png", "/tmp/a.js", "/tmp/a.py"] { #expect(!Opens.isProgram(URL(fileURLWithPath: name)), "\(name)") }
+        #expect(Opens("/tmp/Helper.APP") == nil)
+        for path in ["~/Library/LaunchAgents/a.plist", "/Library/LaunchDaemons", "~/.zshrc", "~/.ssh/config", "~/Library/../Library/LaunchAgents/a"] { #expect(Opens.isBegun(path), "\(path)") }
+        for path in ["~/Letters/a.pdf", "/tmp/launchagents.txt", "~/Documents/.hidden/a"] { #expect(!Opens.isBegun(path), "\(path)") }
+        let ask = try JSONDecoder().decode(TellAsk.self, from: Data(#"{"app":"x","command":"aevtodoc","direct":["/tmp/a.command",{"file":"/tmp/b.txt"}],"fields":{"usin":{"record":{"x":{"file":"~/c"}}}}}"#.utf8))
+        #expect(Set(ask.files.map(\.lastPathComponent)) == ["a.command", "b.txt", "c"])
+    }
+
     @Test func aSumIsTypedWithNoFieldAndWordsAreNot() {
         for sum in ["1234*5678=", "(3.5 + 4) / 2", "10%"] { #expect(Hand.isReckoned(sum), "\(sum)") }
         for text in ["delete", "1a", "12\n", "٣"] { #expect(!Hand.isReckoned(text), "\(text)") }

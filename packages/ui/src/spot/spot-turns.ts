@@ -3,6 +3,7 @@
  * the app shows, a picture of it where the button needs one, and from then on the talk is held by the
  * app it was asked in. An agent may have to be started first, so one just asked counts as at work.
  */
+import { sessionId } from '@localix-code/contracts'
 import type { DraftPart, SessionId } from '@localix-code/contracts'
 
 import { newPromptKey } from '../lib/prompt-key.ts'
@@ -10,6 +11,7 @@ import { BUSY } from '../lib/session-facts.ts'
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
+import { dropHandsAsk, handsAsksNow } from './hands-ask.ts'
 import { bringsText, hasBegun } from './result.ts'
 import type { SpotHolds } from './spot-holds.ts'
 import type { SpotPort } from './spot-port.ts'
@@ -60,6 +62,20 @@ export class SpotTurns {
     const chat = this.store.snapshot().view.open[id]
     if (chat?.open !== 'live' && this.calling.has(id)) return true
     return BUSY[chat?.turn.state ?? 'idle'] || this.isStarting(id)
+  }
+
+  /** The machine's own list says that its turn is over, though a call of it may wait here still. */
+  private isOver(id: SessionId): boolean {
+    const row = this.store.snapshot().view.sessions.find((one) => one.id === id)
+    return row !== undefined && !BUSY[row.turn] && !this.isStarting(id)
+  }
+
+  /** What the hands ask goes with the turn that asked: over or stopped, it needs no answer, in whichever chat and with no app open for it. */
+  asksNoMore(): void {
+    for (const { chat } of handsAsksNow()) {
+      const id = sessionId(chat)
+      if (id !== null && (!this.isBusy(id) || this.isOver(id))) dropHandsAsk(id)
+    }
   }
 
   /** Its agent asks something of an app, until the returned call: `last`, that has completed what was asked. */

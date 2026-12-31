@@ -39,6 +39,7 @@ extension Hand {
         guard path.hasPrefix("/") || path.hasPrefix("~"), let cut = path.lastIndex(of: "/") else {
             throw Words("a file's name has no \"/\", and a whole path begins with \"/\" or \"~/\"")
         }
+        if Opens.isBegun(path) { throw Words("what stands in \"\(path[...cut].description.first(200))\" begins by itself: that is the person's to put there") }
         let (folder, name, app) = (String(path[...cut]), String(path[path.index(after: cut)...]), app)
         try await front()
         Chord("Meta+Shift+G")?.press(in: app)

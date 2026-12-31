@@ -47,10 +47,11 @@ struct Field: Sendable {
         "com.yubico.yubioath", "org.gpgtools.gpgkeychain",
     ]
 
-    /// What the system asks a password or a fingerprint with. Its question about a permission is a window as any other.
+    /// What the system asks the person with: for a password, a fingerprint, or whether an app may do what it has asked for. An agent would say yes to itself there.
     private static let askers: Set = [
         "com.apple.securityagent", "com.apple.localauthentication.uiagent", "com.apple.loginwindow",
-        "com.apple.security.keychain-circle-notification",
+        "com.apple.security.keychain-circle-notification", "com.apple.usernotificationcenter", "com.apple.coreservices.uiagent",
+        "com.apple.universalaccessauthwarn", "com.apple.accessibility.universalaccessauthwarn",
     ]
 
     static func terminal(_ app: NSRunningApplication) -> Bool { terminal(app.bundleIdentifier ?? "") }

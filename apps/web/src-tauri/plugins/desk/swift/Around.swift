@@ -125,7 +125,8 @@ struct Gather {
         var all: [String] = []
         for kid in back ? kids.reversed() : kids where left > 0 { all += words(of: kid, back: back, &left, deep: deep + 1) }
         // A button by a name of a word or two is the app's; one with more is a row or a card that a person can press.
-        let named = (kids.isEmpty && facts.role == kAXHeadingRole) || facts.name.split(separator: " ").count > 3
+        let isRead = [kAXHeadingRole, kAXStaticTextRole].contains(facts.role)
+        let named = (kids.isEmpty && isRead) || facts.name.split(separator: " ").count > 3
         return all.isEmpty && named ? take(facts.name.first(left), &left) : all
     }
 

@@ -7,7 +7,7 @@ import { afterEach, expect, test } from 'bun:test'
 
 import type { SessionView } from '@localix-code/contracts'
 
-import { askHands, dropHandsAsk } from '../src/spot/hands-ask.ts'
+import { askHands, dropHandsAsk, handsAskNow } from '../src/spot/hands-ask.ts'
 import { askIn, othersAsking } from '../src/spot/spot-asked.ts'
 import { LOOK, NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
@@ -39,6 +39,19 @@ test('what its agent’s hands ask counts as a question, with its turn still at 
   const { view } = store.snapshot()
   expect(othersAsking(view, talk.state())).toHaveLength(1)
   expect(askIn(view, 'far')).not.toBeNull()
+})
+
+test('what the hands ask goes with its turn, though no app was opened for it', async () => {
+  const { talk, lists } = begun()
+  lists([{ ...waits, turn: 'running' }])
+  talk.calls('far', '/w/atlas', false)
+  const said = askHands('far', 'Send the letter to Anna?', 'Yes')
+  lists([{ ...waits, turn: 'running' }])
+  expect(handsAskNow('far')).not.toBeNull()
+  // The person has stopped it, and the call waits for their answer still.
+  lists([{ ...waits, turn: 'idle' }])
+  expect(handsAskNow('far')).toBeNull()
+  expect(await said).toBe(false)
 })
 
 test('put away, or with notices off, nothing comes unasked', () => {

@@ -291,8 +291,7 @@ export class SpotTalk {
   /** The machine told something: a talk of the stack may be done. */
   private follow(): void {
     this.turns.heard()
-    // What the hands ask goes with the turn that asked: over or stopped, it needs no answer.
-    for (const id of this.holds.all()) if (!this.turns.isBusy(id)) dropHandsAsk(id)
+    this.turns.asksNoMore()
     this.holds.settle(this.turns.isBusy)
     const works = overIn(this.now.works, this.turns.isBusy)
     if (works === null) return

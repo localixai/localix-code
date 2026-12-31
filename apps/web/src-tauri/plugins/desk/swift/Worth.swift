@@ -24,6 +24,17 @@ indirect enum Worth: Equatable, Sendable {
     case numbers(String, [Double])
     /// So many bytes of a kind nobody reads here.
     case bytes(String, Int)
+
+    /// The files in it. `texts`: a path that is written out is one too.
+    func files(texts: Bool) -> [URL] {
+        switch self {
+        case let .file(path): [URL(fileURLWithPath: (path as NSString).expandingTildeInPath)]
+        case let .text(path) where texts && (path.hasPrefix("/") || path.hasPrefix("~")): [URL(fileURLWithPath: (path as NSString).expandingTildeInPath)]
+        case let .list(all): all.flatMap { $0.files(texts: texts) }
+        case let .record(all), let .named(all): all.values.flatMap { $0.files(texts: texts) }
+        default: []
+        }
+    }
 }
 
 @available(macOS 13, *)

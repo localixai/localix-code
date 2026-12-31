@@ -138,9 +138,9 @@ struct BarTests {
                    "com.sibersystems.RoboFormMac", "io.ente.auth.mac", "com.hicknhacksoftware.MacPass"] {
             #expect(Field.secret(id), "\(id)")
         }
-        // A question about a permission and a terminal are windows as any other.
-        for id in ["com.apple.UserNotificationCenter", "com.apple.Terminal"] { #expect(!Field.secret(id), "\(id)") }
-        #expect(!Field.secret("com.apple.controlcenter") && !Field.secret("com.apple.mail") && !Field.secret(""))
+        // The system asks the person there whether an app may do something, and an agent would say yes to itself.
+        for id in ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent"] { #expect(Field.secret(id), "\(id)") }
+        #expect(!Field.secret("com.apple.Terminal") && !Field.secret("com.apple.controlcenter") && !Field.secret("com.apple.mail") && !Field.secret(""))
     }
 
     @Test func whatFloatsIsAboveTheWindowsAndNoPartOfTheBarItself() {
