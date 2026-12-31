@@ -743,7 +743,8 @@ weight goes no further than 500 on a control and 600 on a title.
   of it; Back from Plan Usage is the chat (docs/windows.md, "A phone's map of places"). The
   composer's row has no plan chip.
 - **A card opens by pointing only as the mouse comes to its thing** (`usePointerAt`, `controls/in-page.tsx`): the usage ring's, a picture's and an answer's figures. What comes under a mouse at rest,
-  since a button beside it went or the talk scrolled, opens nothing: nobody has pointed at it.
+  since a button beside it went or the talk scrolled, opens nothing: nobody has pointed at it. One that the keyboard has opened stays while the focus is in it, in a window that is left for another too
+  (`lib/focus-left.ts`): the focus is where it was as the person comes back.
 - **Near a plan limit** (a window at 80% or more), one line over the composer, its clock on "+"
   and its × on Send: the clock in `--orange` (`--red` from 95%), `Approaching weekly usage limit`
   (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the

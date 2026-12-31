@@ -124,3 +124,33 @@ test('where the host has its own places, the chats and the usage go there, nothi
   await act(async () => root.unmount())
   element.remove()
 })
+
+test('the card stays in a window that is left with the focus in it, and shuts as the focus goes', async () => {
+  const element = page.document.createElement('div')
+  page.document.body.appendChild(element)
+  const root = createRoot(element as unknown as Element)
+  await act(async () =>
+    root.render(
+      <HostProvider value={idle() as UiHost}>
+        <UsageRing usage={usage} compact={() => undefined} />
+        <button type="button" className="next">
+          Send
+        </button>
+      </HostProvider>,
+    ),
+  )
+  const to = (selector: string) =>
+    act(async () => (element.querySelector(selector) as unknown as HTMLElement).focus())
+  const card = () => element.querySelector('.lx-usage-card')
+  await to('.lx-usage-button')
+  await to('.lx-usage-compact')
+  expect(card()).not.toBeNull()
+  // The page hears that the focus went, while the window keeps it where it was.
+  const left = new page.FocusEvent('focusout', { bubbles: true, relatedTarget: null })
+  await act(async () => void element.querySelector('.lx-usage-compact')?.dispatchEvent(left))
+  expect(card()).not.toBeNull()
+  await to('.next')
+  expect(card()).toBeNull()
+  await act(async () => root.unmount())
+  element.remove()
+})

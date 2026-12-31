@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom'
 
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { focusLeft } from '../lib/focus-left.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import { MOTION } from '../motion/transitions.ts'
@@ -105,9 +106,7 @@ function ToastCard(props: {
         onFocus={(event) => {
           if (event.target.matches(':focus-visible')) hold(true)
         }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) hold(false)
-        }}
+        onBlur={focusLeft(() => hold(false))}
         className="lx-toast"
       >
         <span className="lx-toast-glyph" aria-hidden="true">

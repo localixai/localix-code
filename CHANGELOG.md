@@ -24,6 +24,7 @@
 - Say your first words as you set voice up. The language comes first, a tenth of the download, and you can try it while the rest is on its way: press Speak, and your words come up as you say them. Nothing is
   sent. If the microphone is not allowed you learn it there, with a button that opens the right page of the Mac's settings.
 - Go on with your work while your languages are downloaded: you are told when you can speak, or that they did not come, and why.
+- Go to another app while the keyboard is in the usage card or a notice, and it is there as you come back. The card shut, and the keyboard was at the top of the page again.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
 - “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
   line goes by itself after a moment, and the session waits in the corner.

@@ -18,6 +18,7 @@ import { Drawer } from '../controls/drawer.tsx'
 import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
+import { focusLeft } from '../lib/focus-left.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { contextShare } from '../lib/session-facts.ts'
 import { ringLevel } from '@localix-code/view'
@@ -109,9 +110,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
       className="lx-usage"
       {...at}
       // Tab goes from the ring into its card, which stays for it.
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) card.leave()
-      }}
+      onBlur={focusLeft(card.leave)}
     >
       <button
         type="button"
