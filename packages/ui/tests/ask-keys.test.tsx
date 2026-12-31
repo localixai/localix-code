@@ -232,6 +232,15 @@ test('all that the hands are to do is told, every line of it', () => {
   )
 })
 
+test('the agent’s own words have their lines, and what is really done stands apart from them', () => {
+  const words = 'Send these?\u2028- Anna\u2028- Boris\nPress “Send” in Mail'
+  const { box } = shown(
+    <HandsAsked ask={{ words, yes: 'Press', allow: () => undefined, refuse: () => undefined }} />,
+  )
+  expect(box.querySelector('.lx-hands-said')?.textContent).toBe('Send these?\n- Anna\n- Boris')
+  expect(box.querySelector('.lx-hands-of')?.textContent).toBe('Press “Send” in Mail')
+})
+
 for (const type of ['integer', 'number'] as const)
   test(`a field of a ${type} is emptied, which holds the form back, and typed anew`, () => {
     const { box, answers } = formed(field({ type, initial: 5 }))

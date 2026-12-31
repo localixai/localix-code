@@ -57,11 +57,11 @@ test('a control read in one call is asked about by its name in the next, and not
   expect(at.of('act')).toEqual([])
 })
 
-test('a question is of the line it stands in, on one line, and what is before it is done', async () => {
+test('a question is of the line it stands in, its own lines told apart from what is really done, and what is before it is done', async () => {
   const at = shell()
   const { refused } = toolOver(at.port)
   const asked = await refused(`fill('Name', 'Ada'); click('Send', { asks: 'Send\\nit?' })`)
-  expect(asked).toBe('Send it?\nPress “Send” in Safari')
+  expect(asked).toBe('Send\u2028it?\nPress “Send” in Safari')
   expect(at.of('act').map(([, args]) => (args as Asked)['op'])).toEqual(['type'])
 })
 

@@ -5,6 +5,7 @@
 import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
+import { askStates } from './spot-asks.ts'
 import { callStates } from './spot-calls.ts'
 import { doneStates } from './spot-done.ts'
 import {
@@ -31,8 +32,8 @@ export interface SpotFrame {
   readonly answer?: string
   readonly busy?: true
   readonly types?: string
-  /** What it asks: a press it may not do unasked, or leave to run a command. */
-  readonly asks?: 'press' | 'run'
+  /** What it asks: a press it may not do unasked, one with a long list and a long text in it, or leave to run a command. */
+  readonly asks?: 'press' | 'many' | 'run'
   /** The row chosen in the line's menu; empty, the menu stands open. */
   readonly more?: string
   /** Left while its agent works, then another app, left before its agent is done. */
@@ -108,6 +109,7 @@ const LEFT = {
 export const STATES: Readonly<Record<string, SpotFrame>> = {
   ...doneStates(opened(form), TALKED),
   ...callStates(opened(form)),
+  ...askStates(opened(form)),
   typed: { label: 'A typed text', told: opened(typed) },
   blank: { label: 'An empty message', told: opened(blank) },
   form: { label: 'A form', told: opened(form) },
@@ -222,14 +224,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   project: { label: 'Another project', told: opened(typed), project: true },
   reply: { label: 'A reply', told: opened(blank), press: 'Reply', answer: REPLY },
   says: { label: 'An answer to read', told: opened(form), press: 'Summarize', answer: SAYS },
-  asks: {
-    label: 'A press that needs a word',
-    told: opened(form),
-    press: 'Fill the form',
-    answer: 'Everything is filled in but the passport numbers.',
-    busy: true,
-    asks: 'press',
-  },
   more: { label: 'More to do', told: opened(typed), more: '' },
   'more-asked': {
     label: 'More to do, once there is a talk',
@@ -275,13 +269,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     answer: SAYS,
     steps: true,
     enlarges: true,
-  },
-  runs: {
-    label: 'Leave to run a command',
-    told: opened(form),
-    press: 'Fill the form',
-    busy: true,
-    asks: 'run',
   },
   folded: { label: 'Folded, with nothing at work', told: null },
   works: { label: 'Folded, with other sessions', ...LEFT },

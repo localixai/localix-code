@@ -2,11 +2,18 @@
 
 type Named = Readonly<Record<string, unknown>>
 
+/**
+ * The agent's own words of a question. They keep their lines, told apart by a line separator: a line break ends them, and what is
+ * really done comes after it, so that no line of theirs is taken for that.
+ */
+export const wordsAsked = (said: string): string =>
+  said.trim().replaceAll(/\s+/g, (gap) => (/[\n\r\u2028\u2029]/.test(gap) ? '\u2028' : ' '))
+
 const wordsOf = (asks: unknown): string | null => {
   if (asks === undefined) return null
   if (typeof asks !== 'string' || asks.trim() === '')
     throw new Error('`asks` is the question to the person, in words')
-  return asks.replaceAll(/\s+/g, ' ').trim()
+  return wordsAsked(asks)
 }
 
 /** The question among what goes with an act, and the rest of that. */

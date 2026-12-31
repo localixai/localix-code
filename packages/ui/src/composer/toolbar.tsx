@@ -10,13 +10,14 @@
  * the same foot, with what is its own before the usage ring (`slots.tsx` `Small`).
  */
 import type { HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 import { useSlots } from '../slots.tsx'
+import { useMeant } from '../lib/meant.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { AddMenu } from './add-menu.tsx'
 import { AgentOptions } from './agent-options.tsx'
@@ -82,18 +83,25 @@ function useCompact(session: SessionView): (() => void) | null {
 /**
  * Keep Call and Speak beside Send or Stop so a draft can be continued by voice.
  * While recording, only Done stands at the end of the line.
+ * Send comes as the person writes, and is pressed at once. Stop, and Speak where a button has gone, come up under the hand that has just
+ * sent or stopped, and take no second press of a double click for their own.
  */
 function RoundButton(props: ToolbarProps) {
   const { session, voice, stop, queues, ready, sent, press } = props
   const { small } = useSlots()
+  const isMeant = useMeant(stop ? 'stop' : ready ? 'send' : '')
+  const isSend = ready && !stop
+  const pressed = useCallback(() => {
+    if (isSend || isMeant()) press()
+  }, [isSend, isMeant, press])
   // One that waits is the call's, which has its own buttons over the field.
   if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
       <CallButton session={session.id} />
-      <VoiceButton voice={voice} title={small?.speak} restore={props.restore} />
+      <VoiceButton voice={voice} title={small?.speak} restore={props.restore} isMeant={isMeant} />
       {ready || stop ? (
-        <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
+        <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={pressed} />
       ) : null}
     </>
   )

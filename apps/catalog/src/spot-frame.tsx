@@ -15,6 +15,7 @@ import {
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
+import { PRESSES } from './spot-asks.ts'
 import { asksToRun, machineOf } from './spot-machine.ts'
 import type { SettingsFrame } from './spot-settings.ts'
 import { SETTINGS } from './spot-settings.ts'
@@ -171,12 +172,7 @@ async function stands(
   first: string | null,
   store: ReturnType<typeof machineOf>,
 ): Promise<void> {
-  if (asks === 'press')
-    void askHands(
-      String(first),
-      'Send the registration to the tax office?\nPress “Submit registration” in Safari',
-      'Press',
-    )
+  if (asks === 'press' || asks === 'many') void askHands(String(first), PRESSES[asks], 'Press')
   const asking = Object.values(store.snapshot().view.open).find(({ id }) => id === first)
   if (asks === 'run' && asking !== undefined) {
     const turn = { ...asking.turn, state: 'waiting' } as const

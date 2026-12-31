@@ -6,6 +6,7 @@
 import { Refused, Session, Stop, toldOf } from '@localix-code/program'
 import type { Fault } from '@localix-code/program'
 
+import { wordsAsked } from '../asks.ts'
 import type { Acts, Commands } from '../commands/app.ts'
 import { Applications } from '../commands/applications.ts'
 import { Denied, filePath } from '../commands/refused.ts'
@@ -199,7 +200,7 @@ export class Programs<T extends KeyedTab> {
     const going = this.caller
     this.goesOn(going)
     going.does = 'ask'
-    const words = question.replaceAll(/\s+/g, ' ').trim()
+    const words = wordsAsked(question)
     const is = await this.asking(words, 'Yes')
     going.agreed = is ? words : null
     return is

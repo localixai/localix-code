@@ -113,6 +113,16 @@ function notes(yes: boolean | ((at: number) => boolean) = true) {
   return { ...app, questions, run: programsOver({}, { commands: app.port, asks }).run }
 }
 
+test('the agent’s words keep their lines, and none of them is taken for what is really done', async () => {
+  const { run, questions } = notes()
+  await run("ask('Delete these?\\n- Plan\\n\\n-  Trip ')")
+  await run("Application('Notes').notes[0].delete({ asks: 'Delete it?\\r\\nFor good.' })")
+  expect(questions).toEqual([
+    'Delete these?\u2028- Plan\u2028- Trip',
+    'Delete it?\u2028For good.\ndelete the note “Plan” in Notes',
+  ])
+})
+
 test('a yes to a question of the program’s own is of one command, which is asked about in the app’s words', async () => {
   const one = notes()
   await one.run("if (ask('Delete the trip?')) Application('Notes').notes.byName('Trip').delete()")

@@ -12,6 +12,8 @@ import { useVoice } from './voice-context.tsx'
 /** Held longer than this, it is held on purpose. */
 const HOLD_MS = 350
 
+const always = (): boolean => true
+
 /** Calls `over` as the press that begins with `down` ends one that was held, or is taken away by the system. The button
  *  gives its place to the wave: the hand's leaving is heard by the window. */
 function followHold(down: Pick<PointerEvent, 'pointerId' | 'timeStamp'>, over: () => void): void {
@@ -38,8 +40,11 @@ export function VoiceButton(props: {
   readonly restore?: () => void
   /** What it says when pointed at, where there is more to say than its name. */
   readonly title?: string | undefined
+  /** Whether a press now is one of the microphone, and not of what stood there a moment ago. */
+  readonly isMeant?: () => boolean
 }) {
   const { start, finish, asks, asked } = props.voice
+  const isMeant = props.isMeant ?? always
   const here = useVoice()
   if (here === null) return null
   const knows = here.view.languages.length > 0
@@ -50,7 +55,7 @@ export function VoiceButton(props: {
         label="Speak"
         {...(props.title === undefined ? {} : { title: props.title })}
         onPointerDown={(event) => {
-          if (!knows || event.button !== 0) return
+          if (!knows || event.button !== 0 || !isMeant()) return
           event.preventDefault()
           props.restore?.()
           followHold(event, finish)
@@ -58,7 +63,7 @@ export function VoiceButton(props: {
         }}
         onClick={(event) => {
           // From the keyboard or an assistive tool no pointer began it.
-          if (knows && event.detail !== 0) return
+          if ((knows && event.detail !== 0) || !isMeant()) return
           if (knows) props.restore?.()
           start()
         }}

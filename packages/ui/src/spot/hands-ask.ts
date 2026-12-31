@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react'
 import { MEANT_AFTER } from '../lib/meant.ts'
 
 export interface HandsAsk {
+  /** What the agent says, its lines told apart by a line separator (U+2028); after the first line break, what is really done. */
   readonly words: string
   /** The words of the button that lets it. */
   readonly yes: string

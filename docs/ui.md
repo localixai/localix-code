@@ -537,7 +537,9 @@ weight goes no further than 500 on a control and 600 on a title.
   phone's window a 32 pt circle with an 18 pt arrow, centred in a 44 pt slot as the + is, its
   press reaching 44 round it): no heavier than the controls beside it. Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
-  (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
+  (Escape, said in its tooltip), and with words it queues them (Return). What comes up there
+  under the hand, Stop after a message is sent and the microphone after Stop, takes no press in its first
+  half second (`lib/meant.ts`): it is the second one of a double click. Queued messages wait
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
   (and, with two or more waiting, Merge, which makes one message of them all: the words in order
   with a blank line between, each file once);
@@ -1316,8 +1318,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **A press is an act as any other** (`app-press.ts`): whether an agent may work in apps at all, and whether it is asked about each call, is the mode
   the person has the session in, as with a command. No list of words says what is grave: the agent knows the task, the app and the language, and gives a step that
   sends, pays, publishes or deletes the question the person is to answer first (`asks`), in their language. "Send the letter to Anna?"
-- **A question's first line is the agent's, and the rest is what is really done**: what is pressed, by the app's own name for it ("Press “Send” in
-  Mail"), with the file whose menu it is in or what is chosen, the first three by name and how many more; a text with all its lines, a form with every field and what goes into it (`app-word.ts`, `app-asked.ts`). What is long is scrolled. A yes is to that one act: a step that asks does nothing else, and
+- **A question begins with the agent's words, and under them, softer, is what is really done**: what is pressed, by the app's own name for it ("Press “Send” in
+  Mail"), with the file whose menu it is in or what is chosen, the first three by name and how many more; a text with all its lines, a form with every field and what goes into it (`app-word.ts`, `app-asked.ts`). Both keep their lines, and each scrolls past eight of them, so that what is done and the two buttons are always in sight. A yes is to that one act: a step that asks does nothing else, and
   nothing is pressed where the selection or the row has changed while the person thought. Passwords are never typed, whatever the mode.
 - **What the system shows over every app** (`system-page.ts`) is a second place its agent can name: the menu
   bar's icons and what they have open, Notification Centre and Control Centre. An icon of the bar is opened with no

@@ -16,6 +16,7 @@ import { AlertLine } from '../src/dock/alert-line.tsx'
 import { useTipAlert } from '../src/dock/tip-alert.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { Signal, UiHost } from '../src/host.tsx'
+import { askHands, dropHandsAsk } from '../src/spot/hands-ask.ts'
 
 const page = new Window()
 
@@ -107,6 +108,14 @@ test('while the agent asks, its question stands in the field’s place and no ti
   expect(words(root)).toBe('')
   await send({ type: 'tips', tips: [CHROME] })
   expect(words(root)).toBe(CHROME.text)
+})
+
+test('a question of what the agent does in an app stands there too, and the tip comes back after it', async () => {
+  const { root } = await drawn()
+  await act(async () => void askHands(SESSION.id, 'Delete the note “Trip”?', 'Yes'))
+  expect(words(root)).toBe('')
+  await act(async () => dropHandsAsk(SESSION.id))
+  expect(words(root)).not.toBe('')
 })
 
 test('what the host offers comes first, its action a link to its page', async () => {

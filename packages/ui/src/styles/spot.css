@@ -616,13 +616,22 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
 }
 
-/* What is really done, under what the agent asks: all of it, with its own lines, scrolled where it is
-   long, so that the two buttons keep their place. */
+/* What the agent asks, and what is really done under it: all of both, with their own lines, each scrolled
+   where it is long, so that neither pushes the other or the two buttons out of sight. */
+.lx-hands-said,
 .lx-hands-of {
   display: block;
-  max-height: 10lh;
-  color: var(--lx-fg-soft);
+  max-height: 8lh;
   white-space: pre-wrap;
+}
+
+.lx-hands-of {
+  color: var(--lx-fg-soft);
+}
+
+/* Under words that scroll, what is done begins apart from the line that fades. */
+.lx-hands-said:is([data-fade-start], [data-fade-end]) + .lx-hands-of {
+  margin-top: var(--lx-space-2);
 }
 
 .lx-spot-ask .lx-hands-asked {
