@@ -23,7 +23,7 @@ interface AgainPorts {
   /** Shows again what the control stood in; false, nothing is known to. */
   readonly reopen: () => Promise<boolean>
   /** Until something has changed, or for so long. */
-  readonly changed: (most: number) => Promise<void>
+  readonly changed: (most: number) => Promise<unknown>
 }
 
 export function again({ outline, act, reopen, changed }: AgainPorts) {

@@ -41,7 +41,7 @@ interface PressPorts {
   readonly outline: Outline
   /** Puts a question to the person. */
   readonly asks: Asks
-  readonly changed: (most: number) => Promise<void>
+  readonly changed: (most: number) => Promise<unknown>
   readonly known: Known
   readonly app: AppUnder
 }
