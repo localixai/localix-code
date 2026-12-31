@@ -8,6 +8,8 @@
   whether Localix Code may; say no, and your agent leaves that app and asks you before it goes on in its window.
 - What you are asked names all of it: everybody a letter goes to, hidden copies too, and each of the notes or files that go. Your agent never sets what apps may do on your Mac, or what begins as you log in: it opens that page of System
   Settings and tells you what to switch.
+- A yes is of one thing you are asked about, by its name, or of a list with all it holds: whoever a message goes to, every line of a text, every field of a form. What has changed while you were thinking is not done.
+  And an app you have said no to is left alone, its window too, until you write again.
 - Your agent finds things by what you would call them: a chat by the name of the person, a file by its folder and name. It opens a file or a page straight away, and saves to the folder you name.
 - After a press your agent waits for what the page answers. An order that was placed half a second later used to look as if nothing had happened.
 - A step in your apps says which apps it is in, “Use Notes and Reminders”, and opens to what was done, line by line.

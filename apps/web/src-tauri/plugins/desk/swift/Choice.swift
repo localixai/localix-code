@@ -9,8 +9,13 @@ extension Hand {
         let words: String
     }
 
-    /// An open menu that has told nothing of its items for so long never does.
+    /// An open menu that has told nothing of its items for so long never does; and an app whose menu was such has no other: it is not waited for again.
     private static let silent = Duration.milliseconds(200)
+    @MainActor private static var mutes: Set<pid_t> = []
+    /// When something was picked last in each app.
+    @MainActor private static var since: [pid_t: ContinuousClock.Instant] = [:]
+    /// Letters that were typed are the menu's own by then: Return comes after them in the same line of keys.
+    private static let typed = Duration.milliseconds(40)
 
     /// What is pressed for a choice does what it says, and whether the person is asked is told by its words: one that was named
     /// by a part of them, or stands in a list where rows are only chosen, is told of by its whole name first.
@@ -40,32 +45,56 @@ extension Hand {
         return nil
     }
 
+    /// How it is said that a list has none of those words.
+    private static let none = "no option "
+    /// What was chosen before it may bring it another list, as a country does its cities, in the app's own time.
+    private static let brought = Duration.milliseconds(400)
+
     private func fromMenu(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {
+        let app = app
+        // A list that is replaced while its menu is open goes on showing what it had.
+        let left = await MainActor.run { Self.since[app].map { ContinuousClock.now.duration(to: $0 + Self.brought) } } ?? .zero
+        if left > .zero { try? await Task.sleep(for: left) }
+        do throws(Words) { try await picked(wanted, of: node, asked: asked, hasCommands: hasCommands) } catch {
+            // It may take longer to come, or there is none.
+            guard error.said.hasPrefix(Self.none) else { throw error }
+            try? await Task.sleep(for: Self.brought)
+            try await picked(wanted, of: node, asked: asked, hasCommands: hasCommands)
+        }
+        await MainActor.run { Self.since[app] = .now }
+    }
+
+    private func picked(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {
         let has: @Sendable () -> String = { (node.string(kAXValueAttribute) ?? node.string(kAXTitleAttribute) ?? "").tidy }
         let was = await off(has)
         if was.lowercased() == wanted.tidy.lowercased() { return }
         try await front()
+        let app = app
         var options = await off { Self.menu(of: node) }
         let opened = options.isEmpty
+        // The one that was picked from before may still be fading away: letters typed by it would go into the page.
+        let others = await off { Window.menuIds(of: app) }
+        let isOpen: @Sendable () async -> Bool = { await off { !Window.menuIds(of: app).isSubset(of: others) } }
         if opened {
             guard await does(kAXPressAction, node) else { throw Words("it opens no list to pick from") }
-            let app = app
             var open: ContinuousClock.Instant?
+            let silent = await MainActor.run { Self.mutes.contains(app) } ? .zero : Self.silent
             _ = await Paste.until {
                 options = await off { Self.menu(of: node, or: Node(app: app)) }
                 if !options.isEmpty { return true }
                 // Some open it and never say what is in it.
-                if open == nil, await off({ Window.hasMenu(of: app) }) { open = .now }
-                return open.map { $0.duration(to: .now) >= Self.silent } == true
+                if open == nil, await isOpen() { open = .now }
+                return open.map { $0.duration(to: .now) >= silent } == true
             }
         }
         // Letters typed with no menu open would go into the page.
-        if opened, options.isEmpty, await off({ Window.hasMenu(of: app) }) {
+        if opened, options.isEmpty, await isOpen() {
             // What letters pick in it is seen only once it is done, which is too late for a command.
             guard !hasCommands else {
                 Chord("Escape")?.press(in: app)
                 throw Words("its menu does not say what is in it: open it with a click, take a `screenshot` and press the place")
             }
+            await MainActor.run { _ = Self.mutes.insert(app) }
             return try await typed(wanted, has)
         }
         let one: Option
@@ -87,11 +116,11 @@ extension Hand {
     /// The menu is open and says nothing of what is in it: the option is found by its letters, as a person does it.
     private func typed(_ wanted: String, _ has: @escaping @Sendable () -> String) async throws(Words) {
         for letter in wanted.tidy.first(80) { Chord(String(letter))?.press(in: app) }
-        try? await Task.sleep(for: .milliseconds(150))
+        try? await Task.sleep(for: Self.typed)
         Chord("Return")?.press(in: app)
-        let took = await Paste.until(within: .seconds(1)) { await off { Self.found(wanted, in: [has()]) != nil } }
+        let took = await Paste.until(within: .milliseconds(700)) { await off { Self.found(wanted, in: [has()]) != nil } }
         let now = await off(has)
-        if !took { throw Words("no option \"\(wanted.tidy.first(80))\" was picked; it is \"\(now.first(60))\" now") }
+        if !took { throw Words("\(Self.none)\"\(wanted.tidy.first(80))\" was picked; it is \"\(now.first(60))\" now") }
     }
 
     /// The items of the menu a button has open, which some apps hang on the app and not on the button.
@@ -125,7 +154,7 @@ extension Hand {
     private static func one(_ wanted: String, of options: [Option]) throws(Words) -> Option {
         if let at = found(wanted, in: options.map(\.words)) { return options[at] }
         let names = options.prefix(20).map { $0.words.first(60) }.joined(separator: ", ")
-        throw Words("no option \"\(wanted.tidy.first(80))\"; there are: \(names.isEmpty ? "none" : names)")
+        throw Words("\(none)\"\(wanted.tidy.first(80))\"; there are: \(names.isEmpty ? "none" : names)")
     }
 
     /// The option of these words: exactly, else in another case, else the only one that has them among its own.

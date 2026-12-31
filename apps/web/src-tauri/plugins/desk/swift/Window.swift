@@ -36,7 +36,10 @@ struct Window: Equatable, Sendable {
     }
 
     /// The app has a menu open.
-    static func hasMenu(of app: pid_t) -> Bool { !menus(of: app, among: shown()).isEmpty }
+    static func hasMenu(of app: pid_t) -> Bool { !menuIds(of: app).isEmpty }
+
+    /// The menus it has open, each by its own number: one that was shut is seen until it has faded.
+    static func menuIds(of app: pid_t) -> Set<CGWindowID> { Set(menus(of: app, among: shown()).map(\.id)) }
 
     /// Who knows what of an app stands at a place: the app itself, or whose the menu over it is.
     static func teller(of app: pid_t, at point: CGPoint) -> pid_t {
