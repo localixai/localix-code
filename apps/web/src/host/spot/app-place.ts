@@ -68,16 +68,16 @@ export function placed({ known, outline, ask, word, act }: PlacePorts) {
     const acted = await onControl(one, at)
     if (acted !== null) return acted
     if (!BARE.has(one.op)) throw new Error(NOTHING_THERE)
-    const told = await word({ does: 'Press', to: 'a place with no name' })
+    const wasAsked = await word({ does: 'Press', to: 'a place with no name' })
     try {
       await ask('act', { op: one.op, at })
     } catch (error) {
       // The app was still drawing: what stands there by now is pressed as any control is; a yes was to
       // the bare place, and to nothing that has come there since.
-      const late = hasCome(error) && told === null ? await onControl(one, at) : null
+      const late = hasCome(error) && !wasAsked ? await onControl(one, at) : null
       if (late === null) throw error
       return late
     }
-    return { on: 'a place with no name', ...(told === null ? {} : { adds: told }) }
+    return { on: 'a place with no name' }
   }
 }

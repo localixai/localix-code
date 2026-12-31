@@ -18,6 +18,7 @@ Here the agent was asked how much a trip comes to for each of four people. It pr
 
 - Fix, translate, shorten or answer the text in front of you, and put the new text in its place.
 - Fill in a form, change a setting, find a row in a long list or move a file.
+- Tick a reminder, add to a note, look through your calendar or rename a folder of files, with no window opening over your work.
 - Carry a task through several apps, such as from a web page to a note and on to Calendar.
 - Do the part that is not in any app as well: edit your project's files, run the tests, then look at the result in the browser.
 
@@ -26,6 +27,8 @@ While the agent works, Wing is one line that says which app it is using, with St
 ## What it asks you first
 
 Before it sends, pays, publishes or deletes, your agent asks you, in your language: “Send the letter to Anna?”. Under its words Wing shows the button that is really pressed. How much it may do without asking is the mode you choose for the session. It never reads a password or types one. In a password manager it does nothing.
+
+Reminders, Notes, Calendar, Mail, the Finder and many other apps take commands of their own, and there your agent asks the app itself. The first time, macOS asks whether Localix Code may control that app. If you say no, your agent works in the app's window instead. You can change it in System Settings › Privacy & Security › Automation.
 
 A question from any of your sessions shows in Wing while Localix Code is not in front, so you can answer without leaving the app you are in. On your phone the same question waits in the chat.
 

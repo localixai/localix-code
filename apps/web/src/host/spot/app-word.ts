@@ -27,8 +27,8 @@ export interface Fact {
   readonly of?: () => Promise<string>
 }
 
-/** Waits for the person's yes where the agent asks for it, and answers what they were asked; null, it does not. */
-export type Word = (fact: Fact) => Promise<string | null>
+/** Waits for the person's yes where the agent asks for it, and answers whether it did; a no is an error. */
+export type Word = (fact: Fact) => Promise<boolean>
 
 /** `readAs`: a control as it was read. */
 export function factOf(

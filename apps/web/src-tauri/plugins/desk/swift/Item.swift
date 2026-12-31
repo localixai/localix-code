@@ -17,6 +17,8 @@ struct Item: Equatable, Sendable {
     var isLoose = false
     /// It is a button as wide as a list, which leads on to what it names.
     var leads = false
+    /// So many more stand in it than are told.
+    var more = 0
     var kids: [Item] = []
 
     /// What a person sets or presses, or picks of several.
@@ -55,7 +57,9 @@ struct Item: Equatable, Sendable {
     var words: String {
         var all = [name.isEmpty ? value ?? "" : name]
         if kids.isEmpty || !all[0].isEmpty { return all[0] }
-        all = kids.map(\.words).filter { !$0.isEmpty }
+        // A picture is told where there is nothing else: what a system's icon is of is no word of a row that has its own.
+        all = kids.filter { $0.role != "img" }.map(\.words).filter { !$0.isEmpty }
+        if all.isEmpty { all = kids.map(\.words).filter { !$0.isEmpty } }
         return all.joined(separator: role == "row" ? " | " : " ")
     }
 
@@ -73,13 +77,13 @@ struct Item: Equatable, Sendable {
     private var count: Int { kids.reduce(1) { $0 + $1.count } }
 
     /// The tree as it is told: a row is called by its words, which are not told again under it; words that stand together
-    /// are one line; what says nothing is gone.
-    func told() -> Item? {
+    /// are one line; what says nothing is gone. `most`: so long a row may be called.
+    func told(_ most: Int = 300) -> Item? {
         var item = self
         if role == "button", count > Self.small { (item.role, item.ref) = ("group", nil) }
-        item.kids = Self.together(kids.compactMap { $0.told() })
+        item.kids = Self.together(kids.compactMap { $0.told(most) })
         if let role = item.role, Self.filled.contains(role), item.name.isEmpty {
-            item.name = item.words.first(300)
+            item.name = item.words.first(most)
             if !item.name.isEmpty { item.kids = item.kids.flatMap(\.unsaid) }
         }
         // A heading, or a link in one, says the same as the words it holds.
@@ -117,6 +121,22 @@ struct Item: Equatable, Sendable {
     }
 }
 
+/// As a program is given it: what it has and no more, by names as short as a window is large.
+extension Item: Encodable {
+    private enum Key: String, CodingKey { case role = "r", name = "n", value = "v", states = "s", ref = "e", away = "a", kids = "k" }
+
+    func encode(to encoder: Encoder) throws {
+        var all = encoder.container(keyedBy: Key.self)
+        try all.encodeIfPresent(role, forKey: .role)
+        if !name.isEmpty { try all.encode(name, forKey: .name) }
+        if let value, !value.isEmpty { try all.encode(value.first(20000), forKey: .value) }
+        if !states.isEmpty { try all.encode(states, forKey: .states) }
+        try all.encodeIfPresent(ref, forKey: .ref)
+        if away { try all.encode(true, forKey: .away) }
+        if !kids.isEmpty { try all.encode(kids, forKey: .kids) }
+    }
+}
+
 /// A control as a name or a ref finds it.
 struct Element: Encodable, Equatable, Sendable {
     let ref: String
@@ -127,6 +147,8 @@ struct Element: Encodable, Equatable, Sendable {
     var away: Bool?
     /// It is a line that leads on, and does nothing by itself.
     var leads: Bool?
+    /// It is no control, and other things stand in it.
+    var holds: Bool?
     /// Where several have the name, or it has none: the words of its row, or those before it.
     var of: String?
     /// What stands in a field that has no name to go by: a file's name is one, on a Mac.
@@ -183,6 +205,7 @@ struct Element: Encodable, Equatable, Sendable {
             guard words == wanted || (among && words.utf16.count <= 200 && words.contains(wanted)),
                   var element = Element(item) else { return inside }
             (element.role, element.name) = ("text", item.words.tidy)
+            if !item.kids.isEmpty { element.holds = true }
             return [element]
         }
     }

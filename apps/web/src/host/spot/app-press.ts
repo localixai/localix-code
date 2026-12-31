@@ -1,7 +1,7 @@
 /**
  * What is pressed in an app of the person's, a control or a command of its menu. A press is an act as any
  * other, let by the mode the person has the session in; what the agent says is to be asked (`asks`) waits
- * for their word, put with what is really pressed (`app-word.ts`), and the agent is told that they were asked.
+ * for their word, put with what is really pressed (`app-word.ts`).
  */
 import type { Acted, ProbeAct } from '@localix-code/hands'
 import { readActed } from '@localix-code/hands'
@@ -36,12 +36,6 @@ const isToAsk = (error: unknown): boolean => /^(Error: )?ask:/.test(String(error
 const calledIn = (error: unknown): string | null =>
   /^(?:Error: )?called: (.+)$/su.exec(String(error))?.[1] ?? null
 
-/** What an act came to, told with what the person said of it. */
-function withWord(word: string | null, acted: Acted): Acted {
-  const adds = [word ?? '', acted.adds ?? ''].filter((said) => said !== '').join(' ')
-  return adds === '' ? acted : { ...acted, adds }
-}
-
 interface PressPorts {
   readonly ask: (what: string, args: Args) => Promise<unknown>
   readonly outline: Outline
@@ -58,8 +52,8 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
   /** What the agent wants the person asked, till they have been; null, nothing. */
   let wanted: string | null = null
   const wants = (words: string | null) => void (wanted = words)
-  const word = async ({ does, to, of = nothing }: Fact): Promise<string | null> => {
-    if (wanted === null) return null
+  const word = async ({ does, to, of = nothing }: Fact): Promise<boolean> => {
+    if (wanted === null) return false
     const about = await of()
     // The window takes the keys for its question, and an open menu shuts by that; it is opened again after.
     if (known.menu !== null) await ask('shut', { within: 0 })
@@ -68,13 +62,12 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
     if (said === false) known.menu = null
     if (said !== true) throw new Error(said === null ? NOT_YET : SAID_NO)
     if ((await of()) !== about) throw new Error(OTHERS)
-    const told = `The person was asked “${wanted}” and said yes.`
     wanted = null
-    return told
+    return true
   }
   const command = async (said: string): Promise<Acted> => {
-    const told = await word({ does: 'Choose', to: `“${said}”`, of: () => forChosen(ask) })
-    return withWord(told, readActed(await ask('press-command', { path: said.split(STEP) })))
+    await word({ does: 'Choose', to: `“${said}”`, of: () => forChosen(ask) })
+    return readActed(await ask('press-command', { path: said.split(STEP) }))
   }
   let hasAgreed = false
   let isOpen = false
@@ -101,8 +94,7 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
   const pressed = async (one: ProbeAct): Promise<Acted> => {
     const control = readAs(one.ref, one.epoch)
     const fact = factOf(one, control, readAs)
-    const told = await word({ ...fact, of: () => ofWhat(ask, known, control) })
-    hasAgreed = told !== null
+    hasAgreed = await word({ ...fact, of: () => ofWhat(ask, known, control) })
     const done = (now: ProbeAct, isNamed = false) =>
       steadily(
         { ...now, ...(hasAgreed || isNamed ? { asked: true } : {}) },
@@ -117,7 +109,7 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
       throw error
     })
     if (isOpen && one.op !== 'hover' && !isCommand(control)) known.menu = { of: control, by: one }
-    return withWord(told, acted)
+    return acted
   }
   return { wants, word, command, pressed }
 }

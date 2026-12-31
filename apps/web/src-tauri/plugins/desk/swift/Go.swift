@@ -1,10 +1,12 @@
-// An app opened by its name, and its window taken as one that was looked at. With the person there it comes in front, as it would
-// for them; while they are elsewhere it stays behind what they have, and what they have in front stays there.
+// An app opened by its name, or by what it is to open (`Opens.swift`), and its window taken as one that was looked at. With the
+// person there it comes in front, as it would for them; while they are elsewhere it stays behind what they have, and what they
+// have in front stays there.
 import AppKit
 import ApplicationServices
 
 /// The question `go`. `quiet`: the person is elsewhere, and is not to notice.
 struct GoAsk: Decodable, Sendable {
+    /// Its name, or a file's path, or a page's address.
     let app: String
     let quiet: Bool
 }
@@ -13,14 +15,14 @@ struct GoAsk: Decodable, Sendable {
 extension Front {
     /// So long an app may take to start and to show a window.
     private static let starting = Duration.seconds(10)
+    /// So long what it is to open may take to show.
+    private static let shows = Duration.seconds(3)
 
     /// The app that is meant, once it has a window that can be read, and that window.
     func opened(_ ask: GoAsk) async throws(Words) -> (app: NSRunningApplication, window: Node?) {
         let (before, touches, end) = (NSWorkspace.shared.frontmostApplication, Paste.touches(), ContinuousClock.now + Self.starting)
-        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
-        let named = try await Self.meant(by: ask.app, running.map(Named.init))
-        if let why = named.refusal { throw why }
-        let app = try await started(named, running.first { $0.processIdentifier == named.process }, ask.quiet)
+        let thing = Opens(ask.app)
+        let app = if let thing { try await opened(thing, ask.quiet) } else { try await named(ask.app, ask.quiet) }
         let (id, name) = (app.processIdentifier, Look.App(app).name)
         Self.brought[id] = .now
         _ = await Paste.until(within: ContinuousClock.now.duration(to: end)) { await off { Self.window(of: id, inSight: !ask.quiet) } != nil }
@@ -32,8 +34,22 @@ extension Front {
         } else {
             try await comes(app, works: false)
         }
+        if let thing { _ = await Paste.until(within: Self.shows) { await off { Self.window(of: id, inSight: false).map(thing.isIn) == true } } }
         guard let window = await off({ Self.window(of: id, inSight: false) }) else { throw Words("\(name) runs, and shows no window that can be read: it may still be starting, or ask the person something first") }
         return (app, window)
+    }
+
+    private func named(_ words: String, _ quiet: Bool) async throws(Words) -> NSRunningApplication {
+        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
+        let named = try await Self.meant(by: words, running.map(Named.init))
+        if let why = named.refusal { throw why }
+        return try await started(named, running.first { $0.processIdentifier == named.process }, quiet)
+    }
+
+    private func opened(_ thing: Opens, _ quiet: Bool) async throws(Words) -> NSRunningApplication {
+        let named = try thing.opener()
+        guard let place = named.place else { throw .closed }
+        return try await Self.app(named, quiet) { how in try await NSWorkspace.shared.open([thing.url], withApplicationAt: place, configuration: how) }
     }
 
     private static func meant(by words: String, _ running: [Named]) async throws(Words) -> Named {
@@ -50,12 +66,18 @@ extension Front {
             if await off({ Self.window(of: id, inSight: !quiet) }) != nil { return running }
         }
         guard let place = named.place else { throw Words("\(named.names.first ?? named.id) has no window, and nobody knows where it stands") }
+        return try await Self.app(named, quiet) { how in try await NSWorkspace.shared.openApplication(at: place, configuration: how) }
+    }
+
+    /// The app itself as it is answered, and not looked up by its number: the system may not know that one yet.
+    private static func app(
+        _ named: Named, _ quiet: Bool, _ opened: @escaping @Sendable (NSWorkspace.OpenConfiguration) async throws -> NSRunningApplication
+    ) async throws(Words) -> NSRunningApplication {
         do {
-            // The app itself as it is answered, and not looked up by its number: the system may not know that one yet.
-            let app = try await within(Self.starting) {
+            let app = try await within(starting) {
                 let how = NSWorkspace.OpenConfiguration()
                 (how.activates, how.addsToRecentItems) = (!quiet, false)
-                return try await NSWorkspace.shared.openApplication(at: place, configuration: how)
+                return try await opened(how)
             }
             guard !app.isTerminated else { throw Words("it ended at once") }
             return app

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Your agent works in your Mac's apps about twice as fast, and gets there in half the steps. It used to press, look and press again; now it writes all of a task down at once, and the task is done in one go. On ten everyday tasks, a
+  message, an order form, a folder of files to rename, it took 77 seconds where it had taken 144. You still say yes before anything is sent, paid, published or deleted.
+- For what your apps keep, reminders, notes, the calendar, mail, files, your agent asks the apps themselves, with no window opening over your work. A reminder is ticked in a tenth of a second. The first time, macOS asks you for each app
+  whether Localix Code may; say no, and your agent works in the app's window as before.
+- Your agent finds things by what you would call them: a chat by the name of the person, a file by its folder and name. It opens a file or a page straight away, and saves to the folder you name.
+- After a press your agent waits for what the page answers. An order that was placed half a second later used to look as if nothing had happened.
+- A step in your apps says which apps it is in, “Use Notes and Reminders”, and opens to what was done, line by line.
+
 - Open the app or choose a chat and write: the caret is in the message field. It used to come only by a click on the very line of words, and until then what you typed was lost and ⌘A chose the whole window. A press
   on the frame of the field gives it the caret, Send and the other buttons there no longer take it away, and a letter, ⌘V, ⌘Z or ⌘A pressed after a look through the conversation goes to your message.
 - Drop a file from the Finder and go on writing. The Finder used to stay in front and have your next keys. The layer that says where to drop is gone in half a second instead of more than one.

@@ -21,6 +21,8 @@ struct Walk {
     private(set) var found = false
     /// A list had more than it was asked for, which only a walk of `all` tells.
     private(set) var isCut = false
+    /// The window has more than anybody goes through at once.
+    var isOver: Bool { limit.over || told >= most }
     /// Names that are looked for: of a page that finds them itself only what they stand in is walked.
     private let names: [String]
     /// A page was walked so.
@@ -50,6 +52,8 @@ struct Walk {
     /// A push button is as large as its words; one that is a whole line of a list opens what the line is of.
     static func isLine(_ frame: CGRect) -> Bool { frame.width >= 300 && (32 ... 72).contains(frame.height) }
 
+    private static let texts: Set = [kAXContentListSubrole, kAXDefinitionListSubrole, "AXDescriptionList"]
+
     /// The parts of a window's own frame: to close it is no use of it.
     private static let buttons: Set = [
         kAXCloseButtonSubrole, kAXMinimizeButtonSubrole, kAXZoomButtonSubrole, kAXFullScreenButtonSubrole,
@@ -60,7 +64,8 @@ struct Walk {
         let isWindow = facts.role == kAXWindowRole
         let dialog = over || facts.isDialog || (isWindow && node.flag(kAXModalAttribute) == true)
         guard isWindow else { return items += item(node, Sight(clip: nil, dialog: dialog)).map { [$0] } ?? [] }
-        let kids = self.kids(of: facts, Sight(clip: facts.frame, dialog: dialog))
+        var more = 0
+        let kids = self.kids(of: facts, Sight(clip: facts.frame, dialog: dialog), &more)
         items += over ? [Item(role: "dialog", name: facts.name, dialog: true, kids: kids)] : kids
     }
 
@@ -73,6 +78,8 @@ struct Walk {
         var isLoose = false
         /// It stands in a page, and not in what a browser shows round one.
         var inPage = false
+        /// It stands in a list to pick from: what says something there is one to pick, though it calls itself words.
+        var isPicked = false
         /// Of a page that found the names itself: what they stand in. None, all of it is walked.
         var only: Set<Node>?
         var deep = 0
@@ -83,9 +90,10 @@ struct Walk {
         }
     }
 
-    private mutating func kids(of facts: Facts, _ sight: Sight) -> [Item] {
-        var (kids, isCut) = Kids.told(facts, all: all)
-        if isCut { self.isCut = true }
+    /// `more`: so many of them are left out.
+    private mutating func kids(of facts: Facts, _ sight: Sight, _ more: inout Int) -> [Item] {
+        var (kids, left) = Kids.told(facts, all: all)
+        if left > 0 { (isCut, more) = (true, left) }
         if let only = sight.only { kids = kids.filter(only.contains) }
         if facts.role == kAXMenuRole { kids = Self.shown(kids, at: \.frame) }
         // A sheet lies over the rest, and is told first.
@@ -116,7 +124,7 @@ struct Walk {
         }
         // It lies over what it stands in, and is not cut by that.
         if sight.inPage, facts.isDialog || facts.role == kAXMenuRole { sight.clip = page?.frame ?? sight.clip }
-        var item = Item(role: Self.role(of: facts), name: facts.label)
+        var item = Item(role: sight.isPicked && facts.role == kAXStaticTextRole ? "option" : Self.role(of: facts), name: facts.label)
         item.leads = facts.role == kAXButtonRole && facts.frame.map(Self.isLine) == true
         (item.away, item.dialog, item.isLoose) = (!sight.shows(facts.frame), sight.dialog, sight.isLoose)
         if facts.role == "AXWebArea" {
@@ -133,7 +141,9 @@ struct Walk {
             item.ref = refs.ref(for: node)
         }
         if facts.role == kAXScrollAreaRole, let frame = facts.frame { sight.clip = sight.clip?.intersection(frame) ?? frame }
-        item.kids = under(facts, sight)
+        // A list of a page's text says so itself. One to pick from may have its lines in groups.
+        sight.isPicked = facts.role == kAXListRole ? !Self.texts.contains(facts.subrole ?? "") : sight.isPicked && facts.role == kAXGroupRole
+        item.kids = under(facts, sight, &item.more)
         return item
     }
 
@@ -165,7 +175,7 @@ struct Walk {
         if facts.expanded { item.states.append("expanded") }
     }
 
-    private mutating func under(_ facts: Facts, _ sight: Sight) -> [Item] {
+    private mutating func under(_ facts: Facts, _ sight: Sight, _ more: inout Int) -> [Item] {
         // The list of one that is open; a closed one may tell of its list too, which stands nowhere.
         if facts.role == kAXPopUpButtonRole || facts.role == kAXMenuButtonRole || facts.role == kAXComboBoxRole {
             let open = facts.node.nodes(kAXChildrenAttribute, most: 5).compactMap { Facts($0) }.filter {
@@ -175,6 +185,6 @@ struct Walk {
         }
         // A button with no name of its own has it in the words inside.
         if Kids.leaves.contains(facts.role), !(facts.role == kAXButtonRole && facts.name.isEmpty) { return [] }
-        return kids(of: facts, sight)
+        return kids(of: facts, sight, &more)
     }
 }

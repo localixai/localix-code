@@ -83,6 +83,9 @@ struct Hush {
         return (last ?? done).duration(to: now) >= (isThere(inPage) ? Self.still : Self.rested)
     }
 
+    /// Nothing was told since something was done, but where the focus is.
+    var isIdle: Bool { came.isEmpty }
+
     private var isMade: Bool { !came.isDisjoint(with: Self.made) }
 
     /// A value was set and nothing was taken away, or there is something new. What was taken away with nothing in its place is a page

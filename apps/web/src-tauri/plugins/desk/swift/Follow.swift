@@ -58,6 +58,8 @@ struct Done: Encodable, Sendable {
     var pressed: Int?
     /// It has a menu open, which shuts as soon as another window takes the keys.
     var menu = false
+    /// Nothing has come of it yet but where the keys go: what it leads to may be on its way, or there is nothing.
+    var idle: Bool?
     /// The one that has come in front by it.
     var app: Look.App?
     /// Where the next keys go, after some were pressed.
@@ -101,10 +103,12 @@ extension Front {
     func led(at touches: Int) { led?.others?.touches = touches }
 
     /// The answer once something was done in the window of that look.
-    func done(_ last: Seen, adds: String? = nil, pressed: Int? = nil) async -> Done {
+    /// `wasChosen`: nothing is to come of it.
+    func done(_ last: Seen, adds: String? = nil, pressed: Int? = nil, wasChosen: Bool = false) async -> Done {
         guard let app = await came(after: last) else {
             let id = last.id
-            return Done(adds: adds, pressed: pressed, menu: await off { Drawn.hasMenu(of: id) }, at: await focus(of: id, pressed))
+            let idle = ear(of: id).isIdle && !wasChosen ? true : nil
+            return Done(adds: adds, pressed: pressed, menu: await off { Drawn.hasMenu(of: id) }, idle: idle, at: await focus(of: id, pressed))
         }
         let goesOn = from == nil ? "\(app.name) is in front again, and is what is worked in now."
             : "\(app.name) has come in front by it, and is what is worked in now; to go on in \(Look.App(last.app).name), hide it with Meta+H or close its window."

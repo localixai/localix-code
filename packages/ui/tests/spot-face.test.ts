@@ -59,13 +59,15 @@ describe('the line', () => {
   test('a step of a server’s tool is said by a name, never by its tool’s own', () => {
     const uses = (input: unknown) =>
       ({ ...tool('mcp__window__app'), input: JSON.stringify(input) }) as unknown as Item
-    expect(
-      saysOf([user('a'), uses({ action: 'steps', steps: ['open Calculator', 'click 3'] })]),
-    ).toBe('Use Calculator')
-    expect(saysOf([user('a'), uses({ action: 'open', app: 'Notes' })])).toBe('Use Notes')
-    expect(saysOf([user('a'), uses({ action: 'steps', steps: ['press Enter'] })])).toBe(
-      'Use an app',
-    )
+    const said = (program: string) => saysOf([user('a'), uses({ program })])
+    expect(said("open('Calculator'); click('3')")).toBe('Use Calculator')
+    expect(said("Application('Notes'); Application('Notes').notes.name()")).toBe('Use Notes')
+    expect(said("Application('Mail'); open('Safari')")).toBe('Use Mail and Safari')
+    expect(said("open('A'); open('B'); open('C')")).toBe('Use A and 2 more')
+    expect(said("open('~/Letters/letter.txt'); click('Save')")).toBe('Use letter.txt')
+    expect(said("open('https://example.com/a?b=1')")).toBe('Use example.com')
+    expect(said("press('Enter'); reopen('x')")).toBe('Use an app')
+    expect(saysOf([user('a'), uses({ stop: true })])).toBe('Stop the program')
     expect(saysOf([user('a'), tool('mcp__tracker__create_issue')])).toBe('Create issue')
   })
 

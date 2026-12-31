@@ -7,6 +7,7 @@
 import type { WindowTool } from '@localix-code/runtime'
 import {
   answerHandsAsk,
+  BUSY,
   chatsShown,
   followDraftWay,
   followHandsAsks,
@@ -21,10 +22,10 @@ import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
-import type { Places } from './app-window.ts'
+import type { Places } from './app-programs.ts'
 import { appsDone, DRAFTS } from './app-line.ts'
 import { pressNamed } from './app-named.ts'
-import { appWindow } from './app-window.ts'
+import { appPrograms } from './app-programs.ts'
 
 type Held = ReturnType<SpotTalk['places']['under']>[number]
 
@@ -59,10 +60,21 @@ const underOf = ({ desk, app }: Held): AppUnder => ({
 })
 
 export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching): () => void {
+  const turnOf = (chat: string) =>
+    Object.values(machine.store.snapshot().view.open).find(({ id }) => id === chat)?.turn
   const places = (chat: string): Places => ({
     under: () => talk.places.under(chat).map(underOf),
     go: async (app) => underOf(await talk.places.go(chat, app)),
     moved: (desk) => talk.places.moved(chat, desk),
+    ended: () => {
+      const since = turnOf(chat)?.since
+      return () => {
+        const turn = turnOf(chat)
+        return (
+          turn !== undefined && since !== undefined && (turn.since !== since || !BUSY[turn.state])
+        )
+      }
+    },
   })
   /** Where the person is not at the talk, its agent takes neither their keys nor what is in front, but
    *  for what they have just said yes to. */
@@ -80,7 +92,7 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     instead: { served: 'elsewhere', view: (at) => talk.view(at) },
   })
   const talk = new SpotTalk(machine.store, { ...shell, press: pressNamed(shell) })
-  const toolOf = toolsBy((chat) => appWindow(minding(chat), chat, places(chat)))
+  const toolOf = toolsBy((chat) => appPrograms(minding(chat), chat, places(chat)))
   const line = appsDone({
     tool: ({ chat, folder, seen }) => ({
       ends: talk.calls(chat, folder, seen),

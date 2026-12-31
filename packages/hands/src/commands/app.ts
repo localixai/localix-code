@@ -1,0 +1,77 @@
+/**
+ * An app as commands reach it, and what of it a program holds: a thing is told by where it is (`Thing`), and nothing of it is known here until
+ * the app is asked.
+ */
+import type { Live } from '@localix-code/program'
+
+import type { Field, Kind, Terms } from './terms.ts'
+import type { Command, Wire } from './wire.ts'
+
+/** What commands go through. */
+export interface Commands {
+  /** The words of the app of that name, and what it is called itself. */
+  readonly terms: (
+    app: string,
+  ) => Promise<{ readonly id: string; readonly name: string; readonly terms: unknown }>
+  /** One command, and what the app answers; it throws `error -1728: …` where the app says no. */
+  readonly tell: (command: Command) => Promise<Wire>
+}
+
+/** What a run is told of commands that change something. */
+export interface Acts {
+  readonly goesOn: () => void
+  /** What is done or waited for now, in a few words. */
+  readonly does: (what: string) => void
+  /** Does what changes something, after the person's yes where the program asks for it. */
+  readonly doing: <T>(what: string, asks: string | null, work: () => Promise<T>) => Promise<T>
+  /** Brings the app in front, with its window to work in. */
+  readonly shows: (app: string) => Promise<unknown>
+}
+
+export interface App {
+  readonly id: string
+  readonly name: string
+  readonly terms: Terms
+  readonly port: Commands
+  readonly acts: Acts
+}
+
+export interface Thing {
+  readonly app: App
+  /** Where it is; null, it is the app itself. */
+  readonly spec: Wire
+  readonly kind: Kind | null
+  /** It is every one of its kind there, or those a test or a range leaves, which are counted in `within`. */
+  readonly many: { readonly within: Wire } | null
+  /** It is what another one is told by: what it takes. */
+  readonly field: Field | null
+  /** As a program would write it. */
+  readonly said: string
+}
+
+const things = new WeakMap<Live, Thing>()
+
+export const thingOf = (live: Live): Thing | undefined => things.get(live)
+export const known = (live: Live, thing: Thing): Live => (things.set(live, thing), live)
+
+/** The app itself. */
+export const rootOf = (app: App): Thing => ({
+  app,
+  spec: null,
+  kind: app.terms.kind('application'),
+  many: null,
+  field: null,
+  said: `Application('${app.name}')`,
+})
+
+/** What the one that is asked for stands in. */
+export const insideOf = ({ many, spec }: Thing): Wire => (many === null ? spec : many.within)
+
+/** A file by where it is, for a command that takes one. */
+export class FilePath {
+  constructor(readonly path: string) {}
+
+  toString(): string {
+    return this.path
+  }
+}

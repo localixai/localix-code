@@ -19,20 +19,25 @@ enum Kids {
     /// `all`: what is scrolled away too.
     static func of(_ facts: Facts, all: Bool) -> [Node] { told(facts, all: all).nodes }
 
-    /// `cut`: there may be more in it, which only `all` tells.
-    static func told(_ facts: Facts, all: Bool) -> (nodes: [Node], cut: Bool) {
+    /// So many rows of one list are gone through at most.
+    private static let most = 1000
+
+    /// `more`: so many of them there are beside, which `all` tells as far as anybody goes through a list.
+    static func told(_ facts: Facts, all: Bool) -> (nodes: [Node], more: Int) {
         let node = facts.node
         switch facts.role {
         case kAXTableRole, kAXOutlineRole:
             let shown = all ? [] : node.nodes(kAXVisibleRowsAttribute, most: 200)
-            let rows = shown.isEmpty ? node.nodes(kAXRowsAttribute, most: all ? 500 : 200) : shown
+            let rows = shown.isEmpty ? node.nodes(kAXRowsAttribute, most: all ? most : 200) : shown
             let head = node.node(kAXHeaderAttribute).map { [$0] } ?? []
-            return rows.isEmpty ? (node.nodes(kAXChildrenAttribute, most: 500), false) : (menu(over: node) + head + rows, !all)
+            if rows.isEmpty { return (node.nodes(kAXChildrenAttribute, most: 500), 0) }
+            return (menu(over: node) + head + rows, max(0, node.count(kAXRowsAttribute) - rows.count))
         case kAXListRole, kAXGridRole:
             let shown = all ? [] : node.nodes(kAXVisibleChildrenAttribute, most: 200)
-            return shown.isEmpty ? (node.nodes(kAXChildrenAttribute, most: 500), false) : (menu(over: node, but: shown) + shown, true)
+            let kids = shown.isEmpty ? node.nodes(kAXChildrenAttribute, most: most) : menu(over: node, but: shown) + shown
+            return (kids, max(0, node.count(kAXChildrenAttribute) - kids.count))
         default:
-            return (node.nodes(kAXChildrenAttribute), false)
+            return (node.nodes(kAXChildrenAttribute), 0)
         }
     }
 

@@ -27,7 +27,9 @@ export const pressNamed =
     const controls = elements.filter(({ role }) => role !== 'text')
     const press = async (name: string): Promise<string | null> => {
       const found = named(elements, name)
-      const control = 'ref' in found ? controls.find(({ ref }) => ref === found.ref) : undefined
+      // What only comes near is the agent's to judge.
+      const ref = 'ref' in found && found.near === undefined ? found.ref : null
+      const control = controls.find((one) => one.ref === ref)
       if (control === undefined) return null
       await page.act({ op: 'click', ref: control.ref, epoch })
       return control.name === '' ? name : control.name

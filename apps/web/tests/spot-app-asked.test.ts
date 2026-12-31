@@ -60,9 +60,7 @@ test('what the agent wants asked waits, and is not done when they say no', async
   const yes = page(at.port, true)
   await yes.snapshot()
   yes.asks?.('Send it to Anna?')
-  expect((await yes.act(click('e2'))).adds).toBe(
-    'The person was asked “Send it to Anna?” and said yes.',
-  )
+  await yes.act(click('e2'))
   expect(at.of('act')).toEqual([['act', { ...click('e2'), asked: true }]])
 })
 

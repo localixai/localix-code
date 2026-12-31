@@ -11,6 +11,9 @@ extension Front {
             case "look": return look(quiet: try Self.read(Manner.self, args).quiet == true, told)
             case "go": return go(try Self.read(GoAsk.self, args), told)
             case "again": return again(any: try Self.read(AgainAsk.self, args).any, told)
+            // Of no window: what is done in one holds them up as little as they hold that.
+            case "terms": return tells(try Self.read(TermsAsk.self, args), told) { ask throws(Words) in try await Tell.terms(ask) }
+            case "tell": return tells(try Self.read(TellAsk.self, args), told) { ask throws(Words) in try await Tell.tell(ask) }
             // It is known before the app has told of anything, and is on the window as it opens.
             case "icon" where isEarly: if let app = seen?.app { return told(.success(try Self.written(try Self.icon(of: app)))) }
             default: break
@@ -44,12 +47,22 @@ extension Front {
         if waits == nil, shuts == nil { asking = task }
     }
 
+    /// A command to an app, or what commands it takes.
+    private func tells<A: Sendable>(
+        _ ask: A, _ told: @escaping @MainActor (Result<Data, Words>) -> Void, _ work: @escaping @Sendable (A) async throws(Words) -> some Encodable
+    ) {
+        Task {
+            do throws(Words) { told(.success(try Self.written(try await work(ask)))) } catch { told(.failure(error)) }
+        }
+    }
+
     private struct None: Codable {}
     /// `quiet`: the person is elsewhere, and is not to notice.
     private struct Manner: Decodable { var quiet: Bool? }
     private struct AgainAsk: Decodable { let any: Bool }
     private struct PictureAsk: Decodable { var place: Where? }
-    private struct AroundAsk: Decodable { var most: Int? }
+    /// `whole`: from the top of the window to its end, wherever the person is in it.
+    private struct AroundAsk: Decodable { var most: Int?; var whole: Bool? }
 
     private func answer(_ what: String, _ args: Data, _ seen: Seen) async throws(Words) -> Data {
         let (id, root, focus, mute) = (seen.id, seen.root, seen.focus, Field.terminal(seen.app))
@@ -64,8 +77,9 @@ extension Front {
         case "where": return try Self.written(try await Looking(at: seen.app, copies: .nothing).look)
         case "icon": return try Self.written(try Self.icon(of: seen.app))
         case "around":
-            let most = min(200_000, max(0, try Self.read(AroundAsk.self, args).most ?? 12000))
-            return try Self.written(await off { Around(focus, in: root, mute: mute, most: most) })
+            let ask = try Self.read(AroundAsk.self, args)
+            let most = min(200_000, max(0, ask.most ?? 12000))
+            return try Self.written(await off { Around(ask.whole == true ? nil : focus, in: root, mute: mute, most: most) })
         case "outline":
             // It is heard from the first look on: by the first act it is known what makes a noise by itself.
             _ = ear(of: id)
@@ -80,7 +94,7 @@ extension Front {
             }
             last = node
             if ActAsk.presses.contains(ask.op) { ear(of: id).leads(inPage: pressed?.inPage ?? true) }
-            return try Self.written(await done(seen, adds: adds))
+            return try Self.written(await done(seen, adds: adds, wasChosen: pressed?.isChosen == true))
         case "keys":
             let ask = try Self.read(KeysAsk.self, args)
             if ask.place == .system { return try Self.written(Done(pressed: try await overAll(ask, seen))) }

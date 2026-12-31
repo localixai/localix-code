@@ -1287,8 +1287,20 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **The window's title is the way from one chat to another** (`spot-sessions.tsx`): the picture of the app in front, those other chats are at work in
   peeking out behind it, the chat's title, and an arrow down. A press, or ⇧⌘A, lists Localix Code's chats, the last one first, each by its title, its project and
   when; it is there at work too, and by voice "previous session" does it. With one alone it is a plain title, with no arrow.
-- **Its agent goes from app to app** (`spot-places.ts`): it opens one by its name with the `app` tool, and the window is there with it; the
-  apps it has been in stay tabs of the tool. Where the person is at something else by then, the app opens behind that.
+- **Its agent works by programs** (`packages/hands/src/program/`; TERM-206): one call of the tool `app` is a short JavaScript program that does all of a task, `open('Safari'); fill('Phone', '…');
+  click('Send', { asks: 'Send it?' })`, since what a person waits for is the agent's turns, some seconds each, and not the presses. Each line waits for what it does. One that cannot be done ends the program there, with
+  why and the window as it is; Stop ends it between two acts. The agent is told what its program has changed, and no more of the window than that. It is evaluated by `packages/program`, with nothing but what it is given, so the page needs
+  no leave to run code from a text and nothing leads out of a program to the page.
+- **What an app keeps is asked of the app itself** (`packages/hands/src/commands/`, `plugins/desk/swift/Tell.swift`): a reminder ticked, a note read, eight files renamed, by the commands an app brings its own words for, in milliseconds, with
+  no window opened and nothing touched that the person has before them. macOS asks the person once for each app whether Localix Code may; after a no the agent works in the app's window. No command runs what it is told: a line of
+  the shell, a script in a page, a terminal's. System Events presses nothing from here, and what turns the computer off is the person's.
+- **Its agent goes from app to app** (`spot-places.ts`): it opens one by its name, or a file or a page by where that is (`Opens.swift`), and the window is there with it; an app it has been in is still
+  its to work in. Where the person is at something else by then, the app opens behind that.
+- **A thing is known by what a person would call it** (`packages/hands/src/near.ts`): a chat by whom it is with, though its row says the last words too; a button by its own words, though a count follows them, and never by a part of
+  them, since “Delete” is not “Delete All”. What was taken for the words is said in the answer; of several that fit none is taken, and the agent is told how to say which.
+- **A panel that asks where a file goes takes a whole path** (`Panel.swift`): `fill('Save As:', '~/Letters/a.pdf')` goes to the folder first, as a person does by the panel's own sheet for that.
+- **A press that nothing has come of yet is waited for** where its outcome is told or read: a page that asks its server answers within a second, and an agent that saw nothing would press again.
+- **A call is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in Wing's line. Opened, it is the program, read as code.
 - **A text for the app is drawn as one** (`spot-result.tsx`): a corrected word on a veil, given back
   by a click and then dotted under; a new one as it is, always one and never several to choose from. Insert is Return's.
   Any other answer is the chat itself, and each text for the app that stands in it is a block with Copy and Insert at its side. Such a text goes
@@ -1305,7 +1317,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   bar's icons and what they have open, Notification Centre and Control Centre. An icon of the bar is opened with no
   question, since that only shows something, but over another app than the one it was asked in only once the person says yes; a press in what it opened is as in any app. A
   question about a permission is not among them, so it stays the person's to answer; a terminal is an app as any other; what asks a password is left alone, and a password manager's icon is not even told of. The Dock comes as a person brings it: the pointer
-  rests at an edge or a corner of the screen (`hover system bottom`, `plugins/desk/swift/Edge.swift`), and what is in it is told of while it is out. The pointer stays there for the next step, since the Dock goes
+  rests at an edge or a corner of the screen (`system.hover('bottom')`, `plugins/desk/swift/Edge.swift`), and what is in it is told of while it is out. The pointer stays there for the next step, since the Dock goes
   in as it leaves, then goes back to where the person had it, after 20 s at the latest. An item is pressed as an icon of the bar is.
 - **What its agent is told is what happened** (`plugins/desk/swift/Press.swift`, `Reach.swift`, `Stood.swift`). A control is pressed only where the person could press it: what another thing covers
   is refused by the name of what lies over it, and one that goes from under the pointer is gone after three times, then told as moved. A place in a picture is pressed while what stood there in it

@@ -9,6 +9,7 @@
     "./build": "./src/build/probe-build.ts"
   },
   "dependencies": {
+    "@localix-code/program": "workspace:*",
     "@localix-code/runtime": "workspace:*"
   },
   "devDependencies": {

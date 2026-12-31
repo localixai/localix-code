@@ -3,7 +3,7 @@
  * needs before anything uses it, so a page that broke the probe, or a probe of another version,
  * is an error that says so, never a value taken on trust.
  */
-import type { Control } from './controls.ts'
+import type { Control } from './control.ts'
 import type { Acted, Snapshot, Sought, Stand } from './page.ts'
 import type { PageText } from './reading.ts'
 

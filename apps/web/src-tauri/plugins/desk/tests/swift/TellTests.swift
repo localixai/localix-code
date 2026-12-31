@@ -1,0 +1,95 @@
+// What goes to an app in a command and comes from one, and the words it brings of itself: with no app told anything.
+import AppKit
+import Foundation
+import Testing
+@testable import LocalixDesk
+
+struct TellTests {
+    private func read(_ json: String) throws -> Worth { try JSONDecoder().decode(Worth.self, from: Data(json.utf8)) }
+
+    /// Where a note of a folder is, as a program says it.
+    private let note = Worth.thing(
+        want: "note", form: "name", key: .text("Groceries"),
+        from: .thing(want: "cfol", form: "indx", key: .number(-1), from: nil)
+    )
+
+    @Test func everyValueComesBackFromTheSystemAsItWasTold() {
+        let all: [Worth] = [
+            .text("Привет, 世界"), .number(3), .number(-0.5), .flag(true), .flag(false), .missing, .type("note"), .choice("yes "), .date(1_800_000_000),
+            .file("/tmp/a b.txt"), .list([.number(1), .list([.text("a")]), .missing]), .record(["pnam": .text("Trip"), "pinn": .flag(true)]),
+            .named(["whose": .text("Ada")]), note, .thing(want: "note", form: "indx", key: .ordinal("all "), from: nil),
+            .thing(want: "prop", form: "prop", key: .type("pnam"), from: note), .numbers("frame", [10, 20, 310, 220]),
+        ]
+        for one in all { #expect(Worth(one.descriptor) == one) }
+    }
+
+    @Test func aProgramsOwnWordsForItAreRead() throws {
+        #expect(try read(#"{"want":"note","form":"name","key":"Groceries","from":{"want":"cfol","form":"indx","key":-1}}"#) == note)
+        #expect(try read(#"[1, true, null, {"file":"~/a"}, {"date":5}]"#) == .list([.number(1), .flag(true), .missing, .file("~/a"), .date(5)]))
+        let test = Worth.test(is: "=   ", .thing(want: "prop", form: "prop", key: .type("pnam"), from: .it), .text("Trip"))
+        #expect(try read(#"{"how":"NOT ","tests":[{"test":"=   ","of":[{"want":"prop","form":"prop","key":{"type":"pnam"},"from":{"it":true}},"Trip"]}]}"#)
+            == .tests(how: "NOT ", [test]))
+        #expect(try read(#"{"place":"end ","of":"x"}"#) == .place("end ", of: .text("x")))
+        #expect(throws: DecodingError.self) { try read(#"{"what":1}"#) }
+        #expect(throws: DecodingError.self) { try read(#"{"range":[1]}"#) }
+    }
+
+    @Test func whatIsAnsweredIsReadAsItWasWritten() throws {
+        for one in [note, .numbers("frame", [1, 2, 3, 4]), .record(["pnam": .missing]), .bytes("PNGf", 12), .choice("no  ")] {
+            let json = try JSONEncoder().encode(one)
+            if case .bytes = one { #expect(String(decoding: json, as: UTF8.self).contains(#""size":12"#)) } else {
+                #expect(try JSONDecoder().decode(Worth.self, from: json) == one)
+            }
+        }
+    }
+
+    @Test func anAppTellsItsKindsItsCommandsAndWhatThereIsToChooseFrom() throws {
+        let own = """
+        <dictionary><suite name="Notes" code="note">
+          <enumeration name="colour" code="ncol"><enumerator name="light yellow" code="cyel"/></enumeration>
+          <class name="note" code="note" plural="notes" inherits="item">
+            <contents name="body" code="body" type="text"/>
+            <property name="name" code="pnam" type="text"/>
+            <property name="id" code="ID  " type="text" access="r"/>
+            <property name="tags" code="tags"><type type="text" list="yes"/></property>
+            <element type="attachment"/>
+          </class>
+          <class-extension extends="application"><element type="note"/></class-extension>
+          <command name="show" code="noteshow"><direct-parameter type="note"/>
+            <parameter name="separately" code="sepa" type="boolean" optional="yes"/><result type="note"/></command>
+          <command name="odd" code="x"/>
+        </suite></dictionary>
+        """
+        let terms = Terms(try #require(try XMLDocument(xmlString: own).rootElement()))
+        let note = try #require(terms.kinds.first)
+        #expect((note.name, note.code, note.plural, note.inherits) == ("note", "note", "notes", "item"))
+        #expect(note.fields.map(\.name) == ["name", "id", "tags", "body"])
+        #expect((note.fields[1].fixed, note.fields[2].list, note.fields[2].type) == (true, true, ["text"]))
+        #expect(note.holds == ["attachment"])
+        #expect((terms.kinds[1].name, terms.kinds[1].extends, terms.kinds[1].holds) == ("application", true, ["note"]))
+        // One with no code of its own is no command anybody can give.
+        #expect(terms.commands.map(\.name) == ["show"])
+        #expect((terms.commands[0].direct?.type, terms.commands[0].fields.first?.optional, terms.commands[0].answers) == (["note"], true, ["note"]))
+        #expect(terms.choices.first?.of.first?.code == "cyel")
+    }
+
+    @Test func theFindersOwnWordsAreReadFromIt() throws {
+        let terms = try #require(try Terms.of(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")))
+        #expect(terms.kinds.contains { $0.name == "folder" && $0.holds.contains("file") })
+        #expect(terms.commands.contains { $0.name == "reveal" })
+        // What is common to all apps is the system's file, which is taken in.
+        let notes = try #require(try Terms.of(URL(fileURLWithPath: "/System/Applications/Notes.app")))
+        #expect(notes.kinds.contains { $0.name == "window" && !$0.code.isEmpty })
+    }
+
+    @Test func aPathAndAnAddressAreOpenedAndAnAppIsCalledByItsName() {
+        #expect(Opens("~/Letters/letter.txt")?.name == "letter.txt")
+        #expect(Opens("https://example.com/a")?.name == "example.com")
+        for name in ["Safari", "/Applications/Safari.app", "mailto:ada@example.com", "file:///etc/hosts", "https://"] { #expect(Opens(name) == nil, "\(name)") }
+    }
+
+    @Test func aSumIsTypedWithNoFieldAndWordsAreNot() {
+        for sum in ["1234*5678=", "(3.5 + 4) / 2", "10%"] { #expect(Hand.isReckoned(sum), "\(sum)") }
+        for text in ["delete", "1a", "12\n", "٣"] { #expect(!Hand.isReckoned(text), "\(text)") }
+    }
+}

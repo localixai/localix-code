@@ -56,6 +56,7 @@ struct Lines {
         }
         all.append(.init(depth: depth, text: Self.line(item, role), away: item.away, isRead: Self.said.contains(role)))
         for kid in item.kids { add(kid, depth + 1) }
+        if item.more > 0 { all.append(.init(depth: depth + 1, text: "… \(item.more) more, out of sight", away: false, isRead: true)) }
     }
 
     static func line(_ item: Item, _ role: String) -> String {

@@ -103,6 +103,7 @@ impl Platform for Macos {
                 anywhere::anywhere_hears,
                 anywhere::anywhere_look,
                 anywhere::anywhere_ask,
+                anywhere::anywhere_tell,
                 anywhere::anywhere_shot,
                 anywhere::anywhere_release,
                 anywhere::anywhere_silent,

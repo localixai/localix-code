@@ -6,20 +6,18 @@
  * the agent's own, or the in-app browser's pages in the window beside the chat. Chrome's tabs are
  * named as they are keyed, under `prefix` (`keys.ts`).
  */
-import { APP, CONTROLS, STEPS } from './guide-app.ts'
 import { beside, INSIDE, overview, own, pages, TABS } from './guide-texts.ts'
 import type { KeyPrefix } from './keys.ts'
-import { appCommands, commandsGuide } from './short.ts'
+import { commandsGuide } from './short.ts'
 
-/** Where the hands act: beside a chat in Chrome (`w1`), in Chrome tabs of the agent's own, in the
- *  window's own pages (the in-app browser), or in the app under the small window over it. */
-export type Where = 'beside' | 'own' | 'window' | 'app'
+/** Where the hands act: beside a chat in Chrome (`w1`), in Chrome tabs of the agent's own, or in
+ *  the window's own pages (the in-app browser). */
+export type Where = 'beside' | 'own' | 'window'
 
 const OVERVIEWS: Readonly<Record<Where, (prefix: KeyPrefix) => string>> = {
   beside: overview,
   own,
   window: () => INSIDE,
-  app: () => APP,
 }
 
 /** The person's own tabs' topic, beside a chat in Chrome alone. */
@@ -27,7 +25,6 @@ const PERSONAL: Readonly<Record<Where, Readonly<Record<string, string>>>> = {
   beside: { tabs: TABS },
   own: {},
   window: {},
-  app: {},
 }
 
 /** What the description says first after the overview: the tab beside the chat, in Chrome. */
@@ -35,14 +32,13 @@ const FIRST: Readonly<Record<Where, (prefix: KeyPrefix) => string>> = {
   beside: (prefix) => `\n\n${beside(prefix)}`,
   own: () => '',
   window: () => '',
-  app: () => '',
 }
 
 /** Every topic by name, the overview first; the person's tabs have a topic beside a chat alone. */
 const topics = (where: Where, prefix: KeyPrefix): Readonly<Record<string, string>> => ({
   window: OVERVIEWS[where](prefix),
-  commands: where === 'app' ? appCommands(STEPS) : commandsGuide(prefix),
-  ...(where === 'app' ? { controls: CONTROLS } : { pages: pages(where !== 'window') }),
+  commands: commandsGuide(prefix),
+  pages: pages(where !== 'window'),
   ...PERSONAL[where],
 })
 

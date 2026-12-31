@@ -5,13 +5,12 @@ import { forChosen, keysOf } from './app-asked.ts'
 import type { Args } from './app-known.ts'
 import type { Word } from './app-word.ts'
 
-/** `came`: what there is to say of the word they gave, and of an app that has come in front by them. */
+/** `came`: what there is to say of an app that has come in front by them. */
 export function keysIn(ask: (what: string, args: Args) => Promise<unknown>, word: Word) {
   return async (keys: readonly string[], delay: number) => {
     const to = keys.map(keysOf).join(' ')
-    const told = await word({ does: 'Press', to, of: () => forChosen(ask) })
+    await word({ does: 'Press', to, of: () => forChosen(ask) })
     const reply = await ask('keys', { keys, delay })
-    const came = [told, readActed(reply).adds ?? null].filter((said) => said !== null).join(' ')
-    return { pressed: readPressed(reply), came: came === '' ? null : came }
+    return { pressed: readPressed(reply), came: readActed(reply).adds ?? null }
   }
 }

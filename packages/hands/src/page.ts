@@ -2,7 +2,8 @@
  * A page as the hands act in it: the port a host gives for each of its tabs, what an act asks of
  * it, and what a call answers before it is put into words.
  */
-import type { ActOp, Control } from './controls.ts'
+import type { ActOp, Control, Purpose } from './control.ts'
+import type { Tree } from './program/tree.ts'
 import type { Notice, PageText, PageView, ToolbarControl } from './reading.ts'
 
 /** The probe's snapshot of a page, as far as reading and acting need. */
@@ -19,7 +20,7 @@ export interface SnapshotAsk {
   readonly within?: string
   /** What is to be done with the one that is named, and other names it may have been meant by, for a
    *  page that finds them sooner by that. */
-  readonly op?: ActOp
+  readonly op?: Purpose
   readonly also?: readonly string[]
 }
 
@@ -92,10 +93,17 @@ export interface PagePort {
   readonly keys: (keys: readonly string[], delayMs: number) => Promise<number>
   /** What the last text or keys came to beside, in a sentence, where the page tells it. */
   readonly came?: () => string | null
+  /** Whether nothing has come yet of what was pressed last, where the page tells it: that may be on its way. */
+  readonly idle?: () => boolean
   readonly waitFor: (text: string, mostMs: number) => Promise<{ shown: boolean; ms: number }>
   /** Until something in the page has changed, or for so long; absent where a page does not tell. */
   readonly changed?: (mostMs: number) => Promise<void>
   readonly read: (offset: number, limit: number) => Promise<PageText>
+  /** The page as things in one another, for a program: what is in view of it, with `all` what is scrolled away too, or all of the
+   *  part `within` a ref; absent where nobody runs one. */
+  readonly tree?: (ask: { readonly within?: string; readonly all?: boolean }) => Promise<Tree>
+  /** The commands of the menu bar, each by its path; absent where there is none. */
+  readonly commands?: () => Promise<readonly string[]>
   /** What the page told since it was last asked. */
   readonly told: () => readonly Notice[]
   /** How this call answers a dialog the page opens (null: it agrees to nothing); absent where
@@ -126,8 +134,6 @@ export interface Done {
   readonly missed: boolean
   /** A picture of the page, base64 with its type (`screenshot`). */
   readonly shot?: Picture
-  /** The step again with its page as it is now, for one that left it unread since another followed. */
-  readonly later?: () => Promise<Done>
 }
 
 /** A call's answer, and the epoch of the snapshot it showed (null when it showed none): the

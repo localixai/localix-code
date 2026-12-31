@@ -83,10 +83,17 @@ struct Node: Hashable, @unchecked Sendable {
         return (out as? [AnyObject] ?? []).compactMap { Node($0) }
     }
 
+    /// How many there are in a list; 0, it is none.
+    func count(_ name: String) -> Int {
+        var count = CFIndex(0)
+        return there({ AXUIElementGetAttributeValueCount(raw, name as CFString, &count) }) == .success ? count : 0
+    }
+
     /// The last `most` of a list.
     func last(_ name: String, most: Int) -> [Node] {
-        var (count, out) = (CFIndex(0), CFArray?.none)
-        guard there({ AXUIElementGetAttributeValueCount(raw, name as CFString, &count) }) == .success, count > 0 else { return [] }
+        let count = count(name)
+        var out: CFArray?
+        guard count > 0 else { return [] }
         let from = max(0, count - most)
         guard there({ AXUIElementCopyAttributeValues(raw, name as CFString, from, most, &out) }) == .success else { return [] }
         return (out as? [AnyObject] ?? []).compactMap { Node($0) }

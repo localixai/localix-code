@@ -4,7 +4,7 @@
  * its outline stands under the frame's line in the page's. The snapshot's epoch is all of theirs,
  * so a ref of a frame that went on to another document is stale though the page around it is not.
  */
-import type { Control } from './controls.ts'
+import type { Control } from './control.ts'
 import type { Snapshot } from './page.ts'
 
 /** The mark the probe leaves on the line of a frame it cannot read: its place in the page

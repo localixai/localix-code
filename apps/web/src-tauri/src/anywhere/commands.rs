@@ -59,6 +59,27 @@ pub(crate) fn anywhere_look(state: State<'_, Anywhere>, light: bool, follows: bo
     state.system.over.look((!follows).then_some(light));
 }
 
+/// The questions that are of no window.
+const TOLD: [&str; 2] = ["terms", "tell"];
+
+/// A command to an app in its own words (`tell`), or what words it has (`terms`). It is done without the app's window: nothing that
+/// is done in one waits for it, and nothing the person has before them is touched.
+#[tauri::command]
+pub(crate) async fn anywhere_tell(
+    app: AppHandle,
+    what: String,
+    args: Value,
+) -> Result<Value, String> {
+    let name = TOLD
+        .into_iter()
+        .find(|name| *name == what)
+        .ok_or_else(|| format!("no question is called {what}"))?;
+    let desk = (app.state::<Anywhere>().system.desk)().ok_or("no app is told anything here")?;
+    let (tell, told) = oneshot::channel();
+    desk.ask(name, args, Box::new(move |came| drop(tell.send(came))));
+    told.await.map_err(|why| why.to_string())?
+}
+
 /// A question about the window that `desk` is of, or something done in it. With `quiet` in `args` the person is not at it:
 /// it is done without taking their keys, their pointer or what they have in front, or not at all. What the system shows over
 /// every app (`place` is `system`) needs no app's keys, and shuts as any window takes them.

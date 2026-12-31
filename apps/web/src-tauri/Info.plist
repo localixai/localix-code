@@ -7,6 +7,18 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>To turn what you say into the message you send. The sound goes to your own computer and nowhere else.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>To do in this app what you ask of Localix Code, by the app's own commands.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>To see and change your calendar where you ask for it.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>To see and change your calendar where you ask for it.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>To see and change your reminders where you ask for it.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>To see and change your reminders where you ask for it.</string>
+  <key>NSContactsUsageDescription</key>
+  <string>To find the people you name where you ask for it.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoadsInWebContent</key>

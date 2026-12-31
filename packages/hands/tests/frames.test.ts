@@ -4,7 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { type ActOp, type Control, named } from '../src/controls.ts'
+import type { ActOp, Control } from '../src/control.ts'
+import { named } from '../src/controls.ts'
 import { hasFrames, joined, placed } from '../src/frames.ts'
 
 const page = (outline: string, epoch: string, ref = 'e1') => ({

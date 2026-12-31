@@ -18,8 +18,6 @@ import type { ToolOutput, WindowTool } from '@localix-code/runtime'
 import type { HandsAskTold, PageChannel, ShownElsewhere } from '@localix-code/ui'
 import { pageChannel, wingOn } from '@localix-code/ui'
 
-import { isLast } from './app-last.ts'
-
 type Input = Readonly<Record<string, unknown>>
 
 /** What an agent asks of an app, and whose chat it is. */
@@ -188,7 +186,8 @@ export function appsDone(
     let isEnd = false
     try {
       const given = await tool.call(what.input)
-      isEnd = isLast(what.input) && !given.isError
+      // That it completes what was asked is for the window that shows the chat.
+      isEnd = what.input['last'] === true && !given.isError
       say({ kind: 'done', id, output: given })
     } catch (error) {
       say({ kind: 'done', id, output: failed(String(error)) })

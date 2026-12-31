@@ -94,7 +94,7 @@ extension Named {
         self.init(id: app.bundleIdentifier ?? "", names: [app.localizedName, file].compactMap(\.self), place: app.bundleURL, process: app.processIdentifier)
     }
 
-    private init(at place: URL) {
+    init(at place: URL) {
         let info = CFBundleCopyInfoDictionaryInDirectory(place as CFURL) as? [String: Any]
         let shown = FileManager.default.displayName(atPath: place.path)
         let names = [shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown, place.deletingPathExtension().lastPathComponent]

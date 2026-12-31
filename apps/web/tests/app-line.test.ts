@@ -14,7 +14,7 @@ import { appsAsked, appsDone, wingShows } from '../src/host/spot/app-line.ts'
 import { appTools, opensApp } from '../src/host/spot/app-tool.ts'
 import { channels } from '../../../packages/ui/tests/support/channel.ts'
 
-const CALL: AppCall = { chat: 'c1', folder: '/w/shop', seen: true, input: { action: 'list' } }
+const CALL: AppCall = { chat: 'c1', folder: '/w/shop', seen: true, input: { program: 'look()' } }
 const ASK: HandsAskTold = { chat: 'c1', words: 'Press “Send” in Mail?', yes: 'Press' }
 
 test('a call is done over there and its answer comes back, a failure as words', async () => {
@@ -63,16 +63,42 @@ test('a question of the hands stands in both, one begun before too, and either a
   expect(words).toEqual([[ASK, true]])
 })
 
-test('an app comes in front by `open`, alone or among steps', () => {
-  expect(
-    [
-      { action: 'open', app: 'Mail' },
-      { action: 'steps', steps: ['open Mail', 'click e2'] },
-      { action: 'steps', steps: [{ action: 'open', app: 'Mail' }] },
-      { action: 'steps', steps: ['click Open'] },
-      { action: 'interact', click: 'open' },
-    ].map(opensApp),
-  ).toEqual([true, true, true, false, false])
+test('a call is the last where it says so and was carried out', async () => {
+  const channel = channels()
+  const [code, card] = [channel(), channel()]
+  const ends: boolean[] = []
+  const tool = {
+    info: { name: 'app' } as never,
+    call: async ({ program }: Readonly<Record<string, unknown>>) => ({
+      text: '',
+      isError: program === 'fails()',
+    }),
+  }
+  const at = {
+    tool: () => ({ tool, ends: (last: boolean) => void ends.push(last) }),
+    asks: () => [],
+    word: () => undefined,
+    shown: () => [],
+  }
+  appsDone(at, card)
+  const line = appsAsked(() => undefined, code)
+  const program = "click('Next')"
+  for (const input of [{ program, last: true }, { program }, { program: 'fails()', last: true }])
+    await line.call({ ...CALL, input })
+  expect(ends).toEqual([true, false, false])
+})
+
+test('an app comes in front by a program that opens one', () => {
+  const programs = ["open('Mail')", "const mail = open ('Mail')\nmail.click('Send')"]
+  const others = ["click('Open')", "panel.open('Mail')", "reopen('Mail')"]
+  expect([...programs, ...others].map((program) => opensApp({ program }))).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+  ])
+  expect(opensApp({})).toBe(false)
 })
 
 const none = () => undefined
@@ -113,8 +139,8 @@ test('the chat goes with the first app of a turn, from its place here, and is le
     },
     sees: () => place,
   })
-  const opens = async () => tool('c1')?.call({ action: 'open', app: 'Mail' })
-  await tool('c1')?.call({ action: 'list' })
+  const opens = async () => tool('c1')?.call({ program: "open('Mail')" })
+  await tool('c1')?.call({ program: 'look()' })
   await opens()
   await opens()
   since = 2

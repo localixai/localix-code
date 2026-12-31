@@ -42,12 +42,15 @@ struct Pressed: Sendable {
 
     /// Its page may bring more than it tells.
     let inPage: Bool
+    /// It is the one that is chosen already, a tab or a row: a press on it leads nowhere.
+    let isChosen: Bool
 
     /// `slow`: the page that was so before.
     init?(_ node: Node, slow: Node?) {
         guard let facts = Facts(node) else { return nil }
         let page = node.upwards().first { $0.string(kAXRoleAttribute) == "AXWebArea" }
         (box, inPage) = (facts.isToggle ? node : nil, page != nil)
+        isChosen = facts.selected || (facts.role == kAXRadioButtonRole && facts.value == "true")
         let from = ContinuousClock.now
         was = Self.state(box, page == slow ? nil : page)
         self.slow = from.duration(to: .now) < Self.soon ? slow : page

@@ -31,7 +31,6 @@ test('a place of the picture is the control under it, pressed and asked about as
   yes.asks?.('Send it?')
   expect(await yes.act(click('at 640,380'))).toEqual({
     on: 'button “Send”',
-    adds: 'The person was asked “Send it?” and said yes.',
   })
   expect(said).toEqual(Array(2).fill('Send it?\nPress “Send” in Safari'))
   expect(at.of('outline')).toEqual([

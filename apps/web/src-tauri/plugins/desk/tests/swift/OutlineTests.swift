@@ -1,5 +1,6 @@
 // What an outline says of a window, and what a name finds in it: of a tree of the test's own.
 import CoreGraphics
+import Foundation
 import Testing
 @testable import LocalixDesk
 
@@ -11,6 +12,39 @@ private func control(_ role: String, _ name: String, _ ref: String, value: Strin
 private func lines(_ items: [Item], most: Int = Lines.most) -> String { Lines.text(of: items.compactMap { $0.told() }, most: most) }
 
 struct OutlineTests {
+    @Test func aPictureIsNoWordOfARowThatHasItsOwn() {
+        let icon = Item(role: "img", name: "Arrow Down Circle", ref: "e3")
+        #expect(lines([Item(role: "row", ref: "e1", kids: [icon, text("Downloads")])]) == "- row \"Downloads\" [ref=e1]")
+        #expect(lines([Item(role: "row", ref: "e1", kids: [icon])]) == "- row \"Arrow Down Circle\" [ref=e1]")
+    }
+
+    @Test func aProgramIsGivenTheThingsThemselvesAndNothingIsCut() throws {
+        let long = String(repeating: "a", count: 900)
+        let list = Item(role: "list", name: "Chats", ref: "e1", kids: [
+            Item(role: "row", ref: "e2", kids: [text("Anna"), text(long)]),
+            control("switch", "Mute", "e5", value: "on", states: ["checked"]),
+        ])
+        let told = Outline([list], title: "Chats", url: "app://a", epoch: "1", isTree: true)
+        #expect(told.outline.isEmpty && told.elements.isEmpty)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(String(decoding: try encoder.encode(told.tree), as: UTF8.self) == """
+        [{"e":"e1","k":[{"e":"e2","n":"Anna \(long)","r":"row"},{"e":"e5","n":"Mute","r":"switch","s":["checked"],"v":"on"}],"n":"Chats","r":"list"}]
+        """)
+    }
+
+    @Test func aListSaysHowMuchOfItIsOutOfSight() {
+        let list = Item(role: "list", name: "Chats", ref: "e1", more: 9, kids: [control("option", "Anna", "e2")])
+        #expect(lines([list]) == "- list \"Chats\" [ref=e1]\n  - option \"Anna\" [ref=e2]\n  - … 9 more, out of sight")
+    }
+
+    @Test func aNameTellsAListFromAButtonThatIsCalledTheSame() {
+        let tree = Item(role: "tree", name: "list view", ref: "e2", kids: [control("row", "a.txt", "e3")])
+        let found = Element.called("list view", in: [control("radio", "list view", "e1"), tree])
+        #expect(found.map(\.ref) == ["e1", "e2"])
+        #expect(found.map(\.holds) == [nil, true])
+    }
+
     @Test func aThingIsALineAsAPageHasIt() {
         let form = Item(role: "form", name: "Mail", kids: [
             Item(kids: [control("textbox", "Subject", "e4", value: "Re:\n trip", states: ["focused"])]),

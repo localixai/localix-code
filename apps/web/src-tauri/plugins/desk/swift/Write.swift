@@ -19,6 +19,10 @@ extension Hand {
         if !facts.isText, facts.subrole == kAXSearchFieldSubrole { return try await type(text, into: try await unfold(facts)) }
         guard facts.isText || was.settable else { throw Words("nothing can be typed into \(Self.said(facts))") }
         if let file = await file(namedIn: facts) { return try await rename(file, in: node, to: text) }
+        if text.contains("/"), await off({ Panel.isName(node) }) {
+            let name = try await enter(text)
+            return name.isEmpty ? nil : try await type(name, into: facts)
+        }
         // A page may write what a field is told to hold into the one with the caret, so there the caret has to be in it first.
         let isBehind = await behind()
         let hasCaret = isBehind && !was.inPage ? false : await focus(node)
@@ -128,6 +132,17 @@ extension Hand {
         settable || round.first.map(Facts.texts.contains) == true || round.contains("AXWebArea")
     }
 
+    /// Numbers and the signs between them: a calculator takes them with no field, and to no other app they are a command.
+    static func isReckoned(_ text: String) -> Bool { text.count <= 200 && text.allSatisfy { $0.isASCII && ($0.isNumber || "+-*/=.,()% ".contains($0)) } }
+
+    private func reckon(_ text: String) async -> String? {
+        for sign in text where sign != " " {
+            Chord(String(sign))?.press(in: app)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return nil
+    }
+
     static func isTerminal(_ app: pid_t) -> Bool { NSRunningApplication(processIdentifier: app).map(Field.terminal) == true }
 
     /// `text` where the caret is. What it says is what the agent is to know beside that it was typed.
@@ -142,7 +157,8 @@ extension Hand {
             let round = [caret.role] + caret.node.upwards().compactMap { $0.string(kAXRoleAttribute) }
             return Self.takesText(in: round, settable: caret.node.settable(kAXValueAttribute))
         }) {
-            throw Words("nothing was typed: no field has the caret here. Click a field first, or press the app's own buttons")
+            if Self.isReckoned(text) { return await reckon(text) }
+            throw Words("nothing was typed: no field has the caret here. Click a field first; an app that takes keys with none, as a calculator does, is told them by `press`: press(...'12*3=')")
         }
         let node = caret?.node
         let before = node?.string(kAXValueAttribute)

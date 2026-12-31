@@ -1,0 +1,35 @@
+/**
+ * The apps a program gives commands to by their names, each with its own words: `Application('Mail')`. What an app calls its things is read from it once,
+ * and kept for the programs after.
+ */
+import type { Live } from '@localix-code/program'
+
+import type { Acts, App, Commands } from './app.ts'
+import { Terms } from './terms.ts'
+import { appOf } from './things.ts'
+
+export class Applications {
+  private readonly apps = new Map<string, Promise<App>>()
+
+  constructor(
+    private readonly port: Commands,
+    private readonly acts: Acts,
+  ) {}
+
+  readonly of = async (name: unknown): Promise<Live> => {
+    if (typeof name !== 'string' || name.trim() === '')
+      throw new Error("`Application` is told an app's name: Application('Mail')")
+    this.acts.goesOn()
+    const key = name.trim().toLowerCase()
+    const app = this.apps.get(key) ?? this.read(name.trim())
+    this.apps.set(key, app)
+    // One that could not be read is asked for again.
+    app.catch(() => void this.apps.delete(key))
+    return appOf(await app)
+  }
+
+  private async read(name: string): Promise<App> {
+    const { terms, ...app } = await this.port.terms(name)
+    return { ...app, terms: new Terms(terms), port: this.port, acts: this.acts }
+  }
+}

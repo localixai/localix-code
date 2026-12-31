@@ -6,6 +6,10 @@ import ApplicationServices
 struct Outline: Encodable, Sendable {
     let epoch, title, url, outline: String
     let elements: [Element]
+    /// The things themselves, each with what stands in it, for a program that goes through them; none, they are told in words alone.
+    var tree: [Item]?
+    /// There is more of them than was gone through.
+    var cut: Bool?
     /// Whose window it is: another app may have come in front by what was done.
     var app: Look.App?
 
@@ -18,6 +22,10 @@ struct Outline: Encodable, Sendable {
         /// The one control at a place of the last picture.
         var at: At?
         var place: Where?
+        /// A program reads it, and not an agent: nothing of what is there is cut to be told in few words.
+        var tree: Bool?
+        /// What is scrolled away too.
+        var all: Bool?
 
         var names: [String] { named.map { [$0] + (also ?? []) } ?? [] }
         /// A button that is pressed is found by the page as surely as by a walk through it. A field may be called by what stands beside it.
@@ -38,7 +46,7 @@ struct Outline: Encodable, Sendable {
             refs = walk.refs
             return walk
         }
-        var (walk, seen) = (walked(ask.named == nil && part != nil, ask.isShort, &refs), [Element]())
+        var (walk, seen) = (walked(ask.all == true || (ask.named == nil && part != nil), ask.isShort, &refs), [Element]())
         if walk.isShort, !Called.isSure(walk.items, names, refs, page: walk.page, app: app.node) { walk = walked(false, false, &refs) }
         if !names.isEmpty {
             // What is in sight is meant before a row of the same name far down a list, whose end may not be come to.
@@ -47,12 +55,18 @@ struct Outline: Encodable, Sendable {
         }
         let page = walk.page ?? (part == nil ? nil : Round.page(in: root))
         let url = page.flatMap(Round.address) ?? "app://\(app.id)"
-        self.init(Item.untitled(walk.items, title), title: title, url: url, names: names, epoch: refs.epoch, seen: seen)
+        self.init(Item.untitled(walk.items, title), title: title, url: url, names: names, epoch: refs.epoch, seen: seen, isTree: ask.tree == true)
+        cut = walk.isCut || walk.isOver ? true : nil
     }
 
     /// `seen`: what has one of the names and was in sight already, which the walk may not have come to.
-    init(_ walked: [Item], title: String, url: String, names: [String] = [], epoch: String, seen: [Element] = []) {
-        let items = walked.compactMap { $0.told() }
+    init(_ walked: [Item], title: String, url: String, names: [String] = [], epoch: String, seen: [Element] = [], isTree: Bool = false) {
+        let items = walked.compactMap { isTree ? $0.told(5000) : $0.told() }
+        if isTree {
+            self.init(epoch: epoch, title: title.first(200), url: url.first(2000), outline: "", elements: [])
+            tree = items
+            return
+        }
         let all = Element.all(of: items)
         var saying: [Element] = []
         for named in names {

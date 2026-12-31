@@ -1,5 +1,6 @@
 // Keys by the names the agent's hands give them (`packages/hands/src/probe/keys.ts`): "Return", "ArrowUp", "Ctrl+A", "Meta+S",
 // "a". Which key of the keyboard each is, and what is held with it.
+import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
 
@@ -74,15 +75,17 @@ struct Chord: Equatable, Sendable {
     ]
 
     /// Pressed and let go, in that app alone.
+    @available(macOS 13, *)
     func press(in app: pid_t) {
         // An open menu has all the keys, and may be of a program that draws a part of the app's window.
-        let whose = Window.menus(of: app, among: Window.shown()).first?.owner ?? app
+        let menu = Window.menus(of: app, among: Window.shown()).first?.owner
+        let isPanel = menu == nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == app && Panel.hasKeys(of: app)
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
             event?.flags = held
             if let text { event?.keyboardSetUnicodeString(stringLength: text.utf16.count, unicodeString: Array(text.utf16)) }
-            event?.postToPid(whose)
+            if isPanel { event?.post(tap: .cghidEventTap) } else { event?.postToPid(menu ?? app) }
         }
     }
 }

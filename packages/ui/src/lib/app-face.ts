@@ -1,33 +1,45 @@
 /**
- * What a call of the window's `app` tool is called: the app it works in, as a person names it
- * ("Use Calculator"), and how much it does there. The tool's own name says nothing to them.
+ * What a call of the window's `app` tool is called: the apps its program works in, as a person names them ("Use Notes and
+ * Reminders"), the program itself to be read as code, and what it says of itself in its first line. The tool's own name says nothing to them.
  */
+import { basename } from './paths.ts'
+
 type Input = Readonly<Record<string, unknown>>
 
-const text = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+/** Where a program names an app: what it opens, and what it gives commands to. */
+const NAMED = /(?<![.\w])(?:open|Application)\(\s*(['"`])((?:(?!\1).)+)\1/g
 
-const stepsOf = ({ steps }: Input): readonly unknown[] => (Array.isArray(steps) ? steps : [])
-
-/** The app a step opens: `open Calculator`, or the same as an object. */
-function opened(step: unknown): string | null {
-  if (typeof step === 'string')
-    return text(/^\s*open\s+(.+)$/i.exec(step)?.[1]?.replace(/^(['"])(.*)\1$/, '$2'))
-  return typeof step === 'object' && step !== null && 'app' in step ? text(step.app) : null
+/** What is opened as a person says it: a file by its name, a page by its host, an app by its own. */
+function calledOf(opened: string): string {
+  if (/^https?:\/\//i.test(opened)) return URL.canParse(opened) ? new URL(opened).host : opened
+  return /^(?:\/|~)/.test(opened) ? basename(opened) : opened
 }
+
+export function programOf(input: Input): string | null {
+  const { program } = input
+  return typeof program === 'string' && program.trim() !== '' ? program : null
+}
+
+/** The apps of the program, each once, in its order. */
+const appsOf = (input: Input): readonly string[] => [
+  ...new Set(
+    [...(programOf(input) ?? '').matchAll(NAMED)].map(([, , opened = '']) => calledOf(opened)),
+  ),
+]
 
 /** Whether `title` is that tool's name as a harness writes it. */
 export const isAppTool = (title: string): boolean =>
   /^(?:mcp__)?window(?:__|[:/]\s?)app$/i.test(title)
 
 export function appTitle(input: Input): string {
-  const app =
-    text(input['app']) ??
-    stepsOf(input).reduce<string | null>((last, step) => opened(step) ?? last, null)
-  return app === null ? 'Use an app' : `Use ${app}`
+  const [first, second, ...rest] = appsOf(input)
+  if (first === undefined) return input['stop'] === true ? 'Stop the program' : 'Use an app'
+  if (second === undefined) return `Use ${first}`
+  return rest.length === 0
+    ? `Use ${first} and ${second}`
+    : `Use ${first} and ${rest.length + 1} more`
 }
 
-export function appSubject(input: Input): string {
-  const count = stepsOf(input).length
-  return count < 2 ? '' : `${count} steps`
-}
+/** The words a program begins with, where its first line is a comment. */
+export const appSubject = (input: Input): string =>
+  /^\s*\/\/\s*(.+)/.exec(programOf(input) ?? '')?.[1]?.trim() ?? ''

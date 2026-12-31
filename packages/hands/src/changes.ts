@@ -152,6 +152,11 @@ export class Seen {
     private readonly last: string,
   ) {}
 
+  /** As it was last read whole. */
+  get page(): string {
+    return this.whole
+  }
+
   /** The page read whole: what later changes are told against. */
   static read(page: string): Seen {
     return new Seen(page, page)

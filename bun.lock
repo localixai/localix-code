@@ -260,6 +260,7 @@
       "name": "@localix-code/hands",
       "version": "0.0.0",
       "dependencies": {
+        "@localix-code/program": "workspace:*",
         "@localix-code/runtime": "workspace:*",
       },
       "devDependencies": {
@@ -279,6 +280,13 @@
     "packages/patch": {
       "name": "@localix-code/patch",
       "version": "0.0.0",
+    },
+    "packages/program": {
+      "name": "@localix-code/program",
+      "version": "0.0.0",
+      "dependencies": {
+        "acorn": "8.19.0",
+      },
     },
     "packages/runtime": {
       "name": "@localix-code/runtime",
@@ -598,6 +606,8 @@
     "@localix-code/obsidian": ["@localix-code/obsidian@workspace:apps/obsidian"],
 
     "@localix-code/patch": ["@localix-code/patch@workspace:packages/patch"],
+
+    "@localix-code/program": ["@localix-code/program@workspace:packages/program"],
 
     "@localix-code/runtime": ["@localix-code/runtime@workspace:packages/runtime"],
 

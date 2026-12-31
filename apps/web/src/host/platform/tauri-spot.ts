@@ -38,6 +38,11 @@ export interface SpotShell extends SpotPort {
     what: string,
     args?: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>
+  /** A command to an app in its own words (`tell`), or those words (`terms`): of no window. */
+  readonly tell: (
+    what: 'terms' | 'tell',
+    args: Readonly<Record<string, unknown>>,
+  ) => Promise<unknown>
   /** The commands of the one menu `path` leads to, the closed others left unread. */
   readonly command: (desk: number, path: readonly string[]) => Promise<readonly MenuCommand[]>
   /** The glass under the page is light or dark as the page is, or `follows` the system. */
@@ -178,6 +183,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     parsed('commands', commands, await ask(desk, 'commands', args)).items
   return {
     ask,
+    tell: (what, args) => shell.invoke('anywhere_tell', { what, args }),
     command: (desk, path) => menu(desk, { path }),
     look: (light, follows) => tell('anywhere_look', { light, follows }),
     hear: (heard) => hearAll(shell, heard, { warn, failed }),

@@ -145,6 +145,9 @@ final class Quiet {
         hush.ends()
     }
 
+    /// The app has told of nothing that came of what was done last.
+    var isIdle: Bool { hush.isIdle }
+
     /// It was pressed, and may go elsewhere by that. `inPage`: or nobody knows.
     func leads(inPage: Bool = true) { (led, self.inPage) = (acted, inPage) }
 

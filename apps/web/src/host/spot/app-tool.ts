@@ -4,27 +4,22 @@
  * opens in the chat the person is at comes in front of them, and the chat comes along: Wing's window
  * grows out of the chat's place here. Once in a turn: back here by their own will, they are left to it.
  */
-import type { ToolInfo, WindowTool } from '@localix-code/runtime'
+import type { WindowTool } from '@localix-code/runtime'
 import type { PageStore, WingPort } from '@localix-code/ui'
 import { atPage, chatPlace, mirrorHandsAsks, routeChat, wingOn } from '@localix-code/ui'
 
 import { appsAsked } from './app-line.ts'
 import type { AskingEnd } from './app-line.ts'
-import { appToolInfo } from './app-window.ts'
+import { APP_TOOL } from './app-programs.ts'
 
 type Input = Readonly<Record<string, unknown>>
 
 const OFF =
   'Localix Wing is off: the person turns it on in Settings, and then the apps can be reached'
 
-const opensIn = (step: unknown): boolean =>
-  typeof step === 'string'
-    ? /^\s*open\s/i.test(step)
-    : typeof step === 'object' && step !== null && (step as Input)['action'] === 'open'
-
-/** Whether an app comes in front by that call. */
-export const opensApp = ({ action, steps }: Input): boolean =>
-  action === 'open' || (action === 'steps' && Array.isArray(steps) && steps.some(opensIn))
+/** Whether an app comes in front by that call's program. */
+export const opensApp = ({ program }: Input): boolean =>
+  typeof program === 'string' && /(?<![.\w])open\s*\(/.test(program)
 
 export interface AppTools {
   /** The tool in that chat; null, there is none now. */
@@ -49,7 +44,6 @@ export function appTools({ store, wing, folder, line, sees }: Parts): AppTools {
       atPage() && routeChat(store.snapshot().route) === chat ? chatPlace() : null)
   /** The turn of each chat that has gone out with an app. */
   const gone = new Map<string, number | null>()
-  let info: ToolInfo | null = null
   const turnOf = (chat: string): number | null =>
     Object.values(store.snapshot().view.open).find(({ id }) => id === chat)?.turn.since ?? null
   const call = (chat: string) => async (input: Input) => {
@@ -64,7 +58,7 @@ export function appTools({ store, wing, folder, line, sees }: Parts): AppTools {
     return end.call({ chat, folder: folder(chat) ?? '', seen: at !== null, input })
   }
   return {
-    tool: (chat) => (wingOn() ? { info: (info ??= appToolInfo()), call: call(chat) } : null),
+    tool: (chat) => (wingOn() ? { info: APP_TOOL, call: call(chat) } : null),
     release: end.stop,
   }
 }

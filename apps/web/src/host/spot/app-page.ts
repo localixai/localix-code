@@ -5,30 +5,32 @@
  * (`app-press.ts`), a command of the app's menu is a control named by its path, and a place of the
  * last picture is the control that stands under it (`app-place.ts`).
  */
+import { boolean, fields } from '@localix-code/contracts'
 import type { Acted, PagePort, ProbeAct, Snapshot } from '@localix-code/hands'
-import {
-  named as namedIn,
-  readSnapshot,
-  readSought,
-  readStand,
-  readWaited,
-  readActed,
-} from '@localix-code/hands'
+import { named as namedIn, readActed, readStand, readWaited } from '@localix-code/hands'
 import type { MenuCommand } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import { keysIn } from './app-keys.ts'
-import type { Args, AppUnder, Known, Outline } from './app-known.ts'
+import type { Args, AppUnder, Known } from './app-known.ts'
 import { appNow, follow } from './app-known.ts'
 import { placed } from './app-place.ts'
 import type { Asks } from './app-press.ts'
 import { presses, STEP } from './app-press.ts'
+import { readsOf } from './app-reads.ts'
 import { pressWords } from './press-words.ts'
 
 /** Before a menu command's path in its ref. */
 const MENU = 'menu:'
 
 const pathOf = ({ path }: MenuCommand): string => path.join(STEP)
+
+const PRESSES: ReadonlySet<unknown> = new Set(['click', 'double', 'context'])
+/** Whether a question of the desk's presses something, which may lead to more than is there at once. */
+const isPress = (what: string, { op }: Args): boolean =>
+  what === 'keys' || what === 'press-command' || (what === 'act' && PRESSES.has(op))
+/** The desk's word that nothing has come of a press yet. */
+const idles = fields({ idle: boolean })
 
 /** The commands of the app's menu that can be chosen now, as controls. */
 const menuOf = (app: string, items: readonly MenuCommand[]): Snapshot => ({
@@ -42,32 +44,6 @@ const menuOf = (app: string, items: readonly MenuCommand[]): Snapshot => ({
     .map((item) => ({ ref: `${MENU}${pathOf(item)}`, role: 'menuitem', name: pathOf(item) })),
 })
 
-/** Brings a control into sight by its name; else looks for the text in the lists that draw only what is near;
- *  and says whether it is in the app at all. */
-function seeker(
-  ask: (what: string, args: Args) => Promise<unknown>,
-  outline: Outline,
-  whole: () => Promise<string>,
-): PagePort['seek'] {
-  return async ({ text, ...place }) => {
-    const here = await outline({
-      named: text,
-      ...(place.ref === undefined ? {} : { within: place.ref }),
-    })
-    const sought = text.toLowerCase()
-    const control = here.elements.find(({ name, says = '' }) =>
-      `${name}\n${says}`.toLowerCase().includes(sought),
-    )
-    if (control !== undefined) {
-      const view = { to: 'view', ref: control.ref, epoch: here.epoch }
-      const { at } = readStand(await ask('scroll', view))
-      return { found: 'here', screens: at }
-    }
-    if ((await whole()).toLowerCase().includes(sought)) return { found: 'folded', screens: 0 }
-    return readSought(await ask('seek', { text, ...place }))
-  }
-}
-
 /** `asks`: puts a question to the person; `known` outlives one call of the tool,
  *  since a control is read in one and pressed in another. */
 export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Known): PagePort {
@@ -75,20 +51,10 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
   const ask = async (what: string, args: Args) => {
     const reply = await shell.ask(desk, what, args)
     follow(under, known, reply)
+    if (isPress(what, args)) isIdle = idles(reply)?.idle === true
     return reply
   }
-  const outline: Outline = async (args = {}) => {
-    const seen = readSnapshot(await ask('outline', args))
-    known.controls.add(seen)
-    return { ...seen, bare: true }
-  }
-  const wholeText = async (): Promise<string> => {
-    const { before, after } = await shell.around(desk)
-    return `${before}${after}`
-  }
-  const changed = async (most: number) => {
-    await ask('around', { waits: '', within: most })
-  }
+  const { outline, changed, ...reads } = readsOf(ask, known)
   const {
     wants: asked,
     word,
@@ -104,6 +70,7 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
   })
   const pressKeys = keysIn(ask, word)
   let came: string | null = null
+  let isIdle = false
   let elsewhere: Promise<Snapshot> | null = null
   const anywhere = placed({ known, outline, ask, word, act: pressed })
   const acted = async (one: ProbeAct): Promise<Acted> => {
@@ -115,7 +82,7 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     return command(one.ref.slice(MENU.length))
   }
   return {
-    goto: () => Promise.reject(new Error('an app opens no address: `interact` in what it shows')),
+    goto: () => Promise.reject(new Error('an app opens no address: `open` is told one')),
     snapshot: async (wants) => {
       const named = wants?.named
       if (named?.includes(STEP) !== true) return outline({ ...wants })
@@ -129,12 +96,10 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     asks: asked,
     act: acted,
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
-    seek: seeker(ask, outline, wholeText),
     type: async (text) => {
       pressWords().acted(desk, null)
-      const told = await word({ does: 'Type', to: `“${text}”` })
-      const { adds } = readActed(await ask('act', { op: 'insert', value: text }))
-      came = [told, adds].filter((said) => typeof said === 'string').join(' ') || null
+      await word({ does: 'Type', to: `“${text}”` })
+      came = readActed(await ask('act', { op: 'insert', value: text })).adds ?? null
     },
     keys: async (keys, delay) => {
       pressWords().acted(desk, null)
@@ -143,12 +108,11 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
       return done.pressed
     },
     came: () => came,
+    idle: () => isIdle,
     waitFor: async (text, most) => readWaited(await ask('around', { waits: text, within: most })),
     changed,
-    read: async (offset, limit) => {
-      const whole = await wholeText()
-      return { text: whole.slice(offset, offset + limit), offset, total: whole.length }
-    },
+    ...reads,
+    commands: async () => (await shell.commands(desk)).filter(({ on }) => on).map(pathOf),
     told: () => [],
   }
 }
