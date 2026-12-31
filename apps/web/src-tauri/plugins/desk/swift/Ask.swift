@@ -15,6 +15,7 @@ extension Front {
             case "terms": return tells(try Self.read(TermsAsk.self, args), told) { ask throws(Words) in try await Tell.terms(ask) }
             case "tell": return tells(try Self.read(TellAsk.self, args), told) { ask throws(Words) in try await Tell.tell(ask) }
             case "runs": return tells(try Self.read(RunsAsk.self, args), told) { ask throws(Words) in Tell.runs(ask) }
+            case "hears": return tells(None(), told) { _ throws(Words) in await Access.hears() }
             // It is known before the app has told of anything, and is on the window as it opens.
             case "icon" where isEarly: if let app = seen?.app { return told(.success(try Self.written(try Self.icon(of: app)))) }
             default: break

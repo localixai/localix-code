@@ -44,6 +44,7 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
     lands: none,
     look: none,
     allow: none,
+    mayHear: () => Promise.resolve(true),
     now: none,
   })
   const store = machineOf({ label: '', told: null })

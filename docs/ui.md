@@ -1180,12 +1180,12 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   not answer has Try Again, and leave the system has not given stays with Allow…. It has the keys as the open window does: Esc, ⌘W and ⌥Space fold it, and Return does what it offers.
   A question from another chat stands on over it, and has the keys first. A session whose window is closed is no such case: it opens over the app in front.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
-  - *fresh*, a head with the app's picture and name and what is open or chosen in it, the field under it ("Ask about this"),
+  - _fresh_, a head with the app's picture and name and what is open or chosen in it, the field under it ("Ask about this"),
     three buttons in a line, and the composer's tools. While a command or a file is chosen from a list the three buttons are out of sight;
-  - *at work*, one line (`spot-line.tsx`): the app's picture with the turning mark, the agent's last words (till it
+  - _at work_, one line (`spot-line.tsx`): the app's picture with the turning mark, the agent's last words (till it
     has any, what it was asked) and Stop. A press on the line, or a letter typed, opens the talk with its field;
-  - *asking*, the same line with the question under it, and the talk between them once the line is pressed;
-  - *an answer*, in its talk, with the field and the composer's tools below it, among them Copy, and Insert for a
+  - _asking_, the same line with the question under it, and the talk between them once the line is pressed;
+  - _an answer_, in its talk, with the field and the composer's tools below it, among them Copy, and Insert for a
     text. A short answer stays short, and a long one is shown while it comes.
 - **Done is said once it is done**: the line at work says "Done" as the agent's last call in the app (`last`) has succeeded, while it writes its closing words.
 - **The whole talk is there to scroll** (`talkOf` in `spot-face.ts`), its steps too, as in Localix Code, in a new window over a chat that was talked in before as well;
@@ -1212,7 +1212,9 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   had not opened by then. A short press still opens and folds. At work the line opens for the words.
   While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in
   the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
-  voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
+  voice ended stands in the buttons' place for a moment, with Allow… where the system said no. On a Mac the app itself asks the
+  system before the page opens the microphone (`mayHear`, `wing/wing-on.ts`): where the person has said no, WebKit leaves the page's own
+  question without any answer, and the field would say Listening… for good. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
 - **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer (the handset is only the red one that ends it). The
   microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no

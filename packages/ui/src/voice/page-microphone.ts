@@ -3,6 +3,7 @@
  * and how loud each piece is. Open only while a voice is heard; closing it puts the system's own
  * sign of recording out at once.
  */
+import { mayHear } from '../wing/wing-on.ts'
 import { NoSound, runs } from './page-sound.ts'
 
 export interface PageMicrophone {
@@ -78,6 +79,8 @@ function joined(
 export async function openMicrophone(
   heard: (data: string, level: number) => void,
 ): Promise<PageMicrophone> {
+  // A Mac app's engine never answers the page where the system keeps the microphone from the app, so the app asks first.
+  if (!(await mayHear())) throw new DOMException('the system keeps it', 'NotAllowedError')
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,

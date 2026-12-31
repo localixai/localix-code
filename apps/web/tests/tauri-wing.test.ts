@@ -106,3 +106,25 @@ test('an app with no Wing has none, and a command that did not go is said', asyn
   await turns()
   expect(none.warned).toEqual(['wing_on: no window'])
 })
+
+/** What the page is told, asks and says where the shell answers so. */
+async function hears(answer: unknown): Promise<readonly unknown[]> {
+  const { wing, asked, warned } = shell({ anywhere_tell: answer })
+  return [await wing.mayHear(), asked, warned]
+}
+
+test('whether it may hear is the shell’s to say, and a shell that cannot leaves it to the page', async () => {
+  const asks = [['anywhere_tell', { what: 'hears', args: {} }]]
+  expect(await hears({ hears: false })).toEqual([false, asks, []])
+  expect(await hears({ hears: true })).toEqual([true, asks, []])
+  expect(await hears({ rejects: 'no question is called hears' })).toEqual([
+    true,
+    asks,
+    ['whether the microphone may be heard: no question is called hears'],
+  ])
+  expect(await hears(null)).toEqual([
+    true,
+    asks,
+    ['whether the microphone may be heard: it could not be read'],
+  ])
+})

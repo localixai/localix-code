@@ -12,6 +12,7 @@ import type { ShellCalls } from './port.ts'
 import { hearUntil } from './tauri-hear.ts'
 
 const there: Decoder<SpotLeaves> = fields({ reads: boolean, sees: boolean })
+const heard = fields({ hears: boolean })
 const home = fields({ session: orNull(branded(sessionId)), cwd: string })
 
 /** Each event of the shell's, read; null for one that cannot be. */
@@ -39,14 +40,14 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
       if (read === null && said !== null) warn('how Localix Wing stands could not be read')
       return read
     },
-    hear: (heard) => {
+    hear: (hearer) => {
       const stops = Object.entries(TOLD).map(([name, decode]) =>
         hearUntil<unknown>(
           (each) => shell.listen(`wing://${name}`, each),
           (payload) => {
             const told = decode(payload)
             if (told === null) warn(`wing://${name} could not be read`)
-            else heard(told)
+            else hearer(told)
           },
           failed(`wing://${name}`),
         ),
@@ -62,6 +63,14 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
     lands: (at) => ask('wing_lands', { at }),
     look: () => ask('wing_look'),
     allow: (what) => ask('wing_allow', { what }),
+    mayHear: async () => {
+      const said = await shell
+        .invoke('anywhere_tell', { what: 'hears', args: {} })
+        .then((answer) => heard(answer) ?? 'it could not be read', String)
+      if (typeof said !== 'string') return said.hears
+      warn(`whether the microphone may be heard: ${said}`)
+      return true
+    },
     now: (now) => ask('wing_now', { now }),
   }
 }

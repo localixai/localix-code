@@ -1,6 +1,10 @@
-// The leaves the system gives: to read and put a text in other apps, and to see their windows.
+// The leaves the system gives: to read and put a text in other apps, to see their windows, and to hear the microphone.
 import AppKit
 import ApplicationServices
+import AVFoundation
+
+/// Whether the app may hear the microphone.
+struct Hears: Encodable, Sendable { let hears: Bool }
 
 enum Access {
     static var reads: Bool { AXIsProcessTrusted() }
@@ -24,6 +28,10 @@ enum Access {
         guard !CGRequestScreenCaptureAccess(), asked else { return }
         show("Privacy_ScreenCapture")
     }
+
+    /// The system asks the person the first time, and this waits for their word. The page that records is told of it before it
+    /// asks for itself: where they have said no, the engine leaves its question without any answer.
+    static func hears() async -> Hears { Hears(hears: await AVCaptureDevice.requestAccess(for: .audio)) }
 
     /// The system's own page of one leave.
     @MainActor static func show(_ page: String) {

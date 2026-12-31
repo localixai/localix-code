@@ -83,6 +83,10 @@ export const canAllow = (): boolean => now !== null
 /** Has the system ask the person for its leave, or shows where that one is given. */
 export const allowWing = (what: SpotLeave): void => port?.allow(what)
 
+/** Whether the system lets this app hear the microphone, which it asks the person the first time; true where no shell stands
+ *  between the page and the system. */
+export const mayHear = async (): Promise<boolean> => port === null || (await port.mayHear())
+
 const look = (): void => port?.look()
 
 /** Looks again what the system lets it do each time the window comes back in front, as the person

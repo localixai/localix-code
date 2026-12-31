@@ -69,6 +69,7 @@ const WING: Parameters<typeof setWing>[0] = {
   look: none,
   now: none,
   allow: none,
+  mayHear: () => Promise.resolve(true),
 }
 
 /** What a frame of its own shows, beside the composer. */

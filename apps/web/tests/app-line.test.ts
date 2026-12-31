@@ -118,6 +118,7 @@ test('the chat goes with the first app of a turn, from its place here, and is le
     lands: none,
     look: none,
     allow: none,
+    mayHear: () => Promise.resolve(true),
     now: none,
     hear: () => none,
     there: () => Promise.resolve({ reads: true, sees: true }),

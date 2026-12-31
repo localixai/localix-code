@@ -60,5 +60,8 @@ export interface WingPort {
   readonly look: () => void
   /** Has the system ask the person for what Wing needs, or show where the microphone is allowed. */
   readonly allow: (what: SpotLeave) => void
+  /** Whether the system lets the app hear the microphone: it asks the person the first time, and this waits for their word. True
+   *  where the shell cannot say. */
+  readonly mayHear: () => Promise<boolean>
   readonly now: (now: WingNow) => void
 }
