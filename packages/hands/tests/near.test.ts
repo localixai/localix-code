@@ -56,7 +56,9 @@ describe('a control by a part of its name', () => {
     expect(named(alone, 'Anna Smith')).toMatchObject({ ref: 'e1' })
     const anna = [...alone, one('e2', 'row', 'Anna Hi', { parts: ['Anna', 'Hi'] })]
     expect(named(anna, 'Anna')).toMatchObject({ ref: 'e2' })
-    expect(named([one('e3', 'radio', 'Express, next day')], 'Express')).toMatchObject({ ref: 'e3' })
+    const express = [one('e3', 'radio', 'Express, next day')]
+    expect(named(express, 'Express')).toMatchObject({ ref: 'e3' })
+    expect(named(express, 'Express', 'type')).toMatchObject({ ref: 'e3' })
   })
 
   test('what does something is known by its own words, less its count', () => {

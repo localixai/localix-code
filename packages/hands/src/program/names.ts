@@ -18,8 +18,9 @@ import { isWanted, likeliest, placeOf, thingsOf } from './things.ts'
 import { textOf } from './tree.ts'
 import { folded } from './window.ts'
 import { filledIn } from './form.ts'
+import { radioIn } from './radios.ts'
 import type { Place, Watch } from './watch.ts'
-import { Kept, SAID, Work } from './work.ts'
+import { isRef, Kept, SAID, Work } from './work.ts'
 
 /** So long at most a program waits for one thing, in seconds; and where it does not say. */
 const MOST_WAIT = 120
@@ -45,6 +46,10 @@ const writtenOf = (value: unknown, name: string): string => {
   )
 }
 
+/** What a control is called, and no ref. */
+const isName = (at: unknown): at is string =>
+  typeof at === 'string' && at.trim() !== '' && !isRef(at)
+
 const secondsOf = (seconds: unknown): number =>
   Math.min(MOST_WAIT, Math.max(0, Number(seconds) || 0)) * 1000
 
@@ -57,17 +62,24 @@ function doesOf(work: Work): Does {
     double: act('double'),
     right: act('context'),
     hover: act('hover'),
-    fill: (at, value, how) =>
+    fill: (at, value, how) => {
       // A form by its fields' words, each with what is to stand there.
-      isThing(at) && placeOf(at) === null && (value === undefined || isThing(value))
-        ? filledIn(
-            work,
-            Object.entries(at).map(([words, one]) => [words, writtenOf(one, 'fill')] as const),
-            asksOf(value, 'fill'),
-          )
-        : work.act('type', at, asksOf(how, 'fill'), { value: writtenOf(value, 'fill') }),
-    select: (at, option, how) =>
-      work.act('select', at, asksOf(how, 'select'), { value: writtenOf(option, 'select') }),
+      if (isThing(at) && placeOf(at) === null && (value === undefined || isThing(value))) {
+        const all = Object.entries(at).map(
+          ([words, one]) => [words, writtenOf(one, 'fill')] as const,
+        )
+        return filledIn(work, all, asksOf(value, 'fill'))
+      }
+      const [given, asks] = [writtenOf(value, 'fill'), asksOf(how, 'fill')]
+      return isName(at)
+        ? filledIn(work, [[at, given]], asks)
+        : work.act('type', at, asks, { value: given })
+    },
+    select: async (at, option, how) => {
+      const [value, asks] = [writtenOf(option, 'select'), asksOf(how, 'select')]
+      const isRadio = isName(at) && radioIn((await work.tree()).parts, at, value) !== null
+      return isRadio ? filledIn(work, [[at, value]], asks) : work.act('select', at, asks, { value })
+    },
     drag: (at, to, how) => work.act('drag', at, asksOf(how, 'drag'), { to }),
     show: (at) =>
       work.doing('scroll to it', null, async (acting) => {
@@ -201,7 +213,8 @@ const movesOf = (work: Work) => ({
     }),
   find: (text: unknown, part?: unknown) =>
     work.doing(`find “${String(text)}”`, null, async (acting) => {
-      const { said, missed } = await sought(await callIn(work, acting, part), wordsOf(text, 'find'))
+      const call = await callIn(work, acting, part)
+      const { said, missed } = await sought(call, wordsOf(text, 'find'), work.watch.soon())
       return missed ? new Unmet(said) : true
     }),
   wait: (what: unknown, seconds: unknown = WAIT) => waited(work, what, seconds),

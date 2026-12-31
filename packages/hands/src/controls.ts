@@ -135,6 +135,9 @@ const narrowed = <T>(found: readonly T[], keep: (one: T) => boolean): readonly T
 const fits = (one: Pick<Control, 'role' | 'holds'>, op: Purpose): boolean =>
   op === 'in' ? one.holds === true : one.role !== 'text' && (MEANT[op]?.test(one.role) ?? true)
 
+/** Whether a control is one that is written in, picked from or set. */
+export const isField = (one: Control): boolean => fits(one, 'type')
+
 /** The frame of another site a control is in, as its ref carries it (`f2` of `f2e12`); none for the
  *  page's own. */
 const frameOf = (one: Control): string | undefined => /^f\d+(?=e)/.exec(one.ref)?.[0]

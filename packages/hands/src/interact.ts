@@ -109,12 +109,20 @@ export async function scrolled(call: Call, to: string): Promise<string> {
   return `Scrolled ${way}: now at screen ${(stand.at + 1).toFixed(1)} of ${stand.of.toFixed(1)}.`
 }
 
-/** A text brought into sight, wherever in the page it is. */
-export async function sought(call: Call, text: string): Promise<{ said: string; missed: boolean }> {
+/** A text brought into sight, wherever in the page it is; `soon`: so long, in ms, it may still come by itself. */
+export async function sought(
+  call: Call,
+  text: string,
+  soon = 0,
+): Promise<{ said: string; missed: boolean }> {
   const pane = words(call.input['within'])
   const found = pane === '' ? null : await find(call, pane, 'in')
   if (found !== null && 'why' in found) throw new Error(found.why)
-  const { found: how, screens } = await call.page.seek({ text, ...found })
+  const { found: how, screens } = await call.page.seek({
+    text,
+    ...found,
+    ...(soon > 0 ? { soon } : {}),
+  })
   const after = screens > 0 ? ` (${screens} screens on)` : ''
   const SAID = {
     here: `Found "${text}"${after}: it is in sight.`,

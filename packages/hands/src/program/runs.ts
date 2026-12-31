@@ -15,6 +15,8 @@ const SAID_NO = 'the person said no: leave it, and tell them what is left for th
  *  most likely none. */
 const LATE_MS = 1500
 const AT_FIRST_MS = 400
+/** A window takes longer to be gone through than its next page to be drawn. */
+const SOON_MS = 600
 
 interface Ports {
   readonly did?: () => Promise<void>
@@ -49,6 +51,7 @@ export const watchOf = (going: Going, { did, clock }: Ports, goesOn: GoesOn): Wa
   took: (words, control) => void going.took.set(words, control),
   adds: (words) => void going.adds.add(words),
   late: () => (going.acts > 0 ? LATE_MS : AT_FIRST_MS),
+  soon: () => (going.acts > 0 ? SOON_MS : 0),
   stands: () => `${going.id}.${going.moves}`,
   now: clock.now,
   rest: clock.rest,

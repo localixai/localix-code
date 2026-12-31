@@ -21,25 +21,43 @@ type Ask = (what: string, args: Args) => Promise<unknown>
 const MOST_TEXT = 200_000
 const texts = fields({ before: string, after: string })
 
+interface Seeks {
+  readonly ask: Ask
+  readonly outline: Outline
+  readonly whole: () => Promise<string>
+  readonly changed: (most: number) => Promise<boolean>
+}
+
 /** Brings a control into sight by its name; else looks for the text in the lists that draw only what is near;
  *  and says whether it is in the app at all. */
-function seeker(ask: Ask, outline: Outline, whole: () => Promise<string>): PagePort['seek'] {
-  return async ({ text, ...place }) => {
-    const here = await outline({
-      named: text,
-      ...(place.ref === undefined ? {} : { within: place.ref }),
-    })
+function seeker({ ask, outline, whole, changed }: Seeks): PagePort['seek'] {
+  return async ({ text, soon = 0, ...place }) => {
     const sought = text.toLowerCase()
-    const control = here.elements.find(({ name, says = '' }) =>
-      `${name}\n${says}`.toLowerCase().includes(sought),
-    )
-    if (control !== undefined) {
+    const shown = async () => {
+      const here = await outline({
+        named: text,
+        ...(place.ref === undefined ? {} : { within: place.ref }),
+      })
+      const control = here.elements.find(({ name, says = '' }) =>
+        `${name}\n${says}`.toLowerCase().includes(sought),
+      )
+      if (control === undefined) return null
       const view = { to: 'view', ref: control.ref, epoch: here.epoch }
       const { at } = readStand(await ask('scroll', view))
-      return { found: 'here', screens: at }
+      return { found: 'here', screens: at } as const
     }
+    let found = await shown()
+    // A press just before may have brought another page, which the app is drawing.
+    const end = performance.now() + soon
+    for (let left = soon; found === null && left > 0; left = end - performance.now()) {
+      if (!(await changed(left))) break
+      found = await shown()
+    }
+    if (found !== null) return found
     if ((await whole()).toLowerCase().includes(sought)) return { found: 'folded', screens: 0 }
-    return readSought(await ask('seek', { text, ...place }))
+    const come = readSought(await ask('seek', { text, ...place }))
+    // It may have been drawn only while the lists were gone through.
+    return come.found === 'here' ? come : ((await shown()) ?? come)
   }
 }
 
@@ -57,12 +75,13 @@ export function readsOf(ask: Ask, known: Known) {
     if (seen === null) throw new Error('its text could not be read')
     return `${seen.before}${seen.after}`
   }
+  /** Until something has changed, or for so long: whether something has. */
+  const changed = async (most: number): Promise<boolean> => (await waited('', most)).shown
   return {
     outline,
-    /** Until something has changed, or for so long: whether something has. */
-    changed: async (most: number): Promise<boolean> => (await waited('', most)).shown,
+    changed,
     waitFor: (text: string, most: number) => waited(text, most),
-    seek: seeker(ask, outline, whole),
+    seek: seeker({ ask, outline, whole, changed }),
     read: async (offset, limit) => {
       const text = await whole()
       return { text: text.slice(offset, offset + limit), offset, total: text.length }

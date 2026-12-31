@@ -90,7 +90,8 @@ export interface PagePort {
   /** Absent where there is none (an app's window): `back` is then a control's name as any other. */
   readonly toolbar?: (control: ToolbarControl) => Promise<void>
   readonly scroll: (ask: { readonly to: string } & Place) => Promise<Stand>
-  readonly seek: (ask: { readonly text: string } & Place) => Promise<Sought>
+  /** `soon`: so long, in ms, what was done before may still bring it. */
+  readonly seek: (ask: { readonly text: string; readonly soon?: number } & Place) => Promise<Sought>
   /** `text` typed where the focus is, after what is there. */
   readonly type: (text: string) => Promise<void>
   /** How many of `keys` were pressed. */

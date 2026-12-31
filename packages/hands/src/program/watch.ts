@@ -47,6 +47,8 @@ export interface Watch {
   readonly pictured: (picture: Picture) => void
   /** So long a thing is waited for that is not there: what the program has done may still bring it. */
   readonly late: () => number
+  /** So long a text is waited for before all of a window is gone through for it; 0, nothing was done that may bring it. */
+  readonly soon: () => number
   /** Which run it is, and how much of it was done or tried: what was read by then is what stands there, by whichever function of the program's. */
   readonly stands: () => string
   /** The look of this program at that app in which it was told of that ref; null, in none: it is of what the agent knew before. */

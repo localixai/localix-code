@@ -19,7 +19,8 @@ import type { Place, Watch } from './watch.ts'
 /** An act with what goes with it: what is written or picked, where a drag lets go. */
 export type More = Pick<ControlAct, 'value'> & { readonly to?: unknown }
 
-const isRef = (words: string): boolean => {
+/** Whether words are a ref, or a place of the last picture, and no name. */
+export const isRef = (words: string): boolean => {
   const ref = controlRef(words)
   return ref !== null && (isPoint(ref) || /\d/.test(ref))
 }

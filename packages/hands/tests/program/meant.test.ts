@@ -96,6 +96,36 @@ test('a form is filled in though a field is written with other signs, and all it
   expect(lacks.report).toContain('no control is named "Visa"')
 })
 
+test('a choice among radio buttons is a field by the words of their group', async () => {
+  const at = windowOf([
+    field('Delivery date', 'e1'),
+    {
+      r: 'group',
+      n: 'Delivery',
+      e: 'e2',
+      k: [
+        { r: 'radio', n: 'Standard, 3 to 5 days', e: 'e3', s: ['checked'] },
+        { r: 'radio', n: 'Express, next day', e: 'e4' },
+      ],
+    },
+  ])
+  const { run, told } = programsOver({ X: at.app })
+  await run("fill({ Delivery: 'Express', 'Delivery date': '2027-01-15' }, { asks: 'So?' })")
+  expect(at.values).toEqual(new Map(Object.entries({ e4: 'true', e1: '2027-01-15' })))
+  expect(told.about).toEqual(['“Delivery”: “Express”, “Delivery date”: “2027-01-15”'])
+  await run("fill('Delivery', 'Standard'); select('Delivery', 'Express'); fill({ Express: true })")
+  expect(at.acts.map(({ op, ref }) => `${op} ${ref}`).slice(2)).toEqual([
+    'type e3',
+    'type e4',
+    'type e4',
+  ])
+  const { report } = await run("fill({ Delivery: 'Pigeon', 'Delivery date': '2027-02-01' })")
+  expect(report).toContain(
+    '“Delivery” has no “Pigeon”, only “Standard, 3 to 5 days”, “Express, next day”',
+  )
+  expect(at.values.get('e1')).toBe('2027-02-01')
+})
+
 test('a field that the others bring is filled in after them', async () => {
   const at = windowOf([{ r: 'checkbox', n: 'Gift', e: 'e1' }], () =>
     at.values.has('e1') ? [field('Words for the card', 'e2')] : [],

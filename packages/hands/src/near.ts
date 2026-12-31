@@ -44,7 +44,9 @@ export function nearest(all: readonly Control[], name: string, op: Purpose): Con
   const sought = plain(name)
   if (sought.length < FEWEST) return null
   const isField = op === 'type' || op === 'select'
-  const isTold = ({ role }: Control) => (isField ? FIELDS : SHOWS).test(role)
+  // One of a few buttons is set in a form as a box is, and pressed as what it shows.
+  const isTold = ({ role }: Control) =>
+    (isField ? FIELDS : SHOWS).test(role) || (op === 'type' && role === 'radio')
   const said = (one: Control) => plain(one.name === '' ? (one.says ?? '') : one.name)
   const isPressed = ({ role }: Control) => role !== 'text' && isField === FIELDS.test(role)
   // One word may be a part of somebody else's name; a field shows what was written into it.

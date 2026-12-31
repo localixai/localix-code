@@ -69,6 +69,26 @@ test('a text of no control is looked for in the lists that draw only what is nea
   expect(at.of('seek')).toEqual([['seek', { text: 'Item 8432', ref: 'e4', epoch: '1' }]])
 })
 
+test('what a press has brought only while it was looked for is found: a page of Settings is drawn a moment later', async () => {
+  const button = { ref: 'e50', role: 'button', name: 'Clock Options…' }
+  /** Its page has the button from the `at`th question of that kind on. */
+  const drawing = (kind: string, at: number) => {
+    const desk = shell()
+    const ask: SpotShell['ask'] = async (id, what, args) => {
+      const answer = await desk.port.ask(id, what, args)
+      const isDrawn = desk.of(kind).length >= at
+      return what === 'outline' && isDrawn ? { ...(answer as object), elements: [button] } : answer
+    }
+    return { of: desk.of, page: page({ ...desk.port, ask }, true) }
+  }
+  // Within the moment it may still come in, the lists are not gone through at all.
+  const soon = drawing('around', 1)
+  expect((await soon.page.seek({ text: 'Clock Options', soon: 300 })).found).toBe('here')
+  expect(soon.of('seek')).toEqual([])
+  const late = drawing('seek', 1)
+  expect((await late.page.seek({ text: 'Clock Options' })).found).toBe('here')
+})
+
 test('the desk is asked to wait for whole milliseconds, however little is left', async () => {
   const at = shell()
   const app = page(at.port, false)
