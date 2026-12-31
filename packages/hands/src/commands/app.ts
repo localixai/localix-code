@@ -26,10 +26,9 @@ export interface Acts {
   readonly goesOn: () => void
   /** What is done or waited for now, in a few words. */
   readonly does: (what: string) => void
-  /** The question of the program's own that the person has said yes to, `if (ask('Delete these 12?'))`; null, none. It says what the program is about, in the agent's words. */
+  /** The question of the program's own that the person has just said yes to, `if (ask('Empty it?'))`; null, none. It says what the program is about, in the agent's words, and
+   *  bears one command: it is asked once more with what that is done to, and is taken by it. */
   readonly agreed: () => string | null
-  /** The commands they have then said yes to as well, by what the app calls them, and for all that follow in this program. */
-  readonly granted: Set<string>
   /** Does what changes something, after the person's yes where the program asks for it. */
   readonly doing: <T>(what: string, asks: string | null, work: () => Promise<T>) => Promise<T>
   /** Brings the app in front, with its window to work in. */

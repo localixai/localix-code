@@ -198,7 +198,7 @@ describe('the person’s yes', () => {
       ],
       [
         "notes.whose({ isPinned: false }).delete({ asks: 'Delete them?' })",
-        'Delete them?\ndelete 2 of “notes”: “Groceries”, “Trip” in Notes',
+        'Delete them?\ndelete 2 notes: “Groceries”, “Trip” in Notes',
       ],
     ] as const) {
       const at = over({}, false)
@@ -225,25 +225,8 @@ describe('the person’s yes', () => {
   test('is needed for what cannot be taken back, though the program asks for none', async () => {
     const at = over()
     const { report } = await at.run("Application('Notes').notes[0].delete()")
-    expect(report).toContain("`delete` waits for the person's yes: delete({ asks:")
+    expect(report).toContain("`delete` waits for the person's yes, each time: delete({ asks:")
     expect(at.notes()).toHaveLength(3)
-  })
-
-  test('to a question of the program’s own is of all that follows in it, and of no other program', async () => {
-    const at = over()
-    const program =
-      "if (ask('Delete both?')) for (const note of Application('Notes').notes.whose({ isPinned: false })()) note.delete()"
-    expect((await at.run(program)).missed).toBe(false)
-    expect(at.notes()).toHaveLength(1)
-    // The agent's words are borne out by what is done, once for all that follow.
-    expect(at.questions).toEqual([
-      'Delete both?',
-      'Delete both?\ndelete the note “Groceries” in Notes, and all that follow',
-    ])
-    expect((await at.run("Application('Notes').notes[0].delete()")).missed).toBe(true)
-    const no = over({}, false)
-    await no.run(program)
-    expect(no.notes()).toHaveLength(3)
   })
 })
 

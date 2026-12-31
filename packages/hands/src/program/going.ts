@@ -36,10 +36,8 @@ export interface Going {
   idle: PagePort | null
   /** The person has said yes to what was done last, and nobody has looked since at what came of it. */
   isAgreed: boolean
-  /** The question of its own they have said yes to last; null, none. */
+  /** The question of its own they have said yes to last, until a command is borne out by it; null, none. */
   agreed: string | null
-  /** The commands of an app that this yes was borne out for. */
-  readonly granted: Set<string>
   /** A list held more than was gone through. */
   isCut: boolean
   /** Why nothing more is done for it; null, it goes on. */
@@ -63,7 +61,6 @@ export const nothingDone = (end: number, goesOn: (() => void) | undefined): Goin
   idle: null,
   isAgreed: false,
   agreed: null,
-  granted: new Set(),
   isCut: false,
   stop: null,
   end,

@@ -15,10 +15,12 @@ const RUNS =
   /\b(?:scripts?|javascript|applescript|jxa|shell|unix)\b|\b(?:run|execute|evaluate)\b.*\b(?:lua|python|code|macro)\b|\bperform\b.*\b(?:actions?|command)\b/i
 /** What does something by itself from then on: begins with the Mac, sends each letter on, opens a file at its hour. */
 const STAYS = /^(?:login item|folder action|launch agent|rule|open file alarm)$/i
-const ENDS = /^(?:shut ?down|restart|log ?out|logout|sleep|erase)$/i
+const ENDS = /^(?:shut ?down|restart|log ?out|logout|sleep|erase|authorize)$/i
 /** What cannot be taken back, or may be anything: a shortcut of the person's, a program that is built and begun. */
 const GRAVE =
-  /^(?:delete|remove|empty|send|post|publish|share|buy|purchase|pay|run|build|test|debug|execute|attach)\b/i
+  /^(?:delete|remove|empty|send|bounce|dispatch|post|publish|share|buy|purchase|pay|run|build|test|debug|execute|attach)\b/i
+/** What does away with something as it is set: a letter's “deleted status”, an account's “delete mail on server”. */
+const AWAY = /\b(?:deleted?|empty|erase)\b/i
 /** What is written over by a command, and the place things are thrown away in. */
 const OVER = /^replacing$/i
 const TRASH = /\.trash\w*$/i
@@ -88,7 +90,7 @@ export function mayBeGiven({ id, name: app }: App, { said, name, code, fields }:
   if (id === SYSTEM && !OF_SYSTEM_DONE.has(code)) throw ofSystem(app)
   if (RUNS.test(said) || [...fields.values()].some((field) => RUNS.test(field.said)))
     throw runs(said)
-  if (ENDS.test(said)) throw new Error(`\`${said}\` is the person's to choose`)
+  if (ENDS.test(said) || SECRET.test(said)) throw new Error(`\`${said}\` is the person's to choose`)
   if (id === FINDER && name === 'open')
     throw new Error(
       "a file is opened by `open('~/Letters/letter.txt')`, in the app the person has for it",
@@ -118,6 +120,10 @@ export function mayBeMade({ said }: Kind): void {
       `${/^[aeiou]/i.test(said) ? 'an' : 'a'} ${said} does something by itself from then on: that is the person's to set`,
     )
 }
+
+/** Whether something is thrown away by being set so: that waits for the person's yes as the command for it does. */
+export const doesAway = ({ said }: Pick<Field, 'said'>, value: unknown): boolean =>
+  AWAY.test(said) && value !== false
 
 /** Whether it is done only after the person's yes: by its own word, or by what goes with it, `given` by the names it has for that. */
 export const isGrave = (

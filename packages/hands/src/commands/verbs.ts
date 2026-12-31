@@ -7,7 +7,8 @@ import { Live } from '@localix-code/program'
 import { asksIn } from '../asks.ts'
 import type { App, Thing } from './app.ts'
 import { FilePath, thingOf } from './app.ts'
-import { apartOf, toldApart, wordsOf } from './about.ts'
+import { apartOf, besideTold, isStill, toldApart } from './about.ts'
+import type { Told } from './about.ts'
 import { isGrave, LOOKS, mayBeGiven, mayBeMade } from './gate.ts'
 import { tell } from './refused.ts'
 import type { Field, Kind, Verb } from './terms.ts'
@@ -144,33 +145,52 @@ function directTo({ app, verb, of }: Order, direct: unknown): Wire | undefined {
   return direct === undefined ? undefined : wireOf(app, direct, verb.direct ?? { type: ['any'] })
 }
 
-/** The command in the words of a question, and of the very thing it is of. */
+type Lives = (app: App, spec: Spec) => Live
+
+/** A command as the person is asked about it: in words, and of the very things those name. */
+interface Asked {
+  readonly said: string
+  readonly sent: Wire | undefined
+  readonly rest: Named
+  readonly ones: Told['ones']
+}
+
 async function askedAbout(
   order: Order,
   { direct, rest }: { readonly direct: unknown; readonly rest: Named },
-): Promise<{ readonly said: string; readonly sent: Wire | undefined }> {
+  live: Lives,
+): Promise<Asked> {
   const { app, verb, of } = order
   const thing = of ?? (direct instanceof Live ? thingOf(direct) : undefined)
   const all = Array.isArray(direct) ? await apartOf(direct) : null
   const apart = thing === undefined ? all : await toldApart(thing)
-  const about = apart?.said ?? (direct === undefined ? '' : await wordsOf(direct))
+  const about = apart?.said ?? (direct === undefined ? '' : (await besideTold(direct, live)).said)
   const beside: string[] = []
-  for (const [name, value] of Object.entries(rest)) beside.push(`${name} ${await wordsOf(value)}`)
+  const known: Record<string, unknown> = {}
+  const ones = [...(apart?.ones ?? [])]
+  for (const [name, value] of Object.entries(rest)) {
+    const told = await besideTold(value, live)
+    beside.push(`${name} ${told.said}`)
+    known[name] = told.value
+    ones.push(...told.ones)
+  }
   const said = [verb.said, about, beside.join(', ')].filter((part) => part !== '').join(' ')
-  return { said: `${said} in ${app.name}`, sent: apart?.spec ?? directTo(order, direct) }
+  const sent = apart?.spec ?? directTo(order, direct)
+  return { said: `${said} in ${app.name}`, sent, rest: known, ones }
 }
 
-/** What the person is asked before one that cannot be taken back, though the program asks nothing in that line: whether what follows is what they have said yes to. They are asked it
- *  once for all such commands of an app; null, they have been. */
-function borneOut({ app, verb }: Order): { readonly asks: string; readonly holds: string } | null {
-  const holds = `${verb.said} in ${app.name}`
+/** What the person is asked before one that cannot be taken back, though the program asks nothing in that line: whether this is what they have just said yes to. */
+function borneOut({ app, verb }: Order): string {
   const agreed = app.acts.agreed()
-  if (agreed === null)
-    throw new Error(
-      `\`${verb.name}\` waits for the person's yes: ${verb.name}({ asks: 'the question to them' }); of many, of all at once: Application('${app.name}').${verb.name}(list, { asks: '…' })`,
-    )
-  return app.acts.granted.has(holds) ? null : { asks: agreed, holds }
+  if (agreed !== null) return agreed
+  throw new Error(
+    `\`${verb.name}\` waits for the person's yes, each time: ${verb.name}({ asks: 'the question to them' }); of many, of all at once: Application('${app.name}').${verb.name}(list, { asks: '…' })`,
+  )
 }
+
+/** What was named has changed while they thought: what they said yes to is no more. */
+export const CHANGED =
+  'what the person was asked about has changed meanwhile: nothing was done. Look at it again, and ask them anew'
 
 /** What goes with a command, by its app's names, and where each thing of the app's stands. */
 const besideOf = (rest: Named) =>
@@ -180,19 +200,17 @@ const besideOf = (rest: Named) =>
   )
 
 /** One command given; what it came to. `live`: how a thing of the app's is held. */
-export async function run(order: Order, live: (app: App, spec: Spec) => Live): Promise<unknown> {
+export async function run(order: Order, live: Lives): Promise<unknown> {
   const { app, verb, of } = order
   mayBeGiven(app, verb)
   const { direct, given } = partsOf(order)
   const { asks, rest } = asksIn(given, verb.name)
-  const borne = asks === null && isGrave(verb, besideOf(rest)) ? borneOut(order) : null
   // What goes with it is worked out before anybody is asked: what is wrong with it is no question.
-  const fields = fieldsTo(app, verb, rest)
-  const question = asks ?? borne?.asks ?? null
-  const { said, sent } =
-    question === null
-      ? { said: `${verb.said} in ${app.name}`, sent: directTo(order, direct) }
-      : await askedAbout(order, { direct, rest })
+  const plain = fieldsTo(app, verb, rest)
+  const question = asks ?? (isGrave(verb, besideOf(rest)) ? borneOut(order) : null)
+  const asked = question === null ? null : await askedAbout(order, { direct, rest }, live)
+  const sent = asked === null ? directTo(order, direct) : asked.sent
+  const fields = asked === null ? plain : fieldsTo(app, verb, asked.rest)
   const about = of?.said ?? app.name
   const command = (one: Wire | undefined) => ({
     command: verb.code,
@@ -200,8 +218,9 @@ export async function run(order: Order, live: (app: App, spec: Spec) => Live): P
     fields,
   })
   const work = async (): Promise<Wire> => {
+    if (asked !== null && !(await isStill(app, asked.ones))) throw new Error(CHANGED)
     // Several that were told apart are done one by one: not every app takes a list of them.
-    if (question === null || !Array.isArray(sent)) return tell(app, about, command(sent), verb.said)
+    if (asked === null || !Array.isArray(sent)) return tell(app, about, command(sent), verb.said)
     const all: Wire[] = []
     for (const one of sent as readonly Wire[])
       all.push(await tell(app, about, command(one), verb.said))
@@ -209,7 +228,6 @@ export async function run(order: Order, live: (app: App, spec: Spec) => Live): P
   }
   const answer = LOOKS.has(verb.code)
     ? await work()
-    : await app.acts.doing(borne === null ? said : `${said}, and all that follow`, question, work)
-  if (borne !== null) app.acts.granted.add(borne.holds)
+    : await app.acts.doing(asked?.said ?? `${verb.said} in ${app.name}`, question, work)
   return isSpec(answer) ? live(app, answer) : valueOf(app, answer, (spec) => live(app, spec))
 }

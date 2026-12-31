@@ -2,35 +2,43 @@
  * The things of an app as a program goes from one to the next, `mail.inbox.messages[0].subject()`: each is where it is and nothing more, until it is called, and then
  * the app says what it holds. All of a kind answer at once: what they are told by is asked of every one of them in one trip.
  */
-import { isOfLists, Live } from '@localix-code/program'
+import { isOfLists, Live, toldOf } from '@localix-code/program'
 
 import type { App, Thing } from './app.ts'
 import { asksOf } from '../asks.ts'
-import { toldApart } from './about.ts'
+import { isStill, toldApart } from './about.ts'
 import { insideOf, known, rootOf } from './app.ts'
 import { add, made } from './fresh.ts'
-import { mayBeRead, mayBeSet } from './gate.ts'
+import { doesAway, mayBeRead, mayBeSet } from './gate.ts'
 import { helpOf } from './help.ts'
 import { direct, looked } from './looked.ts'
 import { Refusal, tell } from './refused.ts'
 import type { Kind } from './terms.ts'
 import { testOf } from './tests.ts'
 import { saidOf, valueOf, wireOf } from './told.ts'
-import { run, verbOf } from './verbs.ts'
+import { CHANGED, run, verbOf } from './verbs.ts'
 import { BY, isSpec } from './wire.ts'
 import type { Spec, Wire } from './wire.ts'
+
+type Way = (...args: readonly unknown[]) => unknown
 
 /** A thing as a program holds it. */
 function liveOf(held: Thing): Live {
   const { app, kind, many, field, said } = held
   /** It may have been named in a program before: what is done with it is told to the run that does it. */
   const thing = (): Thing => ({ ...held, app: app.now() })
+  const part = (name: string, isValue: boolean): unknown =>
+    partOf(thing(), name) ??
+    // Of several, one by its name.
+    (isValue && many !== null ? named(held, name) : undefined)
   const reach = {
     told: said,
-    part: (name: string, isValue: boolean) =>
-      partOf(thing(), name) ??
-      // Of several, one by its name.
-      (isValue && many !== null ? named(held, name) : undefined),
+    part: (name: string, isValue: boolean) => {
+      const found = part(name, isValue)
+      if (typeof found !== 'function') return found
+      // What a program keeps of a thing, `const read = note.body.get`, is done by the run that calls it, and by its leave alone.
+      return (...args: readonly unknown[]) => (part(name, isValue) as Way)(...args)
+    },
     lacks: (name: string) => app.terms.lacks(kind, name),
     call: () => valued(thing()),
     put: (name: string, value: unknown) =>
@@ -108,15 +116,24 @@ async function set(thing: Thing, value: unknown, asks: string | null = null): Pr
   if (field === null) throw new TypeError(`${said} is a thing, and not set`)
   mayBeSet(field, of?.kind ?? null)
   const data = wireOf(app, value, field)
-  const apart = asks === null || of === undefined ? null : await toldApart(of)
-  const where =
-    apart === null || !isSpec(thing.spec)
-      ? direct(thing)
-      : { direct: { ...thing.spec, from: apart.spec } }
+  const isAway = doesAway(field, value)
+  const question = asks ?? (isAway ? app.acts.agreed() : null)
+  if (isAway && question === null)
+    throw new Error(
+      `\`${field.name}\` set so does away with it, and waits for the person's yes: ${field.name}.set(${toldOf(value)}, { asks: 'the question to them' })`,
+    )
+  const apart = question === null || of === undefined ? null : await toldApart(of)
+  const { spec } = thing
+  const places =
+    apart === null || !isSpec(spec)
+      ? [direct(thing)]
+      : [apart.spec].flat().map((from) => ({ direct: { ...spec, from } }))
   const what = apart === null ? said : `the ${field.said} of ${apart.said} in ${app.name}`
-  await app.acts.doing(`set ${what}`, asks, () =>
-    tell(app, said, { command: 'coresetd', ...where, fields: { data } }),
-  )
+  await app.acts.doing(`set ${what}`, question, async () => {
+    if (apart !== null && !(await isStill(app, apart.ones))) throw new Error(CHANGED)
+    for (const where of places)
+      await tell(app, said, { command: 'coresetd', ...where, fields: { data } })
+  })
 }
 
 /** Refuses what a function of ours is told beside what it takes: a question to the person that nobody read would not be put. */

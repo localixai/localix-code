@@ -63,8 +63,11 @@ export const actsOf = (
 ): Acts => ({
   goesOn: watch.goesOn,
   does: watch.does,
-  agreed: () => going.agreed,
-  granted: going.granted,
+  agreed: () => {
+    const { agreed } = going
+    going.agreed = null
+    return agreed
+  },
   doing: async (what, question, work) => {
     watch.goesOn()
     watch.does(what)

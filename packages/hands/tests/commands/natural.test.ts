@@ -108,9 +108,7 @@ test('a list of things is thrown away by one yes, which names each of them', asy
     print(app.notes.name())
   `
   expect((await run(program)).report).toBe('Plan')
-  expect(questions).toEqual([
-    'Delete the old ones?\ndelete 2: the note “Groceries”, the note “Trip” in Notes',
-  ])
+  expect(questions).toEqual(['Delete the old ones?\ndelete 2 notes: “Groceries”, “Trip” in Notes'])
 })
 
 const text = (name: string, code: string) => ({ name, code, type: ['text'] })
