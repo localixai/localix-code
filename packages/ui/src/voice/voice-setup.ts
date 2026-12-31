@@ -37,16 +37,14 @@ export type Stands =
   | { readonly at: 'failed'; readonly why: VoiceMissing }
   | { readonly at: 'ready' }
 
-/** Where the languages stand: `asked`, the packs this page has just asked for, of which the computer may have said nothing yet. */
-export function standsOf(view: VoiceView, asked: readonly string[] = []): Stands {
+/** Where the languages stand: `asked`, the packs this page has asked for; `isTold`, the computer has said something since, so one
+ *  that is not even on its way was taken away. */
+export function standsOf(view: VoiceView, asked: readonly string[] = [], isTold = false): Stands {
   const { engine, packs, languages } = view
   const mine = packs.filter(({ id }) => asked.includes(id))
-  if (
-    engine.at === 'coming' ||
-    packs.some(isComing) ||
-    mine.some(({ state }) => state.at === 'absent')
-  )
-    return { at: 'coming' }
+  const isGone = mine.some(({ state }) => state.at === 'absent')
+  if (engine.at === 'coming' || packs.some(isComing) || (isGone && !isTold)) return { at: 'coming' }
+  if (isGone) return { at: 'failed', why: 'stopped' }
   const states = [engine, ...(languages.length === 0 ? packs : mine).map(({ state }) => state)]
   const [why] = states.flatMap((state) => (state.at === 'failed' ? [state.why] : []))
   return why === undefined ? { at: 'ready' } : { at: 'failed', why }
@@ -90,18 +88,21 @@ function firstChosen(view: VoiceView): readonly string[] {
   return offered(view, navigator.languages.slice(0, 1)).map(({ code }) => code)
 }
 
+const NONE: readonly string[] = []
+
 export function useVoiceSetup(view: VoiceView): VoiceSetup {
   const host = useHost()
   const [chosen, setChosen] = useState<readonly string[]>(() => firstChosen(view))
   // The voice comes with the languages, unless the person leaves it out; the button says the bytes of both.
   const [wanted, setSpeaks] = useState(true)
   const speaks = view.speech !== null && (wanted || isThere(view))
-  const [asked, setAsked] = useState<readonly string[]>([])
+  // With what was known as it was asked for: the next word of the computer is of that too.
+  const [asked, setAsked] = useState({ packs: NONE, of: view })
   const [isHeard, setHeard] = useState(false)
   const packs = packsOf(view, chosen)
   const away = packs.filter((pack) => !isReady(pack) && !isComing(pack))
   const bring = (): void => {
-    setAsked(bringLanguages(host, view, chosen))
+    setAsked({ packs: bringLanguages(host, view, chosen), of: view })
     if (speaks && !isThere(view)) host.post({ type: 'voice.speech', on: true })
   }
   return {
@@ -115,7 +116,7 @@ export function useVoiceSetup(view: VoiceView): VoiceSetup {
     size:
       sum(away.map((pack) => pack.size)) +
       (speaks && !isThere(view) ? (view.speech?.size ?? 0) : 0),
-    stands: standsOf(view, asked),
+    stands: standsOf(view, asked.packs, view !== asked.of),
     isHeard,
     setHeard,
     bring,

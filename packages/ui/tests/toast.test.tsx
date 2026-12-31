@@ -127,7 +127,9 @@ test('renders title, optional detail line, and action button cleanly inside .lx-
   await unmount()
 })
 
-test('one that is scrolled under a finger is read, and does not leave by its time', async () => {
+const passes = (ms: number) => act(async () => void jest.advanceTimersByTime(ms))
+
+test('one that is scrolled is read, and has all of its time again from the last of it', async () => {
   const unmount = await mountToasts()
   jest.useFakeTimers()
   try {
@@ -136,17 +138,20 @@ test('one that is scrolled under a finger is read, and does not leave by its tim
     })
     const card = document.body.querySelector('.lx-toast')
     const words = document.body.querySelector('.lx-toast-body')
+    const scroll = new page.Event('scroll') as never
+    const scrolls = () => act(async () => void words?.dispatchEvent(scroll))
     // The browser takes the finger for the scroll, and tells the page that it has left.
     await act(async () => {
       card?.dispatchEvent(new page.PointerEvent('pointerover', { bubbles: true }) as never)
       card?.dispatchEvent(new page.PointerEvent('pointerout', { bubbles: true }) as never)
-      words?.dispatchEvent(new page.Event('scroll') as never)
     })
-    await act(async () => void jest.advanceTimersByTime(20_000))
+    await scrolls()
+    await passes(5_000)
+    await scrolls()
+    await passes(5_000)
     expect(toastNow()?.text).toBe('The device did not stop')
-    // Left alone from the start, it goes.
-    await act(async () => void showToast('Not saved', 'calm'))
-    await act(async () => void jest.advanceTimersByTime(20_000))
+    // Nobody is at it any more: it goes as any other.
+    await passes(2_000)
     expect(toastNow()).toBeNull()
   } finally {
     jest.useRealTimers()

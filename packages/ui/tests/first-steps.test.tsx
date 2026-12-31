@@ -4,11 +4,13 @@
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import type { Intent, PageFlags, VoiceView } from '@localix-code/contracts'
+import { EMPTY_STATE } from '@localix-code/view'
 import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
+import { AgentsProvider } from '../src/agents-context.tsx'
 import { goThroughAgain } from '../src/first-run/again.ts'
 import { FirstSteps } from '../src/first-run/first-steps.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
@@ -68,13 +70,21 @@ const REMOTE: RemoteModel = {
   signInPage: null,
 }
 
+const AGENTS = {
+  agents: EMPTY_STATE.agents,
+  harnesses: [],
+  draftModel: null,
+  favourites: [],
+}
+
 async function draw(at: {
   readonly here?: Product
   readonly flags?: PageFlags | null
   readonly voice?: VoiceView | null
   readonly remote?: RemoteModel | null
+  readonly denied?: readonly string[]
 }) {
-  const { here = 'desktop', flags = {}, voice = VOICES.none, remote = REMOTE } = at
+  const { here = 'desktop', flags = {}, voice = VOICES.none, remote = REMOTE, denied = [] } = at
   const posted: Intent[] = []
   const { host } = createPageStore({
     post: (intent) => void posted.push(intent),
@@ -89,9 +99,11 @@ async function draw(at: {
       <HostProvider value={host}>
         <FlagsProvider value={flags}>
           <RemoteAccessProvider value={remote}>
-            <VoiceProvider view={voice}>
-              <FirstSteps here={here} />
-            </VoiceProvider>
+            <AgentsProvider {...AGENTS} denied={denied}>
+              <VoiceProvider view={voice}>
+                <FirstSteps here={here} />
+              </VoiceProvider>
+            </AgentsProvider>
           </RemoteAccessProvider>
         </FlagsProvider>
       </HostProvider>,
@@ -135,6 +147,15 @@ test('a phone has its own, without what only a computer can turn on', async () =
   await draw({ here: 'mobile', remote: null })
   expect(document.body.textContent).toContain('Your agents on your phone')
   expect(await walked()).toEqual(['here', ...VOICE, 'everywhere'])
+})
+
+test('a device that may not add to the computer is asked for no languages, whatever that hears', async () => {
+  const denied = ['daemon.update']
+  await draw({ here: 'mobile', remote: null, voice: VOICES.ready, denied })
+  expect(await walked()).toEqual(['here', 'everywhere'])
+  await act(async () => root?.unmount())
+  await draw({ here: 'mobile', remote: null, denied })
+  expect(await walked()).toEqual(['here', 'everywhere'])
 })
 
 test('from Settings all of them are there again, answered or not, the agents too', async () => {

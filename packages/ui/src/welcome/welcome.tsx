@@ -12,7 +12,7 @@ import { AgentsStep } from '../first-run/agents-step.tsx'
 import { RemoteStep } from '../first-run/remote-step.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { REMOTE_FLAGS, useRemoteAccess } from '../machines/remote-access.tsx'
-import { useVoice } from '../voice/voice-context.tsx'
+import { useMayBring, useVoice } from '../voice/voice-context.tsx'
 import { useVoiceSetup } from '../voice/voice-setup.ts'
 import { VOICE_FLAG, voiceSteps } from '../voice/voice-step.tsx'
 import { useWing } from '../wing/wing-on.ts'
@@ -49,6 +49,7 @@ export interface WelcomeProps {
  *  meanwhile does not go from under the person. */
 function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameStep[] {
   const voice = useVoice()
+  const mayBring = useMayBring()
   const setup = useVoiceSetup(voice?.view ?? NO_VOICE)
   const remote = useRemoteAccess()
   const wing = useWing()
@@ -63,7 +64,7 @@ function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameS
       ),
     },
     again === true ? { id: 'agents', view: <AgentsStep leave={done} /> } : null,
-    ...(voice === null ? [] : voiceSteps(setup)),
+    ...(voice === null || !mayBring ? [] : voiceSteps(setup)),
     remote && { id: 'remote', view: <RemoteStep remote={remote} /> },
     wing && { id: 'wing', view: <WingStep wing={wing} keys={keyWords('open-wing')} /> },
     { id: 'everywhere', view: <Everywhere here={browser === true ? null : here} /> },

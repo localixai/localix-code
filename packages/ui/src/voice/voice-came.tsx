@@ -24,7 +24,7 @@ export function VoiceCame() {
     // Of what was asked for alone: a language that is here already says nothing of the next one.
     const missing = packsFor(view, awaited()).map(({ id }) => id)
     const stands = standsOf(view, missing)
-    if (stands.at === 'coming' || !takesTelling()) return
+    if (!takesTelling(stands.at) || stands.at === 'coming') return
     if (stands.at === 'ready') {
       came()
       showToast('You can speak now', 'done', {

@@ -45,7 +45,7 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   document.body.innerHTML = ''
   came()
-  takesTelling()
+  takesTelling('ready')
   dismissToast(toastNow()?.id ?? 0)
 })
 afterAll(async () => {
@@ -229,6 +229,38 @@ test('a second language that did not come is told as such, though the first is h
     text: 'Your languages did not come',
     detail: 'There is no room for it on the computer.',
   })
+})
+
+test('one that was told as lost, and came after all, is told as here', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  await draws(viewOf({ at: 'absent' }), chooses)
+  await press('Next')
+  await press('Download 432 MB')
+  await draws(viewOf({ at: 'failed', why: 'offline' }), null)
+  expect(toastNow()?.text).toBe('Your languages did not come')
+  dismissToast(toastNow()?.id ?? 0)
+  // The same end is not told again.
+  await draws({ ...viewOf({ at: 'failed', why: 'offline' }) }, null)
+  expect(toastNow()).toBeNull()
+  await draws(viewOf(COMING), null)
+  await draws(viewOf(READY), null)
+  expect(toastNow()?.text).toBe('You can speak now')
+})
+
+test('a step that waits for one that was taken away says that it has stopped', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  const away = viewOf({ at: 'absent' })
+  await draws(away, chooses)
+  await press('Next')
+  await press('Download 432 MB')
+  // The computer has said nothing of it yet.
+  expect(title()).toBe('Your Languages Are Coming')
+  await draws(viewOf(COMING), chooses)
+  await draws(viewOf({ at: 'absent' }), chooses)
+  expect([title(), said()]).toEqual([
+    'Your Languages Did Not Come',
+    'The download stopped before its end.',
+  ])
 })
 
 test('a step that is open says it itself, and what came with nobody asking here is not told', async () => {

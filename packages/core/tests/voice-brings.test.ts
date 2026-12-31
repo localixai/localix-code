@@ -39,7 +39,8 @@ describe('what a page asked to be brought', () => {
     expect(packOf(driver)).toEqual({ at: 'coming', got: 0, size: 9 })
     driver.answer('_ai.localix/voice/add', COMES)
     expect(packOf(driver)).toEqual({ at: 'coming', got: 3, size: 9 })
-    // It was taken away since: what was asked once is not asked for ever.
+    // It came, and was taken away since: what was asked once is not asked for ever.
+    told(driver, { ...AWAY, packs: [{ ...PACK, state: { at: 'ready' } }] })
     told(driver, AWAY)
     expect(packOf(driver)).toEqual({ at: 'absent' })
   })
@@ -83,6 +84,38 @@ describe('what a page asked to be brought', () => {
     const began = goes()
     began.answer('_ai.localix/voice/read', AWAY)
     expect(packOf(began)).toEqual({ at: 'failed', why: 'stopped' })
+  })
+})
+
+describe('one that was asked for', () => {
+  test('again is on its way at once, though localixd still says that it failed', () => {
+    const FAILED = { ...AWAY, packs: [{ ...PACK, state: { at: 'failed', why: 'offline' } }] }
+    const driver = away()
+    told(driver, FAILED)
+    driver.intent(ADD)
+    // The voice for answers comes meanwhile, and all of voice is told with each piece of it.
+    told(driver, FAILED)
+    expect(packOf(driver)).toEqual({ at: 'coming', got: 0, size: 9 })
+    driver.answer('_ai.localix/voice/add', COMES)
+    expect(packOf(driver)).toEqual({ at: 'coming', got: 3, size: 9 })
+  })
+
+  test('and was stopped by another device has stopped; taken away here it is simply not here', () => {
+    const comes = (): Driver => {
+      const driver = away()
+      driver.intent(ADD)
+      driver.answer('_ai.localix/voice/add', COMES)
+      return driver
+    }
+    const other = comes()
+    told(other, AWAY)
+    expect(packOf(other)).toEqual({ at: 'failed', why: 'stopped' })
+    told(other, COMES)
+    expect(packOf(other)).toEqual({ at: 'coming', got: 3, size: 9 })
+    const own = comes()
+    own.intent({ type: 'voice.remove', pack: 'en-ru-uk' })
+    told(own, AWAY)
+    expect(packOf(own)).toEqual({ at: 'absent' })
   })
 
   test('a change that was refused is said', () => {

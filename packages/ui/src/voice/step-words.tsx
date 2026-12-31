@@ -132,7 +132,7 @@ export function WordsStep({ setup }: { readonly setup: VoiceSetup }) {
   const isHeard = voice.phase === 'idle' && tried.is === 'heard'
   useEffect(() => {
     // Said here: nobody is to be told of it again.
-    if (stands.at !== 'coming') takesTelling()
+    takesTelling(stands.at)
     if (stands.at === 'ready') came()
   }, [stands.at])
   useEffect(() => setHeard(isHeard), [isHeard, setHeard])

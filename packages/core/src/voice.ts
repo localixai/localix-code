@@ -6,76 +6,24 @@
  * refusal, or the connection's end. A connection has one voice: the next one waits here until localixd
  * is done with the one before it, and what is said meanwhile waits with it.
  */
-import type { VoiceEnd, VoiceIntent, VoiceSaid, VoiceView, ViewId } from '@localix-code/contracts'
-import { VOICE_ENDS, VOICE_FAULTS } from '@localix-code/contracts'
+import type { VoiceEnd, VoiceIntent, VoiceSaid, ViewId } from '@localix-code/contracts'
+import { VOICE_ENDS } from '@localix-code/contracts'
 
 import type { Answers } from './answers.ts'
 import { refused } from './errors.ts'
 import type { CallError } from './link.ts'
 import { without } from './state.ts'
 import { hush, hushAll, hushPage, say, SAY_ANSWERS } from './saying.ts'
-import { bring, bringsLost, brought, notBrought, SPEECH, told } from './voice-brings.ts'
+import { bring, bringsLost, heard, notBrought, SPEECH, takenAway, told } from './voice-brings.ts'
 import type { VoiceRun, VoiceTag } from './voice-types.ts'
+import { voiceOf } from './voice-view.ts'
 import type { Tx } from './tx.ts'
 import { call, log, post, tell } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, list, num, obj, str, strings } from './wire.ts'
+import { num, obj, str } from './wire.ts'
 
 /** Sound held before localixd answers: half a minute at the page's 64 ms a piece. */
 const HELD = 470
-
-/** How a download stands; one a newer localixd says another way is not here. */
-function standOf(value: unknown): VoiceView['engine'] {
-  const said = obj(value)
-  const at = str(said, 'at')
-  const why = str(said, 'why')
-  const read: Readonly<Record<string, VoiceView['engine']>> = {
-    coming: { at: 'coming', got: num(said, 'got') ?? 0, size: num(said, 'size') ?? 1 },
-    ready: { at: 'ready' },
-    failed: { at: 'failed', why: VOICE_FAULTS.find((fault) => fault === why) ?? 'broken' },
-  }
-  return read[at ?? ''] ?? { at: 'absent' }
-}
-
-function modelOf(said: Obj | null): VoiceView['hears'] {
-  const [name, maker] = [str(said, 'name'), str(said, 'maker')]
-  const [license, page] = [str(said, 'license'), str(said, 'page')]
-  // The page becomes a link: an address of the web, or nothing.
-  if (name === null || maker === null || license === null || !page?.startsWith('https://'))
-    return null
-  return { name, maker, license, page }
-}
-
-const speechOf = (said: Obj | null): VoiceView['speech'] =>
-  said === null
-    ? null
-    : {
-        size: num(said, 'size') ?? 0,
-        state: standOf(said['state']),
-        languages: strings(said, 'languages'),
-        model: modelOf(obj(said['model'])),
-      }
-
-/** The whole of what localixd says of voice. */
-function voiceOf(body: Obj | null): VoiceView | null {
-  if (body === null || !Array.isArray(body['packs'])) return null
-  return {
-    engine: standOf(body['engine']),
-    packs: list(body, 'packs').flatMap((pack) => {
-      const id = str(pack, 'id')
-      const languages = list(pack, 'languages').flatMap((each) => {
-        const [code, name] = [str(each, 'code'), str(each, 'name')]
-        return code === null || name === null ? [] : [{ code, name }]
-      })
-      const size = num(pack, 'size') ?? 0
-      return id === null ? [] : [{ id, languages, size, state: standOf(pack['state']) }]
-    }),
-    languages: strings(body, 'languages'),
-    microphone: bool(body, 'microphone') === true,
-    speech: speechOf(obj(body['speech'])),
-    hears: modelOf(obj(body['hears'])),
-  }
-}
 
 export const onVoices = (tx: Tx, payload: unknown): void => told(tx, voiceOf(obj(payload)))
 
@@ -165,8 +113,10 @@ type Acts = {
 
 const ACTS: Acts = {
   'voice.add': (tx, _page, asked) => bring(tx, asked),
-  'voice.remove': (tx, _page, { pack }) =>
-    call(tx, '_ai.localix/voice/remove', { pack }, changes('The language could not be removed')),
+  'voice.remove': (tx, _page, { pack }) => {
+    takenAway(tx, pack)
+    call(tx, '_ai.localix/voice/remove', { pack }, changes('The language could not be removed'))
+  },
   'voice.languages': (tx, _page, { languages: [first, ...rest] }) => {
     if (first === undefined) return
     const languages: [string, ...string[]] = [first, ...rest]
@@ -204,7 +154,7 @@ const ACTS: Acts = {
   },
   'voice.speech': (tx, _page, { on }) => {
     if (on) return bring(tx, null)
-    brought(tx, SPEECH)
+    takenAway(tx, SPEECH)
     call(tx, '_ai.localix/voice/speech', { on }, changes('The voice could not be removed'))
   },
   'voice.say': say,
@@ -273,7 +223,7 @@ export const VOICE_ANSWERS: Pick<Answers, VoiceTag['kind']> = {
   },
   voiceBring: {
     ok: (tx, { what }, result) => {
-      brought(tx, what)
+      heard(tx, what)
       onVoices(tx, result)
     },
     fail: (tx, { what }, error) => notBrought(tx, what, error),

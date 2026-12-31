@@ -1,7 +1,7 @@
 /**
  * What the state keeps of the voices pages began (`voice.ts`), and the calls made for them.
  */
-import type { ViewId, VoiceIntent, VoiceStand } from '@localix-code/contracts'
+import type { ViewId, VoiceIntent, VoiceMissing, VoiceView } from '@localix-code/contracts'
 
 /** One voice a page began. */
 export interface VoiceRun {
@@ -26,8 +26,19 @@ export interface Saying {
   readonly voice: string | null
 }
 
-/** How each that a page asked to be brought stands, by its pack's id, until localixd says it itself (`voice-brings.ts`). */
-export type Brings = Readonly<Record<string, VoiceStand>>
+/** One thing a page asked to be brought (`voice-brings.ts`). */
+export type Bring =
+  /** localixd has not answered yet. */
+  | { readonly at: 'asked' }
+  /** It has, and says itself how that stands. */
+  | { readonly at: 'heard' }
+  | { readonly at: 'failed'; readonly why: VoiceMissing }
+
+/** What there is of voice: as localixd said it last, and what was asked for, by the pack's id. */
+export interface Brings {
+  readonly said: VoiceView | null
+  readonly of: Readonly<Record<string, Bring>>
+}
 
 export type VoiceTag =
   | { readonly kind: 'voices' }

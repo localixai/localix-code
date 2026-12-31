@@ -1345,7 +1345,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   name on one line, the question on two and one line of what it is about, each cut at its end: the
   whole is read in the chat, and the toast goes as the question is answered anywhere. Something done
   is two lines, and where it is. A failure is never cut: past the card's greatest height it scrolls
-  in it, the edge with more past it faded, and stays while it is read; a finger moves it up and down, and still throws
+  in it, the edge with more past it faded, and each scroll begins its time anew; a finger moves it up and down, and still throws
   the toast away sideways. Every element (leading glyph, title and optional muted detail,
   optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
   closed only when serious; never a block drawn in the part's place. A field's own validation stays by
@@ -1592,8 +1592,9 @@ wait.
   Allow… where the app can show the place) and a microphone that hears nothing are met there, and not in the middle of a message. Then it names the two buttons, Speak and Call, each by its glyph. The voice is
   the step's picture, the five lines of the message's own button; it, the title and the button keep their places in every state. Speaking is the step's one primary act until it was done; going on is quiet.
   A download that was left to go on by itself is told of once, as it is here ("You can speak now", with Try It) or did not come (with why, and Try Again), and never beside open steps (`voice/voice-came.tsx`).
-  What was asked for is on its way from the press on (`core/src/voice-brings.ts`); where the computer refuses it, or the connection goes before the computer has heard, it did not come, and the steps and Settings say why.
-  A device that may not add to the computer is offered no language to add, nothing to remove, and, where that hears nothing yet, no microphone (`useMayBring`).
+  What was asked for is on its way from the press on (`core/src/voice-brings.ts`); where the computer refuses it, the connection goes before the computer has heard, or it is stopped in the middle, by another device or by a
+  computer that began anew, it did not come, and the steps and Settings say why. One that was told as lost and came after all is told as here.
+  A device that may not add to the computer is offered no language to add, in Settings and in the first steps, nothing to remove, and, where that hears nothing yet, no microphone (`useMayBring`).
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the

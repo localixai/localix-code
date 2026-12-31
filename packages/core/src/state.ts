@@ -385,7 +385,7 @@ export interface CoreState {
   readonly termFlow: Readonly<Record<string, TermFlow>>
   /** The voices pages began, by the pages' own ids (`voice.ts`). */
   readonly voices: Readonly<Record<string, VoiceRun>>
-  /** What pages asked to be brought for voice, and localixd has not said how it stands. */
+  /** What there is to speak and to hear with, and what pages asked to be brought (`voice-brings.ts`). */
   readonly brings: Brings
   /** What localixd says aloud for a page now (`saying.ts`). */
   readonly saying: Saying | null

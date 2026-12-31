@@ -1,14 +1,23 @@
 /**
- * Languages this page has asked for, which come by themselves: who left the steps before they were here is told once, as they are or
- * did not come (`voice-came.tsx`), and what was chosen is remembered until then. A step that is open says it itself.
+ * Languages this page has asked for, which come by themselves: who left the steps before they were here is told as they are or did
+ * not come (`voice-came.tsx`), and what was chosen is remembered until then. A step that is open says it itself.
  */
 let chosen: readonly string[] = []
-let isUntold = false
+/** What the person is still to hear: how it ended, or, where they were told that it did not come, that it did after all. */
+let untold: Untold = null
+type Untold = 'the end' | 'that it came' | null
+
+/** What is left to tell once it stands so. On its way again after it had failed, how that ends is news. */
+const LEFT = {
+  coming: 'the end',
+  failed: 'that it came',
+  ready: null,
+} as const satisfies Readonly<Record<string, Untold>>
 
 /** They are on their way. */
 export function comesLater(codes: readonly string[]): void {
   chosen = codes
-  isUntold = true
+  untold = 'the end'
 }
 
 /** The languages that were asked for and are not here yet. */
@@ -19,9 +28,10 @@ export function came(): void {
   chosen = []
 }
 
-/** Whether the person is still to be told how it ended; asked once, it is no more. */
-export function takesTelling(): boolean {
-  const was = isUntold
-  isUntold = false
-  return was
+/** Whether it is to be told that it stands so by now; asked once, it is no more. */
+export function takesTelling(at: keyof typeof LEFT): boolean {
+  if (untold === null) return false
+  const was = untold
+  untold = LEFT[at]
+  return at === 'ready' || (at === 'failed' && was === 'the end')
 }

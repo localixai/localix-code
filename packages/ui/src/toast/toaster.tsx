@@ -85,8 +85,9 @@ function ToastCard(props: {
   readonly toast: Toast
   readonly look: Look
   readonly hold: (on: boolean) => void
+  readonly reads: () => void
 }) {
-  const { toast, look, hold } = props
+  const { toast, look, hold, reads } = props
   const still = useReducedMotion() ?? false
   const swipe = useToastSwipe(() => dismissToast(toast.id), still)
   return (
@@ -112,7 +113,7 @@ function ToastCard(props: {
         <span className="lx-toast-glyph" aria-hidden="true">
           <Icon name={look.icon} size={15} />
         </span>
-        <ToastWords toast={toast} reads={() => hold(true)} />
+        <ToastWords toast={toast} reads={reads} />
         {toast.action ? (
           <button
             type="button"
@@ -141,7 +142,8 @@ function Toaster() {
   // The toast held, by id: a new toast is never held by the old one's pointer.
   const [heldId, setHeldId] = useState<number>()
   const held = toast !== null && heldId === toast.id
-  useLeaveAfter(toast?.id, toastMs(toast, look), () => toast && dismissToast(toast.id), held)
+  const leave = () => toast && dismissToast(toast.id)
+  const reads = useLeaveAfter(toast?.id, toastMs(toast, look), leave, held)
   const place = useToastPlace()
   return createPortal(
     <div
@@ -158,6 +160,7 @@ function Toaster() {
             toast={toast}
             look={look}
             hold={(on) => setHeldId(on ? toast.id : undefined)}
+            reads={reads}
           />
         ) : null}
       </AnimatePresence>
