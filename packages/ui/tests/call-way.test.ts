@@ -302,6 +302,18 @@ test('a simultaneous return before acknowledgement keeps the call only at the so
   expect(callNow()).toBeNull()
 })
 
+test('a return before the acknowledgement leaves the answer that is being said to the source', async () => {
+  const speaks = { ...CALL, speech: 'sp-1', last: 'a1' }
+  const wing = other(speaks)
+  await code()
+  await wing.says({ home: { id: 'other', call: speaks, chat: 's1' } })
+  expect(callNow()?.speech).toBe('sp-1')
+  await wing.says({ withdrawn: 'other' })
+  expect(callNow()).toBeNull()
+  // Its player is there, and so is the call: it goes on to its end.
+  expect(wing.heard).not.toContainEqual({ quiet: 'sp-1' })
+})
+
 test('back before Wing opens: nothing comes up over the app', async () => {
   const big = other()
   const { talk, due, called } = begun()

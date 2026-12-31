@@ -20,7 +20,7 @@
 
 - In chat and Wing, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
 
-- The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call or loses a change to Hold.
+- The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call, loses a change to Hold or cuts a spoken answer short.
 - On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
   Russian, Ukrainian, Spanish, Italian and Portuguese.
 - Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. Wing keeps the newest words in view as you speak.

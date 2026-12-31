@@ -22,14 +22,14 @@ afterEach(() => {
   afterEachWire.clear()
 })
 
-/** The app's other window. */
-export function other() {
+/** The app's other window; `call`: what it has when one is claimed. */
+export function other(call: Call = CALL) {
   const wire = pageChannel('localix-call')
   const heard: unknown[] = []
   wire.hear((said) => {
     heard.push(said)
     const { ready } = said as { ready?: { id: string; claim: string } }
-    if (ready?.id === 'other') wire.say({ grant: ready, call: CALL })
+    if (ready?.id === 'other') wire.say({ grant: ready, call })
   })
   afterEachWire.add(wire.close)
   const says = (said: unknown) => (wire.say(said), told())

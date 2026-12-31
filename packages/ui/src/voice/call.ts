@@ -139,7 +139,8 @@ function revoke(id: string): void {
   if (incoming?.id === id) incoming = null
   if (accepting === id) {
     accepting = null
-    for (const hear of hearers) hear({ here: true })
+    // The call goes on at its source, and so does an answer that is being said there.
+    for (const hear of hearers) hear({ here: true, id })
   }
 }
 
