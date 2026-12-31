@@ -1,13 +1,18 @@
 /**
- * What the person does in the app under the open window, as the window takes it: what they have chosen
- * there is what is asked about, the place a text of the answer is to go is where they click for it,
+ * What the app under the open window tells while that is open. What the person does there: what they have
+ * chosen is what is asked about, the place a text of the answer is to go is where they click for it,
  * and else they have gone on with their own work, and the window goes out of the way.
+ *
+ * And where the person is, of an app that had not told of itself as the window opened: one that is just
+ * starting or busy, and any built on a browser's engine till it was asked once. The window is there at
+ * once by the app's name (`Look.late`), and the rest comes into it as the app tells. A question that was
+ * sent by then waits for that, so it is of what they see.
  */
 import { shrinkCall } from '../voice/call.ts'
 import type { SpotComing } from './spot-coming.ts'
 import { putsIn, stillAsked, touch } from './spot-kept.ts'
 import type { Look, SpotPort } from './spot-port.ts'
-import type { SpotState } from './spot-state.ts'
+import type { Asked, SpotState } from './spot-state.ts'
 import type { SpotTurns } from './spot-turns.ts'
 
 interface Window {
@@ -22,6 +27,9 @@ interface Window {
 }
 
 export class SpotTouches {
+  /** An app that is still to tell of itself. */
+  private tells: Promise<void> | null = null
+
   constructor(
     private readonly port: SpotPort,
     private readonly turns: SpotTurns,
@@ -62,5 +70,32 @@ export class SpotTouches {
     const still = brings ? asked : stillAsked({ session, asked, look }, next)
     set({ look: next, asked: still, note: null })
     sight(next)
+  }
+
+  /** The window is open over a place; `askedIn`: what was asked last in its chat, where that is of what stands there. */
+  opened(desk: number, look: Look, askedIn: (look: Look) => Asked | null): void {
+    this.tells = look.late === true ? this.comes(desk, askedIn) : null
+  }
+
+  /** The window with what is to be said of the app, once that has told of itself, or never will; gone, as its last message went. */
+  async told(): Promise<SpotState> {
+    await this.tells
+    const now = this.window.state()
+    return now.look === null ? (this.turns.sent ?? now) : now
+  }
+
+  private async comes(desk: number, askedIn: (look: Look) => Asked | null): Promise<void> {
+    const { state, set, sight } = this.window
+    const { turn, asked } = state()
+    const look = await this.port.again(desk, true).catch((error: unknown) => {
+      this.port.warn(`the app did not tell of itself: ${String(error)}`)
+      return null
+    })
+    const now = state()
+    if (look === null || now.desk !== desk || now.turn !== turn) return
+    // What was asked meanwhile stands.
+    const isAsked = now.asked !== asked || now.starting
+    set({ look, ...(isAsked ? {} : { asked: askedIn(look) }) })
+    sight(look)
   }
 }

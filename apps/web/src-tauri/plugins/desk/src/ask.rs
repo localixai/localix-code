@@ -34,6 +34,8 @@ struct Looked {
     spot: Spot<Told>,
     text: String,
     place: Option<Frame>,
+    #[serde(default)]
+    late: bool,
 }
 
 /// As the page has it: `spot` is its `Spot` (`packages/ui/src/spot/spot.ts`).
@@ -43,6 +45,9 @@ struct Look {
     spot: Spot<Control>,
     text: String,
     place: Option<Frame>,
+    /// The app is told of by its name alone, and `again` has the rest once it has told of itself.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    late: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -122,6 +127,7 @@ impl From<Looked> for Look {
             spot,
             text,
             place,
+            late,
         } = looked;
         // A group with no name says nothing of the place, but for the one in focus.
         let path = (spot.path.into_iter().map(Control::from).enumerate())
@@ -149,6 +155,7 @@ impl From<Looked> for Look {
             },
             text,
             place,
+            late,
         }
     }
 }
@@ -177,6 +184,24 @@ mod tests {
             "text": "helo",
         });
         answer("look", Ok(told.to_string().into_bytes())).ok()
+    }
+
+    #[test]
+    fn an_app_that_has_not_told_of_itself_is_said_to_be_late() {
+        let early = json!({
+            "window": "", "text": "", "late": true,
+            "spot": {
+                "app": {"id": "a", "name": "A"}, "window": {"title": ""}, "path": [], "fields": 0,
+                "chosen": {"text": "", "editable": false, "files": [], "rows": 0},
+            },
+        });
+        let told = answer("look", Ok(early.to_string().into_bytes())).unwrap_or_default();
+        assert_eq!(told["late"], true);
+        assert_eq!(
+            look(&[]).unwrap_or_default().get("late"),
+            None,
+            "else nothing is said of it"
+        );
     }
 
     #[test]

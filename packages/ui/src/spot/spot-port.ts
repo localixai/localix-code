@@ -14,6 +14,8 @@ export interface Look {
   readonly text: string
   /** The system's own name for the window, the same one while that stands. */
   readonly window: string
+  /** The app has not told of itself yet, and is known by its name alone: `again` answers once it has. */
+  readonly late?: boolean
 }
 
 /** The words round the place, also those scrolled out of sight. */

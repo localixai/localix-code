@@ -26,7 +26,7 @@ import type { SpotTalk } from './spot-talk.ts'
 const NO_OFFERS: Offers = { atHand: [], all: [] }
 
 export const useOffers = (look: Look | null): Offers =>
-  useMemo(() => (look === null ? NO_OFFERS : offersOf(look.spot)), [look])
+  useMemo(() => (look === null || look.late === true ? NO_OFFERS : offersOf(look.spot)), [look])
 
 /** The last of all: the folded button goes too. */
 const HIDE = { id: ':hide', label: 'Hide Wing' }

@@ -50,6 +50,8 @@ export const form = look(
   ],
   { fields: 9 },
 )
+/** An app that has not told of itself yet. */
+export const late: Look = { ...look(SAFARI, '', []), window: '', late: true }
 const page: Path = [{ part: 'page', name: '', value: null, can: [] }]
 export const chosen = look(SAFARI, 'Company registration', page, {
   selected: 'Two directors, each with a passport number',

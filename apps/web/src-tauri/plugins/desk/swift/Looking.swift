@@ -69,8 +69,9 @@ struct Looking {
         case nothing
     }
 
-    /// `window`: the one that is meant where the app says of none that it is in front.
-    init(at app: NSRunningApplication, copies: Copies = .all, in window: Node? = nil) async throws(Words) {
+    /// `window`: the one that is meant where the app says of none that it is in front. `copies` is asked as it comes to that: the
+    /// person's keys may be in the card by then.
+    init(at app: NSRunningApplication, copies: @autoclosure @MainActor () -> Copies = .all, in window: Node? = nil) async throws(Words) {
         let (id, mute) = (app.processIdentifier, Field.terminal(app))
         let focus: Node?
         do { focus = try await Awake.focus(in: app) } catch { throw Words("silent") }
@@ -84,10 +85,10 @@ struct Looking {
         look.spot.chosen = .init(text: round.selected.first(Field.most), rows: round.rows.count)
         place = round.frame
         if focus != nil, let field = try? Field(round.focus, of: app) {
-            await read(field, writes: !mute && round.path.first?.can.contains("write") == true, app, copies == .all)
+            await read(field, writes: !mute && round.path.first?.can.contains("write") == true, app) { copies() == .all }
         } else if Self.finder(app) {
-            look.spot.chosen.files = await Self.files(round.rows, copies: copies != .nothing)
-        } else if copies == .all, Self.saysNothing(round), focus == nil || round.page == nil {
+            look.spot.chosen.files = await Self.files(round.rows, copies: copies() != .nothing)
+        } else if copies() == .all, Self.saysNothing(round), focus == nil || round.page == nil {
             await copy(from: app, told: focus != nil, mute: mute)
         }
         // A command is put where the caret of a terminal is, and nothing there is put right.
@@ -103,14 +104,14 @@ struct Looking {
         return !look.text.isEmpty || !chosen.text.isEmpty || !chosen.files.isEmpty || chosen.rows > 0
     }
 
-    private mutating func read(_ field: Field, writes: Bool, _ app: NSRunningApplication, _ copies: Bool) async {
+    private mutating func read(_ field: Field, writes: Bool, _ app: NSRunningApplication, _ copies: @MainActor () -> Bool) async {
         look.spot.chosen.text = await off { field.selectedText.first(Field.most) }
         look.spot.chosen.editable = writes
         guard writes else { return }
         do {
             reading = try await Reading.at(field, any: true)
         } catch .empty {
-            guard copies else { return reading = Reading(source: .blank(Afar(field: field)), frame: nil) }
+            guard copies() else { return reading = Reading(source: .blank(Afar(field: field)), frame: nil) }
             reading = try? await Reading.copied(from: app, field, after: .empty)
             if case let .copied(text) = reading?.source { look.spot.chosen.text = text }
         } catch {}

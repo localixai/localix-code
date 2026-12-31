@@ -44,9 +44,13 @@ export interface SpotShell extends SpotPort {
   readonly look: (light: boolean, follows: boolean) => void
 }
 
+/** Said of a look that came late alone. */
+const isSaid: Decoder<boolean> = (value) => value === true
+
 const look: Decoder<Look> = fields({
   text: string,
   window: string,
+  late: isSaid,
   spot: fields({
     app: fields({ id: string, name: string }),
     window: fields({ title: string, file: orNull(string), address: orNull(string) }),

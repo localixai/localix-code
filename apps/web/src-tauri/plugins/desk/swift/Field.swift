@@ -112,14 +112,17 @@ struct Field: Sendable {
     }
 
     /// An app built on Chromium tells of its fields only once asked to: Electron's by a name of its
-    /// own, Chrome by the one VoiceOver uses. It stays awake until it quits.
-    static func wake(_ app: NSRunningApplication) {
-        let whole = AXUIElementCreateApplication(app.processIdentifier)
-        if AXUIElementSetAttributeValue(whole, "AXManualAccessibility" as CFString, kCFBooleanTrue) != .success {
-            AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    /// own, Chrome by the one VoiceOver uses. It stays awake until it quits. One that is busy keeps each of
+    /// these waiting, which the main thread is not to.
+    static func wake(_ id: pid_t) async {
+        await off {
+            let whole = AXUIElementCreateApplication(id)
+            if AXUIElementSetAttributeValue(whole, "AXManualAccessibility" as CFString, kCFBooleanTrue) != .success {
+                AXUIElementSetAttributeValue(whole, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            }
+            // Asked what it is right after, it tells of its page at once; else only two seconds later.
+            _ = Node(app: id).string(kAXRoleAttribute)
         }
-        // Asked what it is right after, it tells of its page at once; else only two seconds later.
-        _ = Node(app: app.processIdentifier).string(kAXRoleAttribute)
     }
 
     var text: String { node.value(kAXValueAttribute) as? String ?? "" }

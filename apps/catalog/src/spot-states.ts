@@ -7,7 +7,18 @@ import type { Look, SpotTold } from '@localix-code/ui'
 
 import { callStates } from './spot-calls.ts'
 import { doneStates } from './spot-done.ts'
-import { blank, chosen, FIXED, form, picture, POST, REPLY, SAYS, typed } from './spot-looks.ts'
+import {
+  blank,
+  chosen,
+  FIXED,
+  form,
+  late,
+  picture,
+  POST,
+  REPLY,
+  SAYS,
+  typed,
+} from './spot-looks.ts'
 import type { Other } from './spot-others.ts'
 import { OTHERS } from './spot-others.ts'
 import { SETTINGS } from './spot-settings.ts'
@@ -102,6 +113,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   form: { label: 'A form', told: opened(form) },
   chosen: { label: 'Words chosen on a page', told: opened(chosen) },
   picture: { label: 'A picture', told: opened(picture) },
+  late: { label: 'An app that has not told of itself yet', told: opened(late) },
   words: { label: 'Words of one’s own', told: opened(typed), types: 'say that I pay on Friday' },
   listens: { label: 'Listening', told: opened(typed), speaks: true, until: 0 },
   speaks: { label: 'A voice, as it is heard', told: opened(typed), speaks: true },

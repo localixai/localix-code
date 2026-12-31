@@ -11,6 +11,8 @@ extension Front {
             case "look": return look(quiet: try Self.read(Manner.self, args).quiet == true, told)
             case "go": return go(try Self.read(GoAsk.self, args), told)
             case "again": return again(any: try Self.read(AgainAsk.self, args).any, told)
+            // It is known before the app has told of anything, and is on the window as it opens.
+            case "icon" where isEarly: if let app = seen?.app { return told(.success(try Self.written(try Self.icon(of: app)))) }
             default: break
             }
         } catch { return told(.failure(error)) }
@@ -21,6 +23,7 @@ extension Front {
         let shuts = what == "shut" ? try? JSONDecoder().decode(ShutAsk.self, from: args) : nil
         let task = Task {
             await before?.value
+            await rested()
             do throws(Words) {
                 guard let turn else { throw .closed }
                 // Before it is known which window it is of: what is waited for may bring another.

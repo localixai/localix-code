@@ -64,6 +64,16 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   expect(hearers.size).toBe(0)
 })
 
+test('an app that has not told of itself as the window opens is said to be late', async () => {
+  const { spot, tell } = shell()
+  const late: unknown[] = []
+  spot.hear((told) => late.push(told.kind === 'opened' && told.look.late))
+  await turns()
+  for (const look of [{ ...LOOK, late: true }, LOOK])
+    tell('opened', { look, now: NOW, desk: 1, from: null, asked: true })
+  expect(late).toEqual([true, false])
+})
+
 test('what cannot be read is said and never told to the page', async () => {
   const { spot, tell, warned } = shell()
   const heard: SpotTold[] = []

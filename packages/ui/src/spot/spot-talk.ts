@@ -134,9 +134,9 @@ export class SpotTalk {
     return () => void this.listeners.delete(listener)
   }
 
-  /** The text of the chip at that address, as its message goes. */
-  readonly view = (at: string): Promise<string | null> =>
-    this.views(this.now.look === null ? (this.turns.sent ?? this.now) : this.now, at)
+  /** The text of the chip at that address, as its message goes: it waits for an app that has not told of itself yet. */
+  readonly view = async (at: string): Promise<string | null> =>
+    this.views(await this.touches.told(), at)
 
   readonly press = (id: DeedId): void => {
     const { look, session } = this.now
@@ -319,11 +319,12 @@ export class SpotTalk {
       works.some((each) => each.session === session && !each.seen) ||
       (session !== null && this.turns.isBusy(session as SessionId))
     const by = this.coming.opened(asked)
-    const is = this.left.askedIn(session, look, isRead)
+    const askedIn = (at: Look) => this.left.askedIn(session, at, isRead)
     const { held } = this.now
-    this.stands(now, works, { stage: 'open', by, desk, look, held, asked: is, ...stays })
+    this.stands(now, works, { stage: 'open', by, desk, look, held, asked: askedIn(look), ...stays })
     this.sight(look)
     this.call.opened(this.now.session)
+    this.touches.opened(desk, look, askedIn)
   }
 
   /** The window as it stands with that chat, or a new one; an agent at work goes on in the hold it began in,

@@ -8,6 +8,8 @@ import ApplicationServices
 enum Awake {
     /// Those that were woken by us: one is waited for once in its life.
     private static var woken: Set<pid_t> = []
+    /// Those that answer at once and tell of nothing, as they were asked last.
+    private static var mute: Set<pid_t> = []
 
     /// Any app answers by then, if it has anything in focus.
     private static let moment = Duration.milliseconds(200)
@@ -23,7 +25,7 @@ enum Awake {
             if await !off({ hollow(first, page: !sleeps) }) {
                 // The field for the address tells of itself while the page under it sleeps still.
                 if sleeps {
-                    Field.wake(app)
+                    await Field.wake(id)
                     woken.insert(id)
                 }
                 return first
@@ -35,7 +37,7 @@ enum Awake {
             }
         }
         if Task.isCancelled { return nil }
-        Field.wake(app)
+        await Field.wake(id)
         guard sleeps else { return try await focus(in: id, within: moment) }
         woken.insert(id)
         var found = first
@@ -50,12 +52,17 @@ enum Awake {
         return found
     }
 
+    /// It has said by now that it tells of nothing, and waking it will not change that: what is chosen there is known only by a copy.
+    static func isMute(_ app: NSRunningApplication) -> Bool { mute.contains(app.processIdentifier) && !built(app) }
+
     private static func focus(in id: pid_t, within time: Duration) async throws(Field.Refusal) -> Node? {
         var last: Result<Node, Field.Refusal> = .failure(.asleep)
+        mute.remove(id)
         _ = await Paste.until(within: time) {
             last = await off { () -> Result<Node, Field.Refusal> in
                 do throws(Field.Refusal) { return .success(try Field.focus(in: id)) } catch { return .failure(error) }
             }
+            if case .failure(.asleep) = last { mute.insert(id) } else { mute.remove(id) }
             return (try? last.get()) != nil
         }
         switch last {

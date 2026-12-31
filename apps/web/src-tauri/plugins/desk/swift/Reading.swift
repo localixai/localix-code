@@ -114,7 +114,7 @@ struct Reading {
             // It was asked twice and said nothing: to wake it would only take longer.
             if refusal == .silent { throw .silent }
             if Task.isCancelled { throw .none }
-            Field.wake(app)
+            await Field.wake(app.processIdentifier)
         }
         throw .asleep
     }
