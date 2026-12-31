@@ -113,7 +113,7 @@ impl Voice {
             VoiceCall::Say(order) => {
                 let voice = order.voice();
                 let said = self.saying.as_mut().map(|saying| saying.order(order));
-                if let Some(Err(why)) = said {
+                if let (Some(Err(why)), Some(voice)) = (said, voice) {
                     let events = self.events.clone();
                     let why = Some(why);
                     tasks.spawn(async move {

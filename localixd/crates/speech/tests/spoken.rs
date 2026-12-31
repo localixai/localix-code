@@ -74,6 +74,27 @@ fn a_text_is_said_a_sentence_at_a_time_without_the_signs_nobody_says() {
     assert_eq!(sentences(" \n ... "), Vec::<String>::new());
 }
 
+/// Its beginning is heard while the rest is worked out: once, where both parts are long enough to be said by themselves.
+#[test]
+fn the_first_sentence_is_said_in_two_where_it_can_be() {
+    let long = "I found the reason, as you said: the timer was armed twice, so it fired again.";
+    let parts = [
+        "I found the reason, as you said:",
+        "the timer was armed twice, so it fired again.",
+    ];
+    assert_eq!(sentences(long), parts);
+    let twice = [&parts[..], &[long]].concat();
+    assert_eq!(sentences(&format!("{long} {long}")), twice);
+    for whole in [
+        "Yes, that works, and it is fast.",
+        "The tests pass on every machine, too.",
+        "The tests pass on every machine, too. And so do the others, all of them.",
+    ] {
+        assert!(whole.starts_with(&sentences(whole)[0]));
+        assert!(sentences(whole)[0].ends_with('.'), "{whole}");
+    }
+}
+
 /// The voice's files, where they are.
 fn files() -> Option<PathBuf> {
     let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/speech-files");

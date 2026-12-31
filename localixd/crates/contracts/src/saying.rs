@@ -26,15 +26,18 @@ pub enum SayOrder {
     Say(Text),
     /// Say it no further.
     Cancel(u32),
+    /// Let go of what speaking keeps in memory; a text said still keeps its own until its end.
+    LetGo,
 }
 
 impl SayOrder {
-    /// What it is about.
+    /// The text it is about, where it is about one.
     #[must_use]
-    pub const fn voice(&self) -> u32 {
+    pub const fn voice(&self) -> Option<u32> {
         match self {
-            Self::Say(text) => text.voice,
-            Self::Cancel(voice) => *voice,
+            Self::Say(text) => Some(text.voice),
+            Self::Cancel(voice) => Some(*voice),
+            Self::LetGo => None,
         }
     }
 }

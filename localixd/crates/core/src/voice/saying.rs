@@ -11,9 +11,10 @@ use localixd_contracts::saying::{SayOrder, Spoke, Text as Words};
 use localixd_contracts::wire::Open;
 
 use super::said::refused;
-use super::{Voice, ask};
+use super::speaking::arm;
+use super::{Due, KEPT_MS, Voice, ask};
 use crate::io::VoiceCall;
-use crate::machine::Caller;
+use crate::machine::{self, Caller};
 use crate::{ConnId, Level, Log, World};
 
 /// A text being said.
@@ -46,6 +47,7 @@ impl Voice {
             meta: None,
         };
         self.texts.insert(voice, Text { id, conn });
+        world.disarm(&machine::Due::Voice(Due::Silent));
         world.answer_with(from.conn, from.req, &started);
     }
 
@@ -67,16 +69,41 @@ impl Voice {
                 peer.grant().decisions.of(Capability::SessionsPrompt) == Decision::Deny
             })
         };
-        let over_: Vec<u32> = (self.texts.iter())
+        let over: Vec<u32> = (self.texts.iter())
             .filter(|(_, text)| denied(text.conn))
             .map(|(number, _)| *number)
             .collect();
-        for number in over_ {
+        self.break_off(world, over);
+    }
+
+    /// What the machine speaks with is to be deleted: nothing is said any more, those who asked are told so, and none of it stays
+    /// in memory.
+    pub(super) fn speechless(&mut self, world: &mut World) {
+        if !self.shelf.speaks() {
+            return;
+        }
+        self.break_off(world, self.texts.keys().copied().collect());
+        world.disarm(&machine::Due::Voice(Due::Silent));
+        let_go(world);
+    }
+
+    /// Ends these texts and tells those who asked.
+    fn break_off(&mut self, world: &mut World, numbers: Vec<u32>) {
+        for number in numbers {
             ask(world, [VoiceCall::Say(SayOrder::Cancel(number))]);
-            if let Some(text) = self.texts.remove(&number) {
+            if let Some(text) = self.take_text(world, number) {
                 over(world, text, Some(VoiceEnd::Broken));
             }
         }
+    }
+
+    /// Takes a text out; the last minute of what speaks begins with the last of them.
+    fn take_text(&mut self, world: &mut World, number: u32) -> Option<Text> {
+        let text = self.texts.remove(&number)?;
+        if self.texts.is_empty() {
+            arm(world, KEPT_MS, Due::Silent);
+        }
+        Some(text)
     }
 
     /// Ends the texts that are `over`: their connection is gone, or has asked for that or for another, so nobody is told.
@@ -87,7 +114,7 @@ impl Voice {
             .collect();
         for number in numbers {
             ask(world, [VoiceCall::Say(SayOrder::Cancel(number))]);
-            self.texts.remove(&number);
+            self.take_text(world, number);
         }
     }
 
@@ -104,12 +131,18 @@ impl Voice {
                 }
             }
             Spoke::Over { voice, why } => {
-                if let Some(text) = self.texts.remove(&voice) {
+                if let Some(text) = self.take_text(world, voice) {
                     over(world, text, why);
                 }
             }
         }
     }
+}
+
+/// What speaks is let go of.
+pub(super) fn let_go(world: &mut World) {
+    ask(world, [VoiceCall::Say(SayOrder::LetGo)]);
+    world.log(Log::new(Level::Info, "voice.speaker_let_go"));
 }
 
 /// Tells who asked that a text is over.

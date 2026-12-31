@@ -1976,7 +1976,8 @@ written to a file or to the log.
   or `male`, in a `language`, and answers its id. The sound is worked out on the machine and told as
   `voice/spoke`, a sentence at a time and faster than it lasts: the client plays the pieces one after
   another. `voice/spoken` is the last of it. A connection is said one text at a time, a new one in place of the
-  one before. It needs `sessions.prompt`, and is `-32600` while `speech` is not `ready`.
+  one before. It needs `sessions.prompt`, and is `-32600` while `speech` is not `ready`. A text that is said as `speech` is
+  switched off ends with `why` `broken`.
 - `cancel` forgets a voice, or says a text no further; one that is over already is no error. `finish` and `cancel` are free: only
   the connection that began a voice can name it.
 

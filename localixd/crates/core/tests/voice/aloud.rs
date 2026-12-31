@@ -5,6 +5,7 @@ use localixd_contracts::access::{ACCESS_REFUSED, Capability, Decision, DeviceGra
 use localixd_contracts::ext::speech::VoiceSpeaker;
 use localixd_contracts::ext::voice::{VoiceEnd, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Spoke};
+use localixd_core::voice::KEPT_MS;
 use localixd_core::{
     Came, ConnId, Input, VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePiece, VoiceSpeechFound,
 };
@@ -76,7 +77,11 @@ fn what_it_speaks_with_is_brought_told_as_it_comes_and_deleted() {
     assert_eq!(state["speech"]["state"], json!({ "at": "ready" }));
     let state = rig.done(here, "speech", json!({ "on": false })).unwrap();
     assert_eq!(state["speech"]["state"]["at"], "absent");
-    assert_eq!(rig.asked, [VoiceCall::Drop(VoiceItem::Speech)]);
+    let gone = [
+        VoiceCall::Say(SayOrder::LetGo),
+        VoiceCall::Drop(VoiceItem::Speech),
+    ];
+    assert_eq!(rig.asked, gone);
 }
 
 #[test]
@@ -174,4 +179,51 @@ fn who_may_write_to_no_agent_any_more_is_told_that_their_text_is_over() {
     let over = json!({ "voice": text, "why": "broken" });
     let told = rig.told.iter().find(|(_, what, _)| what == "spoken");
     assert_eq!(told, Some(&(guest, "spoken".to_owned(), over)));
+}
+
+/// The nets of a voice take a moment to read and hundreds of megabytes to keep: the next text finds them, a silent machine does
+/// not hold them.
+#[test]
+fn what_speaks_is_kept_a_minute_after_the_last_text() {
+    let let_go = VoiceCall::Say(SayOrder::LetGo);
+    let (mut rig, here) = with(true);
+    let (_, one) = say(&mut rig, here, "one");
+    rig.pass(KEPT_MS);
+    assert!(!rig.asked.contains(&let_go), "it is said still");
+    let over = |voice| VoiceEvent::Spoke(Spoke::Over { voice, why: None });
+    rig.shell(over(one));
+    rig.pass(KEPT_MS - 1);
+    // Another within the minute, and one in its place: the minute begins anew after the last.
+    say(&mut rig, here, "two");
+    let (id, _) = say(&mut rig, here, "three");
+    rig.pass(KEPT_MS);
+    assert!(!rig.asked.contains(&let_go));
+    rig.done(here, "cancel", json!({ "voice": id })).unwrap();
+    rig.pass(KEPT_MS);
+    assert!(rig.asked.contains(&let_go));
+    assert_eq!(
+        rig.core.next_due(),
+        None,
+        "nothing is left to wait for (E5)"
+    );
+}
+
+/// Its files are deleted after what is said with them has ended, and nothing of them stays in memory.
+#[test]
+fn a_text_ends_as_what_speaks_is_switched_off() {
+    let (mut rig, here) = with(true);
+    let (id, number) = say(&mut rig, here, "one");
+    rig.asked.clear();
+    rig.told.clear();
+    rig.done(here, "speech", json!({ "on": false })).unwrap();
+    let asked = [
+        VoiceCall::Say(SayOrder::Cancel(number)),
+        VoiceCall::Say(SayOrder::LetGo),
+        VoiceCall::Drop(VoiceItem::Speech),
+    ];
+    assert_eq!(rig.asked, asked);
+    let over = json!({ "voice": id, "why": "broken" });
+    let told = rig.told.iter().find(|(_, what, _)| what == "spoken");
+    assert_eq!(told, Some(&(here, "spoken".to_owned(), over)));
+    assert_eq!(rig.core.next_due(), None);
 }

@@ -11,8 +11,9 @@ Every change a person who runs localixd would notice. The format is
 - localixd can speak. A client has it say a text, by a woman's or a man's voice, and gets the sound back a
   sentence at a time (`_ai.localix/voice/say`). It is worked out on this machine, in some thirty languages:
   what it needs is one download of 398 MB from its makers, which localixd makes small on your machine and keeps
-  as 70 MB, brought and removed when you choose (`voice/speech`). On a Mac the
-  first word is ready in some two tenths of a second. No text leaves the machine for it or is kept.
+  as 70 MB, brought and removed when you choose (`voice/speech`). On a Mac the first word is ready in two to
+  three tenths of a second: a long first sentence is begun before all of it is worked out, and what speaks stays in
+  memory for a minute after the last text. No text leaves the machine for it or is kept.
 - Where speaking stands also says what each model is, who made it, its licence and the page it comes from
   (`voice/read`), and which languages the machine speaks.
 - In the silence after somebody has spoken localixd tells how likely they have finished (`done` of `voice/heard`), by

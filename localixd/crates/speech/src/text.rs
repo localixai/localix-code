@@ -3,6 +3,12 @@ use unicode_normalization::UnicodeNormalization as _;
 
 /// A longer sentence is cut at a comma or a space: the nets lose their way in it.
 const LONGEST: usize = 220;
+/// The first sentence is said up to a comma once it is so long, where so much of it follows: its beginning is heard while the
+/// rest of it is worked out.
+const SOON: usize = 32;
+const AFTER: usize = 16;
+/// Marks a sentence may be parted after.
+pub(crate) const PARTS: [char; 3] = [',', ';', ':'];
 
 fn plain(sign: char) -> Option<char> {
     Some(match sign {
@@ -21,7 +27,12 @@ fn plain(sign: char) -> Option<char> {
     })
 }
 
-/// The sentences of a text, none of them too long.
+/// Whether a sentence ends with this word: a letter with a dot is somebody's name.
+fn ends(word: &str) -> bool {
+    word.ends_with(['.', '!', '?', '…']) && word.chars().count() > 2
+}
+
+/// The sentences of a text, none of them too long, and the first in two where it can be.
 #[must_use]
 pub fn sentences(text: &str) -> Vec<String> {
     let mut all = Vec::new();
@@ -35,10 +46,18 @@ pub fn sentences(text: &str) -> Vec<String> {
             }
             now.push_str(word);
             let long = now.chars().count();
-            let ends = word.ends_with(['.', '!', '?', '…']) && word.chars().count() > 2;
-            if ends
+            let parts = word.ends_with(PARTS);
+            let soon = || {
+                let mut left = 0;
+                let rest = words.clone().find(|word| {
+                    left += word.chars().count() + 1;
+                    left > AFTER || ends(word)
+                });
+                rest.is_some() && left > AFTER
+            };
+            if ends(word)
                 || long > LONGEST
-                || (long > LONGEST / 2 && word.ends_with([',', ';', ':']))
+                || (parts && (long > LONGEST / 2 || (all.is_empty() && long >= SOON && soon())))
                 || words.peek().is_none()
             {
                 let said = std::mem::take(&mut now);

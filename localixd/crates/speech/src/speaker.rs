@@ -171,6 +171,9 @@ impl Speaker {
                 ("total_step", one(STEPS)),
             ])?;
         }
+        if !on() {
+            return Ok(None);
+        }
         let sound = self.sounds.run([("latent", now)])?;
         let sound = sound.reals()?;
         Ok(Some(sound[..samples.min(sound.len())].to_vec()))

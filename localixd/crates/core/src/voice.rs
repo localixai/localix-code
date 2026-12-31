@@ -7,7 +7,7 @@
 //! A voice is its connection's: only it gives the sound, hears the words, ends it, and it ends with
 //! the connection. One a connection, [`VOICES`] a machine, ten minutes each. The models the first
 //! voice reads stay in memory for the next and are let go [`KEPT_MS`] after the last, one due
-//! moment armed as the last ends and forgotten as another begins (E5). A voice's final words have a
+//! moment armed as the last ends and forgotten as another begins (E5); so are the nets a text is said with. A voice's final words have a
 //! deadline ([`LAST_MS`]); past it that voice alone ends. The log says that a voice ended and why,
 //! never a word or a sound of it (S7).
 //!
@@ -35,7 +35,7 @@ use speaking::Speaking;
 
 /// The most voices heard on a machine at once.
 pub const VOICES: usize = 4;
-/// How long the models stay in memory after the last voice.
+/// How long the models stay in memory after the last voice, and what speaks after the last text.
 pub const KEPT_MS: u64 = 60_000;
 /// How long a voice's final words may take.
 pub const LAST_MS: u64 = 30_000;
@@ -45,6 +45,8 @@ pub const LAST_MS: u64 = 30_000;
 pub enum Due {
     /// The models were kept long enough after the last voice.
     Idle,
+    /// What speaks was kept long enough after the last text.
+    Silent,
     /// A voice is as long as one may be.
     Long(u32),
     /// A voice's final words did not come.
@@ -158,6 +160,9 @@ impl Machine for Voice {
                 self.cancel(world, from, &asked.voice);
             }
             Call::Speech(asked) => {
+                if !asked.on {
+                    self.speechless(world);
+                }
                 let Self { shelf, last, .. } = self;
                 let calls = shelf.speak(asked.on, || {
                     *last = last.wrapping_add(1);
