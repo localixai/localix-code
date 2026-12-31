@@ -82,9 +82,9 @@ export class SpotComing {
   }
 
   /** The person has just gone to another app: it opens there, once that is in front. */
-  goesAlong(): void {
+  goesAlong(stillGoing: () => boolean = () => true): void {
     this.wait(() => {
-      if (this.window.state().stage === 'gone') this.opens('answer', null)
+      if (this.window.state().stage === 'gone' && stillGoing()) this.opens('answer', null)
     }, CLICKED_MS)
   }
 

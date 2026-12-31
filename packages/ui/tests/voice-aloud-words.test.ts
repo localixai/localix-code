@@ -16,9 +16,36 @@ test('marks, code, tables, addresses and folders are left to the eye', () => {
     '---',
     '- Тесты прошли: 12 из 12',
   ].join('\n')
-  expect(aloud(answer)).toBe(
-    'Готово. Исправил ошибку в call.ts, см. отчёт. Тесты прошли: 12 из 12.',
+  expect(aloud(answer)).toBe('Исправил ошибку в call.ts, см. отчёт.')
+})
+
+test('the first two sentences, without a section title, a list of details or a later paragraph', () => {
+  expect(
+    aloud('## Result\n\nDraft saved. Nothing sent. Want to see it?\n## Details\n- Updated.'),
+  ).toBe('Draft saved. Nothing sent.')
+  expect(aloud('Saved.\n\n## Details\nThe file moved.')).toBe('Saved.')
+  expect(aloud('Saved.\n\n- File updated.')).toBe('Saved.')
+  expect(aloud('Saved.\n\nFurther information.')).toBe('Saved.')
+  expect(aloud('## Summary\n- Saved\n- Not sent\n- Updated')).toBe('Saved. Not sent.')
+  expect(aloud('## Saved')).toBe('Saved.')
+})
+
+test('sentence boundaries do not need a space or a full stop in Latin script', () => {
+  expect(aloud('保存しました。未送信です！続けますか？')).toBe('保存しました。未送信です！')
+  expect(aloud('انتهى العمل. هل نتابع؟ هذا مثال.')).toBe('انتهى العمل. هل نتابع؟')
+  expect(aloud('The file is 1.5 MB. No need to retry. More.')).toBe(
+    'The file is 1.5 MB. No need to retry.',
   )
+})
+
+test('a long sentence cannot split a grapheme, and a long second sentence is left out', () => {
+  const cluster = '👩🏽‍💻'
+  const long = `A${cluster.repeat(300)}`
+  const spoken = aloud(long)
+  expect(spoken.length).toBeLessThan(300)
+  expect(spoken.endsWith('…')).toBe(true)
+  expect(spoken.replaceAll(cluster, '')).toBe('A…')
+  expect(aloud(`All saved. ${long}`)).toBe('All saved.')
 })
 
 test('only the beginning is said, and never half a sentence', () => {

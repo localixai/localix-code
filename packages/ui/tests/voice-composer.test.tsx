@@ -151,7 +151,7 @@ test('another voice’s words are not this one’s', async () => {
   expect(chat.shown()).toBe('')
 })
 
-test('one button at the line’s end for what can be done now, and Stop beside the microphone', async () => {
+test('typing keeps Call and Speak beside Send, recording leaves only Done', async () => {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
@@ -190,12 +190,12 @@ test('one button at the line’s end for what can be done now, and Stop beside t
     return [...node.querySelectorAll('button')]
       .filter((one) => one.closest('[inert]') === null)
       .map((one) => one.getAttribute('aria-label') ?? '')
-      .filter((name) => /^(Speak|Send|Done|Stop|Cancel)/.test(name))
+      .filter((name) => /^(Call|Speak|Send|Done|Stop|Cancel)/.test(name))
   }
-  expect(await buttons({})).toEqual(['Speak'])
-  expect(await buttons({ ready: true })).toEqual(['Send'])
+  expect(await buttons({})).toEqual(['Call', 'Speak'])
+  expect(await buttons({ ready: true })).toEqual(['Call', 'Speak', 'Send'])
   expect(await buttons({ phase: 'listening' })).toEqual(['Done (Enter)'])
-  expect(await buttons({ stop: true })).toEqual(['Speak', 'Stop (Escape)'])
+  expect(await buttons({ stop: true })).toEqual(['Call', 'Speak', 'Stop (Escape)'])
 })
 
 test('sound goes as 16-bit samples, and its loudness as a share', () => {

@@ -28,6 +28,48 @@ test('a thought that is left open is waited for longer', () => {
   expect(said.due(1000).within).toBe(2500)
 })
 
+test('a finished sentence waits for quiet and stable words together, in any script', () => {
+  for (const text of ['All done.', '«Terminé !»', '送信した？', 'هل انتهى؟', 'हो गया।']) {
+    const said = new Utterance(0)
+    said.loud(0.7, 1000)
+    said.heard(text, 1100)
+    expect([text, said.due(1100).within]).toEqual([text, 550])
+    said.loud(0.7, 1500)
+    expect(said.due(1650).within).toBe(500)
+    said.heard(`… ${text}`, 2100)
+    expect(said.due(2100).within).toBe(350)
+    expect(said.due(2450).within).toBe(0)
+  }
+})
+
+test('unpunctuated text needs confirmation, and a revision loses it', () => {
+  const said = new Utterance(0)
+  said.loud(0.7, 1000)
+  said.heard('開いて', 1400)
+  expect(said.due(1400).within).toBe(1200)
+  said.heard('開いて', 1600)
+  expect(said.due(1600).within).toBe(150)
+  said.heard('開いてから', 1700)
+  expect(said.due(1700).within).toBe(1200)
+})
+
+test('a continuation, missing sound or a separate pace never takes the faster path', () => {
+  for (const text of ['طيب،', '好，', 'ここで…', 'Well...', 'Wait —', 'show me and']) {
+    const said = new Utterance(0)
+    said.loud(0.7, 1000)
+    said.heard(text, 1100)
+    said.heard(text, 1500)
+    expect([text, said.due(1500).within]).toEqual([text, 2100])
+  }
+  const silent = new Utterance(0)
+  silent.heard('Ready.', 1200)
+  expect(silent.due(1200).within).toBe(1200)
+  const ear = new Utterance(0, STOP_PACE)
+  ear.loud(0.7, 1000)
+  ear.heard('Stop, use another one.', 1200)
+  expect(ear.due(1200).within).toBe(1200)
+})
+
 test('while the voice goes on it is not over, but a loud room does not hold it', () => {
   const said = new Utterance(0)
   said.loud(0.8, 900)

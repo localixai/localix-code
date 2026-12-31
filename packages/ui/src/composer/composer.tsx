@@ -188,7 +188,12 @@ type Composing = ReturnType<typeof useComposer>
 const Heard = (props: Parameters<typeof VoiceEdge>[0] & Parameters<typeof CallStrip>[0]) => (
   <>
     <VoiceEdge voice={props.voice} place={props.place} />
-    <CallStrip session={props.session} voice={props.voice} />
+    <CallStrip
+      covered={props.covered}
+      busy={props.busy}
+      session={props.session}
+      voice={props.voice}
+    />
   </>
 )
 
@@ -237,7 +242,7 @@ export function Composer(props: ComposerProps) {
     return (
       <Instead head={head} later={later} place={setPlace}>
         <VoiceAnswerProvider value={free.setAsks}>{stands}</VoiceAnswerProvider>
-        <Heard session={session.id} voice={c.voice} place={place} />
+        <Heard covered={covered} busy={c.busy} session={session.id} voice={c.voice} place={place} />
         <VoiceAsked {...free} voice={c.voice} foot={small !== undefined} />
       </Instead>
     )
@@ -245,7 +250,7 @@ export function Composer(props: ComposerProps) {
   return (
     <div ref={setPlace} className="lx-composer">
       {head}
-      <Heard session={session.id} voice={c.voice} place={place} />
+      <Heard covered={covered} busy={c.busy} session={session.id} voice={c.voice} place={place} />
       {waits ? <AskWaitingStrip count={askCount} review={review} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
       <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />

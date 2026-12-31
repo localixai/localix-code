@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 
 import type { PageChannel } from '../lib/page-channel.ts'
 import { pageChannel } from '../lib/page-channel.ts'
+import { uuid } from '../lib/prompt-key.ts'
 
 export interface Call {
   readonly session: SessionId
@@ -21,20 +22,38 @@ export interface Call {
   readonly small: boolean
   /** Its answers are only read, not heard. */
   readonly silent?: boolean
+  /** The window that began playing this answer keeps the audio. Only its identity travels. */
+  readonly speech?: string | null
 }
 
-/** What the person speaks to, as one window of the app offers it to the others. */
-export interface Handed {
-  /** Null, it is no call: a message is being spoken (`recording.ts`). */
-  readonly call: Call | null
-  /** The chat it is to go on in; null, whichever stands there. */
+/** An offer is not authority to start listening: the source supplies the current call only once the destination is ready. */
+interface Offer {
+  readonly id: string
   readonly chat: string | null
+  readonly call: Call | null
 }
-/** The person went from Localix Code to another app, or came back to it: what they speak to is there for whoever takes it,
- *  and goes on where it is until somebody does. */
+interface Claim {
+  readonly id: string
+  readonly claim: string
+}
+export interface Handed {
+  readonly chat: string | null
+  readonly current: () => boolean
+  /** Recheck the offer at the source. A dictation acknowledges only once its microphone is actually listening. */
+  readonly ready: (receive: (current: Call | null, accept: () => boolean) => void) => void
+}
 export type Way = 'away' | 'home'
-/** `here`: they are heard in that window now. A person speaks to one place at a time, so any other ends. */
-type Said = Readonly<Partial<Record<Way, Handed>>> & { readonly here?: true }
+type Said = Readonly<Partial<Record<Way, Offer>>> & {
+  readonly ready?: Claim
+  readonly grant?: Claim
+  readonly call?: Call | null
+  readonly quiet?: string
+  readonly withdrawn?: string
+  readonly settled?: string
+  readonly here?: true
+  readonly id?: string
+  readonly claim?: string
+}
 
 let call: Call | null = null
 /** A new session is being opened, and the call goes on in it. */
@@ -49,19 +68,92 @@ const follow = (place: () => void) => {
 let others: PageChannel | null = null
 const hearers = new Set<(said: Said) => void>()
 
+/** Until the other window acknowledges, the microphone and the live call stay here. */
+let offered: {
+  readonly offer: Offer
+  readonly when: number
+  claim?: string
+  granted?: Call | null
+} | null = null
+let incoming: Offer | null = null
+/** The acknowledgement and a withdrawal can cross on the way between windows. */
+let accepting: string | null = null
+const TRANSFER_MS = 3000
+
+/** Focus came back or what was offered ended before the other window was ready. */
+export function withdraw(): void {
+  if (offered === null) return
+  wire().say({ withdrawn: offered.offer.id } satisfies Said)
+  offered = null
+}
+
+function grant(ready: Claim): void {
+  if (offered === null || offered.offer.id !== ready.id) return
+  if (Date.now() - offered.when > TRANSFER_MS) return withdraw()
+  if (offered.claim !== undefined) return
+  offered.claim = ready.claim
+  offered.granted = offered.offer.call === null ? null : call
+  wire().say({ grant: ready, call: offered.granted } satisfies Said)
+}
+
+/** A delayed acknowledgement of an earlier offer must not silence a new call. */
+function isTaken(said: Said): boolean {
+  if (said.id === undefined) {
+    incoming = null
+    accepting = null
+    withdraw()
+    return true
+  }
+  if (incoming?.id === said.id) incoming = null
+  if (offered?.offer.id !== said.id || said.claim === undefined || offered.claim !== said.claim)
+    return false
+  const changed = offered.granted !== call && call !== null
+  wire().say({ settled: said.id, ...(changed ? { call } : {}) } satisfies Said)
+  offered = null
+  return true
+}
+
+/** A withdrawal wins over an acknowledgement still in flight, never over a later call. */
+function deliver(said: Said): void {
+  if (said.quiet !== undefined) finishSpeech(said.quiet)
+  if (said.ready !== undefined) return grant(said.ready)
+  if (said.here && !isTaken(said)) return
+  if (said.withdrawn !== undefined) return revoke(said.withdrawn)
+  settle(said)
+}
+
+function revoke(id: string): void {
+  if (incoming?.id === id) incoming = null
+  if (accepting === id) {
+    accepting = null
+    for (const hear of hearers) hear({ here: true })
+  }
+}
+
+function settle(said: Said): void {
+  if (accepting !== null && said.settled === accepting) {
+    accepting = null
+    const latest = said.call
+    if (call !== null && latest && call.begun === latest.begun)
+      put({ ...latest, session: call.session, small: call.small })
+    return
+  }
+  for (const hear of hearers) hear(said)
+}
+
 function wire(): PageChannel {
   if (others !== null) return others
   others = pageChannel('localix-call')
-  others.hear((data) => {
-    const said = data as Said
-    for (const hear of hearers) hear(said)
-  })
+  others.hear((data) => deliver(data as Said))
   return others
 }
 
 /** Nobody is listened to any more. */
 function rests(): void {
   if (hearers.size > 0) return
+  incoming = null
+  accepting = null
+  withdraw()
   others?.close()
   others = null
 }
@@ -76,23 +168,61 @@ function hears(hear: (said: Said) => void): () => void {
 }
 
 /** Another window hears them now, until the returned call. */
-export const hearTaken = (taken: () => void): (() => void) =>
+export const hearTaken = (taken: (moving: boolean) => void): (() => void) =>
   hears((said) => {
-    if (said.here) taken()
+    if (said.here) taken(said.id !== undefined)
   })
 
 /** They are heard in this window from now on. */
-export const takesOver = (): void => {
+export const takesOver = (): boolean => {
+  incoming = null
+  accepting = null
+  withdraw()
   wire().say({ here: true } satisfies Said)
   rests()
+  return true
 }
 
 /** The call that is here ends as another window hears them. */
 let stops: (() => void) | null = null
 
-function put(next: Call | null): void {
-  call = next
-  if (next !== null) stops ??= hearTaken(() => put(null))
+/** An answer can finish in either window. An old player cannot reopen a newer call's microphone. */
+export function quiet(id: string): void {
+  const message = { quiet: id }
+  wire().say(message)
+  deliver(message)
+  rests()
+}
+
+/** Keeps the sound's owner listening until the last sample, including after a handoff. */
+export function speaking(id: string, hush: () => void): () => void {
+  const stop = hears((said) => {
+    if (said.quiet === id) hush()
+  })
+  if (call !== null) put({ ...call, speech: id })
+  return stop
+}
+
+function finishSpeech(id: string): void {
+  if (call?.speech === id) put({ ...call, speech: null }, true)
+}
+
+function withSound(next: Call | null): Call | null {
+  if (!next?.speech) return next
+  const leaves = call !== null && call.session !== next.session
+  return next.held || next.silent || leaves ? { ...next, speech: null } : next
+}
+
+function put(next: Call | null, keepPlayer = false): void {
+  if (call?.session !== next?.session) withdraw()
+  if (next === null) {
+    goesOn = false
+    accepting = null
+  }
+  const speech = call?.speech
+  call = withSound(next)
+  if (!keepPlayer && speech && speech !== call?.speech) quiet(speech)
+  if (next !== null) stops ??= hearTaken((taken) => put(null, taken))
   else {
     stops?.()
     stops = null
@@ -104,27 +234,63 @@ export const callNow = (): Call | null => call
 
 /** The call is in this window from now on. */
 export function takeCall(next: Call): void {
-  takesOver()
   put(next)
 }
 
 export function beginCall(session: SessionId): void {
   const now = Date.now()
+  takesOver()
   takeCall({ session, begun: now, since: now, spent: 0, held: false, small: true })
 }
 
-/** Offers it to the window the person is at now. */
-export function hands(way: Way, handed: Handed): void {
-  wire().say({ [way]: handed } satisfies Said)
-  rests()
+/** Offers it to the window the person is at now. A second departure supersedes the first. */
+export function hands(way: Way, chat: string | null): void {
+  withdraw()
+  const offer = { id: uuid(), chat, call }
+  offered = { offer, when: Date.now() }
+  wire().say({ [way]: offer } satisfies Said)
 }
 
-/** Hears what is handed that way, until the returned call. */
-export const hearHanded = (way: Way, heard: (handed: Handed) => void): (() => void) =>
-  hears((said) => {
-    const handed = said[way]
-    if (handed !== undefined) heard(handed)
+/** The latest offer alone may be claimed. Other windows that saw it lose it as soon as one takes it. */
+export function hearHanded(way: Way, heard: (handed: Handed) => void): () => void {
+  let waiting: { readonly claim: Claim; readonly receive: Parameters<Handed['ready']>[0] } | null =
+    null
+  const stop = hears((said) => {
+    const offer = said[way]
+    if (offer !== undefined) {
+      incoming = offer
+      waiting = null
+      heard({
+        chat: offer.chat,
+        current: () => incoming === offer,
+        ready: (receive) => {
+          if (incoming !== offer || waiting !== null) return
+          const claim = { id: offer.id, claim: uuid() }
+          waiting = { claim, receive }
+          wire().say({ ready: claim } satisfies Said)
+        },
+      })
+    }
+    if (waiting === null || waiting.claim.claim !== said.grant?.claim || said.call === undefined)
+      return
+    const { claim, receive } = waiting
+    waiting = null
+    if (incoming?.id !== claim.id) return
+    receive(said.call, () => {
+      if (incoming?.id !== claim.id) return false
+      incoming = null
+      accepting = claim.id
+      wire().say({ here: true, ...claim } satisfies Said)
+      return true
+    })
   })
+  return () => {
+    incoming = null
+    accepting = null
+    withdraw()
+    stop()
+  }
+}
 
 /** Whether what the agent answers is heard. */
 export const silenceCall = (silent: boolean): void => {

@@ -241,7 +241,8 @@ export function useHandsFree(free: Free): HandsFree {
       if (heard === 'answer') setAnswered(stands)
       return 'taken'
     }
-    if (!onCall || covered) return 'message'
+    // Dictating into an existing draft is an edit, not a command or a new turn.
+    if (!onCall || covered || written) return 'message'
     const command = commandIn(text)
     // Said once more to an agent that has stopped: it waits for what to do.
     if ((command === 'stop' && !free.busy) || isForWindow(text, command)) return 'taken'
@@ -272,6 +273,8 @@ export function useHandsFree(free: Free): HandsFree {
   now.current = voice
   const isShut = voice.phase === 'idle'
   useEffect(() => {
+    // A reply can have reached its player earlier in this same commit, before the next render.
+    if (reason === 'talk' && callNow()?.speech) return
     if (reason !== null && isShut) now.current.start(true)
   }, [reason, isShut])
   useEffect(

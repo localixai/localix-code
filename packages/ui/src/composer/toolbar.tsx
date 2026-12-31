@@ -80,9 +80,8 @@ function useCompact(session: SessionView): (() => void) | null {
 }
 
 /**
- * The one button at the line's end, for what can be done now: the microphone, a call before it, while nothing is
- * written, Send once something is, Done while a voice is heard. A running turn's Stop keeps the
- * microphone beside it, so a message can still be spoken while the agent works.
+ * Keep Call and Speak beside Send or Stop so a draft can be continued by voice.
+ * While recording, only Done stands at the end of the line.
  */
 function RoundButton(props: ToolbarProps) {
   const { session, voice, stop, queues, ready, sent, press } = props
@@ -91,12 +90,8 @@ function RoundButton(props: ToolbarProps) {
   if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      {ready ? null : (
-        <>
-          <CallButton session={session.id} />
-          <VoiceButton voice={voice} title={small?.speak} />
-        </>
-      )}
+      <CallButton session={session.id} />
+      <VoiceButton voice={voice} title={small?.speak} restore={props.restore} />
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
       ) : null}

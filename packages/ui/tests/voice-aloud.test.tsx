@@ -6,8 +6,9 @@ import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 
 import { setPreference } from '../src/lib/preferences.ts'
-import { holdCall, silenceCall } from '../src/voice/call.ts'
+import { callNow, hands, holdCall, silenceCall, takeCall } from '../src/voice/call.ts'
 import { samplesOf } from '../src/voice/player.ts'
+import { other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
 const { small, composer } = openSpokenChat()
@@ -111,4 +112,48 @@ test('with no call, or on a muted one, nothing is said', async () => {
 test('the samples are read as they are written', () => {
   // 0, 16384 and -32768, the low byte first.
   expect([...samplesOf('AAAAQACA')]).toEqual([0, 0.5, -1])
+})
+
+test('moving a speaking call to Wing and back keeps a single player and no second microphone', async () => {
+  const wing = other()
+  const chat = await answered()
+  await chat.utters({ at: 'spoke', data: 'AAA=' })
+  const call = callNow()
+  if (!call) throw new Error('call missing')
+  hands('away', call.session)
+  await told()
+  await act(async () => {
+    await wing.accepts()
+  })
+  expect(callNow()).toBeNull()
+  expect(open).toBe(1)
+  await act(async () => takeCall({ ...call, small: false }))
+  expect(composer().voice.waits()).toBe(false)
+  await chat.utters({ at: 'spoken' })
+  await heard()
+  expect([chat.said().length, composer().voice.waits(), open]).toEqual([1, true, 0])
+})
+
+test('no microphone opens for a message between work and playback', async () => {
+  const chat = await talking()
+  await chat.draws('running')
+  const before = chat.starts()
+  await chat.draws('idle')
+  expect(chat.starts()).toBe(before)
+  await chat.utters({ at: 'spoken' })
+  expect(chat.starts()).toBe(before + 1)
+})
+
+test('the other window can skip just this answer, never a later one', async () => {
+  const wing = other()
+  const chat = await answered()
+  const quiet = callNow()?.speech
+  expect(quiet).toBeTruthy()
+  await act(async () => wing.says({ quiet }))
+  expect([open, composer().voice.waits()]).toEqual([0, true])
+  await chat.draws('running')
+  await chat.draws('idle')
+  await act(async () => wing.says({ quiet }))
+  expect([chat.said().length, open]).toEqual([2, 1])
+  await chat.utters({ at: 'spoken' })
 })

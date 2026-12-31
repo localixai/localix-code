@@ -3,9 +3,10 @@
  * and it is there to be read. Code, tables, addresses and marks are for the eye. Pure.
  */
 
-/** So much is said, some twenty seconds of it; the sentence that passes it is the last. */
-const ENOUGH = 260
-const LONGEST = 600
+/** A short lead, as the agent is asked for in `aloud-ask.ts`. */
+const LONGEST = 240
+const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+const graphemes = new Intl.Segmenter()
 
 /** A line only the eye takes: a table's, a picture's, a rule. */
 const isDrawn = (line: string): boolean => /^\s*(?:\||!\[|[-*_=]{3,}\s*$)/.test(line)
@@ -22,24 +23,55 @@ const wordsOf = (line: string): string =>
     .trim()
 
 /** A line that ends with no mark of its own is a sentence all the same. */
-const ended = (line: string): string => (/[.!?…:;,]$/.test(line) ? line : `${line}.`)
+const ended = (line: string): string =>
+  /[\p{Terminal_Punctuation}…][\p{Pe}\p{Pf}"']*$/u.test(line) ? line : `${line}.`
+
+/** The opening paragraph, or the first list if that is how the answer begins. Do not read section titles as prose. */
+function leadOf(markdown: string): string {
+  const lines = markdown.replaceAll(/(```|~~~)[\s\S]*?(?:\1|$)/g, '\n').split('\n')
+  let title = ''
+  let lead = ''
+  let list = false
+  for (const line of lines) {
+    const heading = /^\s*#{1,6}\s/u.test(line)
+    const item = /^\s*(?:[-*+]|\d+[.)])\s/u.test(line)
+    const words = isDrawn(line) ? '' : wordsOf(line)
+    const empty = !/[\p{L}\p{N}]/u.test(words)
+    if (lead && (heading || empty || item !== list)) break
+    if (empty) continue
+    if (heading) {
+      title = ended(words)
+      continue
+    }
+    list = item
+    lead = `${lead} ${ended(words)}`.trim()
+    if (lead.length >= LONGEST) break
+  }
+  return lead || title
+}
+
+/** Even a single sentence can run on without a break. Keep a combined character together. */
+function shortened(text: string): string {
+  let start = ''
+  for (const { segment } of graphemes.segment(text)) {
+    if (start.length + segment.length >= LONGEST) break
+    start += segment
+  }
+  return `${start.trimEnd()}…`
+}
 
 /** The beginning of `markdown` as it is said; empty where there is nothing to say. */
 export function aloud(markdown: string): string {
-  const lines = markdown
-    .replaceAll(/```[\s\S]*?(?:```|$)/g, '\n')
-    .split('\n')
-    .filter((line) => !isDrawn(line))
-    .map(wordsOf)
-    .filter((line) => /[\p{L}\p{N}]/u.test(line))
-    .map(ended)
-  const sentences = lines.join(' ').match(/[^.!?…]+(?:[.!?…]+(?=\s|$)|[.!?…]+[^\s]*)*/g) ?? []
   let said = ''
-  for (const sentence of sentences) {
-    if (said.length >= ENOUGH) break
-    said = `${said} ${sentence.trim()}`.trim()
+  let count = 0
+  for (const { segment } of sentences.segment(leadOf(markdown))) {
+    const next = said + segment
+    if (next.trimEnd().length > LONGEST) return said.trimEnd() || shortened(segment)
+    said = next
+    count += 1
+    if (count === 2) break
   }
-  return said.slice(0, LONGEST)
+  return said.trimEnd()
 }
 
 /** Scripts one language of those that are spoken here is told by; a language of its own letters needs no guess. */

@@ -8,7 +8,6 @@ import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { useSlots } from '../slots.tsx'
-import { takesOver } from './call.ts'
 import type { Dictate } from './dictation.ts'
 import { recordsHere, recordsOff, useRecordsOn } from './recording.ts'
 
@@ -44,17 +43,21 @@ function useGoesAlong(now: RefObject<Dictate>, covered: boolean, session: string
   const listens = phase === 'listening' && !held && !dictation.now().alone
   useEffect(() => (listens ? recordsHere(now.current) : undefined), [now, listens])
   /** It was begun for the one in another window, which ends once this one listens. */
-  const takes = useRef(false)
+  const takes = useRef<(() => boolean) | null>(null)
   useEffect(() => {
-    if (phase === 'listening' && takes.current) takesOver()
-    if (phase !== 'opening') takes.current = false
-  }, [phase])
-  const due = useRecordsOn(session) && !covered
+    if (phase === 'listening' && takes.current?.() === false) now.current.finish()
+    if (phase !== 'opening') takes.current = null
+  }, [phase, now])
+  const due = useRecordsOn(session)
   useEffect(() => {
-    if (!due) return
+    if (due === null || covered) return
     recordsOff()
-    if (now.current.phase !== 'idle') return takesOver()
-    takes.current = true
-    now.current.start()
-  }, [now, due])
+    if (!due.current()) return
+    if (now.current.phase === 'listening') {
+      due.accept()
+      return
+    }
+    takes.current = due.accept
+    if (now.current.phase === 'idle') now.current.start()
+  }, [now, due, covered])
 }

@@ -6,8 +6,8 @@
 import type { SessionId } from '@localix-code/contracts'
 
 import type { Handed } from '../voice/call.ts'
-import { callNow, hearHanded, shrinkCall, takeCall } from '../voice/call.ts'
-import { handVoice, isSpokenTo, recordsOn } from '../voice/recording.ts'
+import { hearHanded, shrinkCall } from '../voice/call.ts'
+import { handVoice, isSpokenTo, takeVoice } from '../voice/recording.ts'
 import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import type { SpotComing } from './spot-coming.ts'
 import type { SpotHere } from './spot-here.ts'
@@ -20,20 +20,26 @@ const GOES_MS = 3000
 
 export class SpotCallWay {
   private coming: { readonly handed: Handed; readonly at: number } | null = null
+  private crossing = false
   private wentHome = 0
   readonly stop: () => void
 
   constructor(
     here: Pick<SpotHere, 'goes'>,
-    private readonly sessions: Pick<SpotSessions, 'placed' | 'talked'>,
+    private readonly sessions: Pick<SpotSessions, 'placed' | 'talked' | 'current'>,
     private readonly opens: Pick<SpotComing, 'goesAlong' | 'crosses'>,
     private readonly folds: () => void,
   ) {
     this.stop = hearHanded('away', (handed) => {
+      this.wentHome = 0
+      this.crossing = false
       const { chat } = handed
       this.coming = { handed, at: Date.now() }
-      here.goes(chat === null ? { session: null } : sessions.placed(chat))
-      opens.goesAlong()
+      opens.goesAlong(() => {
+        if (this.coming?.handed !== handed || !handed.current()) return false
+        here.goes(chat === null ? { session: null } : sessions.placed(chat))
+        return true
+      })
     })
   }
 
@@ -42,30 +48,34 @@ export class SpotCallWay {
   along(): void {
     if (!isSpokenTo() || Date.now() - this.wentHome < GOES_MS) return this.folds()
     shrinkCall(true)
-    this.coming = { handed: { call: callNow(), chat: null }, at: Date.now() }
+    this.crossing = true
     this.opens.crosses()
   }
 
   /** What of the window stays as it opens over another app with that chat: the whole of it, where they speak in it. */
   stays(now: SpotState, chat: string | null): Pick<SpotState, 'drawn' | 'speaks'> | null {
     const isSame = now.stage === 'open' && chat === this.sessions.talked()
-    if (this.coming === null || !isSame || !isSpokenTo()) return null
-    this.coming = null
+    if (!this.crossing || !isSame || !isSpokenTo()) return null
+    this.crossing = false
     return { drawn: now.drawn, speaks: now.speaks }
   }
 
   /** The window is open with that session. */
   opened(session: SessionId | null): void {
+    this.crossing = false
     const { coming } = this
     this.coming = null
     if (coming === null || session === null || Date.now() - coming.at > GOES_MS) return
-    const { call } = coming.handed
-    if (call === null) recordsOn(session)
-    else takeCall({ ...call, session, small: true })
+    const { chat } = coming.handed
+    if (chat !== null && chat !== session) return
+    const here = () => this.wentHome === 0 && this.sessions.current() === session
+    takeVoice(coming.handed, session, here, true)
   }
 
   /** The person is at Localix Code, which goes to that chat; null, it shows what it has. */
   home(goes: Pick<SpotNow, 'session'> | null): void {
+    this.coming = null
+    this.crossing = false
     this.wentHome = Date.now()
     handVoice('home', goes === null ? null : (goes.session ?? NEW_CHAT_DRAFT))
   }

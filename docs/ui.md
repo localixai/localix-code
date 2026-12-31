@@ -1173,8 +1173,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   effort and mode, the plan's usage, the microphone and Send. Wing's own stand before the usage (`spot-foot.tsx`): a new chat's project, …, Copy and Insert.
   Over them is a line only where there is something to say: what can be done here at once, or what became of an answer. The field says what is asked of whom
   ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
-- **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
-  the line under the field in every face, a call's wave before it, where Send and the check stand in their turn, all one size, so the line never changes
+- **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the call wave and microphone stay together
+  under the field, before Send or Stop. While recording the check stands alone, the same size, so the line never changes
   its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
   the field to read over as it is let go (on a call they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
   had not opened by then. A short press still opens and folds. At work the line opens for the words.
@@ -1192,12 +1192,15 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With Wing off it goes on in Localix Code, out of sight.
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into Wing's field: the voice begins there first, then the one it was in ends, and what that had heard
   comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
-  Its answers are heard (`voice/aloud.ts`): once the agent has answered, the beginning of it, in whole sentences and with nothing that is for the eye alone
+  Both shapes show the same state: listening, working, speaking or held. A call waiting for its microphone says only On a call. Wing keeps two lines for the latest words, in the direction of their text. The buttons stay put.
+  A settled phrase can go by the silence since the last sound, not a second full wait after the words arrived. A thought left open still gets the longer pause.
+  Its answers are heard (`voice/aloud.ts`): once the agent has answered, up to two sentences of the opening paragraph and with nothing that is for the eye alone
   (`aloud-words.ts`), by a woman or a man, whichever is chosen in Settings, Voice, and with the first language; both are one download. There is no third choice that is silence: a call is made
   silent by its own speaker, which is in sight on every call of a computer that can speak, and where the voice is not here yet leads to it, so a call is never silent for a reason nobody sees. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
   loud as it is and taking the text's ink as it is heard. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
   the person's words, and "stop" is listened for as at work. A hold, the mute beside it, something written and the next work silence it at once. In Wing the agent is told
-  that its beginning is heard (`aloud-ask.ts`), so it says there what matters.
+  that its beginning is heard (`aloud-ask.ts`), so it says there what matters. The player stays where the answer began. Its id travels with the call: Stop Speaking in either window skips just this answer,
+  and the microphone for a message waits for the last sample. The speaker mutes future answers as well; a download mark in its place means the voice is not installed.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
   picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
   the next one with the person; the session unfolds by a press, and Fold, a click in the app under it or going to another app brings the card back; a message that is half written keeps it open over the same app while no agent is at work. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
@@ -1586,7 +1589,7 @@ wait.
   fades in, in the soft ink until it is sure, then the text's own. One the computer thinks better of is exchanged in place, so the
   line never jumps, and as the voice ends the same words are the message's in the same frame. The words are what a person
   watches: no strip of a wave runs under them and no clock counts (owner, 2026-12-28). The line under them
-  holds one button (`toolbar.tsx`, `RoundButton`): the microphone while nothing is written, Send once something is, and
+  keeps Call and Speak before Send as the person types (`toolbar.tsx`, `RoundButton`). A call waits for a draft to be sent or cleared. Dictation into that draft edits it without sending it. The line shows only one button
   while a voice is heard the voice itself (`voice-bars.tsx`; owner, 2026-12-29), with the other tools out of sight: five short lines as high as it is
   loud, the outer ones a moment behind the middle one; dots in silence, and a check under the pointer, which is what a press does.
   Under Reduce Motion they stand, and are the clearer the louder.

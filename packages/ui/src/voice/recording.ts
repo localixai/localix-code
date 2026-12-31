@@ -3,10 +3,11 @@
  * begins there first, and as that listens the one here ends, its last words worked out and put into the message. What is
  * written goes by its own way (`wing/draft-way.ts`), so the words stand there before those that come.
  */
+import type { SessionId } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
-import type { Way } from './call.ts'
-import { callNow, hands, hearTaken } from './call.ts'
+import type { Handed, Way } from './call.ts'
+import { callNow, hands, hearTaken, takeCall, takesOver, withdraw } from './call.ts'
 import type { Dictate } from './dictation.ts'
 
 /** A composer that was not there by then is not to begin by itself. */
@@ -20,7 +21,9 @@ export function recordsHere(voice: Pick<Dictate, 'finish'>): () => void {
   const stop = hearTaken(voice.finish)
   return () => {
     stop()
-    if (recording === voice) recording = null
+    if (recording !== voice) return
+    recording = null
+    if (callNow() === null) withdraw()
   }
 }
 
@@ -29,31 +32,56 @@ export const isSpokenTo = (): boolean => callNow() !== null || recording !== nul
 
 /** Offers what they speak to to the window they are at now. */
 export function handVoice(way: Way, chat: string | null): void {
-  if (isSpokenTo()) hands(way, { call: callNow(), chat })
+  if (isSpokenTo()) hands(way, chat)
+}
+
+/** Both windows recheck the destination when the source replies, and again when a new microphone opens. */
+export function takeVoice(
+  handed: Handed,
+  session: SessionId,
+  here: () => boolean,
+  small: boolean,
+): void {
+  const current = () => handed.current() && here()
+  handed.ready((call, accept) => {
+    if (!current()) return
+    if (call === null) recordsOn(session, () => current() && accept(), current)
+    else if (accept()) takeCall({ ...call, session, small: small || call.small })
+  })
 }
 
 /** The session whose composer is to listen as soon as it is there. */
-let due: string | null = null
+interface Due {
+  readonly session: string
+  readonly accept: () => boolean
+  readonly current: () => boolean
+}
+let due: Due | null = null
 const places = new Set<() => void>()
 const follow = (place: () => void) => {
   places.add(place)
   return () => places.delete(place)
 }
-function put(next: string | null): void {
+function put(next: Due | null): void {
   due = next
   for (const place of places) place()
 }
 
 /** The message goes on being spoken in that session. */
-export function recordsOn(session: string): void {
-  put(session)
+export function recordsOn(
+  session: string,
+  accept = takesOver,
+  current: () => boolean = () => true,
+): void {
+  const next = { session, accept, current }
+  put(next)
   setTimeout(() => {
-    if (due === session) put(null)
+    if (due === next) put(null)
   }, COMES_MS)
 }
 
 /** It has begun. */
 export const recordsOff = (): void => put(null)
 
-export const useRecordsOn = (session: string): boolean =>
-  useSyncExternalStore(follow, () => due === session)
+export const useRecordsOn = (session: string): Due | null =>
+  useSyncExternalStore(follow, () => (due?.session === session ? due : null))

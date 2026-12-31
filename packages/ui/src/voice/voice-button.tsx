@@ -33,6 +33,8 @@ function followHold(down: Pick<PointerEvent, 'pointerId' | 'timeStamp'>, over: (
 
 export function VoiceButton(props: {
   readonly voice: Dictate
+  /** Keep Escape and Enter in the field when the microphone gives way to Done. */
+  readonly restore?: () => void
   /** What it says when pointed at, where there is more to say than its name. */
   readonly title?: string | undefined
 }) {
@@ -48,12 +50,16 @@ export function VoiceButton(props: {
         {...(props.title === undefined ? {} : { title: props.title })}
         onPointerDown={(event) => {
           if (!knows || event.button !== 0) return
+          event.preventDefault()
+          props.restore?.()
           followHold(event, finish)
           start()
         }}
         onClick={(event) => {
           // From the keyboard or an assistive tool no pointer began it.
-          if (!knows || event.detail === 0) start()
+          if (knows && event.detail !== 0) return
+          if (knows) props.restore?.()
+          start()
         }}
       />
       <VoiceDialog open={asks} close={asked} />

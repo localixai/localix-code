@@ -2,36 +2,30 @@
  * A call, and a message that is being spoken, goes with the person between Localix Code and Wing: offered as they leave, taken only by the window they are at, and
  * never lost on the way. The other window is a channel of the same name, as another page of the app has.
  */
-import { afterEach, expect, test } from 'bun:test'
-import { sessionId } from '@localix-code/contracts'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 
-import { pageChannel } from '../src/lib/page-channel.ts'
-import type { Call } from '../src/voice/call.ts'
-import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
+import { setPreference } from '../src/lib/preferences.ts'
+import {
+  beginCall,
+  callNow,
+  endCall,
+  holdCall,
+  shrinkCall,
+  silenceCall,
+} from '../src/voice/call.ts'
 import { isSpokenTo, recordsHere, recordsOff } from '../src/voice/recording.ts'
 import { followCallWay } from '../src/wing/call-way.ts'
 import { setWing } from '../src/wing/wing-on.ts'
-import { setPreference } from '../src/lib/preferences.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
+import { CALL, other, told } from './support/call-way.ts'
+import { openPage } from './support/page.ts'
 import { LOOK, machine, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 import { fakeWing } from './support/wing.ts'
 
-const one = sessionId('s1')
-if (one === null) throw new Error('no id')
-const CALL: Call = { session: one, begun: 1, since: 1, spent: 5000, held: false, small: false }
-
+const page = openPage()
+afterAll(() => page.close())
 const stops: (() => void)[] = []
-/** The app's other window. */
-function other() {
-  const wire = pageChannel('localix-call')
-  const heard: unknown[] = []
-  wire.hear((said) => void heard.push(said))
-  stops.push(() => wire.close())
-  return { heard, says: (said: unknown) => (wire.say(said), told()) }
-}
-/** What one page says the others hear a moment later. */
-const told = () => Bun.sleep(20)
 
 afterEach(() => {
   endCall()
@@ -61,11 +55,11 @@ test('left for another app, Localix Code offers its call, and has it until it is
   const { goes } = await code()
   await goes('blur')
   expect(wing.heard).toEqual([])
-  beginCall(one)
+  beginCall(CALL.session)
   await goes('blur')
   expect(wing.heard.at(-1)).toMatchObject({ away: { chat: null, call: { session: 's1' } } })
   expect(callNow()).not.toBeNull()
-  await wing.says({ here: true })
+  await wing.accepts()
   expect(callNow()).toBeNull()
 })
 
@@ -73,7 +67,7 @@ test('with Wing off the call stays where it is', async () => {
   const wing = other()
   const { goes } = await code()
   setPreference('wing', false)
-  beginCall(one)
+  beginCall(CALL.session)
   await goes('blur')
   expect(wing.heard).toEqual([{ here: true }])
 })
@@ -81,15 +75,15 @@ test('with Wing off the call stays where it is', async () => {
 test('back in Localix Code the window that has the keys takes it, with the chat it goes to', async () => {
   const wing = other()
   await code()
-  await wing.says({ home: { call: CALL, chat: 'c9' } })
+  await wing.says({ home: { id: 'other', call: CALL, chat: 'c9' } })
   expect(callNow()).toMatchObject({ session: 'c9', spent: 5000 })
-  expect(wing.heard.at(-1)).toEqual({ here: true })
+  expect(wing.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
 })
 
 test('told before it has the keys it takes the call as they come, and one never in front does not', async () => {
   const wing = other()
   const { goes } = await code(false)
-  await wing.says({ home: { call: CALL, chat: null } })
+  await wing.says({ home: { id: 'other', call: CALL, chat: null } })
   expect(callNow()).toBeNull()
   await goes('focus')
   // No chat is open there: it is a new one's.
@@ -103,14 +97,14 @@ test('Wing opens over the app the person went to, and takes the call once it is 
   await asks(LOOK, 1, 's1', false)
   tells('s1', turn('idle'))
   called.length = 0
-  await big.says({ away: { call: CALL, chat: 's1' } })
+  await big.says({ away: { id: 'other', call: CALL, chat: 's1' } })
   expect([called, callNow()]).toEqual([[], null])
   for (const each of due.splice(0)) each()
   expect(called).toContain('open null unasked')
   tell(opened(LOOK, 2, null, false))
   await told()
   expect(callNow()).toMatchObject({ session: 's1', small: true, spent: 5000 })
-  expect(big.heard.at(-1)).toEqual({ here: true })
+  expect(big.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
   // They come back to Localix Code: it is offered there, with its chat.
   tell({ kind: 'home' })
   await told()
@@ -179,14 +173,14 @@ test('left for another app, a message that is being spoken is offered too, and e
   const { goes } = await code()
   const voice = records()
   await goes('blur')
-  expect(wing.heard).toEqual([{ away: { call: null, chat: null } }])
+  expect(wing.heard.at(-1)).toMatchObject({ away: { call: null, chat: null } })
   expect(voice.ended()).toBe(0)
-  await wing.says({ here: true })
+  const id = await wing.accepts()
   expect(voice.ended()).toBe(1)
   voice.stop()
   expect(isSpokenTo()).toBe(false)
   await goes('blur')
-  expect(wing.heard).toHaveLength(1)
+  expect(wing.heard.at(-1)).toEqual({ settled: id })
 })
 
 test('a message that is being spoken goes with the person over the apps, and home, and is no call', async () => {
@@ -237,4 +231,83 @@ test('where the window does not open over the next app it folds, with what was h
   for (const each of due.splice(0)) each()
   expect([talk.state().stage, kept]).toEqual(['gone', 1])
   voice.stop()
+})
+
+test('Wing takes the latest hold and mute, never an old offer after returning or hanging up', async () => {
+  const wing = other()
+  const { goes } = await code()
+  beginCall(CALL.session)
+  await goes('blur')
+  const id = wing.away()
+  holdCall(true)
+  silenceCall(true)
+  const ready = { id, claim: 'wing' }
+  await wing.says({ ready })
+  expect(wing.heard.at(-1)).toMatchObject({ grant: ready, call: { held: true, silent: true } })
+  await goes('focus')
+  expect(wing.heard.at(-1)).toEqual({ withdrawn: id })
+  await wing.says({ here: true, ...ready })
+  expect(callNow()?.held).toBe(true)
+  await goes('blur')
+  const last = wing.away()
+  endCall()
+  await wing.says({ ready: { id: last, claim: 'late' } })
+  expect(wing.heard.at(-1)).toEqual({ withdrawn: last })
+})
+
+test('a window focused second never takes the same call or replaces a newer one', async () => {
+  const wing = other()
+  const { goes } = await code(false)
+  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  await wing.says({ here: true, id: 'other', claim: 'the first window' })
+  await goes('focus')
+  expect(callNow()).toBeNull()
+  await goes('blur')
+  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  beginCall(CALL.session)
+  await goes('focus')
+  expect(callNow()?.begun).not.toBe(CALL.begun)
+})
+
+test('a switch between other apps cannot restart a call ended on the way', async () => {
+  const { tell, due } = await unfolded('idle')
+  tell({ kind: 'closed' })
+  due.shift()?.()
+  endCall()
+  tell(opened(LOOK, 3, null, false))
+  expect(callNow()).toBeNull()
+})
+
+test('changing chats after blur withdraws a dictation while the draft stays in its own chat', async () => {
+  const wing = other()
+  const { goes, opens, store } = await code()
+  opens('s1')
+  const voice = records()
+  store.host.writeDraft('s1', { text: 'First this', parts: [] })
+  await goes('blur')
+  const id = wing.away()
+  opens('s2')
+  await wing.says({ ready: { id, claim: 'late' } })
+  expect(wing.heard.at(-1)).toEqual({ withdrawn: id })
+  expect(voice.ended()).toBe(0)
+  expect(store.host.readDraft('s1').text).toBe('First this')
+})
+
+test('a simultaneous return before acknowledgement keeps the call only at the source', async () => {
+  const wing = other()
+  await code()
+  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  expect(callNow()?.begun).toBe(1)
+  await wing.says({ withdrawn: 'other' })
+  expect(callNow()).toBeNull()
+})
+
+test('back before Wing opens: nothing comes up over the app', async () => {
+  const big = other()
+  const { talk, due, called } = begun()
+  stops.push(talk.stop)
+  await big.says({ away: { id: 'other', call: CALL, chat: 's1' } })
+  await big.says({ withdrawn: 'other' })
+  for (const each of due.splice(0)) each()
+  expect(called).not.toContain('open null unasked')
 })

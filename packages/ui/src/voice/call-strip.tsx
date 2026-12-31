@@ -8,17 +8,21 @@ import { CallEnd, CallHold, CallSound, CallVoice } from './call-parts.tsx'
 import { useCallOf } from './call.ts'
 import type { Dictate } from './dictation.ts'
 
-export function CallStrip(props: { readonly session: SessionId; readonly voice: Dictate }) {
+export function CallStrip(props: {
+  readonly busy: boolean
+  readonly covered: boolean
+  readonly session: SessionId
+  readonly voice: Dictate
+}) {
   const { session, voice } = props
   const call = useCallOf(session)
   if (call === null) return null
   return (
     <CallVoice
       className="lx-call-strip lx-arrive"
-      phase={call.held ? 'held' : voice.phase === 'idle' ? 'works' : 'listens'}
-      dictation={voice.dictation}
+      busy={!props.covered && props.busy}
+      dictation={props.covered ? null : voice.dictation}
       call={call}
-      says={call.held ? 'On hold' : 'On a call'}
     >
       <CallSound silent={call.silent === true} />
       <CallHold held={call.held} />

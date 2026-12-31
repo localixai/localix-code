@@ -6,8 +6,8 @@ import { sessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
 import type { Handed } from '../voice/call.ts'
-import { hearHanded, takeCall } from '../voice/call.ts'
-import { handVoice, isSpokenTo, recordsOn } from '../voice/recording.ts'
+import { hearHanded, withdraw } from '../voice/call.ts'
+import { handVoice, isSpokenTo, takeVoice } from '../voice/recording.ts'
 import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import { chatOf } from '../workspace/route.ts'
 import { comesFrom, wingOn } from './wing-on.ts'
@@ -27,19 +27,30 @@ export function followCallWay(
   const chat = (): string | null => chatOf(store.snapshot().route)
   /** One that came home before this window had the keys: of several windows it is the one that gets them. */
   let coming: { readonly handed: Handed; readonly at: number } | null = null
-  const takes = ({ call, chat: at }: Handed) => {
+  const takes = (handed: Handed) => {
     coming = null
-    const session = sessionId(at ?? chat() ?? NEW_CHAT_DRAFT)
+    const session = sessionId(handed.chat ?? chat() ?? NEW_CHAT_DRAFT)
     if (session === null) return
-    if (call === null) recordsOn(session)
-    else takeCall({ ...call, session })
+    const atStart = chat()
+    const here = () => isFront() && (chat() === atStart || chat() === session)
+    takeVoice(handed, session, here, false)
   }
+  // A blur may be followed by a different session before Wing has opened over the next app.
+  let leaving: string | null | undefined
+  const unwatch = store.subscribe(() => {
+    if (leaving === undefined || leaving === chat()) return
+    leaving = undefined
+    withdraw()
+  })
   const leaves = () => {
     if (!wingOn() || !isSpokenTo()) return
     comesFrom()
-    handVoice('away', chat())
+    leaving = chat()
+    handVoice('away', leaving)
   }
   const comes = () => {
+    leaving = undefined
+    withdraw()
     if (coming !== null && Date.now() - coming.at < BACK_MS) takes(coming.handed)
     coming = null
   }
@@ -50,6 +61,7 @@ export function followCallWay(
   front.addEventListener('blur', leaves)
   front.addEventListener('focus', comes)
   return () => {
+    unwatch()
     stop()
     front.removeEventListener('blur', leaves)
     front.removeEventListener('focus', comes)

@@ -3,7 +3,7 @@
  * a light from below and five lines, how long it lasts, hold and the end, the same in both.
  */
 import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { askSettings } from '../home/settings-at.ts'
@@ -11,13 +11,29 @@ import { useClock } from '../motion/use-clock.ts'
 import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'
 import { canSpeak } from './aloud.ts'
-import { endCall, holdCall, silenceCall, talked } from './call.ts'
+import { endCall, holdCall, quiet, silenceCall, talked } from './call.ts'
 import type { Dictation } from './dictation.ts'
 import { ripples, VoiceBars } from './voice-bars.tsx'
 import { useVoice } from './voice-context.tsx'
+import { textOf } from './words.ts'
 
-/** What goes on in it: the microphone is open, the agent works, or the call is on hold. */
-export type CallPhase = 'listens' | 'works' | 'held'
+/** Both shapes describe the same call. An idle microphone is not a listening one. */
+const WORDS = {
+  held: 'On hold',
+  speaks: 'Speaking…',
+  listens: 'Listening…',
+  works: 'Working…',
+  ready: 'On a call',
+} as const
+const NEVER = () => () => undefined
+const NOTHING = () => ''
+
+function phaseOf(call: Call, busy: boolean, listening: boolean): keyof typeof WORDS {
+  if (call.held) return 'held'
+  if (call.speech) return 'speaks'
+  if (busy) return 'works'
+  return listening ? 'listens' : 'ready'
+}
 
 const SECOND_MS = 1000
 
@@ -52,7 +68,7 @@ export function CallSound({ silent }: { readonly silent: boolean }) {
   if (!canSpeak(view))
     return (
       <IconButton
-        icon="silent"
+        icon="download"
         label="Get the Voice for Answers"
         onClick={small?.settings ?? (() => askSettings('voice'))}
       />
@@ -73,28 +89,53 @@ export const CallEnd = () => (
 export function CallVoice(props: {
   readonly className: string
   readonly call: Call
-  readonly phase: CallPhase
+  readonly busy: boolean
   /** The voice of its session; none, nothing is heard. */
   readonly dictation: Dictation | null
   /** One line, or two, of what goes on. */
-  readonly says: string
+  readonly says?: string | null
   /** Whose it is, before the words. */
   readonly lead?: ReactNode
   /** What a press on the words does. */
   readonly open?: () => void
   readonly children: ReactNode
 }) {
-  const { className, call, phase, dictation, says, lead, open, children } = props
+  const { className, call, busy, dictation, says, lead, open, children } = props
+  const speech = call.speech
+  const listening = useSyncExternalStore(
+    dictation?.subscribe ?? NEVER,
+    () => dictation?.now().phase === 'listening',
+  )
+  const phase = phaseOf(call, busy, listening)
+  const heard = useSyncExternalStore(
+    open && dictation ? dictation.subscribe : NEVER,
+    open && dictation ? () => textOf(dictation.now().words) : NOTHING,
+  )
+  const detail = phase === 'held' ? '' : heard || says
+  // The field already shows the listening prompt in an open chat.
+  const title = !open && phase === 'listens' ? WORDS.ready : WORDS[phase]
+  const line = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const node = line.current
+    if (node) node.scrollTop = heard ? node.scrollHeight : 0
+  }, [heard])
   const place = useRef<HTMLDivElement>(null)
   useEffect(() => dictation?.onLoud(ripples(() => place.current)), [dictation])
   const words = (
     <>
-      <span className="lx-call-line" role="status">
-        {says}
+      <span
+        ref={line}
+        className="lx-call-line"
+        role="status"
+        dir="auto"
+        data-heard={Boolean(heard)}
+      >
+        {detail || title}
       </span>
       <span className="lx-call-under">
         <VoiceBars />
         <Clock call={call} />
+        {detail ? <span>{title}</span> : null}
       </span>
     </>
   )
@@ -114,6 +155,9 @@ export function CallVoice(props: {
           {words}
         </button>
       )}
+      {speech ? (
+        <IconButton icon="stop" label="Stop Speaking" onClick={() => quiet(speech)} />
+      ) : null}
       {children}
     </div>
   )

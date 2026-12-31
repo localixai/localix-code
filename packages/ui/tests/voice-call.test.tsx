@@ -49,6 +49,20 @@ test('it goes on in the session that is begun, and waits on hold where its chat 
   expect(callNow()).toBeNull()
 })
 
+test('a call started with a draft waits and manual dictation never sends the draft', async () => {
+  const chat = await small(false, true)
+  await act(async () => composer().type({ text: 'Keep', parts: [] }, 4))
+  await act(async () => beginCall(chat.id))
+  expect([chat.starts(), composer().draft.text]).toEqual([0, 'Keep'])
+  await act(async () => composer().voice.start())
+  await chat.speaks('this')
+  await act(async () => composer().voice.finish())
+  await chat.finishes('this')
+  expect([chat.prompts(), composer().draft.text.trim()]).toEqual([[], 'Keep this'])
+  await act(async () => composer().type({ text: '', parts: [] }, 0))
+  expect(composer().voice.waits()).toBe(true)
+})
+
 test('begun, it listens at once; on hold nothing is heard until the person goes on', async () => {
   const chat = await small(false)
   expect(chat.starts()).toBe(0)

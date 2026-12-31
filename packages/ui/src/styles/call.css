@@ -105,11 +105,27 @@ button.lx-call-says:active {
   overflow-wrap: anywhere;
 }
 
+/* Reserve both lines so the window and its buttons stay put. Follow the newest words only during dictation. */
+.lx-call-card .lx-call-line {
+  block-size: 2lh;
+  text-wrap: balance;
+}
+
+.lx-call-line[data-heard='true'] {
+  display: block;
+  text-wrap: wrap;
+}
+
+.lx-call-strip .lx-call-line {
+  -webkit-line-clamp: 1;
+}
+
 .lx-call-under {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
   min-height: var(--lx-space-4);
+  white-space: nowrap;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
@@ -135,6 +151,10 @@ button.lx-call-says:active {
 .lx-call[data-phase='held'] .lx-voice-bars,
 .lx-call[data-phase='held'] .lx-call-line {
   color: var(--lx-fg-soft);
+}
+
+.lx-call[data-phase='speaks'] .lx-voice-bars > i {
+  animation: lx-voice-swell var(--lx-loop-hint) var(--lx-ease-soft) infinite;
 }
 
 .lx-call[data-phase='works'] .lx-voice-bars > i {
