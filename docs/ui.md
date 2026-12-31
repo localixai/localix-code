@@ -1206,8 +1206,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   Over them is a line only where there is something to say: what can be done here at once, or what became of an answer. The field says what is asked of whom
   ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
 - **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the call wave and microphone stay together
-  under the field, before Send or Stop. While recording the check stands alone, the same size, so the line never changes
-  its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
+  under the field, before Send or Stop. While recording the check stands alone, the same size and in the microphone's place, so the line
+  never changes its height and the chat over it never moves, in every window and on a phone, where the two ends of the line mirror each other. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
   the field to read over as it is let go (on a call they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
   had not opened by then. A short press still opens and folds. At work the line opens for the words.
   While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in

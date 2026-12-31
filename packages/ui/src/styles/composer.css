@@ -224,6 +224,13 @@
   padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
 }
 
+/* The call and the microphone are as large as Send, which the check of a voice is too: one gives
+   way to another in the same place, and the line keeps its height. */
+.lx-composer-foot > .lx-icon-button-md {
+  width: var(--lx-send-size, var(--lx-control-md));
+  height: var(--lx-send-size, var(--lx-control-md));
+}
+
 .lx-pickers {
   display: flex;
   flex: 1 1 0;

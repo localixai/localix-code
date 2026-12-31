@@ -305,6 +305,8 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   --lx-glyph: var(--lx-space-4);
 }
 
+/* With nothing written the microphone ends the line, in Send's own place. */
+.lx-window[data-phone] .lx-composer-foot > .lx-icon-button:last-child,
 .lx-window[data-phone] .lx-composer-foot .lx-send {
   /* Centred in a finger's 44 slot as the + is in its own, so the two ends of the foot mirror. */
   margin-inline: calc((var(--lx-touch) - var(--lx-send-size)) / 2);

@@ -7,9 +7,10 @@
  * rule would read its words as crowding the line's glyphs. With `&devices=<state>` the computer has
  * the devices of that frame (`device-frame.tsx`), their view chosen in the side; with
  * `&beside=<before|after>` the shop's file and its checkout on an iPhone stand beside the chat
- * (`shop-desk.ts`).
+ * (`shop-desk.ts`), and with `&hears` the computer hears what is said, so the field has its call and
+ * its microphone.
  */
-import { CWD, SHOP_CHANGES, story } from '@localix-code/fixtures'
+import { CWD, SHOP_CHANGES, story, VOICES } from '@localix-code/fixtures'
 import { createWorkspaceAsks, DevicesContext } from '@localix-code/ui'
 import { useState } from 'react'
 
@@ -25,6 +26,7 @@ export function ChatWindow(props: {
   readonly changes: boolean
   readonly devices: string | null
   readonly beside: Beside | null
+  readonly hears: boolean
 }) {
   const [{ parts, folder, asks, devices }] = useState(() => {
     const { state, route } = story(props.story, Date.now())
@@ -33,6 +35,7 @@ export function ChatWindow(props: {
     const name = at.split('/').at(-1) ?? 'project'
     const made = partsOf({
       ...state,
+      ...(props.hears ? { voice: VOICES.ready } : {}),
       workspace: { ...state.workspace, folders: [{ path: at, name }] },
     })
     made.store.receive({ type: 'route', route })

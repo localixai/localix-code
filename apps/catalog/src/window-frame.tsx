@@ -212,6 +212,7 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
         changes={query.has('changes')}
         devices={query.get('devices')}
         beside={besideOf(query.get('beside'))}
+        hears={query.has('hears')}
       />
     ) : (
       <Framed name={name} query={query} />

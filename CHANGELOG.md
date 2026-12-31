@@ -62,6 +62,8 @@
 - Say “Stop, delete the branch” on a call and hang up or hold it before the agent has stopped: the words stay in the message, and you send them or not. They used to go by themselves.
 - The usage card, or any card you opened with the mouse, is still open as you come back from another app. It shut by itself.
 - A link in an answer opens from Wing too: a click asks where, as in Localix Code. It did nothing there.
+- The chat no longer twitches as the microphone opens and shuts: the line under the field changed its height by two points. On a phone the call and the microphone stand as far apart as the other buttons, and
+  no longer at the very edge.
 - Where the Mac does not let Localix Code hear the microphone you are told so at once, in the chat, in Wing, on a call and in the first steps, with Allow… that opens the right page of the settings. The field said “Listening…” for as long as
   you waited, and heard nothing.
 - ⌥Space and Esc fold Wing where it only says why it could not open; ⌥Space brought the same line up again, and without leave to read other apps it stood there until you pressed its button or went to another app.
