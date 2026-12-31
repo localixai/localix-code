@@ -30,6 +30,7 @@ import { useHandsAsks } from './hands-ask.ts'
 import { HandsAsked } from './hands-asked.tsx'
 import { askIn, othersAsking, useAsked } from './spot-asked.ts'
 import { saysOf } from './spot-face.ts'
+import { usePictured } from './spot-leaves.ts'
 import type { SpotPort } from './spot-port.ts'
 import { shownSession } from './spot-shown.ts'
 import type { SpotState, Work } from './spot-state.ts'
@@ -300,6 +301,7 @@ export function StackAsk({
   const { name, session, hands } = stood
   const [ask] = session?.asks ?? []
   const keyed = useHasKeys()
+  const box = usePictured<HTMLElement>()
   useKeysBack()
   const open = () => goes(talk, stood)
   // The folded window has no keys: words of the person's own are written in the open one.
@@ -322,6 +324,7 @@ export function StackAsk({
     )
   return (
     <section
+      ref={box}
       className="lx-spot-ask lx-arrive"
       aria-label={`${name} asks you`}
       data-keyed={keyed || undefined}

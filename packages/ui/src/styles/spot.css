@@ -58,6 +58,17 @@ html[data-card] .lx-spot {
   backdrop-filter: none;
 }
 
+/* What the window showed until now (`spot-leaves.ts`): in its place, under the button, while the shell cuts the card. */
+.lx-spot-leaves {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* The button comes as that goes. */
+.lx-spot-leaves + .lx-spot > .lx-spot-folded {
+  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) both;
+}
+
 /* The composer's line round it, over what scrolls to its edge. */
 html:not([data-card]) .lx-spot::after {
   content: '';

@@ -32,6 +32,7 @@ import { answeredOf, isDrawnApart, useAnswer, useRead } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
 import { faceOf, talkOf } from './spot-face.ts'
 import { spotKeys } from './spot-keys.ts'
+import { usePictured } from './spot-leaves.ts'
 import type { SpotPort } from './spot-port.ts'
 import { SpotProject } from './spot-project.tsx'
 import { SpotResult } from './spot-result.tsx'
@@ -292,9 +293,10 @@ export function SpotOpen(props: OpenProps) {
   const { result } = answer
   const sessions = useSessions(state, talk, view)
   useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
+  const box = usePictured<HTMLDivElement>()
   if (look === null) return null
   return (
-    <div className="lx-spot-open lx-arrive" data-face={face}>
+    <div ref={box} className="lx-spot-open lx-arrive" data-face={face}>
       <SpotCall open={props} session={session} busy={answer.busy} shown={face === 'call'} />
       {session === undefined ? (
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />

@@ -13,6 +13,7 @@ import { Button } from '../controls/button.tsx'
 import { usePreferences } from '../lib/preferences.ts'
 import { useCallOf } from '../voice/call.ts'
 import { SpotFold } from './spot-fold.tsx'
+import { useLeaves, usePictured } from './spot-leaves.ts'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
@@ -69,12 +70,13 @@ function Refused(props: {
   readonly talk: SpotTalk
 }) {
   const { why, port, talk } = props
+  const box = usePictured<HTMLDivElement>()
   const allow = () => {
     port.allow('reads')
     talk.leave()
   }
   return (
-    <div className="lx-spot-refused lx-arrive">
+    <div ref={box} className="lx-spot-refused lx-arrive">
       <span role="status">{REFUSED[why]}</span>
       {why === 'reads' ? (
         <Button small onClick={allow}>
@@ -118,6 +120,7 @@ export function SpotWindow(props: {
   const { asks, rest, fold, unfold } = useStack(works, { talk, view, state })
   const quiet = asks === undefined && rest.length === 0
   const box = useSize(port, state, away, quiet)
+  useLeaves(box, gone && asks === undefined)
   if (gone && quiet && away) return null
   const stack = { all: rest, talk, port, unfold }
   return (

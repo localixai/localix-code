@@ -1152,6 +1152,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **It goes out of the way by itself.** The person who types or clicks in the app under it has gone on
   with their work, and it folds. It stays where that was for the window: words or files are chosen there, a question is half
   written, another field is gone to with nothing asked yet, or a text waits to be put in: the click is where it goes. Scrolling the app never folds it.
+- **What it showed goes away with it** (`spot-leaves.ts`): as it folds, its last picture stays in its place, fades, and is cut by the window's edge; an empty window never shrinks.
 - **Where it cannot open it says why in one line, and nothing is lost** (`SpotComing.refused`): the session that stood there goes to the stack. The line folds by itself after six seconds; an app that does
   not answer has Try Again, and leave the system has not given stays with Allow…. A session whose window is closed is no such case: it opens over the app in front.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
