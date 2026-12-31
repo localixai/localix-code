@@ -98,6 +98,11 @@ test('what a given function refuses is an error of that line, and can be caught'
   )
   const { value } = await session(given).run("try { press('x') } catch (e) { return e.message }")
   expect(value).toBe('no control is named "x"')
+  // One that is refused with words alone, as what is done outside the page is, is an error as well.
+  const words = { press: () => Promise.reject('stale: it is gone') }
+  const caught = 'try { press() } catch (e) { return [e.message, e instanceof Error] }'
+  expect((await session(words).run(caught)).value).toEqual(['stale: it is gone', true])
+  expect((await session().run("try { throw 'text' } catch (e) { return e }")).value).toBe('text')
 })
 
 test('a function of the program’s is one that what it is given can call', async () => {

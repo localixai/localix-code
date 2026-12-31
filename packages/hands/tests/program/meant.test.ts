@@ -106,6 +106,28 @@ test('what was read of one app is not taken for another, nor for what a kept one
   expect((await again(program)).report).toBe('true\nhi')
 })
 
+test('the words of one part are told alone, and a box is set by a pattern of its name', async () => {
+  const at = windowOf([
+    {
+      r: 'list',
+      n: 'Messages',
+      e: 'e1',
+      k: [
+        { r: 'text', n: 'Hi' },
+        { r: 'text', n: 'See you' },
+      ],
+    },
+    { r: 'text', n: 'Something else' },
+    { r: 'switch', n: 'Display the time with seconds', e: 'e2' },
+  ])
+  const { run } = programsOver({ X: at.app })
+  const { report } = await run("print(text('Messages')); fill(/with seconds/, true)")
+  expect(report).toStartWith('Messages Hi See you')
+  expect(report).not.toContain('Something else')
+  expect(at.values.get('e2')).toBe('true')
+  expect((await run('fill(/with seconds/)')).missed).toBe(true)
+})
+
 test('a program that has looked may name what it saw by its ref', async () => {
   const { app, state } = chatApp()
   const { run } = programsOver({ Chats: app })

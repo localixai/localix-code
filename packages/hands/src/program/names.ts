@@ -15,6 +15,7 @@ import { outlineText } from '../reading.ts'
 import type { Does } from './things.ts'
 import { pathIn } from './menus.ts'
 import { isWanted, likeliest, placeOf, thingsOf } from './things.ts'
+import { textOf } from './tree.ts'
 import { folded } from './window.ts'
 import { filledIn } from './form.ts'
 import type { Place, Watch } from './watch.ts'
@@ -29,7 +30,7 @@ const MOST_TEXT = 200_000
 const KEY_DELAY = 40
 
 const isThing = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+  typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof RegExp)
 
 const wordsOf = (what: unknown, name: string): string => {
   if (typeof what === 'string' && what.trim() !== '') return what
@@ -147,7 +148,9 @@ const looksOf = (work: Work, does: Does) => ({
   all: async (what?: unknown) => thingsOf(await work.parts(what, 'all'), does),
   one: async (what?: unknown) => likeliest(await work.parts(what, 'any'), what, does),
   has: (what: unknown) => isThere(work, what),
-  text: async () => {
+  text: async (part?: unknown) => {
+    // Of a part they are what its things say; of all the window the app tells them in one trip.
+    if (part !== undefined) return (await work.tree(part, true)).parts.map(textOf).join('\n')
     work.watch.goesOn()
     await work.watch.lands(work.page)
     return (await work.page.read(0, MOST_TEXT)).text

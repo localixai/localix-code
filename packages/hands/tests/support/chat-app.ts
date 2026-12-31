@@ -168,8 +168,10 @@ function portOf(app: App, hears: Hears): PagePort {
     }),
     changed: (most) => new Promise((done) => void setTimeout(done, Math.min(most, 5))),
     read: async () => ({ text: 'all its words', offset: 0, total: 13 }),
-    tree: async () => {
-      const tree = readTree({ epoch: '1', tree: app.tree() })
+    tree: async ({ within }) => {
+      const all = app.tree()
+      const part = within === undefined ? all : each(all).filter(({ e }) => e === within)
+      const tree = readTree({ epoch: '1', tree: part })
       hears.reads(tree)
       return tree
     },

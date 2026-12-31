@@ -170,5 +170,8 @@ export function* gathered(value: unknown, said: string): Step<Iterable<unknown>>
   return listed(value, said)
 }
 
-/** What a `catch` is given. */
-export const caught = (error: unknown): unknown => (error instanceof Thrown ? error.value : error)
+/** What a `catch` is given: what the program threw, whatever that is, and else an error, though what it was given has failed with words alone. */
+export function caught(error: unknown): unknown {
+  if (error instanceof Thrown) return error.value
+  return error instanceof Error ? error : new Error(textOf(error))
+}

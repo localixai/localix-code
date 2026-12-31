@@ -19,11 +19,11 @@ New: notes.push(app.Note({ body })), app.make({ new, at, withProperties }). A no
 In windows: \`open('System Settings'); click('Appearance'); click('Light')\`
 open(X)  an app by its name, a file by its path, a page by its address: what follows works there. Kept, it is that app wherever you are: const mail = open('Mail'); mail.click('Send')
 click(X, how) double(X) right(X) hover(X) drag(X, Y)  X: a control's words, for a row the whole name it begins with (click('Anna Smith')); /pattern/, { role, name }, a ref 'e12', one of all(), a command 'File › Export As…', 'at 640,380' of the last shot()
-fill(X, text) select(X, option) type(text) press('Cmd+S', 'Enter')  a form at once: fill({ 'Full name': 'Ada', Country: 'Greece', 'I accept': true }). fill replaces what a field holds, true or false for a box; the name in a save panel takes a whole path: fill('Save As:', '~/Letters/a.pdf'). type goes where the caret is
+fill(X, text) select(X, option) type(text) press('Cmd+S', 'Enter')  a form at once: fill({ 'Full name': 'Ada', Country: 'Greece', 'I accept': true }). fill replaces what a field holds, and sets a box or a switch whatever it was: fill(/with seconds/, true); the name in a save panel takes a whole path: fill('Save As:', '~/Letters/a.pdf'). type goes where the caret is
 find(text, in) scroll('down', in) wait(X or () => …, seconds)  what comes to nothing is false for an \`if\`, and the end where nobody reads it
 look(in)  the window as an outline with refs, or all of one part
-all(what) one(what) has(what)  what: a role ('row', 'button', 'field', 'link', 'text'), words, /pattern/, or { role, name, in, selected, on }. Each has role, name, text, value, on, selected, disabled, and click(), fill(text), all(what) of its own, good though the list is drawn anew: for (const c of all({ role: 'option', name: /unread/ })) { c.click(); print(text()) }
-text()  all its words. menu(words)  the paths of its commands that have them. shot()  a picture. print(…) ask(question)
+all(what) one(what) has(what)  what: a role ('row', 'button', 'field', 'link', 'text'), words, /pattern/, or { role, name, in, selected, on }. Each has role, name, text, value, on, selected, disabled, and click(), fill(text), all(what) of its own, good though the list is drawn anew: for (const c of all({ role: 'option', name: /unread/ })) { c.click(); print(c.name, text('Messages')) }
+text(in)  all its words, or those of one part. menu(words)  the paths of its commands that have them: click(menu('PDF')[0]). shot()  a picture. print(…) ask(question)
 system  the menu bar's icons and what they open: system.click('Clock'); the Dock after system.hover('bottom')
 
 Do what the person asked, to its end, and no more. What sends, pays, publishes or deletes waits for their yes in the very line:
