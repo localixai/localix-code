@@ -37,30 +37,29 @@ fn shared() {
     static ONCE: Once = Once::new();
     if !Native::IS_ONE {
         // An error is that they are there already.
-        ONCE.call_once(|| drop(few().build_global()));
+        ONCE.call_once(|| drop(at_work().build_global()));
     }
 }
 
-/// Threads that do such work alone: four of the fast cores at most, for more only wait for the slowest, and the rest of the
-/// machine goes on with its own work.
-fn few() -> ThreadPoolBuilder {
-    let most = std::thread::available_parallelism().map_or(1, |all| (all.get() / 2).clamp(1, 4));
+/// Threads that do such work alone, as many as the machine has unless it is said otherwise.
+fn at_work() -> ThreadPoolBuilder {
     let always = |_| {
         quiet();
         GUARDED.set(true);
     };
     ThreadPoolBuilder::new()
-        .num_threads(most)
         .thread_name(|at| format!("nets-{at}"))
         .start_handler(always)
 }
 
-/// Threads to compute a net on, which end as they are let go.
+/// Threads to compute a net on, which end as they are let go: four of the fast cores at most, for more only wait for the slowest,
+/// and the rest of the machine goes on with its own work.
 ///
 /// # Errors
 /// When the system gives none.
 pub fn threads() -> Result<ThreadPool, ThreadPoolBuildError> {
-    few().build()
+    let most = std::thread::available_parallelism().map_or(1, |all| (all.get() / 2).clamp(1, 4));
+    at_work().num_threads(most).build()
 }
 
 /// Does `work`.
