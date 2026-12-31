@@ -4,16 +4,19 @@
  */
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
 import type { Intent, VoiceStand, VoiceView } from '@localix-code/contracts'
+import { EMPTY_STATE } from '@localix-code/view'
 import { act } from 'react'
 import type { ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
+import { AgentsProvider } from '../src/agents-context.tsx'
 import { HostProvider } from '../src/host.tsx'
 import { followOtherWindows, preferences, setPreference } from '../src/lib/preferences.ts'
 import { createPageStore } from '../src/page/store.ts'
 import { AnswersSection } from '../src/voice/answers-by.tsx'
-import { VoiceProvider } from '../src/voice/voice-context.tsx'
+import { VoiceSection } from '../src/voice/settings-voice.tsx'
+import { useVoice, VoiceProvider } from '../src/voice/voice-context.tsx'
 import { VoiceDialog } from '../src/voice/voice-step.tsx'
 import { openPage } from './support/page.ts'
 
@@ -101,7 +104,14 @@ const NONE: VoiceView = {
   languages: [],
 }
 
-async function draw(view: VoiceView, node: ReactNode) {
+const AGENTS = {
+  agents: EMPTY_STATE.agents,
+  harnesses: [],
+  draftModel: null,
+  favourites: [],
+}
+
+async function draw(view: VoiceView, node: ReactNode, denied: readonly string[] = []) {
   const store = createPageStore({
     post: (intent) => void posted.push(intent),
     saved: null,
@@ -113,7 +123,9 @@ async function draw(view: VoiceView, node: ReactNode) {
   await act(async () =>
     root?.render(
       <HostProvider value={store.host}>
-        <VoiceProvider view={view}>{node}</VoiceProvider>
+        <AgentsProvider {...AGENTS} denied={denied}>
+          <VoiceProvider view={view}>{node}</VoiceProvider>
+        </AgentsProvider>
       </HostProvider>,
     ),
   )
@@ -190,4 +202,33 @@ test('answers can be left written, and a language the voice does not speak is sa
   await press('Read answers aloud on a call')
   await press('Download 70 MB')
   expect(posted.map(({ type }) => type)).toEqual(['voice.add', 'voice.add'])
+})
+
+const buttons = () => [...document.querySelectorAll<HTMLElement>('button')].map(words)
+const Hears = () => <button type="button">{useVoice() === null ? 'Deaf' : 'Hears'}</button>
+
+const buttonsFor = async (view: VoiceView, denied: readonly string[]) => {
+  await draw(
+    view,
+    <>
+      <VoiceSection />
+      <Hears />
+    </>,
+    denied,
+  )
+  const now = buttons()
+  await act(async () => root?.unmount())
+  return now
+}
+
+test('a device that may not add to the computer is offered nothing it would be refused', async () => {
+  const here = viewOf({ at: 'absent' })
+  const own = await buttonsFor(here, [])
+  expect(own).toEqual(expect.arrayContaining(['Add a Language…', 'Download 399 MB', 'Hears']))
+  expect(own.some((it) => it?.startsWith('Remove'))).toBe(true)
+  // It may still choose among what is here.
+  const other = await buttonsFor(here, ['daemon.update'])
+  expect(other).toContain('Hears')
+  expect(other.filter((it) => /^(Add|Download|Remove|Try)/.test(it ?? ''))).toEqual([])
+  expect(await buttonsFor(NONE, ['daemon.update'])).toEqual(['Deaf'])
 })

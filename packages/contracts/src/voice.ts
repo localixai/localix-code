@@ -8,6 +8,10 @@
 export const VOICE_FAULTS = ['offline', 'damaged', 'space', 'unsupported', 'broken'] as const
 export type VoiceFault = (typeof VOICE_FAULTS)[number]
 
+/** Why something of voice has not come; `refused`, this device may not add to the computer, or a person there said no;
+ *  `stopped`, localixd began anew in the middle of it. */
+export type VoiceMissing = VoiceFault | 'refused' | 'stopped'
+
 /** Why a voice ended with no words. */
 export const VOICE_ENDS = [
   ...VOICE_FAULTS,
@@ -23,7 +27,7 @@ export type VoiceStand =
   | { readonly at: 'absent' }
   | { readonly at: 'coming'; readonly got: number; readonly size: number }
   | { readonly at: 'ready' }
-  | { readonly at: 'failed'; readonly why: VoiceFault }
+  | { readonly at: 'failed'; readonly why: VoiceMissing }
 
 export interface VoiceLanguage {
   readonly code: string

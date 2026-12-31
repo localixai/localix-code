@@ -8,6 +8,7 @@ import { useHost } from '../host.tsx'
 import { showToast } from '../toast/store.ts'
 import { useStepsOpen } from '../welcome/steps-open.ts'
 import { awaited, came, takesTelling } from './comes-later.ts'
+import { heardHere } from './languages.ts'
 import { useVoice } from './voice-context.tsx'
 import { FAULTS } from './voice-faults.ts'
 import { bringLanguages, standsOf } from './voice-setup.ts'
@@ -21,7 +22,10 @@ export function VoiceCame() {
   useEffect(() => {
     if (view === undefined || isBusy) return
     const stands = standsOf(view)
-    if (stands.at === 'coming' || !takesTelling()) return
+    const here = heardHere(view)
+    // What was asked for just now the computer may have said nothing of yet.
+    const isHere = awaited().some((code) => here.has(code))
+    if (stands.at === 'coming' || (stands.at === 'ready' && !isHere) || !takesTelling()) return
     if (stands.at === 'ready') {
       came()
       showToast('You can speak now', 'done', {

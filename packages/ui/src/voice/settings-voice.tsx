@@ -13,7 +13,7 @@ import { useHost } from '../host.tsx'
 import { AnswersSection } from './answers-by.tsx'
 import { brought, everyLanguage, heardHere, named } from './languages.ts'
 import { ModelBy } from './step-models.tsx'
-import { useVoice } from './voice-context.tsx'
+import { useMayBring, useVoice } from './voice-context.tsx'
 import { FAULTS } from './voice-faults.ts'
 import { VoiceDialog } from './voice-step.tsx'
 
@@ -21,6 +21,7 @@ import { VoiceDialog } from './voice-step.tsx'
  *  nothing without it. */
 function Spoken({ view }: { readonly view: VoiceView }) {
   const host = useHost()
+  const mayBring = useMayBring()
   const [adds, setAdds] = useState(false)
   const { languages } = view
   const here = heardHere(view)
@@ -39,7 +40,7 @@ function Spoken({ view }: { readonly view: VoiceView }) {
           ? 'What each one needs is downloaded with it.'
           : 'The one you are speaking is found among these, so fewer is surer.'
       }
-      actions={<Button onClick={() => setAdds(true)}>Add a Language…</Button>}
+      actions={mayBring ? <Button onClick={() => setAdds(true)}>Add a Language…</Button> : null}
     >
       {rows.map(({ code, name }) => (
         <SwitchRow
@@ -65,6 +66,7 @@ const ORDER: { readonly [A in VoiceStand['at']]: number } = {
 /** What was brought to the computer, what is on its way, and what did not come. */
 function Downloads({ view }: { readonly view: VoiceView }) {
   const host = useHost()
+  const mayBring = useMayBring()
   const { speech, hears } = view
   const all = [
     ...view.packs.map(({ id, languages, size, state }) => ({
@@ -110,7 +112,7 @@ function Downloads({ view }: { readonly view: VoiceView }) {
           }
           inline
         >
-          {state.at === 'failed' ? (
+          {!mayBring ? null : state.at === 'failed' ? (
             <Button aria-label={`Try ${name} Again`} onClick={again}>
               Try Again
             </Button>

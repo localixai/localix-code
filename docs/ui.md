@@ -1591,6 +1591,8 @@ wait.
   Allow… where the app can show the place) and a microphone that hears nothing are met there, and not in the middle of a message. Then it names the two buttons, Speak and Call, each by its glyph. The voice is
   the step's picture, the five lines of the message's own button; it, the title and the button keep their places in every state. Speaking is the step's one primary act until it was done; going on is quiet.
   A download that was left to go on by itself is told of once, as it is here ("You can speak now", with Try It) or did not come (with why, and Try Again), and never beside open steps (`voice/voice-came.tsx`).
+  What was asked for is on its way from the press on (`core/src/voice-brings.ts`); where the computer refuses it, or the connection goes before the computer has heard, it did not come, and the steps and Settings say why.
+  A device that may not add to the computer is offered no language to add, nothing to remove, and, where that hears nothing yet, no microphone (`useMayBring`).
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the

@@ -127,6 +127,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     looking: true,
     termFlow: {},
     voices: {},
+    brings: {},
     saying: null,
     paneOpens: {},
     panePendingSize: {},

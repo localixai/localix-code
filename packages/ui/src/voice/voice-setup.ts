@@ -3,7 +3,7 @@
  * aloud, those we advise. Held here for the steps that ask it (`voice-step.tsx`), wherever they stand; what is chosen comes at one
  * press and goes on by itself, what hears first (localixd keeps the voice for answers waiting till then).
  */
-import type { VoiceFault, VoicePack, VoiceView } from '@localix-code/contracts'
+import type { VoiceMissing, VoicePack, VoiceView } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import type { UiHost } from '../host.tsx'
@@ -34,7 +34,7 @@ export interface VoiceSetup {
 
 export type Stands =
   | { readonly at: 'coming' }
-  | { readonly at: 'failed'; readonly why: VoiceFault }
+  | { readonly at: 'failed'; readonly why: VoiceMissing }
   | { readonly at: 'ready' }
 
 /** Where the languages stand: `asked`, the packs this page has just asked for, of which the computer may have said nothing yet. */

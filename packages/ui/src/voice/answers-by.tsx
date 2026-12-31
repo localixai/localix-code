@@ -9,6 +9,7 @@ import { ProgressBar } from '../controls/progress-bar.tsx'
 import { useHost } from '../host.tsx'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { brought, megabytes } from './languages.ts'
+import { useMayBring } from './voice-context.tsx'
 import { FAULTS } from './voice-faults.ts'
 import { VoicePick } from './voice-pick.tsx'
 
@@ -21,10 +22,13 @@ function saysOf(speech: VoiceSpeech): string {
 export function AnswersSection({ view }: { readonly view: VoiceView }) {
   const host = useHost()
   const { answersBy } = usePreferences()
+  const mayBring = useMayBring()
   const { speech } = view
   if (speech === null) return null
   const { state } = speech
   const isAway = state.at === 'absent' || state.at === 'failed'
+  // There is no voice to choose, and none to bring.
+  if (isAway && !mayBring) return null
   return (
     <SettingsSection
       title="Answers on a Call"

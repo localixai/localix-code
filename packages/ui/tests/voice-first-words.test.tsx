@@ -195,6 +195,20 @@ test('one that did not come is told with why, and the same languages are asked f
   expect(posted).toEqual([{ type: 'voice.add', pack: 'en', languages: ['en'] }])
 })
 
+test('nobody is told that they can speak before anything is here, and one the computer refused says why', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  await draws(viewOf({ at: 'absent' }), chooses)
+  await press('Next')
+  await press('Download 432 MB')
+  await draws(viewOf({ at: 'absent' }), null)
+  expect(toastNow()).toBeNull()
+  await draws(viewOf({ at: 'failed', why: 'refused' }), null)
+  expect(toastNow()).toMatchObject({
+    text: 'Your languages did not come',
+    detail: 'This device may not add to that computer.',
+  })
+})
+
 test('a step that is open says it itself, and what came with nobody asking here is not told', async () => {
   await draws(viewOf(COMING), steps)
   await draws(viewOf({ at: 'failed', why: 'space' }), steps)
