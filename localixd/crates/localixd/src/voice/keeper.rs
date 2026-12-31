@@ -9,12 +9,11 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::ext::voice::{LanguageCode, VoiceFault};
 use localixd_core::{Level, Log, VoiceEvent, VoiceItem};
-use localixd_os::RemoveOnDrop;
 use tokio::sync::{mpsc, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
 use super::Lines;
-use super::bring::{NotBrought, bring};
+use super::bring::{Incoming, NotBrought, bring};
 use super::folder::{Folder, Plan};
 
 /// Where an item is to be.
@@ -51,7 +50,7 @@ struct Keeper {
     coming: Vec<Coming>,
     /// What speaks is wanted under this number, and waits until nothing that hears is on its way.
     waits: Option<u32>,
-    tasks: JoinSet<Result<RemoveOnDrop, NotBrought>>,
+    tasks: JoinSet<Result<Incoming, NotBrought>>,
 }
 
 /// Keeps `folder` as `wanted` says until nobody can want anything more.
@@ -190,7 +189,7 @@ impl Keeper {
         });
     }
 
-    async fn ended(&mut self, coming: Coming, ended: Result<RemoveOnDrop, NotBrought>) {
+    async fn ended(&mut self, coming: Coming, ended: Result<Incoming, NotBrought>) {
         let Coming { job, plan, .. } = coming;
         let ended = match ended {
             // The folder it came in is removed there too, as the change is over.

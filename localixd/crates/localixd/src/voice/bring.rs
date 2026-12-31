@@ -6,6 +6,7 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use localixd_contracts::ext::voice::VoiceFault;
@@ -23,6 +24,34 @@ use crate::progress::Progress;
 const DOWNLOAD_WITHIN: Duration = Duration::from_hours(3);
 /// The most bytes a file unpacks to (S6).
 const UNPACKED_MAX: u64 = 1 << 30;
+
+/// The folder an item comes in, held by whoever works in it: it is removed once the last of them lets go, so not under the hands
+/// of a file that is being made small though nobody waits for that any more.
+pub(super) type Incoming = Arc<RemoveOnDrop>;
+
+/// Removes a folder where the system may be waited for: who lets go last may be the runtime's own thread.
+fn remove(folder: &Path) -> std::io::Result<()> {
+    let folder = folder.to_owned();
+    let gone = move || std::fs::remove_dir_all(folder);
+    match tokio::runtime::Handle::try_current() {
+        Ok(runtime) => {
+            // What a daemon that ends leaves of it, the next one sweeps.
+            drop(runtime.spawn_blocking(gone));
+            Ok(())
+        }
+        Err(_) => gone(),
+    }
+}
+
+/// Does `work` in `folder` on a thread that may wait. It goes on to its end whoever stops waiting for it, and the folder with it.
+async fn in_folder<T: Send + 'static>(
+    folder: &Incoming,
+    work: impl FnOnce(&Path) -> Result<T, NotBrought> + Send + 'static,
+) -> Result<T, NotBrought> {
+    let folder = Arc::clone(folder);
+    let left = tokio::task::spawn_blocking(move || work(folder.path()));
+    left.await.map_err(|stopped| broken(&stopped))?
+}
 
 /// Why an item was not brought: what a client is told, and the log's words.
 #[derive(Debug)]
@@ -108,7 +137,7 @@ pub(super) async fn bring(
     plan: Plan,
     job: u32,
     events: mpsc::Sender<VoiceEvent>,
-) -> Result<RemoveOnDrop, NotBrought> {
+) -> Result<Incoming, NotBrought> {
     let progress = Progress::none();
     let mut counting = progress.counting();
     let size = plan.size();
@@ -123,11 +152,7 @@ pub(super) async fn bring(
     }
 }
 
-async fn download(
-    root: &Path,
-    plan: &Plan,
-    progress: &Progress,
-) -> Result<RemoveOnDrop, NotBrought> {
+async fn download(root: &Path, plan: &Plan, progress: &Progress) -> Result<Incoming, NotBrought> {
     // Its owner's alone (S4), made by the first pack.
     match Native::new_private_folder(root) {
         Err(error) if error.kind() != ErrorKind::AlreadyExists => {
@@ -140,10 +165,10 @@ async fn download(
         Ok(()) | Err(_) => {}
     }
     let folder = builds::fresh_folder(root, COMING)?;
-    let folder = RemoveOnDrop::new(folder, |path| std::fs::remove_dir_all(path));
+    let folder = Arc::new(RemoveOnDrop::new(folder, remove));
     let client = Client::new(DOWNLOAD_WITHIN);
     for part in &plan.0 {
-        file(&client, folder.path(), part, progress).await?;
+        file(&client, &folder, part, progress).await?;
     }
     Ok(folder)
 }
@@ -151,7 +176,7 @@ async fn download(
 /// Downloads a file into `folder` and leaves it there under its name, unpacked and as small as it is to be.
 async fn file(
     client: &Client,
-    folder: &Path,
+    folder: &Incoming,
     Part {
         name,
         release,
@@ -160,14 +185,15 @@ async fn file(
     progress: &Progress,
 ) -> Result<(), NotBrought> {
     let pinned = Pinned::from_hex(release.sha256.as_hex()).ok_or_else(|| broken(&"no checksum"))?;
-    let came = folder.join(format!("{name}.came"));
+    let came = folder.path().join(format!("{name}.came"));
     let fetched = client.download_seen(&release.url, &pinned, release.size, &came, progress.seen());
     progress
         .download(format!("Downloading {name}"), fetched)
         .await?;
-    let (to, bits) = (folder.join(name), *bits);
+    let (name, bits) = (name.clone(), *bits);
     let zipped = Path::new(&release.url).extension() == Some("gz".as_ref());
-    let left = tokio::task::spawn_blocking(move || {
+    let made = in_folder(folder, move |folder| {
+        let to = folder.join(name);
         let io = |path: &Path| {
             let path = path.to_owned();
             move |source| Unpacked::Io { path, source }
@@ -183,5 +209,51 @@ async fn file(
         // Not left to the end: the largest of them is four times all that stays.
         Ok(std::fs::remove_file(&came).map_err(io(&came))?)
     });
-    left.await.map_err(|stopped| broken(&stopped))?
+    made.await
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken expectation is the test's failure"
+)]
+mod tests {
+    use std::sync::mpsc::sync_channel;
+
+    use super::*;
+
+    /// A download that is given up as its file is made small: that goes on where nobody can stop it, writes what it writes, and
+    /// nothing of it is left.
+    #[tokio::test]
+    async fn a_folder_is_removed_once_the_last_work_in_it_has_ended() {
+        let root = tempfile::tempdir().unwrap();
+        let path = builds::fresh_folder(root.path(), COMING).unwrap();
+        let folder = Arc::new(RemoveOnDrop::new(path.clone(), remove));
+        let (begins, begun) = tokio::sync::oneshot::channel();
+        let (goes_on, waits) = sync_channel(1);
+        let (says, wrote) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let work = in_folder(&folder, move |folder| {
+                begins.send(()).unwrap();
+                waits.recv().unwrap();
+                says.send(std::fs::write(folder.join("net"), "small").is_ok())
+                    .unwrap();
+                Ok(())
+            });
+            work.await
+        });
+        begun.await.unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        goes_on.send(()).unwrap();
+        assert!(wrote.await.unwrap(), "it was removed under its hands");
+        let gone = async {
+            while path.exists() {
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(20), gone)
+            .await
+            .unwrap();
+    }
 }
