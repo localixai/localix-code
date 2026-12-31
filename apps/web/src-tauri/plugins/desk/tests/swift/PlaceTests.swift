@@ -55,6 +55,26 @@ struct StoodTests {
     }
 }
 
+/// Where a browser's window has its page.
+struct PageTests {
+    private final class Part {
+        let role: String
+        let kids: [Part]
+        init(_ role: String, _ kids: [Part] = []) { (self.role, self.kids) = (role, kids) }
+    }
+    private let page = Part("AXWebArea")
+    private func found(in root: Part) -> Bool { Round.page(in: root, role: \.role, kids: \.kids) === page }
+
+    @Test func itIsFoundBesideTheTabsAndInTheirGroup() {
+        let tabs = Part("AXTabGroup", (0..<40).map { _ in Part("AXRadioButton") })
+        #expect(found(in: Part("AXWindow", [Part("AXGroup", [tabs, Part("AXToolbar"), Part("AXGroup", [page])])])))
+        let pane = Part("AXGroup", [Part("AXGroup", [Part("AXScrollArea", [page])])])
+        #expect(found(in: Part("AXWindow", [Part("AXSplitGroup", [Part("AXTabGroup", [pane])]), Part("AXToolbar"), tabs])))
+        // A list as long as somebody's history is no place for one.
+        #expect(!found(in: Part("AXWindow", [Part("AXTable", [page])])))
+    }
+}
+
 /// What a page draws over itself, by the way from the focus out to the page.
 struct DrawnTests {
     private let page = Drawn.Step(role: "AXWebArea")

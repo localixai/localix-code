@@ -144,19 +144,23 @@ struct Round: Sendable {
         ["http", "https"].contains(url.scheme?.lowercased()) ? url.absoluteString : nil
     }
 
-    /// No page stands in these, and they are long.
-    private static let pageless = lists.union(Kids.leaves).union(Kids.frame).union([kAXToolbarRole, kAXMenuRole, kAXTabGroupRole])
+    /// No page stands in these, and they are long. In a group of tabs one may: some browsers have the page in it, and not beside.
+    private static let pageless = lists.union(Kids.leaves).union(Kids.frame).union([kAXToolbarRole, kAXMenuRole])
 
     /// The page a window shows: the nearest to it.
     static func page(in root: Node) -> Node? {
+        page(in: root, role: { $0.string(kAXRoleAttribute) }, kids: { $0.nodes(kAXChildrenAttribute, most: 50) })
+    }
+
+    static func page<Thing>(in root: Thing, role: (Thing) -> String?, kids: (Thing) -> [Thing]) -> Thing? {
         var limit = Limit(.milliseconds(150), 300)
         var line = [root]
         while !line.isEmpty, !limit.over {
-            var next: [Node] = []
-            for node in line where limit.spend() {
-                guard let role = node.string(kAXRoleAttribute), !pageless.contains(role) else { continue }
-                if role == "AXWebArea" { return node }
-                next += node.nodes(kAXChildrenAttribute, most: 50)
+            var next: [Thing] = []
+            for one in line where limit.spend() {
+                guard let role = role(one), !pageless.contains(role) else { continue }
+                if role == "AXWebArea" { return one }
+                next += kids(one)
             }
             line = next
         }
