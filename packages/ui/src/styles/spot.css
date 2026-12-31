@@ -348,6 +348,11 @@ html:not([data-card]) .lx-spot::after {
   white-space: nowrap;
 }
 
+/* Under a question the line is wider than its words: Fold stays the last thing in it. */
+.lx-spot-refused > :last-child {
+  margin-inline-start: auto;
+}
+
 /* An app by its picture, and how its talk stands in the corner of that. */
 .lx-app-icon {
   position: relative;
@@ -584,8 +589,13 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-1) var(--lx-space-2);
 }
 
-.lx-spot:not([data-rest]) > .lx-spot-ask {
+/* Over an open window it is as wide as that; over the line of why there is none, at least as wide. */
+.lx-spot > .lx-spot-ask:has(+ .lx-spot-open) {
   width: auto;
+}
+
+.lx-spot > .lx-spot-ask:has(+ .lx-spot-refused) {
+  min-width: 100%;
 }
 
 /* Its line has said who asks. */
