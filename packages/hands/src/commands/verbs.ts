@@ -6,11 +6,11 @@ import { Live } from '@localix-code/program'
 
 import { asksIn } from '../asks.ts'
 import type { App, Thing } from './app.ts'
-import { FilePath, thingOf } from './app.ts'
+import { FilePath, isOfNone, thingOf } from './app.ts'
 import { apartOf, besideTold, isStill, toldApart } from './about.ts'
 import type { Told } from './about.ts'
 import { isGrave, LOOKS, mayBeGiven, mayBeMade } from './gate.ts'
-import { tell } from './refused.ts'
+import { Refusal, tell } from './refused.ts'
 import type { Field, Kind, Verb } from './terms.ts'
 import { keyOf } from './terms.ts'
 import { recordTo, valueOf, wireOf } from './told.ts'
@@ -203,6 +203,7 @@ const besideOf = (rest: Named) =>
 export async function run(order: Order, live: Lives): Promise<unknown> {
   const { app, verb, of } = order
   mayBeGiven(app, verb)
+  if (of !== null && isOfNone(of)) throw new Error('there are none of them: nothing was done')
   const { direct, given } = partsOf(order)
   const { asks, rest } = asksIn(given, verb.name)
   // What goes with it is worked out before anybody is asked: what is wrong with it is no question.
@@ -217,17 +218,31 @@ export async function run(order: Order, live: Lives): Promise<unknown> {
     ...(one === undefined ? {} : { direct: one }),
     fields,
   })
-  const work = async (): Promise<Wire> => {
+  const work = async (one: () => void): Promise<Wire> => {
     if (asked !== null && !(await isStill(app, asked.ones))) throw new Error(CHANGED)
-    // Several that were told apart are done one by one: not every app takes a list of them.
     if (asked === null || !Array.isArray(sent)) return tell(app, about, command(sent), verb.said)
+    // Several that were told apart are done one by one, each once: not every app takes a list of them.
+    const each = new Map((sent as readonly Wire[]).map((which) => [JSON.stringify(which), which]))
     const all: Wire[] = []
-    for (const one of sent as readonly Wire[])
-      all.push(await tell(app, about, command(one), verb.said))
+    for (const which of each.values()) {
+      all.push(
+        await tell(app, about, command(which), verb.said).catch((error: unknown) => {
+          throw all.length === 0 || !(error instanceof Refusal)
+            ? error
+            : new Error(
+                `${all.length} of ${each.size} were done, and the next was not: ${error.message}`,
+                {
+                  cause: error,
+                },
+              )
+        }),
+      )
+      one()
+    }
     return all
   }
   const answer = LOOKS.has(verb.code)
-    ? await work()
+    ? await work(() => undefined)
     : await app.acts.doing(asked?.said ?? `${verb.said} in ${app.name}`, question, work)
   return isSpec(answer) ? live(app, answer) : valueOf(app, answer, (spec) => live(app, spec))
 }

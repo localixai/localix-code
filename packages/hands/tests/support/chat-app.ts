@@ -115,8 +115,15 @@ const linesOf = (parts: readonly Raw[], deep = 0): readonly string[] =>
 const each = (parts: readonly Raw[]): readonly Raw[] =>
   parts.flatMap((part) => [part, ...each((part['k'] as readonly Raw[] | undefined) ?? [])])
 
-/** The port over such an app. `asked`: every question the person was to answer. */
-function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void): PagePort {
+/** What is told of a window's port. */
+interface Hears {
+  /** Every question the person was to answer, and what it was said to be of. */
+  readonly asks: (words: string | null, all?: string) => void
+  readonly reads: (tree: Tree) => void
+}
+
+/** The port over such an app. */
+function portOf(app: App, hears: Hears): PagePort {
   const snapshot = async (wants?: { readonly named?: string }): Promise<Snapshot> =>
     wants?.named?.includes(' › ') === true ? inMenus() : inWindow()
   const inWindow = (): Snapshot => ({
@@ -144,7 +151,7 @@ function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void):
       const adds = app.does(act)
       return adds === undefined ? {} : { adds }
     },
-    asks: (words) => void asked.push(words),
+    asks: hears.asks,
     scroll: async () => ({ moved: false, at: 0, of: 1 }),
     seek: async ({ text }) => ({
       found: each(app.tree()).some((part) => String(part['n']).includes(text)) ? 'here' : 'none',
@@ -163,7 +170,7 @@ function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void):
     read: async () => ({ text: 'all its words', offset: 0, total: 13 }),
     tree: async () => {
       const tree = readTree({ epoch: '1', tree: app.tree() })
-      tell(tree)
+      hears.reads(tree)
       return tree
     },
     commands: async () => MENUS,
@@ -180,12 +187,19 @@ export function programsOver(
   more: Partial<ProgramPorts<KeyedTab>> = {},
 ) {
   const asked: (string | null)[] = []
-  const told = { trees: 0, now: Object.keys(apps)[0] ?? '', asked }
+  const about: string[] = []
+  const told = { trees: 0, now: Object.keys(apps)[0] ?? '', asked, about }
   const reads = new Reads()
   const page = ({ key }: KeyedTab): PagePort => {
     const app = apps[key]
     if (app === undefined) throw new Error(`no app is called ${key}`)
-    return portOf(app, asked, () => void (told.trees += 1))
+    return portOf(app, {
+      asks: (words, all) => {
+        asked.push(words)
+        if (all !== undefined) about.push(all)
+      },
+      reads: () => void (told.trees += 1),
+    })
   }
   const programs = new Programs<KeyedTab>({
     now: () => ({ key: told.now }),

@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { programsOver } from '../support/chat-app.ts'
+import { chatApp, programsOver } from '../support/chat-app.ts'
 import { notesApp } from '../support/notes-app.ts'
 import { postApp } from '../support/post-app.ts'
 import type { Letter } from '../support/post-app.ts'
@@ -144,4 +144,60 @@ test('what a program keeps for the next one is done by that one’s leave', asyn
   const { missed, report } = await app.run('away()')
   expect([missed, app.notes().length]).toEqual([true, 3])
   expect(report).toContain("waits for the person's yes")
+})
+
+test('of many what was done is told where one of them fails, and each is done once', async () => {
+  const app = notes()
+  const twice =
+    "const [plan] = Application('Notes').notes(); Application('Notes').delete([plan, plan], { asks: 'Delete?' })"
+  expect((await app.run(twice)).missed).toBe(false)
+  expect(app.notes()).toHaveLength(2)
+  const post = postApp([HI, { id: 'l2', subj: 'Two' }, { id: 'l3', subj: 'Three' }])
+  const { run } = posts({
+    ...post,
+    port: {
+      ...post.port,
+      tell: async (command) => {
+        if (command.command === 'postsend' && post.sent.length === 1)
+          throw new Error('error -10000: Full.')
+        return post.port.tell(command)
+      },
+    },
+  })
+  const { report } = await run("P.outgoingMessages.send({ asks: 'Send all?' })")
+  expect(report).toContain('1 of 3 were done, and the next was not: Post could not do that')
+  expect(report).toEndWith('1 done before it.')
+})
+
+test('an app the person has said no to is left by every way there is, until they have written again', async () => {
+  let turn = 1
+  const { app, state } = chatApp()
+  const kept = notesApp({ tells: 'no' })
+  const { run } = programsOver(
+    { Chats: app, Notes: app },
+    { commands: kept.port, turn: () => turn },
+  )
+  await run("open('Notes')")
+  const { report, state: window } = await run("Application('Notes').notes.name()")
+  expect(report).toContain('the person has said no to Localix Code giving Notes commands')
+  expect(window).toBeNull()
+  for (const line of [
+    "try { Application('Notes').name() } catch {} click('Anna Smith')",
+    "open('notes'); print(text())",
+    'print(outline())',
+    'look()',
+  ]) {
+    const { missed, state: seen, report: said } = await run(line)
+    expect([line, missed, seen, said.includes('Anna')]).toEqual([
+      line,
+      true,
+      null,
+      line.includes('Anna'),
+    ])
+  }
+  expect(state.acts).toEqual([])
+  // Another app is worked in as before, and a word of theirs is a new say.
+  expect((await run("open('Chats'); click('Anna Smith')")).missed).toBe(false)
+  turn = 2
+  expect((await run("open('Notes'); click('Boris')")).missed).toBe(false)
 })

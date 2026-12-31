@@ -29,8 +29,14 @@ export interface Acts {
   /** The question of the program's own that the person has just said yes to, `if (ask('Empty it?'))`; null, none. It says what the program is about, in the agent's words, and
    *  bears one command: it is asked once more with what that is done to, and is taken by it. */
   readonly agreed: () => string | null
-  /** Does what changes something, after the person's yes where the program asks for it. */
-  readonly doing: <T>(what: string, asks: string | null, work: () => Promise<T>) => Promise<T>
+  /** The person has said no to that app being given commands: nothing more is done in it by any way, until they have had their say. */
+  readonly denied: (app: string) => void
+  /** Does what changes something, after the person's yes where the program asks for it. `one`: told of each thing that was done, where there are several. */
+  readonly doing: <T>(
+    what: string,
+    asks: string | null,
+    work: (one: () => void) => Promise<T>,
+  ) => Promise<T>
   /** Brings the app in front, with its window to work in. */
   readonly shows: (app: string) => Promise<unknown>
 }
@@ -53,6 +59,8 @@ export interface Thing {
   readonly kind: Kind | null
   /** It is every one of its kind there, or those a test or a range leaves, which are counted in `within`. */
   readonly many: { readonly within: Wire } | null
+  /** There is none of it, as of a part of a list past its end: the app is asked for nothing. */
+  readonly isNone?: true
   /** It is what another one is told by: what it takes. */
   readonly field: Field | null
   /** The thing it is told by; none, it is a thing itself. */
@@ -78,6 +86,9 @@ export const rootOf = (app: App): Thing => ({
   field: null,
   said: `Application('${app.name}')`,
 })
+
+export const isOfNone = ({ isNone, of }: Thing): boolean =>
+  isNone === true || (of !== undefined && isOfNone(of))
 
 /** What the one that is asked for stands in. */
 export const insideOf = ({ many, spec }: Thing): Wire => (many === null ? spec : many.within)

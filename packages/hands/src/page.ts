@@ -85,8 +85,8 @@ export interface PagePort {
   /** The act, the page's settling after it, and the load it started followed. */
   readonly act: (act: ProbeAct) => Promise<Acted>
   /** What the person is asked before the first act of this call, in the agent's words (null: nothing);
-   *  absent where nobody is asked. */
-  readonly asks?: (words: string | null) => void
+   *  absent where nobody is asked. `all`: what that is for, where it is more than the one thing done next. */
+  readonly asks?: (words: string | null, all?: string) => void
   /** Absent where there is none (an app's window): `back` is then a control's name as any other. */
   readonly toolbar?: (control: ToolbarControl) => Promise<void>
   readonly scroll: (ask: { readonly to: string } & Place) => Promise<Stand>
@@ -136,6 +136,8 @@ export interface Done {
   readonly state: string | null
   /** What it was to do or check did not hold: steps stop on it. */
   readonly missed: boolean
+  /** The call is answered while what it began goes on: nothing is done with yet. */
+  readonly goesOn?: true
   /** A picture of the page, base64 with its type (`screenshot`). */
   readonly shot?: Picture
 }

@@ -29,7 +29,14 @@ export function keysOf(chord: string): string {
   return words === 'enter' ? 'Return' : keyLabel(words, true)
 }
 
-const chosen = fields({ names: array(string), count: number })
+/** A text as a question has it: whole, or as much as there is room for, and how much more there is. */
+const TEXT = 600
+export const textOf = (text: string): string =>
+  text.length <= TEXT
+    ? `“${text}”`
+    : `“${text.slice(0, TEXT - 1)}…” and ${text.length - TEXT + 1} characters more`
+
+const chosen = fields({ names: array(string), count: number, mark: string })
 
 /** The roles of a menu's commands. */
 const COMMANDS = new Set(['menuitem', 'menuitemcheckbox', 'menuitemradio'])
@@ -37,27 +44,33 @@ export const isCommand = ({ role }: Pick<Read, 'role'>): boolean => COMMANDS.has
 
 type Ask = (what: string, args: Args) => Promise<unknown>
 
+/** What an act is of beside what it is pressed on: as a question says it, and what tells it from another of the same words. */
+export interface Of {
+  readonly said: string
+  readonly is: string
+}
+
 /** What is chosen in the app, as a question ends with it: `, “note.txt” chosen`; empty, nobody knows. */
-export async function forChosen(ask: Ask): Promise<string> {
-  const { names, count } = await pickedNow(ask)
-  if (count > 1) return `, ${count} items chosen`
-  return names[0] === undefined ? '' : `, ${quoted(names[0])} chosen`
+export async function forChosen(ask: Ask): Promise<Of> {
+  const { names, count, mark: is } = await pickedNow(ask)
+  if (names.length === 0) return { said: count > 1 ? `, ${count} items chosen` : '', is }
+  const more = count > names.length ? ` and ${count - names.length} more` : ''
+  return { said: `, ${names.map(quoted).join(', ')}${more} chosen`, is }
 }
 
 /** What a command of a control's own `menu` is of: that control, and all that is chosen with it where
  *  it is one of them. */
-export async function forMenuOf(ask: Ask, menu: Read): Promise<string> {
+export async function forMenuOf(ask: Ask, menu: Read): Promise<Of> {
   const name = shortName(menu)
-  const { names, count } = await pickedNow(ask)
-  if (name === '') return ''
-  if (count < 2) return ` for ${quoted(name)}`
-  if (names.includes(name)) return ` for ${quoted(name)} and all ${count} that are chosen`
+  const { names, count, mark: is } = await pickedNow(ask)
+  if (name === '') return { said: '', is }
+  const of = ` for ${quoted(name)}`
+  if (count < 2) return { said: of, is }
+  if (names.includes(name)) return { said: `${of} and all ${count} that are chosen`, is }
   // Only the first names are told: it may be one of the rest.
-  return names.length < count
-    ? ` for ${quoted(name)}, with ${count} items chosen`
-    : ` for ${quoted(name)}`
+  return { said: names.length < count ? `${of}, with ${count} items chosen` : of, is }
 }
 
 /** Not known is no reason not to ask: the question stands without it. */
 const pickedNow = async (ask: Ask) =>
-  chosen(await ask('chosen', {}).catch(() => null)) ?? { names: [], count: 0 }
+  chosen(await ask('chosen', {}).catch(() => null)) ?? { names: [], count: 0, mark: '' }

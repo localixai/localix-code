@@ -71,4 +71,6 @@ export interface Run {
   readonly comes: (value: unknown) => void
   /** What it is at, for the words of what goes wrong. */
   at: (node: AnyNode) => void
+  /** Where a value was put last into a thing that is elsewhere: a program that ends with `note.body = …` has not asked to be told all of that. */
+  wrote: AnyNode | null
 }

@@ -211,10 +211,13 @@ function filled(): Shelf {
  *  the person says yes, or no. */
 export function notesApp({
   asks = false,
+  asked = async () => undefined,
   tells,
   chosen = [],
 }: {
   readonly asks?: boolean
+  /** The system's question stands before the person until this is over. */
+  readonly asked?: () => Promise<void>
   readonly tells?: 'yes' | 'no'
   readonly chosen?: readonly string[]
 } = {}) {
@@ -248,9 +251,13 @@ export function notesApp({
       return { id: 'com.test.notes', name: 'Notes', terms: TERMS }
     },
     tell: async ({ command, direct, fields = {}, asks: mayAsk }) => {
-      if (!isAllowed && mayAsk !== true) throw new Error('asks')
-      if (mayAsk === true) counts.asks += 1
-      isAllowed = true
+      if (mayAsk === true) {
+        counts.asks += 1
+        await asked()
+        isAllowed = true
+        return null
+      }
+      if (!isAllowed) throw new Error('asks')
       told.push({ command, ...(direct === undefined ? {} : { direct }), fields })
       const work = does[command]
       if (work === undefined) throw new Error('error -1708')

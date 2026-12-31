@@ -11,6 +11,7 @@ import { named as namedIn, readActed, readStand } from '@localix-code/hands'
 import type { MenuCommand } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
+import { textOf } from './app-asked.ts'
 import { keysIn } from './app-keys.ts'
 import type { Args, AppUnder, Known } from './app-known.ts'
 import { appNow, follow } from './app-known.ts'
@@ -76,10 +77,14 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
   const acted = async (one: ProbeAct): Promise<Acted> => {
     // What an agent presses first tells what the person's words were for.
     const name = one.op === 'click' ? known.controls.get(one)?.name : undefined
-    pressWords().acted(desk, name ?? null)
-    if (!one.ref.startsWith(MENU)) return anywhere(one)
-    if (one.op !== 'click') throw new Error('a menu command is only clicked')
-    return command(one.ref.slice(MENU.length))
+    const learned = pressWords().acted(desk, name ?? null)
+    if (one.ref.startsWith(MENU)) {
+      if (one.op !== 'click') throw new Error('a menu command is only clicked')
+      return command(one.ref.slice(MENU.length))
+    }
+    const done = await anywhere(one)
+    learned()
+    return done
   }
   return {
     goto: () => Promise.reject(new Error('an app opens no address: `open` is told one')),
@@ -98,7 +103,7 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
     type: async (text) => {
       pressWords().acted(desk, null)
-      await word({ does: 'Type', to: `“${text}”` })
+      await word({ does: 'Type', to: textOf(text) })
       came = readActed(await ask('act', { op: 'insert', value: text })).adds ?? null
     },
     keys: async (keys, delay) => {

@@ -39,7 +39,7 @@ test('a press is learned once the agent has begun so with two controls', () => {
   const words = new PressWords(storage())
   for (const name of ['Сохранить', 'Отправить']) {
     expect(words.meant(1, `нажми ${name}`, NAMES)).toBeNull()
-    words.acted(1, name)
+    words.acted(1, name)()
   }
   expect(words.meant(1, 'нажми не сохранять', NAMES)).toBe('Не сохранять')
   // Other words round it are other words.
@@ -50,27 +50,29 @@ test('of one control alone, however often, nothing is learned of others', () => 
   const words = new PressWords(storage())
   for (let time = 0; time < 5; time += 1) {
     expect(words.meant(1, 'можно сохранить', NAMES)).toBeNull()
-    words.acted(1, 'Сохранить')
+    words.acted(1, 'Сохранить')()
   }
   expect(words.meant(1, 'можно отправить', NAMES)).toBeNull()
 })
 
-test('nothing is learned where the agent did another thing, elsewhere or much later', () => {
+test('nothing is learned where the agent did another thing, elsewhere, much later, or in vain', () => {
   let now = 0
   const words = new PressWords(storage(), () => now)
   const said = () => words.meant(1, 'не отправить', NAMES)
   for (const act of [
-    () => words.acted(1, 'Сохранить'),
-    () => words.acted(1, null),
-    () => words.acted(2, 'Отправить'),
+    () => words.acted(1, 'Сохранить')(),
+    () => words.acted(1, null)(),
+    () => words.acted(2, 'Отправить')(),
+    // The person has said no to it, or it came to nothing.
+    () => void words.acted(1, 'Отправить'),
     () => {
       now += 61_000
-      words.acted(1, 'Отправить')
+      words.acted(1, 'Отправить')()
     },
   ]) {
     said()
     act()
-    words.acted(1, 'Отправить')
+    words.acted(1, 'Отправить')()
     now += 61_000
     said()
     act()
@@ -91,7 +93,7 @@ test('the window’s own control is pressed by them, the window read once', asyn
     pressNamed(at.port, () => words)(1, SAFARI, { names: [said], asks })
   for (const name of ['Send', 'Next']) {
     expect(await says(`нажми ${name.toLowerCase()}`)).toBeNull()
-    words.acted(1, name)
+    words.acted(1, name)()
   }
   expect(at.of('act')).toEqual([])
   // As a question they ask for nothing.

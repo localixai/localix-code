@@ -21,7 +21,7 @@ export const SAID_NO = 'the person said no: leave it, and tell them what is left
 export const NOT_YET =
   'the person has not answered yet, and the question still stands: make the very same call again to go on waiting'
 
-const nothing = () => Promise.resolve('')
+const nothing = () => Promise.resolve({ said: '', is: '' })
 const OTHERS =
   'stale: what is chosen there is no longer what the person was asked about: read the app again'
 
@@ -49,19 +49,23 @@ interface PressPorts {
 export function presses({ ask, outline, asks, changed, known, app: under }: PressPorts) {
   // Another app may have come in front since: a question is asked of the one it is about.
   const isSettings = () => appNow(under, known).settings
-  /** What the agent wants the person asked, till they have been; null, nothing. */
-  let wanted: string | null = null
-  const wants = (words: string | null) => void (wanted = words)
-  const word = async ({ does, to, of = nothing }: Fact): Promise<boolean> => {
+  /** What the agent wants the person asked, till they have been, and all that is for, where it is a whole form; null, nothing. */
+  let wanted: { readonly words: string; readonly all: string | undefined } | null = null
+  const wants = (words: string | null, all?: string) =>
+    void (wanted = words === null ? null : { words, all })
+  const word = async ({ does: one, to, of = nothing }: Fact): Promise<boolean> => {
     if (wanted === null) return false
+    const { words, all } = wanted
     const about = await of()
     // The window takes the keys for its question, and an open menu shuts by that; it is opened again after.
     if (known.menu !== null) await ask('shut', { within: 0 })
-    const question = `${wanted}\n${does} ${to}${about} in ${appNow(under, known).name}`
+    const does = all === undefined ? one : 'Fill In'
+    const question = `${words}\n${does} ${all ?? `${to}${about.said}`} in ${appNow(under, known).name}`
     const said = await asks(question, does)
     if (said === false) known.menu = null
     if (said !== true) throw new Error(said === null ? NOT_YET : SAID_NO)
-    if ((await of()) !== about) throw new Error(OTHERS)
+    const now = await of()
+    if (now.is !== about.is || now.said !== about.said) throw new Error(OTHERS)
     wanted = null
     return true
   }

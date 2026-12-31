@@ -66,6 +66,7 @@ class Going implements Run {
   private unmet: { readonly at: AnyNode | null; readonly why: string } | null = null
   private left = MOST_MADE
   private isOver = false
+  wrote: AnyNode | null = null
 
   /** `goesOn` throws a `Stop` once nothing more may be begun. */
   constructor(
@@ -80,7 +81,7 @@ class Going implements Run {
     this.isOver = true
   }
 
-  private mayGoOn(): void {
+  readonly mayGoOn = (): void => {
     if (this.isOver) throw new Stop('its program has ended')
     this.goesOn()
   }
@@ -209,7 +210,8 @@ class Going implements Run {
   /** A function of the program's as one it was given can call it. */
   private lent(one: unknown): unknown {
     if (one instanceof Fn)
-      return (...args: readonly unknown[]) => driven(this.call(one, args, Fn.nameOf(one)))
+      return (...args: readonly unknown[]) =>
+        driven(this.call(one, args, Fn.nameOf(one)), this.mayGoOn)
     if (!isThing(one) || !Object.values(one).some((part) => part instanceof Fn)) return one
     return Object.fromEntries(Object.entries(one).map(([key, value]) => [key, this.lent(value)]))
   }
@@ -221,15 +223,17 @@ const givenOf = (fn: unknown): unknown => {
   return fn instanceof Live ? Live.reachOf(fn).call : fn
 }
 
-/** Goes through it to its end, waiting where it waits. */
-async function driven<T>(steps: Step<T>): Promise<T> {
+/** Goes through it to its end, waiting where it waits. `goesOn` throws where it was ended meanwhile: then not one step more is taken. */
+async function driven<T>(steps: Step<T>, goesOn: () => void): Promise<T> {
   let next = steps.next()
   while (!next.done) {
     let came: { readonly value: unknown } | null = null
     let failed: unknown
     try {
       came = { value: await next.value }
+      goesOn()
     } catch (error) {
+      came = null
       failed = error
     }
     next = came === null ? steps.throw(failed) : steps.next(came.value)
@@ -280,7 +284,7 @@ export class Session {
       return going.last
     }
     try {
-      return { value: await driven(all()), fault: null }
+      return { value: await driven(all(), going.mayGoOn), fault: null }
     } catch (error) {
       const { line } = going
       const said = (source.split('\n')[line - 1] ?? '').trim()

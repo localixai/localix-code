@@ -16,7 +16,8 @@ import type { Does } from './things.ts'
 import { pathIn } from './menus.ts'
 import { isWanted, likeliest, placeOf, thingsOf } from './things.ts'
 import { folded } from './window.ts'
-import type { Place, Watch } from './work.ts'
+import { filledIn } from './form.ts'
+import type { Place, Watch } from './watch.ts'
 import { Kept, SAID, Work } from './work.ts'
 
 /** So long at most a program waits for one thing, in seconds; and where it does not say. */
@@ -58,7 +59,8 @@ function doesOf(work: Work): Does {
     fill: (at, value, how) =>
       // A form by its fields' words, each with what is to stand there.
       isThing(at) && placeOf(at) === null && (value === undefined || isThing(value))
-        ? work.fills(
+        ? filledIn(
+            work,
             Object.entries(at).map(([words, one]) => [words, writtenOf(one, 'fill')] as const),
             asksOf(value, 'fill'),
           )
@@ -136,9 +138,10 @@ const looksOf = (work: Work, does: Does) => ({
     // All a program prints is marked as the page's, once: its heading is not.
     const whole = outlineText(seen)
     const [, where = '', ...lines] = folded(whole).split('\n')
-    if (within !== undefined) return lines.join('\n')
-    const shown = [where, ...lines].join('\n')
-    work.watch.looked({ key: work.place.name(), whole, shown, epoch: seen.epoch })
+    const isPart = within !== undefined
+    const shown = isPart ? lines.join('\n') : [where, ...lines].join('\n')
+    const { epoch } = seen
+    work.watch.looked({ key: work.place.name(), whole: isPart ? null : whole, shown, epoch })
     return shown
   },
   all: async (what?: unknown) => thingsOf(await work.parts(what, 'all'), does),

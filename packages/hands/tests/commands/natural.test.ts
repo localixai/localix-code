@@ -197,3 +197,48 @@ test('whether an app runs is asked without having it begin, and what every scrip
   expect(told).toHaveLength(0)
   expect((await run('app.notes.length; app.running()')).report).toBe('true')
 })
+
+test('a field that the app does not know is an error, and not left out', async () => {
+  const { run, notes } = over()
+  const { report } = await run(
+    "const app = Application('Notes'); app.notes.push(app.Note({ name: 'Draft', bdy: 'text' }))",
+  )
+  expect(report).toContain('a note has no `bdy`: `body` is meant')
+  expect(notes()).toHaveLength(3)
+})
+
+test('a part of a list past its end is empty, whatever is asked of it', async () => {
+  const { run } = over()
+  const program = `
+    const none = Application('Notes').notes.slice(3, 5)
+    print(none.pick('name', 'body').length, none.length, none.name().length, none().length)
+    for (const one of none) print(one.name())
+  `
+  expect((await run(program)).report).toBe('0 0 0 0')
+  expect(
+    (await run("Application('Notes').notes.slice(3).delete({ asks: 'So?' })")).report,
+  ).toContain('nothing was done')
+})
+
+test('several fields of each are of the same moment, or none are told', async () => {
+  const app = notesApp()
+  let reads = 0
+  const port: Commands = {
+    ...app.port,
+    tell: async (command) => {
+      const { direct } = command
+      const came = await app.port.tell(command)
+      // A new one stands first from the second read on.
+      return isSpec(direct) && direct.form === 'prop' && (reads += 1) > 1 && Array.isArray(came)
+        ? [came.at(-1) ?? null, ...came.slice(0, -1)]
+        : came
+    },
+  }
+  const { run } = programsOver({}, { commands: port })
+  expect((await run("Application('Notes').notes.pick('name', 'body')")).report).toContain(
+    'has changed while it was read',
+  )
+  expect(
+    (await over().run("print(Application('Notes').notes.pick('name', 'body')[1].body)")).report,
+  ).toBe('milk')
+})

@@ -118,7 +118,8 @@ export const AT_ONCE: { readonly [K in AnyNode['type']]?: Signal } = {
 
 export const STATEMENTS: { readonly [K in AnyNode['type']]?: Does<K> } = {
   *ExpressionStatement({ expression }, scope, run) {
-    run.comes(yield* run.alone(expression, scope))
+    const value = yield* run.alone(expression, scope)
+    run.comes('left' in expression && run.wrote === expression.left ? undefined : value)
     return undefined
   },
   *BlockStatement({ body }, scope, run) {

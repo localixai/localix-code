@@ -61,7 +61,7 @@ describe('what an app holds', () => {
     expect(told.filter(({ command }) => command === 'coregetd')).toHaveLength(1)
   })
 
-  test('several fields of each come as things, a trip a field', async () => {
+  test('several fields of each come as things, a trip a field and one to see that they are of one moment', async () => {
     const { run, told } = over()
     const program = "Application('Notes').notes.pick('name', 'isPinned', 'colour', 'creationDate')"
     const { report } = await run(program)
@@ -71,7 +71,7 @@ describe('what an app holds', () => {
       colour: 'light yellow',
       creationDate: '1970-01-01T00:33:20+00:00',
     })
-    expect(told).toHaveLength(4)
+    expect(told).toHaveLength(5)
   })
 
   test('a list of its things is gone through as any list', async () => {

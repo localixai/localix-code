@@ -5,7 +5,7 @@
 import type { Acts } from '../commands/app.ts'
 import type { PagePort } from '../page.ts'
 import type { Going } from './going.ts'
-import type { Watch } from './work.ts'
+import type { Watch } from './watch.ts'
 
 /** So long what a press leads to is waited for where nothing has come of it: a page that is asked something answers by then. */
 const LANDS_MS = 1000
@@ -18,13 +18,13 @@ const AT_FIRST_MS = 400
 
 interface Ports {
   readonly did?: () => Promise<void>
-  readonly asks: (question: string) => Promise<boolean>
   readonly clock: { readonly now: () => number; readonly rest: (ms: number) => Promise<unknown> }
 }
 type GoesOn = (going: Going) => void
 
 async function lands(going: Going, page: PagePort): Promise<void> {
   going.isAgreed = false
+  going.hasLooked = true
   if (going.idle === null) return
   going.idle = null
   await page.changed?.(LANDS_MS)
@@ -35,6 +35,7 @@ export const watchOf = (going: Going, { did, clock }: Ports, goesOn: GoesOn): Wa
   does: (what) => void (going.does = what),
   did: async ({ page, isDone, ref, isAgreed }) => {
     going.isInWindow = true
+    going.moves += 1
     if (isDone) {
       going.acts += 1
       going.last = ref ?? going.last
@@ -48,19 +49,25 @@ export const watchOf = (going: Going, { did, clock }: Ports, goesOn: GoesOn): Wa
   took: (words, control) => void going.took.set(words, control),
   adds: (words) => void going.adds.add(words),
   late: () => (going.acts > 0 ? LATE_MS : AT_FIRST_MS),
+  stands: () => `${going.id}.${going.moves}`,
   now: clock.now,
   rest: clock.rest,
   looked: (look) => void going.looks.push(look),
+  epochOf: (key, ref) =>
+    going.looks.findLast((look) => look.key === key && look.shown.includes(`[${ref}]`))?.epoch ??
+    null,
   pictured: (picture) => void (going.picture = picture),
 })
 
+interface Around {
+  readonly watch: Watch
+  readonly asks: (question: string) => Promise<boolean>
+  readonly shows: Acts['shows']
+  readonly denied: Acts['denied']
+}
+
 /** How commands of an app's own are given: as acts of any other kind, of no window. */
-export const actsOf = (
-  going: Going,
-  { asks }: Ports,
-  watch: Watch,
-  shows: Acts['shows'],
-): Acts => ({
+export const actsOf = (going: Going, { watch, asks, shows, denied }: Around): Acts => ({
   goesOn: watch.goesOn,
   does: watch.does,
   agreed: () => {
@@ -68,15 +75,21 @@ export const actsOf = (
     going.agreed = null
     return agreed
   },
+  denied,
   doing: async (what, question, work) => {
     watch.goesOn()
     watch.does(what)
     if (question !== null && !(await asks(`${question}\n${what}`))) throw new Error(SAID_NO)
-    // They may have stopped it with the question before them.
-    watch.goesOn()
-    const came = await work()
-    going.acts += 1
-    return came
+    const had = going.acts
+    const one = () => void (going.acts += 1)
+    try {
+      const came = await work(one)
+      if (going.acts === had) one()
+      return came
+    } finally {
+      // A window of the app's may show it.
+      going.moves += 1
+    }
   },
   shows,
 })

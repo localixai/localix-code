@@ -4,20 +4,24 @@
  * the next one waits for the same. What it prints is its answer; one that prints nothing is answered with the window it ended in.
  */
 import { Refused, Session, Stop, toldOf } from '@localix-code/program'
+import type { Fault } from '@localix-code/program'
 
 import type { Acts, Commands } from '../commands/app.ts'
 import { Applications } from '../commands/applications.ts'
-import { filePath } from '../commands/refused.ts'
+import { Denied, filePath } from '../commands/refused.ts'
 import { NOTHING_READ } from '../known.ts'
 import type { Reads } from '../known.ts'
 import type { Done, PagePort } from '../page.ts'
 import type { KeyedTab, Shot } from '../tab.ts'
-import { joined, lineOf, nothingDone, notesOf, printedOf, still } from './going.ts'
+import { joined, lineOf, nothingDone, notesOf, printedOf, prints, still } from './going.ts'
 import type { Going, Over } from './going.ts'
 import { actsOf, watchOf } from './runs.ts'
 import { handleOf, namesOf } from './names.ts'
 import { Told } from './window.ts'
-import type { Place, Watch } from './work.ts'
+import type { Place, Watch } from './watch.ts'
+
+/** Puts a question to the person, with the word of the button that says yes, and waits for as long as it takes. */
+type Asks = (question: string, yes: string) => Promise<boolean>
 
 /** What a program reaches the apps through. */
 export interface ProgramPorts<T extends KeyedTab> {
@@ -29,15 +33,17 @@ export interface ProgramPorts<T extends KeyedTab> {
   readonly commands?: Commands
   /** What the system shows over every app; null, there is no such place. */
   readonly system: T | null
-  readonly page: (tab: T) => PagePort
+  /** Its window. `asks`: how the person is asked before something is done there. */
+  readonly page: (tab: T, asks: Asks) => PagePort
   readonly shoot: (tab: T) => Promise<Shot>
   readonly reads: Reads
   /** Something was done: another app may have come in front by it. */
   readonly did?: () => Promise<void>
   /** A program begins. The answer throws, with why, once nothing more may be done for it. */
   readonly begins?: () => () => void
-  /** Puts a question to the person, and waits for as long as it takes. */
-  readonly asks: (question: string) => Promise<boolean>
+  /** Which word of the person's a program is begun by: a no of theirs to an app holds until the next one; absent, it holds for good. */
+  readonly turn?: () => unknown
+  readonly asks: Asks
   /** Takes back the question that stands before them. */
   readonly unasks?: () => void
   /** `now` counts how long a thing takes; `date` is what day and hour it is. */
@@ -72,7 +78,10 @@ export class Programs<T extends KeyedTab> {
   /** The window is read for the next call, now that this one is answered. */
   private keeping: Promise<void> = Promise.resolve()
   /** Until the calls before have been answered: they are carried out one after another. */
-  private calls: Promise<unknown> = Promise.resolve()
+  private calls: Promise<void> = Promise.resolve()
+  /** The apps the person has said no to since they last wrote, in small letters. */
+  private readonly refused = new Set<string>()
+  private turn: unknown
 
   constructor(private readonly ports: ProgramPorts<T>) {
     const { clock } = ports
@@ -96,7 +105,8 @@ export class Programs<T extends KeyedTab> {
       if (!isFree) throw new Error(BUSY)
       return this.next(input)
     })()
-    this.calls = Promise.allSettled([before, mine])
+    // It keeps none of what they came to: a picture in each would be held for as long as the chat is.
+    this.calls = Promise.allSettled([before, mine]).then(() => undefined)
     return mine
   }
 
@@ -109,6 +119,9 @@ export class Programs<T extends KeyedTab> {
     }
     const was = await this.ended('another program has taken its place')
     await this.keeping
+    const turn = this.ports.turn?.()
+    if (turn !== this.turn) this.refused.clear()
+    this.turn = turn
     const done = await this.waited(this.begun(program))
     return was === null ? done : { ...done, report: joined([was, done.report]) }
   }
@@ -116,8 +129,9 @@ export class Programs<T extends KeyedTab> {
   /** What every program has besides the language's own names. */
   private given(): Readonly<Record<string, unknown>> {
     const { ports } = this
-    const print = (...all: readonly unknown[]): void =>
-      void this.going?.printed.push(lineOf(all.map(toldOf)))
+    const print = (...all: readonly unknown[]): void => {
+      if (this.going !== null) prints(this.going, lineOf(all.map(toldOf)))
+    }
     const rest = async (seconds: unknown): Promise<void> => {
       const ms = Math.min(MOST_SLEEP, Math.max(0, Number(seconds) || 0)) * 1000
       await ports.clock.rest(ms)
@@ -151,7 +165,33 @@ export class Programs<T extends KeyedTab> {
     return this.going
   }
   private readonly calling = (): Watch => watchOf(this.caller, this.ports, this.goesOn)
-  private readonly acting = (): Acts => actsOf(this.caller, this.ports, this.calling(), this.open)
+  private readonly acting = (): Acts =>
+    actsOf(this.caller, {
+      watch: this.calling(),
+      asks: (question) => this.asking(question, 'Yes'),
+      shows: this.open,
+      denied: (app) => void this.refused.add(app.toLowerCase()),
+    })
+
+  /** Asks the person. However long they take, it is not the program's time; and what they say yes to is not done once the program has been ended. */
+  private readonly asking: Asks = async (question, yes) => {
+    const going = this.caller
+    const since = this.ports.clock.now()
+    const is = await this.ports.asks(question, yes)
+    going.end += this.ports.clock.now() - since
+    if (is) this.goesOn(going)
+    return is
+  }
+
+  /** Whatever way there is to an app they have said no to, it is not gone. */
+  private let(app: string): void {
+    if (this.refused.has(app.trim().toLowerCase())) throw new Denied(app.trim(), null)
+  }
+
+  private pageOf(tab: T): PagePort {
+    this.let(tab.key)
+    return this.ports.page(tab, this.asking)
+  }
 
   private readonly ask = async (question: unknown): Promise<boolean> => {
     if (typeof question !== 'string' || question.trim() === '')
@@ -160,7 +200,7 @@ export class Programs<T extends KeyedTab> {
     this.goesOn(going)
     going.does = 'ask'
     const words = question.replaceAll(/\s+/g, ' ').trim()
-    const is = await this.ports.asks(words)
+    const is = await this.asking(words, 'Yes')
     going.agreed = is ? words : null
     return is
   }
@@ -171,8 +211,12 @@ export class Programs<T extends KeyedTab> {
     const going = this.caller
     this.goesOn(going)
     going.does = `open ${app}`
+    this.let(app)
     const { key } = await this.ports.open(app.trim())
+    // Another name for it may have led there.
+    this.let(key)
     going.acts += 1
+    going.moves += 1
     going.isInWindow = true
     // By its own name from then on, whichever the chat is in.
     return handleOf(
@@ -198,7 +242,7 @@ export class Programs<T extends KeyedTab> {
     const known = () => reads.known.get(tab().key) ?? NOTHING_READ
     return {
       name: () => tab().key,
-      page: () => this.ports.page(tab()),
+      page: () => this.pageOf(tab()),
       known,
       shoot: async () => {
         const here = tab()
@@ -244,7 +288,7 @@ export class Programs<T extends KeyedTab> {
   private async kept(): Promise<void> {
     try {
       const here = this.ports.now()
-      await this.windows.keep(here.key, this.ports.page(here))
+      await this.windows.keep(here.key, this.pageOf(here))
     } catch {
       // The person has taken the app back, or it does not answer: the next call reads it anew.
     }
@@ -274,9 +318,10 @@ export class Programs<T extends KeyedTab> {
       return { report, state: null, missed: true }
     }
     const { fault, value } = over.outcome
-    const said = printedOf([...going.printed, ...(value === undefined ? [] : [toldOf(value)])])
+    if (value !== undefined) prints(going, toldOf(value))
+    const said = printedOf(going)
     for (const { key, whole, shown, epoch } of going.looks)
-      if (said?.includes(shown) === true) this.windows.read(key, whole, epoch)
+      if (whole !== null && said?.includes(shown) === true) this.windows.read(key, whole, epoch)
     const shot = going.picture === null ? {} : { shot: going.picture }
     if (fault === null) {
       const isTold = said !== null || going.picture !== null
@@ -286,18 +331,25 @@ export class Programs<T extends KeyedTab> {
       const report = joined([notesOf(going), said ?? `Done: ${going.acts}.`])
       return { report, state, missed: false, ...shot }
     }
+    return { ...(await this.failed(going, fault, said)), ...shot }
+  }
+
+  /** What has gone wrong, where, and what was done before it. */
+  private async failed(going: Going, fault: Fault, said: string | null): Promise<Done> {
     const before =
       going.acts === 0 ? 'Nothing was done before it.' : `${going.acts} done before it.`
     const why = `Line ${fault.line}: ${fault.said}\n${fault.why}`
     const report = joined([why, before, notesOf(going), said])
-    return { report, state: await this.window(true, null), missed: true, ...shot }
+    // What has gone wrong between an app and its own words is seen in no window.
+    const isShown = going.isInWindow || going.hasLooked
+    return { report, state: isShown ? await this.window(true, null) : null, missed: true }
   }
 
   /** The window it ended in, where there is one still. */
   private async window(missed: boolean, last: string | null): Promise<string | null> {
     try {
       const here = this.ports.now()
-      const page = this.ports.page(here)
+      const page = this.pageOf(here)
       if (this.going !== null) await this.calling().lands(page)
       return await this.windows.now(here.key, page, { missed, last })
     } catch {

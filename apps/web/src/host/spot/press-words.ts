@@ -10,6 +10,7 @@ import { fields, record, string } from '@localix-code/contracts'
 const KEY = 'localix-code:press-words'
 /** More words round a name are a wish, and the agent's. */
 const ROUND = 3
+const none = (): void => undefined
 /** In place of the first control words were understood with: there was another, and they are sure. */
 const SURE = ''
 const KEPT = 50
@@ -75,12 +76,16 @@ export class PressWords {
     return null
   }
 
-  /** An agent acts there: `name`, what it presses; null, it does another thing. */
-  acted(desk: number, name: string | null): void {
+  /** An agent acts there: `name`, what it presses; null, it does another thing. The answer is called once that is done: a press the person has said no to, or that came to nothing, is
+   *  no word for what they had said. */
+  acted(desk: number, name: string | null): () => void {
     const { waits } = this
-    if (waits === null || waits.desk !== desk) return
+    if (waits === null || waits.desk !== desk) return none
     this.waits = null
-    if (name !== waits.name || this.now() > waits.until) return
+    return name !== waits.name || this.now() > waits.until ? none : () => this.learns(waits)
+  }
+
+  private learns(waits: Meant): void {
     const { [waits.round]: before, ...others } = this.known()
     const now = before === undefined || before === waits.name ? waits.name : SURE
     const kept = [...Object.entries(others).slice(1 - KEPT), [waits.round, now]]

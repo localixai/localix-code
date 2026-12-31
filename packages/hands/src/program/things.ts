@@ -5,6 +5,7 @@
 import { TOLD } from '@localix-code/program'
 
 import { likelier } from '../controls.ts'
+import { countless } from '../near.ts'
 import type { Part } from './tree.ts'
 import { flat, pressedAt, textOf } from './tree.ts'
 
@@ -257,13 +258,19 @@ export interface Found {
 export const thingsOf = ({ epoch, found }: Found, does: Does): object[] =>
   found.map((part) => thingOf(part, epoch, does))
 
+/** What does something as it is pressed, and nothing else: it is known by its whole name alone. */
+const DOES: ReadonlySet<string> = new Set(['button', 'menuitem'])
+
 /** The one of them that is likeliest meant: called so whole before one that only has the words, what can be acted on before what is
- *  read, and what is in sight before the rest; null, there is none. */
+ *  read, and what is in sight before the rest; null, there is none. A button that is called more than was said is another button. */
 export function likeliest({ epoch, found }: Found, what: unknown, does: Does): object | null {
   const words = isWanted(what) ? (what['name'] ?? what['text']) : what
-  const whole = found.filter(
-    ({ name }) => typeof words === 'string' && plain(name) === plain(words),
+  const isWord = typeof words === 'string'
+  const whole = found.filter(({ name }) => isWord && plain(name) === plain(words))
+  const known = found.filter(
+    ({ role, name }) =>
+      !isWord || !DOES.has(role) || countless(name) === countless(words) || kindsOf(words) !== null,
   )
-  const [one] = likelier(whole.length > 0 ? whole : found, 'click')
+  const [one] = likelier(whole.length > 0 ? whole : known, 'click')
   return one === undefined ? null : thingOf(one, epoch, does)
 }

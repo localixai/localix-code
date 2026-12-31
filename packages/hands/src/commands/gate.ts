@@ -25,7 +25,7 @@ const AWAY = /\b(?:deleted?|empty|erase)\b/i
 const OVER = /^replacing$/i
 const TRASH = /\.trash\w*$/i
 /** What is nobody's to read or to write but the person's; whether there is one may be asked. */
-const SECRET = /\bpass(?:word|phrase|code)\b|\bsecret\b/i
+const SECRET = /\bpass[\s_-]?(?:words?|phrases?|codes?)\b|\bsecrets?\b/i
 
 const FINDER = 'com.apple.finder'
 const SYSTEM = 'com.apple.systemevents'
@@ -72,6 +72,13 @@ export function mayBeAddress(text: string, isOpened: boolean): void {
     )
 }
 
+/** Localix Code's own pages in a browser: what is said there is of the person's other chats, and no agent's to read. */
+const OWN = /^https?:\/\/(?:code|id)\.localix\.ai(?=[/:?#]|$)/i
+export function mayBePage(address: Wire): void {
+  if ([address].flat().some((one) => typeof one === 'string' && OWN.test(one)))
+    throw new Error('that page is Localix Code itself: nothing is read in it from here')
+}
+
 /** What System Events may be told: to say how something of it is, to have it otherwise, to begin and to end the screen saver. */
 const OF_SYSTEM_DONE: ReadonlySet<string> = new Set([...LOOKS, 'coresetd', 'scsvstrt', 'scsvstop'])
 
@@ -99,7 +106,8 @@ export function mayBeGiven({ id, name: app }: App, { said, name, code, fields }:
 
 /** Whether a field is of what stays the person's own: a password, not whether there is one. */
 export const isSecret = ({ said, type }: Pick<Field, 'said' | 'type'>): boolean =>
-  SECRET.test(said) && !type.includes('boolean')
+  // A name of a program's own has its words in one: `userPassword`.
+  SECRET.test(said.replaceAll(/(\p{Ll})(\p{Lu})/gu, '$1 $2')) && !type.includes('boolean')
 
 export function mayBeRead(field: Pick<Field, 'said' | 'type'>): void {
   if (isSecret(field))

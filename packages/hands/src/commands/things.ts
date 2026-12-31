@@ -6,18 +6,18 @@ import { isOfLists, Live, toldOf } from '@localix-code/program'
 
 import type { App, Thing } from './app.ts'
 import { asksOf } from '../asks.ts'
-import { isStill, toldApart } from './about.ts'
-import { insideOf, known, rootOf } from './app.ts'
+import { insideOf, isOfNone, known, rootOf } from './app.ts'
 import { add, made } from './fresh.ts'
-import { doesAway, mayBeRead, mayBeSet } from './gate.ts'
+import { mayBeRead } from './gate.ts'
 import { helpOf } from './help.ts'
 import { direct, looked } from './looked.ts'
 import { Refusal, tell } from './refused.ts'
+import { set } from './set.ts'
 import type { Kind } from './terms.ts'
 import { testOf } from './tests.ts'
-import { saidOf, valueOf, wireOf } from './told.ts'
-import { CHANGED, run, verbOf } from './verbs.ts'
-import { BY, isSpec } from './wire.ts'
+import { saidOf, valueOf } from './told.ts'
+import { run, verbOf } from './verbs.ts'
+import { BY } from './wire.ts'
 import type { Spec, Wire } from './wire.ts'
 
 type Way = (...args: readonly unknown[]) => unknown
@@ -70,6 +70,7 @@ async function valued(thing: Thing): Promise<unknown> {
   const { app, field } = thing
   const isMany = isOfMany(thing)
   if (thing.spec === null) return liveOf(thing)
+  if (isOfNone(thing)) return []
   if (field !== null) mayBeRead(field)
   try {
     const wire = await looked(thing)
@@ -109,31 +110,6 @@ function fieldOf(of: Thing, name: string): Thing {
     of,
     said: `${said}.${field.name}`,
   }
-}
-
-async function set(thing: Thing, value: unknown, asks: string | null = null): Promise<void> {
-  const { app, field, said, of } = thing
-  if (field === null) throw new TypeError(`${said} is a thing, and not set`)
-  mayBeSet(field, of?.kind ?? null)
-  const data = wireOf(app, value, field)
-  const isAway = doesAway(field, value)
-  const question = asks ?? (isAway ? app.acts.agreed() : null)
-  if (isAway && question === null)
-    throw new Error(
-      `\`${field.name}\` set so does away with it, and waits for the person's yes: ${field.name}.set(${toldOf(value)}, { asks: 'the question to them' })`,
-    )
-  const apart = question === null || of === undefined ? null : await toldApart(of)
-  const { spec } = thing
-  const places =
-    apart === null || !isSpec(spec)
-      ? [direct(thing)]
-      : [apart.spec].flat().map((from) => ({ direct: { ...spec, from } }))
-  const what = apart === null ? said : `the ${field.said} of ${apart.said} in ${app.name}`
-  await app.acts.doing(`set ${what}`, question, async () => {
-    if (apart !== null && !(await isStill(app, apart.ones))) throw new Error(CHANGED)
-    for (const where of places)
-      await tell(app, said, { command: 'coresetd', ...where, fields: { data } })
-  })
 }
 
 /** Refuses what a function of ours is told beside what it takes: a question to the person that nobody read would not be put. */
@@ -177,6 +153,7 @@ const some = (of: Thing, form: string, key: Wire, said: string): Live => {
 
 async function count(thing: Thing): Promise<number> {
   const { app, kind, many, said } = thing
+  if (isOfNone(thing)) return 0
   const isEvery = many !== null && many.within !== thing.spec
   if (isEvery && kind !== null) {
     const within = many.within
@@ -184,7 +161,11 @@ async function count(thing: Thing): Promise<number> {
       command: 'corecnte',
       ...(within === null ? {} : { direct: within }),
       fields: { kocl: { type: kind.code } },
-    }).catch(() => null)
+    }).catch((error: unknown) => {
+      // It does not count off: it is taken as a list then.
+      if (error instanceof Refusal) return null
+      throw error
+    })
     if (typeof answer === 'number') return answer
   }
   return (await all(thing)).length
@@ -195,7 +176,7 @@ async function slice(thing: Thing, from = 0, to = Number.POSITIVE_INFINITY): Pro
   const size = await count(thing)
   const at = (end: number) => (end < 0 ? Math.max(0, size + end) : Math.min(size, end))
   const [first, last] = [at(from), at(to)]
-  if (first >= last) return []
+  if (first >= last) return liveOf({ ...thing, isNone: true, said: '[]' })
   const place = (index: number): Wire => ({
     want: thing.kind?.code ?? '',
     form: BY.index,
@@ -217,9 +198,14 @@ async function pick(thing: Thing, names: readonly unknown[]): Promise<unknown> {
   const fields = names.map((name) => fieldOf(thing, name))
   // What may not be told is said before any of them is asked for.
   for (const { field } of fields) if (field !== null) mayBeRead(field)
-  const columns: (readonly [string, unknown])[] = []
-  for (const [at, field] of fields.entries()) columns.push([names[at] ?? '', await valued(field)])
+  const [first, ...rest] = fields
+  if (first === undefined) return []
+  const columns: (readonly [string, unknown])[] = [[names[0] ?? '', await valued(first)]]
+  for (const [at, field] of rest.entries()) columns.push([names[at + 1] ?? '', await valued(field)])
   if (thing.many === null) return Object.fromEntries(columns)
+  // Each trip has them in the order of its moment: a letter that came between two would give each the next one's sender.
+  if (rest.length > 0 && toldOf(await valued(first)) !== toldOf(columns[0]?.[1]))
+    throw new Error(`${thing.said} has changed while it was read: ask for it again`)
   const lists = columns.map(([name, value]) => [name, value as readonly unknown[]] as const)
   const most = Math.max(...lists.map(([, list]) => list.length))
   if (lists.some(([, list]) => list.length !== most))

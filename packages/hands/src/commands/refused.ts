@@ -4,8 +4,7 @@ import { FilePath } from './app.ts'
 import { gate, LOOKS } from './gate.ts'
 import type { Command, Wire } from './wire.ts'
 
-/** The person's no to the system's own question: it is of the app, and not of the way to it. */
-export const DENIED = (app: string): string =>
+const denied = (app: string): string =>
   `the person has said no to Localix Code giving ${app} commands: do nothing more in ${app}, and ask them whether to go on in its window. They let it in System Settings, Privacy & Security, Automation`
 
 /** What the system or the app says no with, by its number. */
@@ -22,8 +21,16 @@ const SAYS: Readonly<Record<number, (what: string, app: string) => string>> = {
   [-600]: (_what, app) => `${app} is not running any more`,
   [-609]: (_what, app) => `${app} has gone away`,
   [-128]: () => 'the person has cancelled it',
-  [-1743]: (_what, app) => DENIED(app),
-  [-10004]: (_what, app) => DENIED(app),
+}
+
+/** The system's own numbers for the person's no: to commands, and to what the app keeps of theirs. */
+const NOT_LET: ReadonlySet<number> = new Set([-1743, -10004])
+
+/** The person's no to the system's own question. It is of the app, and not of the way to it, so nobody takes it for a thing that is not there. */
+export class Denied extends Error {
+  constructor(app: string, cause: unknown) {
+    super(denied(app), { cause })
+  }
 }
 
 export class Refusal extends Error {
@@ -55,8 +62,11 @@ async function given(app: App, command: Omit<Command, 'app'>): Promise<Wire> {
   } catch (error) {
     if (whyOf(error) !== 'asks') throw error
     app.acts.does(`the system asks the person whether ${app.name} may be given commands`)
+    await app.port.tell({ ...whole, asks: true })
+    // They may have thought long, and stopped it meanwhile.
+    app.acts.goesOn()
     // What the app keeps of theirs may be asked about apart, by a question of its own.
-    return app.port.tell({ ...whole, within: DOES_S, asks: true })
+    return app.port.tell({ ...whole, within: DOES_S })
   }
 }
 
@@ -73,8 +83,11 @@ export async function tell(
     return await given(app, command)
   } catch (error) {
     const why = whyOf(error)
-    if (why === 'denied') throw new Error(DENIED(app.name), { cause: error })
     const [, number = '', own = ''] = /^error (-?\d+)(?:: (.*))?$/su.exec(why) ?? []
+    if (why === 'denied' || NOT_LET.has(Number(number))) {
+      app.acts.denied(app.name)
+      throw new Denied(app.name, error)
+    }
     if (number === '') throw error
     const says = SAYS[Number(number)]?.(what, app.name) ?? `${app.name} says no (${number})`
     throw new Refusal(Number(number), own === '' ? says : `${says}. ${app.name}: ${own}`)

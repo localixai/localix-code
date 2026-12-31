@@ -222,6 +222,16 @@ test('the agent’s hands are let by Return and refused by Escape', () => {
   expect(said).toEqual(['yes', 'no'])
 })
 
+test('all that the hands are to do is told, every line of it', () => {
+  const words = 'Write it?\nType “Dear Anna,\nsee you.\nAda” in Mail'
+  const { box } = shown(
+    <HandsAsked ask={{ words, yes: 'Type', allow: () => undefined, refuse: () => undefined }} />,
+  )
+  expect(box.querySelector('.lx-hands-of')?.textContent).toBe(
+    'Type “Dear Anna,\nsee you.\nAda” in Mail',
+  )
+})
+
 for (const type of ['integer', 'number'] as const)
   test(`a field of a ${type} is emptied, which holds the form back, and typed anew`, () => {
     const { box, answers } = formed(field({ type, initial: 5 }))

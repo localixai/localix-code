@@ -78,7 +78,7 @@ export function shell(over: readonly object[] = [], chosen: readonly string[] = 
     scroll: { moved: true, at: 2, of: 5 },
     seek: { found: 'none', screens: 0 },
     'press-command': {},
-    chosen: { names: chosen.slice(0, 3), count: chosen.length },
+    chosen: { names: chosen.slice(0, 3), count: chosen.length, mark: chosen.join('/') },
     picture: { data: 'AA==', width: 300, height: 400 },
   }
   const port = {

@@ -4,7 +4,6 @@
  * its chip's text; the tool `app` of every chat of this computer, done here (`app-line.ts`); and the ui's
  * own page.
  */
-import type { WindowTool } from '@localix-code/runtime'
 import {
   answerHandsAsk,
   chatsShown,
@@ -21,7 +20,7 @@ import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
-import type { Places } from './app-programs.ts'
+import type { AppTool, Places } from './app-programs.ts'
 import { appsDone, DRAFTS } from './app-line.ts'
 import { pressNamed } from './app-named.ts'
 import { appPrograms } from './app-programs.ts'
@@ -41,15 +40,29 @@ function ownStorage(): Pick<Storage, 'getItem' | 'setItem'> {
 /** The most chats whose tools are kept. */
 const TOOLED = 32
 
-/** Each chat's own tool: what it has read of its app is known at its next call. */
-function toolsBy(make: (chat: string) => WindowTool): (chat: string) => WindowTool {
-  const made = new Map<string, WindowTool>()
+/** Each chat's own tool: what it has read of its app is known at its next call. The one that was called the longest ago goes first, and none that is at work. */
+export function toolsBy(make: (chat: string) => AppTool): (chat: string) => AppTool {
+  const made = new Map<string, AppTool>()
+  const busy = new Set<string>()
+  const kept = (chat: string): AppTool => {
+    const tool = make(chat)
+    return {
+      ...tool,
+      call: async (input) => {
+        busy.add(chat)
+        const came = await tool.call(input)
+        if (came.goesOn !== true) busy.delete(chat)
+        return came
+      },
+    }
+  }
   return (chat) => {
-    const tools = made.get(chat) ?? make(chat)
-    made.set(chat, tools)
-    const [oldest] = made.keys()
-    if (made.size > TOOLED && oldest !== undefined) made.delete(oldest)
-    return tools
+    const tool = made.get(chat) ?? kept(chat)
+    made.delete(chat)
+    made.set(chat, tool)
+    const idle = [...made.keys()].find((one) => one !== chat && !busy.has(one))
+    if (made.size > TOOLED && idle !== undefined) made.delete(idle)
+    return tool
   }
 }
 
@@ -65,12 +78,15 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     go: async (app) => underOf(await talk.places.go(chat, app)),
     moved: (desk) => talk.places.moved(chat, desk),
     ended: () => turnEnds(() => machine.store.snapshot().view, chat),
+    wrote: () =>
+      machine.store.snapshot().view.sessions.find(({ id }) => id === chat)?.orderAt ?? null,
   })
   /** Where the person is not at the talk, its agent takes neither their keys nor what is in front, but
    *  for what they have just said yes to. */
   const minding = (chat: string): SpotShell => ({
     ...shell,
-    ask: (desk, what, args) => shell.ask(desk, what, { quiet: !talk.isOpen(chat), ...args }),
+    ask: (desk, what, args) =>
+      shell.ask(desk, what, { quiet: !talk.isOpen(chat), agent: true, ...args }),
   })
   const machine = machineWindow({
     // Each session names its own folder: the window has no project.

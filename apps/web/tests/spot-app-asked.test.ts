@@ -125,7 +125,7 @@ test('once another app has come in front by an act, questions are of that one', 
   expect(opened.adds).toBe('TextEdit has come in front by it.')
   app.asks?.('Change it?')
   await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'x' })
-  expect(said).toEqual(['Change it?\nChange “Name” in TextEdit'])
+  expect(said).toEqual(['Change it?\nChange “Name” to “x” in TextEdit'])
 })
 
 test('keys that bring another app say so', async () => {
@@ -191,7 +191,11 @@ test('what the desk tells of first, the Trash or a choice’s whole name, is the
 test('what is chosen is still the same once they have answered', async () => {
   const at = shell()
   let names = ['a.txt']
-  const port = but(at, (what) => (what === 'chosen' ? { names, count: names.length } : undefined))
+  const port = but(at, (what) =>
+    what === 'chosen'
+      ? { names: names.slice(0, 3), count: names.length, mark: names.join('/') }
+      : undefined,
+  )
   const app = appPage(
     port,
     SAFARI,
@@ -205,4 +209,52 @@ test('what is chosen is still the same once they have answered', async () => {
   expect(app.keys(['Meta+Backspace'], 0)).rejects.toThrow('stale: what is chosen')
   await Bun.sleep(0)
   expect([at.of('press-command'), at.of('keys')]).toEqual([[], []])
+})
+
+test('of several that are chosen as many are named as there is room for, and another fourth is another choice', async () => {
+  const at = shell()
+  let names = ['a', 'b', 'c', 'd']
+  const port = but(at, (what) =>
+    what === 'chosen'
+      ? { names: names.slice(0, 3), count: names.length, mark: names.join('/') }
+      : undefined,
+  )
+  const app = appPage(
+    port,
+    SAFARI,
+    (words) => (said.push(words), (names = ['a', 'b', 'c', 'e']), Promise.resolve(true)),
+    nothingKnown(),
+  )
+  app.asks?.('Delete them?')
+  const trash = { op: 'click', ref: 'menu:File › Move to Trash', epoch: 'menu' } as const
+  expect(app.act(trash)).rejects.toThrow('stale: what is chosen')
+  await Bun.sleep(0)
+  expect(said).toEqual([
+    'Delete them?\nChoose “File › Move to Trash”, “a”, “b”, “c” and 1 more chosen in Safari',
+  ])
+  expect(at.of('press-command')).toEqual([])
+})
+
+test('a text is asked about with all its lines, and one that is too long by how much more there is', async () => {
+  const at = shell()
+  const app = page(at.port, true)
+  app.asks?.('Write it?')
+  await app.type('Dear Anna,\nsee you.\nAda')
+  app.asks?.('Write it?')
+  await app.type('x'.repeat(700))
+  expect(said).toEqual([
+    'Write it?\nType “Dear Anna,\nsee you.\nAda” in Safari',
+    `Write it?\nType “${'x'.repeat(599)}…” and 101 characters more in Safari`,
+  ])
+})
+
+test('a form is asked about whole, and once', async () => {
+  const at = shell()
+  const app = page(at.port, true)
+  await app.snapshot()
+  app.asks?.('Fill it in?', '“Name”: “Ada”, “City”: “Patras”')
+  await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Ada' })
+  app.asks?.(null)
+  await app.act({ op: 'type', ref: 'e1', epoch: '1', value: 'Patras' })
+  expect(said).toEqual(['Fill it in?\nFill In “Name”: “Ada”, “City”: “Patras” in Safari'])
 })

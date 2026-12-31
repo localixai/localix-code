@@ -54,7 +54,8 @@ function textTo(app: App, text: string, { type, said = '' }: Takes): Wire {
     : text
 }
 
-/** The fields of a thing by the app's codes; one it has no code for by its own name. */
+/** The fields of a thing by the app's codes. Of a thing the app has no word for they are told by their own names; else one that it does not know is an error, for the app would leave it out
+ *  and say nothing. */
 export function recordTo(app: App, value: Named, kind: Kind | null): Wire {
   const record: Record<string, Wire> = {}
   const named: Record<string, Wire> = {}
@@ -64,7 +65,10 @@ export function recordTo(app: App, value: Named, kind: Kind | null): Wire {
     if (field === null) named[name] = wireOf(app, one, { type: ['any'] })
     else record[field.code] = wireOf(app, one, field)
   }
-  return Object.keys(record).length === 0 && Object.keys(named).length > 0 ? { named } : { record }
+  const [stray] = Object.keys(named)
+  if (stray === undefined) return { record }
+  if (kind !== null || Object.keys(record).length > 0) throw new Error(app.terms.lacks(kind, stray))
+  return { named }
 }
 
 /** A yes or a no, where the app has words of its own for them. */
@@ -145,8 +149,10 @@ export function valueOf(
         valueOf(app, one as Wire, thing),
       ]),
     )
-  if ('record' in all) {
-    const fields = isNamed(all['record']) ? all['record'] : {}
+  // By the app's codes, or by names of their own, or some of each: what is nobody's to read is left out of either.
+  const parts = all['record'] ?? all['named']
+  if (parts !== undefined) {
+    const fields = isNamed(parts) ? parts : {}
     const type = fields['pcls']
     const own = isNamed(type) ? app.terms.kindOf(String(type['type'])) : kind
     const nameOf = (code: string) => app.terms.nameOf(own, code)
@@ -155,7 +161,6 @@ export function valueOf(
     )
     return of(Object.fromEntries(told), nameOf)
   }
-  if ('named' in all) return of(all['named'], (name) => name)
   const [key = ''] = Object.keys(all)
   return READS[key]?.(all[key], app, all) ?? null
 }

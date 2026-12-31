@@ -616,10 +616,14 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
 }
 
-/* What is really pressed, under what the agent asks. */
+/* What is really done, under what the agent asks: all of it, with its own lines, scrolled where it is
+   long, so that the two buttons keep their place. */
 .lx-hands-of {
   display: block;
+  max-height: 10lh;
+  overflow-y: auto;
   color: var(--lx-fg-soft);
+  white-space: pre-wrap;
 }
 
 .lx-spot-ask .lx-hands-asked {

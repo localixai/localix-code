@@ -23,7 +23,7 @@ export function turnEnds(chats: () => Chats, chat: string): () => boolean {
   /** What the person wrote began it: a later word of theirs has begun another. */
   const wrote = row()?.orderAt
   let wasAtWork = isAtWork() === true
-  return () => {
+  const isEnded = (): boolean => {
     const is = isAtWork()
     if (wasAtWork && is === false) return true
     wasAtWork ||= is === true
@@ -33,5 +33,13 @@ export function turnEnds(chats: () => Chats, chat: string): () => boolean {
     const isWritten = last !== undefined && last.orderAt !== last.updatedAt
     if (wasAtWork && wrote !== undefined && isWritten && last.orderAt > wrote) return true
     return since !== null && now !== null && now !== since
+  }
+  /** What was told of the chats as it was asked last, and the answer: a program asks at each of its steps, and until something else is told it is the same. */
+  let seen: Chats | null = null
+  let ended = false
+  return () => {
+    const told = chats()
+    if (told !== seen) [seen, ended] = [told, ended || isEnded()]
+    return ended
   }
 }

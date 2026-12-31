@@ -1,0 +1,122 @@
+/**
+ * What a program names and what is taken for it: a button by its whole name however it is asked for, a field though its sign is written otherwise, a form's fields all at once, and what
+ * was read of one app never for another.
+ */
+import { expect, test } from 'bun:test'
+
+import type { ProbeAct } from '../../src/index.ts'
+import type { App } from '../support/chat-app.ts'
+import { chatApp, programsOver } from '../support/chat-app.ts'
+import { notesApp } from '../support/notes-app.ts'
+
+type Raw = Readonly<Record<string, unknown>>
+
+/** A window of those controls, that keeps what is written into them. */
+function windowOf(all: readonly Raw[], more: () => readonly Raw[] = () => []) {
+  const values = new Map<string, string>()
+  const acts: ProbeAct[] = []
+  const app: App = {
+    tree: () =>
+      [...all, ...more()].map((one) => ({ ...one, v: values.get(String(one['e'])) ?? one['v'] })),
+    does: (act) => {
+      acts.push(act)
+      if (act.value !== undefined) values.set(act.ref, act.value)
+      return undefined
+    },
+  }
+  return { app, acts, values }
+}
+const button = (n: string, e: string): Raw => ({ r: 'button', n, e })
+const field = (n: string, e: string): Raw => ({ r: 'textbox', n, e })
+
+test('a button is not another one whose name begins so, however it is asked for', async () => {
+  const at = windowOf([
+    button('Delete All', 'e7'),
+    button('Inbox (3)', 'e8'),
+    field('Message', 'e9'),
+  ])
+  const { run } = programsOver({ X: at.app })
+  for (const line of [
+    "click({ role: 'button', name: 'Delete' })",
+    "click({ name: 'Delete' })",
+    "one({ role: 'button', name: 'Delete' }).click()",
+    "one('Delete').click()",
+  ]) {
+    const { missed } = await run(line)
+    expect([line, missed, at.acts]).toEqual([line, true, []])
+  }
+  expect((await run("print(all({ role: 'button', name: 'Delete' }).length)")).report).toBe('1')
+  await run("click({ role: 'button', name: 'Inbox' }); one(/^Delete/).click()")
+  expect(at.acts.map(({ ref }) => ref)).toEqual(['e8', 'e7'])
+})
+
+test('a field is not one that only holds those words', async () => {
+  const at = windowOf([{ ...field('Message', 'e9'), v: 'Boris' }, field('Title', 'e10')])
+  const { run } = programsOver({ X: at.app })
+  expect((await run("fill({ role: 'field', name: 'Boris' }, 'x')")).missed).toBe(true)
+  await run("fill({ role: 'field', name: 'title' }, 'x')")
+  expect(at.acts.map(({ ref }) => ref)).toEqual(['e10'])
+})
+
+test('a form is filled in though a field is written with other signs, and all it lacks is told at once', async () => {
+  const at = windowOf([field('Full name', 'e1'), field('E-mail', 'e2'), field('City', 'e3')])
+  const { run } = programsOver({ X: at.app })
+  const { report } = await run("fill({ 'Full name': 'Ada', Email: 'ada@example.com' })")
+  expect(at.values).toEqual(new Map(Object.entries({ e1: 'Ada', e2: 'ada@example.com' })))
+  expect(report).toContain('“Email” is the textbox “E-mail”')
+  const lacks = await run("fill({ Passport: '1', City: 'Patras', Visa: '2' })")
+  expect(at.values.get('e3')).toBe('Patras')
+  expect(lacks.report).toContain('no control is named "Passport"')
+  expect(lacks.report).toContain('no control is named "Visa"')
+})
+
+test('a field that the others bring is filled in after them', async () => {
+  const at = windowOf([{ r: 'checkbox', n: 'Gift', e: 'e1' }], () =>
+    at.values.has('e1') ? [field('Words for the card', 'e2')] : [],
+  )
+  const { run } = programsOver({ X: at.app })
+  const { missed } = await run("fill({ 'Words for the card': 'Hi', Gift: true })")
+  expect([missed, at.values.get('e2')]).toEqual([false, 'Hi'])
+})
+
+test('the question before a form is of every field in it', async () => {
+  const at = windowOf([field('Full name', 'e1'), field('City', 'e3')])
+  const { run, told } = programsOver({ X: at.app })
+  await run("fill({ 'Full name': 'Ada', City: 'Patras' }, { asks: 'Fill it in?' })")
+  expect([told.asked, told.about]).toEqual([
+    ['Fill it in?', null],
+    ['“Full name”: “Ada”, “City”: “Patras”'],
+  ])
+})
+
+test('what was read of one app is not taken for another, nor for what a kept one has done since', async () => {
+  const { app } = chatApp()
+  const { run } = programsOver({ Chats: app, Empty: windowOf([]).app })
+  expect((await run("print(has('Anna')); open('Empty'); print(has('Anna'))")).report).toBe(
+    'true\nfalse',
+  )
+  const { run: again } = programsOver({ Chats: app })
+  const program = `
+    click('Anna Smith')
+    const kept = open('Chats')
+    print(one('Message').value === '')
+    kept.fill('Message', 'hi')
+    print(one('Message').value)
+  `
+  expect((await again(program)).report).toBe('true\nhi')
+})
+
+test('a program that has looked may name what it saw by its ref', async () => {
+  const { app, state } = chatApp()
+  const { run } = programsOver({ Chats: app })
+  expect((await run("print(look()); click('e11')")).missed).toBe(false)
+  expect((await run("print(look('Chats')); click('e10')")).missed).toBe(false)
+  expect(state.acts).toEqual(['click e11', 'click e10'])
+})
+
+test('what is put into an app last is not told back as the answer', async () => {
+  const { run } = programsOver({}, { commands: notesApp().port })
+  const { report } = await run("const n = Application('Notes').notes[0]; n.body = n.body() + '!'")
+  expect(report).toBe('Done: 1.')
+  expect((await run('let x = 0; x = 5')).report).toBe('5')
+})

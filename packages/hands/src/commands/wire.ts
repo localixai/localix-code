@@ -64,7 +64,7 @@ export interface Command {
   readonly fields?: Readonly<Record<string, Wire>>
   /** So many seconds it is waited for. */
   readonly within?: number
-  /** The system may ask the person whether the app is to be told anything; without it the answer is `asks` where it would. */
+  /** The system asks the person whether the app is to be told anything, where it has not, and that is all: the command is given again after. Without it the answer is `asks` where it would. */
   readonly asks?: boolean
 }
 

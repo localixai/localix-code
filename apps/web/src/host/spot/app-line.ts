@@ -14,9 +14,11 @@ import {
   tagged,
   type Decoder,
 } from '@localix-code/contracts'
-import type { ToolOutput, WindowTool } from '@localix-code/runtime'
+import type { ToolOutput } from '@localix-code/runtime'
 import type { HandsAskTold, PageChannel, ShownElsewhere } from '@localix-code/ui'
 import { pageChannel, wingOn } from '@localix-code/ui'
+
+import type { AppTool } from './app-programs.ts'
 
 type Input = Readonly<Record<string, unknown>>
 
@@ -157,7 +159,7 @@ export interface DoingEnd {
 export function appsDone(
   at: {
     readonly tool: (what: AppCall) => {
-      readonly tool: WindowTool
+      readonly tool: AppTool
       readonly ends: (last: boolean) => void
     }
     readonly asks: () => readonly HandsAskTold[]
@@ -187,7 +189,7 @@ export function appsDone(
     try {
       const given = await tool.call(what.input)
       // That it completes what was asked is for the window that shows the chat.
-      isEnd = what.input['last'] === true && !given.isError
+      isEnd = what.input['last'] === true && !given.isError && given.goesOn !== true
       say({ kind: 'done', id, output: given })
     } catch (error) {
       say({ kind: 'done', id, output: failed(String(error)) })

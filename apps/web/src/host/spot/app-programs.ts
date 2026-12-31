@@ -4,9 +4,9 @@
  * the page of the window over other apps does its work.
  */
 import { fields, number, string } from '@localix-code/contracts'
-import type { KeyedTab } from '@localix-code/hands'
+import type { KeyedTab, ProgramPorts } from '@localix-code/hands'
 import { answered, APP_FIELDS, APP_GUIDE, Programs, Reads } from '@localix-code/hands'
-import type { ToolInfo, WindowTool } from '@localix-code/runtime'
+import type { ToolInfo, ToolOutput, WindowTool } from '@localix-code/runtime'
 import { describeError, UPFRONT } from '@localix-code/runtime'
 import { askHands, dropHandsAsk } from '@localix-code/ui'
 
@@ -58,13 +58,22 @@ export interface Places {
   readonly moved: (desk: number) => Promise<void>
   /** Whether the turn that began now has been ended by the person since; none, that is not known. */
   readonly ended?: () => () => boolean
+  /** When the person last wrote in the chat, which tells one word of theirs from the next; none, that is not known. */
+  readonly wrote?: () => number | null
+}
+
+/** The tool as it answers here: `goesOn`, what the call began is still under way, and nothing is finished by it. */
+export interface AppTool extends WindowTool {
+  readonly call: (
+    input: Readonly<Record<string, unknown>>,
+  ) => Promise<ToolOutput & { readonly goesOn?: true }>
 }
 
 /** The person has stopped the turn a program was begun in. */
 const ENDED = 'the person has stopped it'
 
 /** The tool in the chat `chat`, over its apps as they are at each call. */
-export function appPrograms(shell: SpotShell, chat: string, places: Places): WindowTool {
+export function appPrograms(shell: SpotShell, chat: string, places: Places): AppTool {
   const reads = new Reads()
   const tabs = new AppTabs(places.under, reads)
   /** For as long as they take: the program waits, and its calls come back meanwhile. */
@@ -74,8 +83,8 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): Win
       if (said !== null) return said
     }
   }
-  const page = (tab: KeyedTab) =>
-    (isSystem(tab) ? systemPage : appPage)(shell, tabs.under(tab), asks, tabs.of(tab))
+  const page: ProgramPorts<KeyedTab>['page'] = (tab, asking) =>
+    (isSystem(tab) ? systemPage : appPage)(shell, tabs.under(tab), asking, tabs.of(tab))
   const shoot = async (tab: KeyedTab) => {
     const { desk } = tabs.under(tab)
     // Its places are none to press: the outline names all there is.
@@ -115,7 +124,8 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): Win
         if (had) tabs.now()
       }
     },
-    asks: (question) => asks(question, 'Yes'),
+    asks,
+    turn: () => places.wrote?.() ?? null,
     unasks: () => dropHandsAsk(chat),
     clock: {
       now: () => performance.now(),
@@ -127,10 +137,13 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): Win
     info: APP_TOOL,
     call: async (input) => {
       try {
-        const answer = answered(await programs.call(input))
-        return typeof answer === 'string'
-          ? { text: answer, isError: false }
-          : { ...answer, isError: false }
+        const done = await programs.call(input)
+        const answer = answered(done)
+        return {
+          ...(typeof answer === 'string' ? { text: answer } : answer),
+          isError: false,
+          ...(done.goesOn === true ? { goesOn: true } : {}),
+        }
       } catch (error) {
         return { text: describeError(error), isError: true }
       }

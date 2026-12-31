@@ -78,6 +78,7 @@ function* putAt({ node, of, key }: Part, given: unknown, run: Run): Step<void> {
   const value = held(of instanceof Live ? yield* asked(given) : given)
   const done = write(of, key, value, saidOf(node.object))
   if (done instanceof Promise) yield done
+  if (of instanceof Live) run.wrote = node
 }
 
 /** A thing's part, or what is there to be called: the value it is of, and its name. */

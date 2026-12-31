@@ -30,8 +30,10 @@ function placeOf(sought: string, said: string): number {
 }
 
 /** A name without the count or the state after it: “Today, 3 reminders”, “Inbox (2)”. */
-const countless = (name: string): string =>
+export const countless = (name: string): string =>
   plain(name.replace(/[\s,:(–-]+\d[^\p{L}]*(?:\p{L}+\)?)?$/u, ''))
+
+const lettersOf = (words: string): string => words.replaceAll(/[^\p{L}\p{N}]/gu, '')
 
 /** What stands apart in a name: by what it is made of, and by the first of the signs that part it. */
 const wholesOf = ({ name, parts = [] }: Control): readonly string[] =>
@@ -50,6 +52,8 @@ export function nearest(all: readonly Control[], name: string, op: Purpose): Con
   const levels: readonly ((one: Control) => boolean)[] = [
     (one) => isPressed(one) && countless(one.name) === sought,
     (one) => isTold(one) && wholesOf(one).includes(sought),
+    // As a person writes it, with other signs in it or none: “Email” is E-mail.
+    (one) => isField && isTold(one) && lettersOf(said(one)) === lettersOf(sought),
     (one) => isMany && isTold(one) && placeOf(sought, said(one)) === 0,
     (one) => isMany && isTold(one) && placeOf(sought, said(one)) > 0,
     // The beginning of its words, for a field alone: “Gift wrap” is Gift wrapping.

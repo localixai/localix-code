@@ -4,68 +4,17 @@
  */
 import { actOn, byName } from '../acting.ts'
 import type { Acting, Found, Target } from '../acting.ts'
-import { controlRef, isPoint, likelier, named } from '../controls.ts'
+import { controlRef, isPoint, named } from '../controls.ts'
 import type { Purpose } from '../control.ts'
 import type { ControlAct } from '../controls.ts'
-import type { Known } from '../known.ts'
 import { inTheView } from '../known.ts'
-import type { PagePort, Picture } from '../page.ts'
-import type { Look } from './going.ts'
+import type { PagePort } from '../page.ts'
 import { commandsBy, pathIn } from './menus.ts'
+import { FRESH_MS, lookedFor, quoted, saidOf, SOON_MS } from './sought.ts'
 import { foundIn, isWanted, placeOf } from './things.ts'
 import type { Part, Tree } from './tree.ts'
-import { controlsOf, flat, inReach, namesakes, outermost, shortOf } from './tree.ts'
-
-/** The app a program works in, as its functions reach it. */
-export interface Place {
-  /** What it is called now. */
-  readonly name: () => string
-  readonly page: () => PagePort
-  readonly known: () => Known
-  readonly shoot: () => Promise<Picture>
-}
-
-/** What a program has tried in a window. */
-interface Deed {
-  readonly page: PagePort
-  /** It was done. */
-  readonly isDone: boolean
-  /** The control it was done on; null, it was none. */
-  readonly ref: string | null
-  /** The person has said yes to it. */
-  readonly isAgreed: boolean
-}
-
-/** What a run is told of what its program does. */
-export interface Watch {
-  /** Throws once nothing more may be begun. */
-  readonly goesOn: () => void
-  /** What is being done now, in a few words. */
-  readonly does: (what: string) => void
-  /** Something was tried. */
-  readonly did: (deed: Deed) => Promise<void>
-  /** What there is to know beside that something was done: another app has come in front by it, a field shows it its own way. */
-  readonly adds: (words: string) => void
-  /** A list there holds more than anybody goes through at once: what was asked for may not be all. */
-  readonly cuts: () => void
-  /** Before `page` is read: a press nothing has come of yet may still bring something. */
-  readonly lands: (page: PagePort) => Promise<void>
-  /** A control was taken for the words it was named by, though it is called otherwise. */
-  readonly took: (words: string, control: string) => void
-  /** A window was read whole, as the program was told it. */
-  readonly looked: (look: Look) => void
-  /** A picture that goes with the answer. */
-  readonly pictured: (picture: Picture) => void
-  /** So long a thing is waited for that is not there: what the program has done may still bring it. */
-  readonly late: () => number
-  readonly now: () => number
-  readonly rest: (ms: number) => Promise<unknown>
-}
-
-/** So long what was read of a window is what it shows, with nothing done meanwhile. */
-const FRESH_MS = 250
-/** So often at most what is waited for is looked at. */
-const SOON_MS = 30
+import { flat, inReach, namesakes } from './tree.ts'
+import type { Place, Watch } from './watch.ts'
 
 /** An act with what goes with it: what is written or picked, where a drag lets go. */
 export type More = Pick<ControlAct, 'value'> & { readonly to?: unknown }
@@ -75,15 +24,15 @@ const isRef = (words: string): boolean => {
   return ref !== null && (isPoint(ref) || /\d/.test(ref))
 }
 
-const quoted = (words: string): string => `“${words}”`
-
-/** What was read of an app's window, which all its functions share. */
+/** What was read of a window, which the functions of an app share. */
 export class Kept {
   read: {
+    /** The app, the run, and how much of it was done by then. */
+    readonly at: string
     readonly of: string
     readonly all: boolean
     readonly tree: Tree
-    readonly at: number
+    readonly since: number
   } | null = null
 }
 
@@ -115,12 +64,13 @@ export class Work {
     const of = ref ?? ''
     await this.watch.lands(this.page)
     const kept = this.kept.read
-    const isKept = kept?.of === of && this.watch.now() - kept.at < FRESH_MS
+    const at = `${this.place.name()} ${this.watch.stands()}`
+    const isKept = kept?.at === at && kept.of === of && this.watch.now() - kept.since < FRESH_MS
     if (isKept && (kept.all || !all || !kept.tree.cut)) return kept.tree
     const read = this.page.tree
     if (read === undefined) throw new Error('nothing is read by a program here')
     const tree = await read({ ...(ref === undefined ? {} : { within: ref }), all })
-    this.kept.read = { of, all, tree, at: this.watch.now() }
+    this.kept.read = { at, of, all, tree, since: this.watch.now() }
     if (all && tree.cut) this.watch.cuts()
     return tree
   }
@@ -143,17 +93,18 @@ export class Work {
   /** The ref of a part that is to be looked in. */
   readonly within = async (what: unknown): Promise<string> => (await this.meant(what, 'in')).ref
 
-  /** Does something there, for which the person is asked first where the program says so. */
+  /** Does something there, for which the person is asked first where the program says so. `all`: what they are asked about, where it is more than this one thing. */
   readonly doing = async <T>(
     what: string,
     asks: string | null,
     work: (at: Acting) => Promise<T>,
+    all?: string,
   ): Promise<T> => {
     const { watch, place } = this
     watch.goesOn()
     watch.does(what)
     const page = this.page
-    page.asks?.(asks)
+    page.asks?.(asks, all)
     this.forget()
     let isDone = false
     let ref: string | null = null
@@ -187,55 +138,38 @@ export class Work {
     })
   }
 
-  /** Several fields of a form, each by its words: all of them are found in one look at it, and one that is not is looked for as any other. */
-  readonly fills = async (
-    all: readonly (readonly [string, string])[],
-    asks: string | null,
-  ): Promise<void> => {
-    const { epoch, parts } = await this.tree()
-    const controls = controlsOf(parts)
-    const seen = all.map(([words]) => named(controls, words, 'type'))
-    for (const [at, [words, value]] of all.entries()) {
-      const field = seen[at]
-      const said = `fill ${quoted(value.slice(0, 40))} into ${quoted(words)}`
-      // They are asked once, before the first.
-      await this.doing(said, at === 0 ? asks : null, async ({ page }) => {
-        const isSeen = field !== undefined && 'ref' in field
-        if (isSeen && field.near !== undefined) this.watch.took(words, field.near)
-        const to = isSeen ? { ref: field.ref, epoch } : await this.meant(words, 'type')
-        this.watch.goesOn()
-        const { adds } = await actOn(page, 'type', to, value)
-        if (adds !== undefined) this.watch.adds(adds)
-        return to.ref
-      })
-    }
-  }
-
-  /** The one thing that is meant by a thing, a ref, words, a pattern or what `all` takes. */
-  readonly meant = async (what: unknown, op: Purpose): Promise<Target> => {
+  /** The one thing that is meant by a thing, a ref, words, a pattern or what `all` takes. `late`: so long one is waited for that is not there. */
+  readonly meant = async (
+    what: unknown,
+    op: Purpose,
+    late = this.watch.late(),
+  ): Promise<Target> => {
     const at = placeOf(what)
     if (at !== null) return at
     if (typeof what === 'string' && what.trim() !== '')
-      return isRef(what) ? this.byRef(controlRef(what) ?? what) : this.byWords(what.trim(), op)
-    if (what instanceof RegExp || isWanted(what)) return this.byLooks(what, op)
+      return isRef(what)
+        ? this.byRef(controlRef(what) ?? what)
+        : this.byWords(what.trim(), op, late)
+    if (what instanceof RegExp || isWanted(what)) return lookedFor(this, what, op)
     throw new Error(
       `\`${op === 'in' ? 'in' : SAID[op]}\` is told what it is of: its words, a ref, /a pattern/, { role, name } or one of \`all()\``,
     )
   }
 
-  /** A ref as it was told, or a place of the last picture. */
+  /** A ref as it was told, by this program itself or by what the agent has read before, or a place of the last picture. */
   private readonly byRef = (ref: string): Target => {
-    const { issued, lies } = this.place.known()
-    if (isPoint(ref)) return { ref: inTheView(ref, lies), epoch: issued ?? '' }
+    const { issued: before, lies } = this.place.known()
+    if (isPoint(ref)) return { ref: inTheView(ref, lies), epoch: before ?? '' }
+    const issued = this.watch.epochOf(this.place.name(), ref) ?? before
     if (issued === null) throw new Error(`nothing here was told as ${ref}: look() tells the refs`)
     return { ref, epoch: issued }
   }
 
-  private readonly byWords = async (words: string, op: Purpose): Promise<Target> => {
+  private readonly byWords = async (words: string, op: Purpose, late: number): Promise<Target> => {
     const path = op === 'click' ? pathIn(words) : null
     const command = path === null ? null : await this.byPath(path)
     if (command !== null && 'ref' in command) return command
-    let found = await byName(this.page, words, op, this.watch.late())
+    let found = await byName(this.page, words, op, late)
     // A list may draw only what is near: it is gone through as a person would, and what that has brought is there.
     if ('why' in found && found.none === true && op !== 'in' && (await this.isBrought(words)))
       found = await byName(this.page, words, op, 0)
@@ -269,31 +203,6 @@ export class Work {
   private readonly isBrought = async (words: string): Promise<boolean> =>
     (await this.page.seek({ text: words })).found === 'here'
 
-  /** By a pattern or by what it is: looked for again while there is none, as one that is named is. */
-  private readonly byLooks = async (what: RegExp | object, op: Purpose): Promise<Target> => {
-    const end = this.watch.now() + this.watch.late()
-    for (;;) {
-      const { epoch, found } = await this.parts(what, 'any')
-      const meant = outermost(
-        likelier(
-          found.filter(({ ref }) => ref !== null),
-          op,
-        ),
-      )
-      const [one, ...others] = meant
-      if (one !== undefined && others.length === 0) return { ref: one.ref ?? '', epoch }
-      if (one !== undefined) throw new Error(several(meant, saidOf(what)))
-      const left = end - this.watch.now()
-      if (left <= 0)
-        throw new Error(
-          `there is no ${saidOf(what)}${found.length > 0 ? ' to act on, only words that are read' : ''}`,
-        )
-      this.forget()
-      await this.page.changed?.(Math.min(left, FRESH_MS))
-      await this.watch.rest(SOON_MS)
-    }
-  }
-
   /** Of several that are called the same, each by what stands before it, so that the next program can name one. */
   private readonly whichOf = async (why: string, name: string): Promise<Error> => {
     if (!/^\d+ controls are named/.test(why)) return new Error(why)
@@ -324,28 +233,6 @@ export class Work {
       if (watch.now() - from < SOON_MS) await watch.rest(SOON_MS)
     }
   }
-}
-
-/** So many of several are told of. */
-const TOLD_OF = 8
-
-const several = (all: readonly Part[], said: string): string => {
-  const told = all
-    .slice(0, TOLD_OF)
-    .map((part, at) => `[${at}] ${part.role} ${quoted(shortOf(part))}`)
-  const more = all.length > TOLD_OF ? `, and ${all.length - TOLD_OF} more` : ''
-  return `${all.length} are ${said}: ${told.join(', ')}${more}. Name one of them, or act on each of \`all(…)\``
-}
-
-/** What a program has named, in the words of one line. */
-function saidOf(what: unknown): string {
-  if (typeof what === 'string') return quoted(what)
-  if (what instanceof RegExp) return String(what)
-  if (placeOf(what) !== null || !isWanted(what)) return 'it'
-  const { role, name, text } = what
-  const said = name ?? text
-  const words = typeof said === 'string' ? quoted(said) : said instanceof RegExp ? String(said) : ''
-  return [typeof role === 'string' ? role : '', words].filter(Boolean).join(' ')
 }
 
 /** What each act is called in a program. */

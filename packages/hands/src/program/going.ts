@@ -7,25 +7,32 @@ import type { Done, PagePort, Picture } from '../page.ts'
 
 export type Over = { readonly outcome: Outcome } | { readonly refused: Refused }
 
-/** A window a program has read whole: as it was, and as it was told. */
+/** A window a program has read, or a part of it: as it was told, and, where that was all of it, as it was. */
 export interface Look {
   readonly key: string
-  readonly whole: string
+  readonly whole: string | null
   readonly shown: string
   readonly epoch: string
 }
 
 /** A program under way. */
 export interface Going {
+  /** What tells it from every other one. */
+  readonly id: number
+  /** What it printed, for as far as that is told, and how much there was of it in all. */
   readonly printed: string[]
+  said: number
   /** The outlines it has looked at, which the agent has read where it printed them. */
   readonly looks: Look[]
   picture: Picture | null
   acts: number
+  /** So many times something was done or tried: what was read of a window before that is read anew. */
+  moves: number
   /** What it does, or did last. */
   does: string
-  /** Something was done in a window, which is told then. */
+  /** Something was done in a window, which is told then; and one was read. */
   isInWindow: boolean
+  hasLooked: boolean
   /** The control it did something with last. */
   last: string | null
   /** What it named, and what was taken for that. */
@@ -42,19 +49,26 @@ export interface Going {
   isCut: boolean
   /** Why nothing more is done for it; null, it goes on. */
   stop: string | null
-  readonly end: number
+  /** When it is ended if it goes on by then. */
+  end: number
   readonly goesOn: (() => void) | undefined
   over: Promise<Over>
 }
 
+let begun = 0
+
 /** One that has just begun. `goesOn` throws once nothing more may be done for it. */
 export const nothingDone = (end: number, goesOn: (() => void) | undefined): Going => ({
+  id: (begun += 1),
   printed: [],
+  said: 0,
   looks: [],
   picture: null,
   acts: 0,
+  moves: 0,
   does: '',
   isInWindow: false,
+  hasLooked: false,
   last: null,
   took: new Map(),
   adds: new Set(),
@@ -83,19 +97,25 @@ export const lineOf = (parts: readonly string[]): string =>
 export const joined = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null && part !== '').join('\n\n')
 
-function clipped(text: string): string {
-  if (text.length <= MOST_SAID) return text
-  return `${text.slice(0, MOST_SAID)}\n… ${text.length - MOST_SAID} more characters: print less, by \`filter\` and \`slice\``
+/** Keeps what it prints, but for what nobody is told: a program may print more than there is room for. */
+export function prints(going: Going, line: string): void {
+  if (going.said < MOST_SAID) going.printed.push(line)
+  // Each stands on a line of its own.
+  going.said += line.length + (going.said === 0 ? 0 : 1)
 }
 
 /** What it has printed, as its call is answered; null, nothing. */
-export const printedOf = (printed: readonly string[]): string | null =>
-  printed.length === 0 ? null : `${PRINTED}\n${clipped(printed.join('\n'))}`
+export function printedOf({ printed, said }: Pick<Going, 'printed' | 'said'>): string | null {
+  if (printed.length === 0) return null
+  const text = printed.join('\n')
+  if (said <= MOST_SAID) return `${PRINTED}\n${text}`
+  return `${PRINTED}\n${text.slice(0, MOST_SAID)}\n… ${said - MOST_SAID} more characters: print less, by \`filter\` and \`slice\``
+}
 
 /** What there is to say of one that goes on. */
-export function still({ printed, acts, does }: Going): Done {
-  const so = `The program still runs: ${acts} done, now: ${does}. Call again with no \`program\` to wait on, or with \`stop\` to end it.`
-  return { report: joined([so, printedOf(printed)]), state: null, missed: false }
+export function still(going: Going): Done {
+  const so = `The program still runs: ${going.acts} done, now: ${going.does}. Call again with no \`program\` to wait on, or with \`stop\` to end it.`
+  return { report: joined([so, printedOf(going)]), state: null, missed: false, goesOn: true }
 }
 
 /** What was taken for words that are not all of its name, and that a list was not gone through to its end. */

@@ -5,12 +5,9 @@
 import type { Live } from '@localix-code/program'
 
 import type { Acts, App, Commands } from './app.ts'
-import { DENIED, whyOf } from './refused.ts'
+import { Denied, whyOf } from './refused.ts'
 import { Terms } from './terms.ts'
 import { appOf } from './things.ts'
-
-const saidOf = (error: unknown, app: string): unknown =>
-  whyOf(error) === 'denied' ? new Error(DENIED(app), { cause: error }) : error
 
 export class Applications {
   private readonly apps = new Map<string, Promise<App>>()
@@ -41,14 +38,17 @@ export class Applications {
   }
 
   private async words(name: string, acts: Acts): ReturnType<Commands['terms']> {
+    const no = (error: unknown): never => {
+      if (whyOf(error) !== 'denied') throw error
+      acts.denied(name)
+      throw new Denied(name, error)
+    }
     try {
       return await this.port.terms(name)
     } catch (error) {
-      if (whyOf(error) !== 'asks') throw saidOf(error, name)
+      if (whyOf(error) !== 'asks') return no(error)
       acts.does(`the system asks the person whether ${name} may be given commands`)
-      return this.port.terms(name, true).catch((said: unknown) => {
-        throw saidOf(said, name)
-      })
+      return this.port.terms(name, true).catch(no)
     }
   }
 }

@@ -35,7 +35,9 @@ export function counted(elements: readonly Control[]): ReadonlyMap<string, Nth> 
   for (const { ref, role, name, away } of elements) {
     if (away === true) continue
     const key = `${role} ${name}`
-    alike.set(key, [...(alike.get(key) ?? []), ref])
+    const same = alike.get(key)
+    if (same === undefined) alike.set(key, [ref])
+    else same.push(ref)
   }
   return new Map(
     [...alike.values()].flatMap((refs) =>
