@@ -74,6 +74,7 @@
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - A double click on Send, or on the arrow that queues a message, no longer stops the agent, and one on Stop no longer turns the microphone on.
 - While the agent asks you something, no tip about writing a message stands over its question.
+- When your agent asks something long, the chat stays at its end. Its last lines went out of sight under the question, and the answer after it did too.
 - A long list in a question of the agent's keeps its lines and scrolls, with what it is about to do and the two buttons always in sight. It ran together into one block that
   could take half the chat.
 - A question from another chat stays a small card over the chat you are in, on a phone and in a window. It showed the whole name of that chat and the whole question, and with a long one it covered over a third of

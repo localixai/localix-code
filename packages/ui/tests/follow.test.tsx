@@ -151,6 +151,26 @@ test('a move up lets go of the end, and the chat stays where the person reads', 
   expect(chat.follow().away).toBe(true)
 })
 
+for (const start of [undefined, 'r8'])
+  test(`a question taller than the field it takes the place of leaves ${start === undefined ? 'the chat at its end' : 'an answer at its beginning'}`, async () => {
+    const chat = await mount(start)
+    await chat.scrolled()
+    expect(chat.node().scrollTop).toBe(600)
+    // The field is gone before the question is there: the view is taller for a moment, and the browser brings the chat down to fit.
+    chat.sizes.view = 455
+    chat.node().scrollTop += 0
+    chat.sizes.view = 340
+    // The event of that is heard before the new size is.
+    await chat.scrolled()
+    await chat.grow(1000)
+    expect(chat.node().scrollTop).toBe(660)
+    // The person still lets go of it by a move of their own, in one step and right after.
+    chat.node().scrollTop = 300
+    await chat.scrolled()
+    await chat.grow(1200)
+    expect(chat.node().scrollTop).toBe(300)
+  })
+
 test('a message sent from above brings the chat to its end, which is followed again', async () => {
   const chat = await mount()
   chat.node().scrollTop = 100
