@@ -103,15 +103,17 @@ function dueOf(
   call: Call,
   at: {
     readonly items: readonly Item[]
+    readonly known: boolean
     readonly busy: boolean
     readonly isUnwanted: boolean
     readonly isAble: boolean
   },
 ): Due {
-  const { items, busy, isUnwanted, isAble } = at
+  const { items, known, busy, isUnwanted, isAble } = at
   const answer = answerIn(items)
   const last = answer?.id ?? null
   // What stood there before the call was read.
+  if (call.last === undefined && !known) return { does: 'waits' }
   if (call.last === undefined) return { does: 'passes', last: busy ? null : last }
   if (answer === null || last === call.last) return { does: 'waits' }
   if (isUnwanted) return { does: 'passes', last }
@@ -126,12 +128,14 @@ function dueOf(
 export function useAnswersAloud(at: {
   readonly call: Call | null
   readonly items: readonly Item[]
+  /** What was said in it has come: until then nobody knows what stood there before the call. */
+  readonly known: boolean
   readonly busy: boolean
   readonly taken: boolean
   /** The turn that ended was stopped: what there is of its answer is not what the person wants to hear. */
   readonly halted: boolean
 }): { readonly speaks: boolean; readonly hush: () => void } {
-  const { call, items, busy, taken, halted } = at
+  const { call, items, known, busy, taken, halted } = at
   const host = useHost()
   const view = useVoice()?.view
   const falls = useSlots().small?.fell ?? sayEnd
@@ -143,7 +147,7 @@ export function useAnswersAloud(at: {
     if (!call || callNow() !== call) return
     const isUnwanted = taken || call.held || call.silent === true || (halted && !busy)
     if (isUnwanted || isPast(items, call.last)) hush()
-    const due = dueOf(call, { items, busy, isUnwanted, isAble: canSpeak(view) })
+    const due = dueOf(call, { items, known, busy, isUnwanted, isAble: canSpeak(view) })
     if (due.does === 'passes') passOver(due.last)
     else if (due.does === 'says')
       say({ host, of: due.of, text: due.text, languages: view?.languages ?? [], falls })

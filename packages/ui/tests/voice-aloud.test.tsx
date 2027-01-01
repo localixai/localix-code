@@ -138,6 +138,15 @@ test('an answer that stood before the call, or came on a muted one, is not read 
   expect(chat.said()).toEqual([])
 })
 
+test('a call begun before the chat is here reads nothing of what was said in it', async () => {
+  const chat = await small(true, true, false, 'cold')
+  await chat.writes('An old answer.', 'idle')
+  expect(chat.said()).toEqual([])
+  await chat.draws('running')
+  await chat.writes('A new answer.', 'idle')
+  expect(chat.said().map(({ text }) => text)).toEqual(['A new answer.'])
+})
+
 test('what could not be said leaves nobody waiting, and the person is told once, where they are', async () => {
   const chat = await answered()
   await chat.utters({ at: 'spoken', failed: true })

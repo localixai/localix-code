@@ -37,8 +37,9 @@ interface Free extends Required<Heeds> {
   readonly session: SessionId
   /** A new chat, that is no session until its first message. */
   readonly fresh: boolean
-  /** All that was said in it. */
+  /** All that was said in it; `known`, once it has come. */
   readonly items: readonly Item[]
+  readonly known: boolean
   readonly voice: Dictate
   /** Its agent is at work. */
   readonly busy: boolean
@@ -157,10 +158,10 @@ function useAnswered(
   halt: () => void,
   sends: () => void,
 ): { readonly stopped: boolean; readonly speaks: boolean } {
-  const { voice, items, covered, written, halted } = free
+  const { voice, items, known, covered, written, halted } = free
   const talks = voice.phase !== 'idle' && !voice.waits()
   const taken = covered || written || talks
-  const { speaks, hush } = useAnswersAloud({ call, items, busy, taken, halted })
+  const { speaks, hush } = useAnswersAloud({ call, items, known, busy, taken, halted })
   const stop = () => {
     hush()
     halt()

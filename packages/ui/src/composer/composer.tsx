@@ -209,7 +209,19 @@ function useHeard(
   const written = isWritten(c.draft)
   const halted = turn.stopReason === 'cancelled'
   const fresh = draft !== undefined
-  return useHandsFree({ ...c, session: id, fresh, items, written, covered, place, turn, halted })
+  const known = session.open === 'live'
+  return useHandsFree({
+    ...c,
+    session: id,
+    fresh,
+    items,
+    known,
+    written,
+    covered,
+    place,
+    turn,
+    halted,
+  })
 }
 
 export function Composer(props: ComposerProps) {

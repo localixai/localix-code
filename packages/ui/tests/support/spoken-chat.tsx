@@ -63,6 +63,7 @@ function Chat(props: {
     covered: asks !== '',
     turn: session.turn,
     place: null,
+    known: session.open === 'live',
     halted,
   })
   return asks !== '' ? (
@@ -168,8 +169,10 @@ function talkOf() {
 
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
-/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak. */
-async function small(calls = true, isChat = false, fresh = false, aloud = false) {
+/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak;
+ *  'cold', and what was said in it is not here until it is told. */
+async function small(calls = true, isChat = false, fresh = false, aloud: boolean | 'cold' = false) {
+  let open = aloud === 'cold' ? 'opening' : 'live'
   const id = sessionId(`s${(made += 1)}`)
   if (id === null) throw new Error('no id')
   said.length = 0
@@ -191,9 +194,10 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
     packs: [],
     languages: ['en'],
     microphone: true,
-    speech: aloud
-      ? { size: 1, state: { at: 'ready' }, languages: ['en', 'ru'], model: null }
-      : null,
+    speech:
+      aloud !== false
+        ? { size: 1, state: { at: 'ready' }, languages: ['en', 'ru'], model: null }
+        : null,
     hears: null,
   }
   const talk = talkOf()
@@ -201,7 +205,7 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
     act(async () => {
       const turn = { state, since: 1, stopReason: halted ? 'cancelled' : null }
       const items = talk(state)
-      const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
+      const session = { id, open, turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
           <SlotsProvider
@@ -234,6 +238,7 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
       after: readonly unknown[] = [],
       halted = false,
     ) => {
+      open = 'live'
       talk(state, markdown, after)
       await draws(state, '', halted)
     },
