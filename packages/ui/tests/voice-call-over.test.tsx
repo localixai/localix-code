@@ -59,6 +59,19 @@ test('an answer that was stopped is not read aloud, and the next one is', async 
   expect(chat.said()).toHaveLength(1)
 })
 
+test('a turn that was stopped before the agent said anything is over: the next words are heard', async () => {
+  const chat = await small(true, true)
+  await chat.says('rename the file')
+  await chat.writes(null, 'running')
+  expect(composer().voice.phase).toBe('idle')
+  await chat.writes(null, 'idle', [], true)
+  expect([chat.starts(), composer().voice.waits()]).toEqual([2, true])
+  // The next message is waited for anew, though the turn before it was stopped.
+  await chat.says('rename it now')
+  expect(chat.prompts()).toHaveLength(2)
+  expect(chat.starts()).toBe(2)
+})
+
 test('"stop" is heard again once the computer is back, and after a voice that fell', async () => {
   const chat = await small(true, true)
   await chat.draws('running')

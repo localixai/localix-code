@@ -4,7 +4,7 @@
  * (`voice-answer.ts`). At work one word is heard, "stop" (`stop-ear.ts`), and while its answer is said aloud (`aloud.ts`). Written in, the field has the word: the microphone
  * waits until that has gone. With no call nothing of it happens, and a voice is the message's alone.
  */
-import type { DraftPart, Item, SessionId } from '@localix-code/contracts'
+import type { DraftPart, Item, SessionId, TurnView } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useHost } from '../host.tsx'
@@ -42,6 +42,8 @@ interface Free extends Required<Heeds> {
   readonly voice: Dictate
   /** Its agent is at work. */
   readonly busy: boolean
+  /** The last turn of its agent, or the one it is at. */
+  readonly turn: TurnView
   /** Its last turn was stopped by a person. */
   readonly halted: boolean
   /** Something is written that was not sent. */
@@ -55,13 +57,26 @@ interface Free extends Required<Heeds> {
   readonly restore: (parts: readonly DraftPart[]) => void
 }
 
-/** Whether a message that went has no answer yet: the agent may not have begun, nor the page have heard of it. */
-function useAwaits({ sent, items }: Free): boolean {
-  const [asked, setAsked] = useState<{ sent: number; items: unknown }>({ sent, items: null })
-  const now = asked.sent === sent ? asked : { sent, items }
+/** A turn has ended after that message: whoever stopped it, there is no more to come. Where nobody knows when, that is so of
+ *  one that stood there from the first. */
+const isPast = ({ at }: { readonly at: number | null }, { since, stopReason }: TurnView) =>
+  stopReason !== null && (since === null || at === null || since >= at)
+
+/** Whether a message that went has no answer yet: the agent may not have begun, nor the page have heard of it. It may be
+ *  stopped before it says anything, and its message then stays the last there is. */
+function useAwaits({ sent, items, turn }: Free): boolean {
+  const [asked, setAsked] = useState<{ sent: number; items: unknown; turn: TurnView }>({
+    sent,
+    items: null,
+    turn,
+  })
+  const now = asked.sent === sent ? asked : { sent, items, turn }
   if (now !== asked) setAsked(now)
+  const isNew = now.turn.since !== turn.since || now.turn.stopReason !== turn.stopReason
+  if (isNew && turn.stopReason !== null) return false
   const last = items.at(-1)
-  return now.items === items || (last !== undefined && 'echo' in last)
+  const isLast = last !== undefined && 'echo' in last
+  return now.items === items || (isLast && (now.items !== null || !isPast(last, turn)))
 }
 
 /** A message goes once the words are in it. */

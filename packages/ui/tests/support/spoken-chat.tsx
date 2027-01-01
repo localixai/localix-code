@@ -61,6 +61,7 @@ function Chat(props: {
     ...composer,
     written,
     covered: asks !== '',
+    turn: session.turn,
     halted,
   })
   return asks !== '' ? (
@@ -148,12 +149,18 @@ function talkOf() {
   let answer: readonly unknown[] = []
   let was = 'idle'
   let turns = 0
-  return (state: 'idle' | 'running', markdown?: string, after: readonly unknown[] = []) => {
+  return (state: 'idle' | 'running', markdown?: string | null, after: readonly unknown[] = []) => {
     if (state !== was && (was = state) === 'running') {
-      before = [...before, ...answer, { echo: `k${(turns += 1)}`, parts: [] }]
+      before = [
+        ...before,
+        ...answer,
+        { echo: 'confirmed', at: turns + 1, id: `k${(turns += 1)}`, parts: [] },
+      ]
       answer = [{ id: `a${turns}`, markdown: 'Done.', subagent: null }]
     }
-    if (markdown !== undefined) answer = [{ id: `a${turns}`, markdown, subagent: null }, ...after]
+    if (markdown === null) answer = []
+    else if (markdown !== undefined)
+      answer = [{ id: `a${turns}`, markdown, subagent: null }, ...after]
     return [...before, ...answer]
   }
 }
@@ -191,7 +198,7 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
   const talk = talkOf()
   const draws = (state: 'idle' | 'running', asks: boolean | string = '', halted = false) =>
     act(async () => {
-      const turn = { state, since: 1, stopReason: null }
+      const turn = { state, since: 1, stopReason: halted ? 'cancelled' : null }
       const items = talk(state)
       const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
       root?.render(
@@ -219,9 +226,9 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
   return {
     id,
     draws,
-    /** The agent has written so much of its answer, and `after` it is what came then. */
+    /** The agent has written so much of its answer (null, nothing yet), and `after` it is what came then. */
     writes: async (
-      markdown: string,
+      markdown: string | null,
       state: 'idle' | 'running' = 'running',
       after: readonly unknown[] = [],
       halted = false,
