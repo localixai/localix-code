@@ -123,6 +123,7 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
     const read = refused(payload)
     return read && { kind: 'refused', ...read }
   },
+  unopened: () => ({ kind: 'unopened' }),
   home: () => ({ kind: 'home' }),
   closed: () => ({ kind: 'closed' }),
 }

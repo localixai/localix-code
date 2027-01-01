@@ -22,7 +22,7 @@ import { SpotHere } from './spot-here.ts'
 import { SpotLeft } from './spot-left.ts'
 import { SpotNative } from './spot-native.ts'
 import { chipOf } from './spot-scope.ts'
-import type { Look, SpotHears, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
+import type { Look, SpotHears, SpotNow, SpotOpened, SpotPort, SpotTold } from './spot-port.ts'
 import { mineOf, type Mine } from './spot-mine.ts'
 import { SpotPlaces } from './spot-places.ts'
 import { SpotPuts } from './spot-puts.ts'
@@ -33,8 +33,6 @@ import { OWN, SpotTurns } from './spot-turns.ts'
 import { SpotTouches } from './spot-touches.ts'
 import { shrinks, SpotVoice } from './spot-voice.ts'
 import { spotViews } from './spot-view.ts'
-
-type Opened = Extract<SpotTold, { kind: 'opened' }>
 
 export class SpotTalk {
   private now = NOTHING
@@ -112,6 +110,7 @@ export class SpotTalk {
         session: this.sessions.current(),
         works: this.now.works.filter(({ session }) => this.sessions.has(session)),
       })
+      if (this.now.stage === 'open') this.call.came(this.now.session)
       if (this.pending !== null && this.now.session !== null) this.press(this.pending)
     })
     this.mine = mineOf({
@@ -120,7 +119,7 @@ export class SpotTalk {
       put: (text) => this.puts.put(text, 'here'),
     })
     this.calls = handsCalled(store, this.places, this.sessions, this.turns)
-    this.call = new SpotCallWay(this.here, this.sessions, this.coming, window.leave)
+    this.call = new SpotCallWay(this.here, this.sessions, this.coming, { ...window, wait })
     this.stops = [
       this.call.stop,
       port.hear((what) => (this.told[what.kind] as (what: SpotTold) => void)(what)),
@@ -149,8 +148,7 @@ export class SpotTalk {
   /** Every intent of the drawn window goes through here. */
   readonly post = (intent: Intent): void => {
     const own = this.mine[intent.type] as ((intent: Intent) => void) | undefined
-    if (own === undefined) this.store.host.post(intent)
-    else own(intent)
+    return own === undefined ? this.store.host.post(intent) : own(intent)
   }
 
   /** The window folds into its corner and nothing is lost: what was answered waits for its place, and
@@ -197,8 +195,7 @@ export class SpotTalk {
   readonly work = (folder: string): void => this.begins({ project: folder, folder })
 
   private begins(of: Partial<SpotNow>): void {
-    const { now } = this.now
-    if (now !== null) this.turnsTo({ ...now, ...of, session: null })
+    if (this.now.now !== null) this.turnsTo({ ...this.now.now, ...of, session: null })
   }
 
   /** They go to another chat, over the app in front; a window that is folded opens with it. */
@@ -303,7 +300,7 @@ export class SpotTalk {
   }
 
   /** The window opens over an app, and goes on with the talk that is the person's now. */
-  private open({ desk, from, asked, look, now: told }: Opened): void {
+  private open({ desk, from, asked, look, now: told }: SpotOpened): void {
     const there = this.here.now(told)
     const stays = this.call.stays(this.now, there.session)
     // One that still stood is of another app, or its text is just being put in.
@@ -360,9 +357,11 @@ export class SpotTalk {
     refused: ({ why }) => {
       // What stood in the window is not over: it goes to the stack, where it is found again.
       this.voice.hides()
+      this.call.unopened()
       this.clears(this.stow(), { stage: 'refused', why })
       this.coming.refused(why)
     },
+    unopened: () => this.call.unopened(),
     pointed: ({ is }) => this.coming.pointed(is),
     held: ({ is }) => this.set({ held: is }),
     home: () => this.home(false),

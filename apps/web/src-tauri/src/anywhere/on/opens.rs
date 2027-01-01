@@ -54,7 +54,7 @@ impl On {
     }
 
     /// Looks where the person is, and opens over it. `from`: the desk whose talk it is opened with. Not `asked`, it leaves an
-    /// open window as it is, and says nothing where it cannot open. Over Localix Code itself it never does: that is not even
+    /// open window as it is, and says nothing to the person where it cannot open. Over Localix Code itself it never does: that is not even
     /// looked at.
     pub(in crate::anywhere) fn open(&mut self, from: Option<u64>, asked: bool) {
         let may = if asked {
@@ -129,7 +129,8 @@ impl On {
         tell(&self.app, "anywhere://opened", opened);
     }
 
-    /// It cannot open. Who asked for it is told why; a window that nobody called stays folded as it was.
+    /// It cannot open. Who asked for it is told why; a window that nobody called stays folded as it was, and its page alone is
+    /// told: a call may have been on its way into it.
     fn fails(&mut self, asked: bool, why: &'static str) {
         // Said, and over: nothing is worked in from here.
         if let Some(desk) = self.turns.front() {
@@ -143,6 +144,8 @@ impl On {
                 self.stands_at(None, true);
             }
             tell(&self.app, "anywhere://refused", json!({ "why": why }));
+        } else {
+            tell(&self.app, "anywhere://unopened", ());
         }
     }
 

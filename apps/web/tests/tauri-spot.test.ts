@@ -54,9 +54,16 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   expect(asked).toEqual([['anywhere_hears', null]])
   tell('opened', { look: LOOK, now: NOW, desk: 1, from: null, asked: true })
   tell('refused', { why: 'closed' })
+  tell('unopened')
   tell('pointed', { is: true })
   tell('closed')
-  expect(heard.map(({ kind }) => kind)).toEqual(['opened', 'refused', 'pointed', 'closed'])
+  expect(heard.map(({ kind }) => kind)).toEqual([
+    'opened',
+    'refused',
+    'unopened',
+    'pointed',
+    'closed',
+  ])
   const [first] = heard
   expect(first?.kind === 'opened' ? first.look.spot.app.name : '').toBe('Safari')
   stop()

@@ -73,8 +73,12 @@ export type SpotTold =
   /** What is open changed: the next session is made ready for it. */
   | { readonly kind: 'now'; readonly now: SpotNow }
   | { readonly kind: 'refused'; readonly why: SpotRefusal }
+  /** It was to open by itself, and cannot over this app. */
+  | { readonly kind: 'unopened' }
   /** The person is done with the window: the shortcut again, or another app. */
   | { readonly kind: 'closed' }
+
+export type SpotOpened = Extract<SpotTold, { kind: 'opened' }>
 
 /** What is done about each thing that is told. */
 export type SpotHears = {

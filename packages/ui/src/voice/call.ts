@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react'
 import type { PageChannel } from '../lib/page-channel.ts'
 import { pageChannel } from '../lib/page-channel.ts'
 import { uuid } from '../lib/prompt-key.ts'
+import { settledOf } from './call-settled.ts'
 
 export interface Call {
   readonly session: SessionId
@@ -44,6 +45,8 @@ export interface Handed {
   readonly current: () => boolean
   /** Recheck the offer at the source. A dictation acknowledges only once its microphone is actually listening. */
   readonly ready: (receive: (current: Call | null, accept: () => boolean) => void) => void
+  /** This window does not come before the person: what they speak to would go on out of their sight. */
+  readonly cannot: () => void
 }
 export type Way = 'away' | 'home'
 type Said = Readonly<Partial<Record<Way, Offer>>> & {
@@ -52,6 +55,7 @@ type Said = Readonly<Partial<Record<Way, Offer>>> & {
   readonly call?: Call | null
   readonly quiet?: string
   readonly withdrawn?: string
+  readonly cannot?: string
   readonly settled?: string
   readonly here?: true
   readonly id?: string
@@ -102,11 +106,18 @@ export function withdraw(): void {
 
 function grant(ready: Claim): void {
   if (offered === null || offered.offer.id !== ready.id) return
-  if (Date.now() - offered.when > TRANSFER_MS) return withdraw()
+  if (Date.now() - offered.when > TRANSFER_MS) return unseen(ready.id)
   if (offered.claim !== undefined) return
   offered.claim = ready.claim
   offered.granted = offered.offer.call === null ? null : call
   wire().say({ grant: ready, call: offered.granted } satisfies Said)
+}
+
+/** The person has left this window, and the other does not come before them: nobody is heard by what they cannot see. */
+function unseen(id: string): void {
+  if (offered?.offer.id !== id || offered.claim !== undefined) return
+  withdraw()
+  holdCall(true)
 }
 
 /** A delayed acknowledgement of an earlier offer must not silence a new call. */
@@ -130,6 +141,7 @@ function isTaken(said: Said): boolean {
 function deliver(said: Said): void {
   if (said.quiet !== undefined) finishSpeech(said.quiet)
   if (said.ready !== undefined) return grant(said.ready)
+  if (said.cannot !== undefined) return unseen(said.cannot)
   if (said.here && !isTaken(said)) return
   if (said.withdrawn !== undefined) return revoke(said.withdrawn)
   settle(said)
@@ -142,16 +154,6 @@ function revoke(id: string): void {
     // The call goes on at its source, and so does an answer that is being said there.
     for (const hear of hearers) hear({ here: true, id })
   }
-}
-
-/** The call as it is here, with what its source did after it was `granted`. What the person has done here since is the later. */
-function settledOf(here: Call, latest: Call, granted: Call): Call {
-  const own = <K extends keyof Call>(key: K): Call[K] =>
-    (here[key] === granted[key] ? latest : here)[key]
-  const { held, since, spent } =
-    here.held === granted.held && here.since === granted.since ? latest : here
-  const sound = { silent: own('silent') === true, speech: own('speech') ?? null, last: own('last') }
-  return { ...here, held, since, spent, ...sound }
 }
 
 function settle(said: Said): void {
@@ -307,6 +309,12 @@ export function hearHanded(way: Way, heard: (handed: Handed) => void): () => voi
           const claim = { id: offer.id, claim: uuid() }
           waiting = { claim, receive }
           wire().say({ ready: claim } satisfies Said)
+        },
+        cannot: () => {
+          if (incoming !== offer) return
+          incoming = null
+          waiting = null
+          wire().say({ cannot: offer.id } satisfies Said)
         },
       })
     }
