@@ -1,6 +1,7 @@
 /**
- * The card of the session that is pointed at on the shelf (`shelf.tsx`): its name, how it stands and its last words. It is one card that travels along the
- * shelf, its tip on the mark, while what it says is changed for the next in place; it comes out of the shelf's side and goes back to it.
+ * The card of the session that is pointed at on the shelf (`shelf.tsx`): its name, how it stands and its last words, a question's answers under them, and the way to
+ * end its work. It is one card that travels along the shelf, its tip on the mark, and grows for a question, while what it says is changed
+ * for the next in place; it comes out of the shelf's side and goes back to it.
  */
 import {
   AnimatePresence,
@@ -12,35 +13,64 @@ import {
 } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { IconButton } from '../controls/button.tsx'
 import { MOTION } from '../motion/transitions.ts'
 import type { Edge, ShelfItem } from './shelf-item.ts'
 import { WORDS } from './shelf-item.ts'
-import { CARD, cardOf, isUpright } from './shelf-room.ts'
+import { CARD, cardOf, sizeOf } from './shelf-room.ts'
 import { cardMiddle, cardPath, LAID, placed, TIP } from './shelf-shape.ts'
 
 /** How far it comes from, toward the edge. */
 const COMES = 10
 
-/** What it says, changed for the next in place. */
-const Told = ({ item: said }: { readonly item: ShelfItem | undefined }) => (
-  <AnimatePresence initial={false} mode="popLayout">
-    {said === undefined ? null : (
-      <motion.span
-        key={said.id}
-        className="lx-shelf-words"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={MOTION.fade}
-      >
-        <span className="lx-shelf-name">{said.name}</span>
-        <span className="lx-shelf-is" data-is={said.is}>
-          {WORDS[said.is]}
+interface ToldProps {
+  readonly item: ShelfItem
+  readonly press: () => void
+}
+
+/** What it says. A press anywhere on the words leads to the chat; the buttons are their own. */
+const Told = ({ item, press }: ToldProps) => (
+  <motion.div
+    className="lx-shelf-told"
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    transition={MOTION.fade}
+  >
+    <div className="lx-shelf-top">
+      <button type="button" className="lx-shelf-words" tabIndex={-1} onClick={press}>
+        <span className="lx-shelf-name">{item.name}</span>
+        {item.stop === undefined ? (
+          <span className="lx-shelf-is" data-is={item.is}>
+            {WORDS[item.is]}
+          </span>
+        ) : (
+          <span className="lx-shelf-gap" />
+        )}
+        <span className="lx-shelf-says">{item.says}</span>
+      </button>
+      {item.stop === undefined ? null : (
+        <span className="lx-shelf-stop">
+          <IconButton icon="stop" size="sm" label={`Stop ${item.name}`} onClick={item.stop} />
         </span>
-        <span className="lx-shelf-says">{said.says}</span>
-      </motion.span>
+      )}
+    </div>
+    {item.answers === undefined ? null : (
+      <div className="lx-shelf-answers">
+        <button type="button" className="lx-shelf-answer" onClick={() => item.answers?.say(false)}>
+          Don’t
+        </button>
+        <button
+          type="button"
+          className="lx-shelf-answer"
+          data-yes=""
+          onClick={() => item.answers?.say(true)}
+        >
+          {item.answers.yes}
+        </button>
+      </div>
     )}
-  </AnimatePresence>
+  </motion.div>
 )
 
 interface CardProps {
@@ -54,72 +84,99 @@ interface CardProps {
   readonly press: () => void
 }
 
-export function ShelfCard({ item, at, edge, room, enter, press }: CardProps) {
+/** Where it stands and how large it is, as springs have them: one that only comes has nowhere to travel from. */
+function useTravels({ item, at, edge, room }: CardProps) {
+  const still = useReducedMotion() ?? false
+  const isThere = item !== undefined
+  const asks = item?.answers === undefined ? 0 : 1
+  const [along, grown] = [useSpring(at, MOTION.glide), useSpring(asks, MOTION.glide)]
+  const was = useRef(isThere)
+  useEffect(() => {
+    const isNew = still || !was.current
+    was.current = isThere
+    // As it goes it stays as it was.
+    if (!isThere) return
+    for (const [value, to] of [
+      [along, at],
+      [grown, asks],
+    ] as const)
+      if (isNew) value.jump(to)
+      else value.set(to)
+  }, [along, grown, at, asks, still, isThere])
+  const both = [along, grown]
+  const outline = useTransform(both, ([points = 0, share = 0]: number[]) => {
+    const { deep, long } = cardOf(edge, share)
+    return cardPath({
+      points,
+      middle: cardMiddle(points, long, room.long),
+      from: CARD.from,
+      deep,
+      long,
+    })
+  })
+  const box = (points: number, share: number) => {
+    const { deep, long } = cardOf(edge, share)
+    const from = cardMiddle(points, long, room.long) - long / 2
+    const near = placed[edge](CARD.from + TIP, from, room.deep)
+    const far = placed[edge](CARD.from + deep, from + long, room.deep)
+    return {
+      x: Math.min(near.x, far.x),
+      y: Math.min(near.y, far.y),
+      width: Math.abs(near.x - far.x),
+      height: Math.abs(near.y - far.y),
+    }
+  }
+  const of =
+    (side: keyof ReturnType<typeof box>) =>
+    ([points = 0, share = 0]: number[]) =>
+      box(points, share)[side]
+  return {
+    outline,
+    place: {
+      x: useTransform(both, of('x')),
+      y: useTransform(both, of('y')),
+      width: useTransform(both, of('width')),
+      height: useTransform(both, of('height')),
+    },
+  }
+}
+
+export function ShelfCard(props: CardProps) {
+  const { item, edge, room, enter, press } = props
   const still = useReducedMotion() ?? false
   const isThere = item !== undefined
   // What it said last stays in it as it goes.
   const [last, setLast] = useState(item)
   if (item !== undefined && item !== last) setLast(item)
   const said = item ?? last
-  const along = useSpring(at, MOTION.glide)
-  const was = useRef(isThere)
-  useEffect(() => {
-    // One that only comes has nowhere to travel from.
-    if (still || !was.current) along.jump(at)
-    else along.set(at)
-    was.current = isThere
-  }, [along, at, still, isThere])
-  const { deep, long } = cardOf(edge)
-  const outline = useTransform(along, (points) =>
-    cardPath({ points, middle: cardMiddle(points, long, room.long), from: CARD.from, deep, long }),
-  )
+  const { outline, place } = useTravels(props)
   const path = useRef<SVGPathElement>(null)
   useMotionValueEvent(outline, 'change', (d) => path.current?.setAttribute('d', d))
-  const corner = (points: number) => {
-    const from = cardMiddle(points, long, room.long) - long / 2
-    const [a, b] = [
-      placed[edge](CARD.from + TIP, from, room.deep),
-      placed[edge](CARD.from + deep, from + long, room.deep),
-    ]
-    return {
-      x: Math.min(a.x, b.x),
-      y: Math.min(a.y, b.y),
-      width: Math.abs(a.x - b.x),
-      height: Math.abs(a.y - b.y),
-    }
-  }
-  const x = useTransform(along, (points) => corner(points).x)
-  const y = useTransform(along, (points) => corner(points).y)
-  const { width, height } = corner(at)
-  const out = placed[edge](0, 0, 0)
-  const back = placed[edge](-COMES, 0, 0)
-  const size = isUpright(edge)
-    ? { width: room.deep, height: room.long }
-    : { width: room.long, height: room.deep }
+  const [out, back] = [placed[edge](0, 0, 0), placed[edge](-COMES, 0, 0)]
+  const away = { opacity: 0, x: back.x - out.x, y: back.y - out.y }
+  const size = sizeOf(edge, room)
   return (
     <motion.div
       className="lx-shelf-card"
       data-there={isThere || undefined}
       style={size}
       initial={false}
-      animate={
-        isThere ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: back.x - out.x, y: back.y - out.y }
-      }
+      animate={isThere ? { opacity: 1, x: 0, y: 0 } : away}
       transition={still ? { duration: 0 } : isThere ? MOTION.glide : MOTION.out}
     >
       <svg className="lx-shelf-body" {...size} aria-hidden="true">
-        <path ref={path} d={outline.get()} transform={LAID[edge](room.deep)} />
+        <path
+          ref={path}
+          d={outline.get()}
+          transform={LAID[edge](room.deep)}
+          onPointerEnter={enter}
+        />
       </svg>
-      <motion.button
-        type="button"
-        className="lx-shelf-told"
-        tabIndex={-1}
-        style={{ x, y, width, height }}
-        onPointerEnter={enter}
-        onClick={press}
-      >
-        <Told item={said} />
-      </motion.button>
+      <motion.div className="lx-shelf-says-in" style={place} onPointerEnter={enter}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {said === undefined ? null : <Told key={said.id} item={said} press={press} />}
+        </AnimatePresence>
+      </motion.div>
     </motion.div>
   )
 }

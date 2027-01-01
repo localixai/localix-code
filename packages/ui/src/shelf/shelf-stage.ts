@@ -8,6 +8,8 @@ const COMES_MS = 90
 const STAYS_MS = 160
 const GOES_MS = 450
 const LEFT_MS = 600
+/** So long it shows by itself what has come, unless the pointer comes to it meanwhile. */
+const NEWS_MS = 5000
 
 type Later = (run: () => void, ms: number) => () => void
 
@@ -25,6 +27,13 @@ export class ShelfStage {
     private readonly shows: (stage: Stage) => void,
     private readonly wait: Later = later,
   ) {}
+
+  /** Something has come that is for the person: it looks out with that, and goes back by itself. */
+  readonly peeks = (): void => {
+    this.stop()
+    this.goes('card')
+    this.stop = this.wait(() => this.goes('rest'), NEWS_MS)
+  }
 
   /** The pointer is over it. */
   readonly comes = (): void => {

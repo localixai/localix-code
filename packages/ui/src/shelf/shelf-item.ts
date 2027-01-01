@@ -11,7 +11,14 @@ export interface ShelfItem {
   /** What it asks, or said last; until it has, what it is at. */
   readonly says: string
   readonly led: Pick<SessionMarkProps, 'of' | 'svg' | 'picture'>
+  /** A question that a yes or a no answers, here, over whatever they are at; absent, it is answered in its chat. */
+  readonly answers?: { readonly yes: string; readonly say: (is: boolean) => void }
+  /** Ends its work. */
+  readonly stop?: () => void
 }
+
+/** The call the person is on, if they are: who is heard now, or that it is on hold. */
+export type OnCall = 'listens' | 'speaks' | 'held'
 
 /** Which edge of the screen it is at. Everything else is told along that edge and inward from it. */
 export type Edge = 'left' | 'right' | 'top' | 'bottom'
@@ -22,8 +29,14 @@ export type Stage = 'rest' | 'marks' | 'card'
 export const WORDS: { readonly [S in Standing]: string } = {
   works: 'Working',
   asks: 'Asks you',
-  said: 'Has an answer',
+  said: 'Done',
   rests: 'Ready',
+}
+
+export const CALLS: { readonly [C in OnCall]: string } = {
+  listens: 'On a call, listening',
+  speaks: 'On a call, speaking',
+  held: 'The call is on hold',
 }
 
 /** As many as stand without scrolling: those that wait for the person are never the ones left out. */

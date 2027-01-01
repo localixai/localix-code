@@ -170,30 +170,91 @@
   pointer-events: none;
 }
 
-.lx-shelf-told {
+.lx-shelf-says-in {
   position: absolute;
   inset: 0 auto auto 0;
   overflow: hidden;
+  pointer-events: auto;
+}
+
+.lx-shelf-told {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--lx-space-5);
+  gap: var(--lx-space-4);
+}
+
+.lx-shelf-words {
+  display: grid;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
-  pointer-events: auto;
-}
-
-.lx-shelf-words {
-  display: grid;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 0 var(--lx-space-5);
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--lx-space-3);
   row-gap: var(--lx-space-1);
-  align-content: center;
   align-items: baseline;
+}
+
+/* The way to end its work stands where the word for it would. */
+.lx-shelf-gap {
+  width: var(--lx-control-sm);
+}
+
+.lx-shelf-top {
+  position: relative;
+}
+
+.lx-shelf-stop {
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--lx-space-1));
+}
+
+.lx-shelf-answers {
+  display: flex;
+  gap: var(--lx-space-3);
+}
+
+.lx-shelf-answer {
+  flex: 1;
+  height: var(--lx-row-md);
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-standard),
+    scale var(--lx-duration-fast) var(--lx-ease-standard);
+}
+
+.lx-shelf-answer[data-yes] {
+  background: var(--lx-fg);
+  color: var(--lx-shelf-black);
+  font-weight: var(--lx-weight-strong, 600);
+}
+
+@media (hover: hover) {
+  .lx-shelf-answer:hover {
+    background: var(--lx-veil-4);
+  }
+
+  .lx-shelf-answer[data-yes]:hover {
+    background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-black));
+  }
+}
+
+.lx-shelf-answer:active {
+  scale: 0.97;
 }
 
 .lx-shelf-name {
@@ -230,8 +291,65 @@
   text-wrap: pretty;
 }
 
+/* A call: a voice's bars, which move while somebody is heard and lie still on hold. */
+.lx-shelf-call {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-0);
+  height: var(--lx-space-5);
+}
+
+.lx-shelf-call > i {
+  width: var(--lx-space-0);
+  height: 100%;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-fg);
+  animation: lx-shelf-voice 0.9s var(--lx-ease-standard) infinite alternate;
+  scale: 1 0.35;
+}
+
+.lx-shelf-call > i:nth-child(2) {
+  animation-duration: 0.7s;
+  scale: 1 0.8;
+}
+
+.lx-shelf-call > i:nth-child(3) {
+  animation-duration: 1.1s;
+  scale: 1 0.55;
+}
+
+.lx-shelf-call > i:nth-child(4) {
+  animation-duration: 0.8s;
+  scale: 1 0.3;
+}
+
+.lx-shelf-call[data-call='listens'] > i {
+  background: var(--lx-ok);
+}
+
+.lx-shelf-call[data-call='held'] > i {
+  background: var(--lx-fg-faint);
+  animation: none;
+}
+
+.lx-shelf-speck[data-is='call'] {
+  height: var(--lx-space-3);
+  background: var(--lx-ok);
+}
+
+@keyframes lx-shelf-voice {
+  from {
+    scale: 1 0.25;
+  }
+
+  to {
+    scale: 1 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lx-shelf-ring[data-is='works'] > :last-child {
+  .lx-shelf-ring[data-is='works'] > :last-child,
+  .lx-shelf-call > i {
     animation: none;
   }
 }

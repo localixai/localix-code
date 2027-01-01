@@ -15,20 +15,20 @@ const DEPTH_REST = 9
 const ACROSS = 30
 const ACROSS_REST = 4.5
 
+const mix = (from: number, to: number, share: number): number => from + (to - from) * share
+
 /** The card, from the edge; upright it lies beside the shelf, else under it. */
-export const CARD = { from: DEPTH + 7, wide: 300, high: 84 } as const
+export const CARD = { from: DEPTH + 7, wide: 300, high: 94, asks: 132 } as const
 /** Round all of it, for what a spring runs past its end and the shadow. */
 const AIR = 24
 
-const mix = (from: number, to: number, share: number): number => from + (to - from) * share
+const isUpright = (edge: Edge): boolean => edge === 'left' || edge === 'right'
 
-export const isUpright = (edge: Edge): boolean => edge === 'left' || edge === 'right'
-
-/** The card's measures on that edge, its tip with them. */
-export const cardOf = (edge: Edge): { readonly deep: number; readonly long: number } =>
-  isUpright(edge)
-    ? { deep: CARD.wide, long: CARD.high }
-    : { deep: CARD.high + TIP, long: CARD.wide }
+/** The card's measures on that edge, its tip with them; `asks`: how much of it is one with answers under its words, 0 to 1. */
+export const cardOf = (edge: Edge, asks = 1): { readonly deep: number; readonly long: number } => {
+  const high = mix(CARD.high, CARD.asks, asks)
+  return isUpright(edge) ? { deep: CARD.wide, long: high } : { deep: high + TIP, long: CARD.wide }
+}
 
 /** How long and how deep the window is that all of it has room in: it never changes as the shelf opens. */
 export function roomOf(
@@ -40,19 +40,33 @@ export function roomOf(
   return { deep: CARD.from + deep + AIR, long: Math.max(own, long) + 2 * AIR }
 }
 
+/** The room as the page lays it out. */
+export const sizeOf = (
+  edge: Edge,
+  { deep, long }: { readonly deep: number; readonly long: number },
+): { readonly width: number; readonly height: number } =>
+  isUpright(edge) ? { width: deep, height: long } : { width: long, height: deep }
+
+/** All there is on it: how many marks, how many of them are told at rest, and how long its room is. */
+export interface Full {
+  readonly count: number
+  readonly specks: number
+  readonly long: number
+}
+
 /** The body as it is `open`, 0 at rest and 1 open; a spring may take it past either. */
-export const bodyAt = (open: number, count: number, room: number) => ({
-  middle: room / 2,
-  length: mix(2 * END_REST + (count - 1) * PITCH_REST, 2 * END + count * PITCH, open),
+export const bodyAt = (open: number, { count, specks, long }: Full) => ({
+  middle: long / 2,
+  length: mix(2 * END_REST + specks * PITCH_REST, 2 * END + count * PITCH, open),
   depth: Math.max(0, mix(DEPTH_REST, DEPTH, open)),
 })
 
 /** The middle of the mark `at`, along the edge and inward from it. */
-export const markAt = (open: number, at: number, count: number, room: number) => ({
-  // At rest the sessions alone are seen, and stand in the middle.
+export const markAt = (open: number, at: number, { count, specks, long }: Full) => ({
+  // At rest only those with a speck are seen, and stand in the middle.
   along: mix(
-    room / 2 + (at - (count - 2) / 2) * PITCH_REST,
-    room / 2 + (at - (count - 1) / 2) * PITCH,
+    long / 2 + (at - (specks - 1) / 2) * PITCH_REST,
+    long / 2 + (at - (count - 1) / 2) * PITCH,
     open,
   ),
   across: mix(ACROSS_REST, ACROSS, open),

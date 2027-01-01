@@ -6,11 +6,12 @@ import { bodyPath, cardMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
 const ROOM = roomOf('right', COUNT)
+const FULL = { count: COUNT, specks: COUNT - 1, long: ROOM.long }
 const numbers = (path: string) => path.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? []
 
 test('the outline begins and ends on the edge, and is never deeper than its body, whatever a spring makes of it', () => {
   for (const open of [-0.05, 0, 0.1, 0.5, 1, 1.08]) {
-    const body = bodyAt(open, COUNT, ROOM.long)
+    const body = bodyAt(open, FULL)
     const all = numbers(bodyPath(body))
     expect(all.every(Number.isFinite)).toBe(true)
     expect([all[0], all.at(-2)]).toEqual([0, 0])
@@ -19,9 +20,9 @@ test('the outline begins and ends on the edge, and is never deeper than its body
 })
 
 test('between two moments close to one another no point of it jumps', () => {
-  let was = numbers(bodyPath(bodyAt(0, COUNT, ROOM.long)))
+  let was = numbers(bodyPath(bodyAt(0, FULL)))
   for (let open = 0.01; open <= 1; open += 0.01) {
-    const now = numbers(bodyPath(bodyAt(open, COUNT, ROOM.long)))
+    const now = numbers(bodyPath(bodyAt(open, FULL)))
     expect(Math.max(...now.map((value, at) => Math.abs(value - (was[at] ?? value))))).toBeLessThan(
       3,
     )
@@ -30,11 +31,11 @@ test('between two moments close to one another no point of it jumps', () => {
 })
 
 test('at rest the sessions stand in the middle of the sliver, and all of them on the shelf once it is open', () => {
-  const sessions = [0, 1, 2, 3].map((at) => markAt(0, at, COUNT, ROOM.long).along)
+  const sessions = [0, 1, 2, 3].map((at) => markAt(0, at, FULL).along)
   expect((sessions[0] ?? 0) + (sessions[3] ?? 0)).toBeCloseTo(ROOM.long, 5)
-  const { middle, length, depth } = bodyAt(1, COUNT, ROOM.long)
+  const { middle, length, depth } = bodyAt(1, FULL)
   for (let at = 0; at < COUNT; at += 1) {
-    const { along, across } = markAt(1, at, COUNT, ROOM.long)
+    const { along, across } = markAt(1, at, FULL)
     expect(Math.abs(along - middle)).toBeLessThan(length / 2 - 50)
     expect(across + 19).toBeLessThan(depth)
   }

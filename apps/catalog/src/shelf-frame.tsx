@@ -1,14 +1,17 @@
 /**
  * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. Under it a
- * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come.
+ * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come, `&on=<number>` the card of that one, which looks out by itself where the
+ * frame is not held, `&call=<listens|speaks|held>` a call, and `&none` no session.
  */
 import { listState } from '@localix-code/fixtures'
-import type { Edge, ShelfItem, Stage } from '@localix-code/ui/catalog'
+import type { Edge, OnCall, ShelfItem, Stage } from '@localix-code/ui/catalog'
 import { Shelf } from '@localix-code/ui/catalog'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
 const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
+const CALLS: readonly OnCall[] = ['listens', 'speaks', 'held']
 const none = () => undefined
 
 const SAYS = [
@@ -28,6 +31,8 @@ function itemsOf(many: boolean): readonly ShelfItem[] {
     const svg = connection.harnesses.find(({ id }) => id === row.harness?.id)?.icon ?? null
     const title = row.title ?? 'New Session'
     return {
+      ...(is === 'asks' ? { answers: { yes: 'Allow', say: none } } : {}),
+      ...(is === 'works' ? { stop: none } : {}),
       id: row.id,
       name: many ? `${title}, ${title}` : title,
       is,
@@ -37,18 +42,42 @@ function itemsOf(many: boolean): readonly ShelfItem[] {
   })
 }
 
-export function drawShelf(root: HTMLElement, name: string, query: URLSearchParams): void {
-  const stage = STAGES.find((each) => each === name)
+/** What has come, a moment after the frame: the shelf looks out with it. */
+function useNews(items: readonly ShelfItem[], on: string | null) {
+  const [news, setNews] = useState<{ readonly id: string } | null>(null)
+  useEffect(() => {
+    const item = on === null ? undefined : items[Number(on)]
+    if (item !== undefined) setNews({ id: item.id })
+  }, [items, on])
+  return news
+}
+
+function Frame({
+  stage,
+  query,
+}: {
+  readonly stage: Stage | undefined
+  readonly query: URLSearchParams
+}) {
+  const [items] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
   const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
-  createRoot(root).render(
+  const call = CALLS.find((each) => each === query.get('call')) ?? null
+  const news = useNews(items, query.get('on'))
+  return (
     <div className="catalog-screen" data-at={edge}>
       <Shelf
-        items={itemsOf(query.has('many'))}
+        items={items}
         edge={edge}
         pick={none}
         open={none}
+        call={call}
+        news={news}
         {...(stage === undefined ? {} : { held: stage })}
       />
-    </div>,
+    </div>
   )
+}
+
+export function drawShelf(root: HTMLElement, name: string, query: URLSearchParams): void {
+  createRoot(root).render(<Frame stage={STAGES.find((each) => each === name)} query={query} />)
 }
