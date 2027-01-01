@@ -24,6 +24,7 @@ import {
 } from './call.ts'
 import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
+import { useOverAsked } from './over-asked.ts'
 import { usePause } from './pause.ts'
 import type { SpokenCommand } from './spoken-words.ts'
 import { commandIn, EXPECTED, isAmong, isHalt } from './spoken-words.ts'
@@ -235,6 +236,12 @@ export interface HandsFree {
   readonly missed: boolean
 }
 
+/** What is likely to be said now. An agent asks in plain words too, and a yes is the whole of the next message. */
+const expectsOf = (
+  asks: VoiceAsks | null,
+  { covered, onCall }: Record<'covered' | 'onCall', boolean>,
+): readonly string[] => (covered ? (asks?.expects ?? []) : onCall ? EXPECTED.yesOrNo : [])
+
 export function useHandsFree(free: Free): HandsFree {
   const { session, voice, said, fell, covered, written } = free
   const { small } = useSlots()
@@ -250,9 +257,11 @@ export function useHandsFree(free: Free): HandsFree {
   usePause(voice, onCall && small?.held !== true)
   useByHand(voice, covered)
   useOneQuestion(voice, asks)
+  const over = useOverAsked(voice, onCall)
   const isForWindow = useForWindow(free, small, { does, sends })
   const takes = (text: string): 'message' | 'taken' => {
     if (text.trim() === '') return 'message'
+    if (over.hears(text)) return 'taken'
     if (covered && asks !== null) {
       if (endsIt(text, asks, does)) return 'taken'
       const heard = asks.hears(text)
@@ -275,9 +284,7 @@ export function useHandsFree(free: Free): HandsFree {
       if (why !== 'too-long') holdCall(true)
       return onCall && why === 'too-long'
     }
-    // An agent asks in plain words too, and a yes is the whole of the next message.
-    const talks = onCall ? EXPECTED.yesOrNo : []
-    voice.expects.current = covered ? (asks?.expects ?? []) : talks
+    voice.expects.current = [...over.expects, ...expectsOf(asks, { covered, onCall })]
   })
 
   const awaits = useAwaits(free)

@@ -11,6 +11,7 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
 import type { Dictate } from './voice/dictation.ts'
 import type { SpokenCommand } from './voice/spoken-words.ts'
+import type { VoiceAsks } from './voice/voice-answer.ts'
 import type { Fell } from './voice/voice-ends.ts'
 import type { Welcomed } from './welcome/products.ts'
 
@@ -62,6 +63,8 @@ export interface Small {
   readonly deed: (text: string) => boolean
   /** Presses what is called so in the window under it: whether that is done, or, null, it is no name to look for. */
   readonly presses: (text: string) => Promise<boolean> | null
+  /** The question of another chat that stands over this one, which a call here answers; null, none does. */
+  readonly over: VoiceAsks | null
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */

@@ -12,6 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Button } from '../controls/button.tsx'
 import { usePreferences } from '../lib/preferences.ts'
 import { useCallOf } from '../voice/call.ts'
+import type { VoiceAsks } from '../voice/voice-answer.ts'
+import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { onMac } from '../workspace/key-table.ts'
 import { SpotFold } from './spot-fold.tsx'
 import { spotKeys } from './spot-keys.ts'
@@ -154,6 +156,7 @@ export function SpotWindow(props: {
   const gone = state.stage === 'gone'
   const works = atRest(state.works)
   const { asks, rest, fold, unfold } = useStack(works, { talk, view, state })
+  const [over, setOver] = useState<VoiceAsks | null>(null)
   const quiet = asks === undefined && rest.length === 0
   const keys = useTakesKeys(state, asks)
   const box = useSize(port, state, { away, quiet, keys })
@@ -170,13 +173,15 @@ export function SpotWindow(props: {
         onKeyDownCapture={talk.coming.stay}
       >
         {asks === undefined ? null : (
-          <StackAsk
-            stood={asks}
-            alone={state.stage !== 'open'}
-            fold={fold}
-            talk={talk}
-            port={port}
-          />
+          <VoiceAnswerProvider value={setOver}>
+            <StackAsk
+              stood={asks}
+              alone={state.stage !== 'open'}
+              fold={fold}
+              talk={talk}
+              port={port}
+            />
+          </VoiceAnswerProvider>
         )}
         {state.stage === 'refused' ? (
           <Refused why={state.why ?? 'silent'} port={port} talk={talk} />
@@ -192,6 +197,7 @@ export function SpotWindow(props: {
             talk={talk}
             port={port}
             view={view}
+            over={over}
             others={<SpotStack {...stack} lines={false} />}
           />
         )}

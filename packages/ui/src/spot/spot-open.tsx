@@ -43,12 +43,15 @@ import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 import { readyWords } from './spot-voice.ts'
 import type { SpokenCommand } from '../voice/spoken-words.ts'
+import type { VoiceAsks } from '../voice/voice-answer.ts'
 
 interface OpenProps {
   readonly state: SpotState
   readonly talk: SpotTalk
   readonly port: SpotPort
   readonly view: ViewState
+  /** The question of another chat that stands over it, as it is answered aloud. */
+  readonly over: VoiceAsks | null
   /** What goes on in other sessions, while it is small. */
   readonly others: ReactNode
 }
@@ -196,6 +199,7 @@ function Under(props: {
     asks,
     hints: hintsOf(state, offers, asks, put !== null),
     held: state.held,
+    over: open.over,
     told: (command) => {
       const act = told[command]
       act?.()

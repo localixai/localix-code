@@ -4,30 +4,18 @@
  * window to it, whatever stands under it: that line, a call's card or an agent at work. Nobody else is given them.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
-import type { SessionView, TurnView, ViewState } from '@localix-code/contracts'
-import { sessionId } from '@localix-code/contracts'
-import { EMPTY_STATE } from '@localix-code/view'
+import type { TurnView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { createPageStore } from '../src/page/store.ts'
-import { askHands, dropHandsAsk } from '../src/spot/hands-ask.ts'
-import type { SpotPort } from '../src/spot/spot-port.ts'
-import { mountSpot } from '../src/spot/spot-page.tsx'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { dropHandsAsk } from '../src/spot/hands-ask.ts'
 import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
-import { LOOK, NOW, opened, shell } from './support/spot.ts'
+import { drawnSpot, known } from './support/spot-drawn.ts'
 
 const page = openPage()
 const query = globalThis.matchMedia
 globalThis.matchMedia = page.matchMedia.bind(page) as unknown as typeof matchMedia
 page.Element.prototype.getBoundingClientRect = () => ({ width: 300, height: 60 }) as never
-
-const known = (of: string) => {
-  const id = sessionId(of)
-  if (id === null) throw new Error('fixture id rejected')
-  return id
-}
 
 let stop = () => {}
 afterEach(async () => {
@@ -43,69 +31,11 @@ afterAll(async () => {
   await page.happyDOM.close()
 })
 
-const chat = (turn: TurnView['state']): SessionView => ({
-  id: known('s1'),
-  title: 'Cats',
-  cwd: '/w/shop',
-  harness: null,
-  open: 'live',
-  turn: { state: turn, since: null, stopReason: null },
-  items: [],
-  asks: [],
-  options: [],
-  commands: [],
-  plan: [],
-  usage: null,
-  history: 'complete',
-  queue: [],
-  queueHeld: null,
-  suggestions: [],
-  subagents: [],
-  background: [],
-})
-
-/** The window as the page draws it, over a shell that writes down what it is told; `turn`: how the chat it opens with stands. */
+/** The window as the page draws it, until the test is over. */
 async function drawn(turn: TurnView['state'] = 'idle') {
-  const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
-  const view: ViewState = {
-    ...EMPTY_STATE,
-    connection: { ...EMPTY_STATE.connection, phase: 'ready' },
-    open: { [known('s1')]: chat(turn) },
-    sessions: [
-      { id: known('s2'), title: 'Dogs', cwd: '/w/shop', harness: null, turn: 'waiting' } as never,
-    ],
-    listing: 'complete',
-  }
-  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: view }] })
-  const { port, tell, called } = shell()
-  const sizes: Parameters<SpotPort['size']>[0][] = []
-  const due: (() => void)[] = []
-  const wait = (run: () => void) => (due.push(run), () => undefined)
-  const spot: SpotPort = { ...port, size: (size) => void sizes.push(size) }
-  const talk = new SpotTalk(store, spot, () => ['en'], wait)
-  const root = document.body.appendChild(document.createElement('div'))
-  let unmount: (() => void) | undefined
-  await act(async () => {
-    unmount = mountSpot(root, { store, talk, port: spot })
-  })
-  stop = () => {
-    unmount?.()
-    talk.stop()
-  }
-  const tells = (told: Parameters<typeof tell>[0]) => act(async () => tell(told))
-  return {
-    talk,
-    called,
-    due,
-    tells,
-    /** The person calls it over an app, with the chat. */
-    calls: (desk: number) =>
-      tells({ ...opened(LOOK, desk), now: { ...NOW, session: known('s1') } }),
-    /** The window has the keys, as the shell was asked last. */
-    keys: () => sizes.at(-1)?.keys,
-    /** Another chat, in no app, has a question. */
-    asks: () => act(async () => void askHands('s2', 'Press “Send” in Mail?', 'Press')),
-  }
+  const at = await drawnSpot(turn)
+  ;({ stop } = at)
+  return at
 }
 
 const question = () => document.querySelector<HTMLElement>('.lx-hands-asked')

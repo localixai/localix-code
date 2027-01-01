@@ -1,0 +1,94 @@
+/**
+ * The window over other apps drawn whole, as its page has it (`spot/spot-page.tsx`), over a shell that writes down what it is told,
+ * with a chat of the window's own and another one that is in no app.
+ */
+import type { Intent, SessionView, TurnView, ViewState, VoiceView } from '@localix-code/contracts'
+import { sessionId } from '@localix-code/contracts'
+import { EMPTY_STATE } from '@localix-code/view'
+import { act } from 'react'
+
+import { createPageStore } from '../../src/page/store.ts'
+import { askHands } from '../../src/spot/hands-ask.ts'
+import { mountSpot } from '../../src/spot/spot-page.tsx'
+import type { SpotPort } from '../../src/spot/spot-port.ts'
+import { SpotTalk } from '../../src/spot/spot-talk.ts'
+import { LOOK, NOW, opened, shell } from './spot.ts'
+
+export const known = (of: string) => {
+  const id = sessionId(of)
+  if (id === null) throw new Error('fixture id rejected')
+  return id
+}
+
+const chat = (turn: TurnView['state']): SessionView => ({
+  id: known('s1'),
+  title: 'Cats',
+  cwd: '/w/shop',
+  harness: null,
+  open: 'live',
+  turn: { state: turn, since: null, stopReason: null },
+  items: [],
+  asks: [],
+  options: [],
+  commands: [],
+  plan: [],
+  usage: null,
+  history: 'complete',
+  queue: [],
+  queueHeld: null,
+  suggestions: [],
+  subagents: [],
+  background: [],
+})
+
+/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says. */
+export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceView | null = null) {
+  const posted: Intent[] = []
+  const store = createPageStore({
+    post: (intent) => void posted.push(intent),
+    saved: null,
+    save: () => undefined,
+  })
+  const view: ViewState = {
+    ...EMPTY_STATE,
+    voice,
+    connection: { ...EMPTY_STATE.connection, phase: 'ready' },
+    open: { [known('s1')]: chat(turn) },
+    sessions: [
+      { id: known('s2'), title: 'Dogs', cwd: '/w/shop', harness: null, turn: 'waiting' } as never,
+    ],
+    listing: 'complete',
+  }
+  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: view }] })
+  const { port, tell, called } = shell()
+  const sizes: Parameters<SpotPort['size']>[0][] = []
+  const due: (() => void)[] = []
+  const wait = (run: () => void) => (due.push(run), () => undefined)
+  const spot: SpotPort = { ...port, size: (size) => void sizes.push(size) }
+  const talk = new SpotTalk(store, spot, () => ['en'], wait)
+  const root = document.body.appendChild(document.createElement('div'))
+  let unmount: (() => void) | undefined
+  await act(async () => {
+    unmount = mountSpot(root, { store, talk, port: spot, microphone: 'computer' })
+  })
+  const tells = (told: Parameters<typeof tell>[0]) => act(async () => tell(told))
+  return {
+    stop: () => {
+      unmount?.()
+      talk.stop()
+    },
+    store,
+    posted,
+    talk,
+    called,
+    due,
+    tells,
+    /** The person calls it over an app, with the chat. */
+    calls: (desk: number) =>
+      tells({ ...opened(LOOK, desk), now: { ...NOW, session: known('s1') } }),
+    /** The window has the keys, as the shell was asked last. */
+    keys: () => sizes.at(-1)?.keys,
+    /** Another chat, in no app, has a question. */
+    asks: () => act(async () => void askHands('s2', 'Press “Send” in Mail?', 'Press')),
+  }
+}
