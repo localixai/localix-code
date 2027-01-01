@@ -64,8 +64,17 @@ export class SpotPlaces {
   }
 
   /** What its agent did on that hold has brought another app in front. */
-  readonly moved = async (session: string, desk: number): Promise<void> =>
-    this.comes(session as SessionId, desk, await this.port.where(desk))
+  readonly moved = async (session: string, desk: number): Promise<void> => {
+    const { turn } = this.window.state()
+    const look = await this.port.where(desk)
+    // The window was opened anew meanwhile, or folded: the talk may be in another place by now, and what stands in
+    // the window is of the place the person has opened it over.
+    const isPast = turn !== this.window.state().turn
+    if (isPast && this.holds.of(session as SessionId)?.desk !== desk) return
+    if (isPast && this.window.isOpen(session))
+      return this.holds.point(session as SessionId, { desk, app: look.spot.app })
+    this.comes(session as SessionId, desk, look)
+  }
 
   /** The talk is there now, and the window over it, if it is open. */
   private comes(session: SessionId, desk: number, look: Look): void {

@@ -4,10 +4,10 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { SaidName, SpotPort } from '../src/spot/spot-port.ts'
+import type { Look, SaidName, SpotPort } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { namesIn } from '../src/voice/spoken-words.ts'
-import { machine, opened, shell, turns } from './support/spot.ts'
+import { LOOK, machine, NOW, opened, says as sends, shell, turns } from './support/spot.ts'
 
 /** The window over an app that has the buttons `there`; `press`: another. */
 function over(
@@ -113,6 +113,31 @@ test('left before it is known that there is none, the words stand in the field a
   resolve(null)
   expect(await pressed).toBe(true)
   expect([at.of('prompt'), at.written('s1')]).toEqual([[], 'Subscribe'])
+})
+
+test('a press that is looked after late takes nothing of the place the window is over by then', async () => {
+  const at = machine()
+  const { port, tell, called } = shell()
+  const brought = Promise.withResolvers<Look>()
+  const talk = new SpotTalk(
+    at.store,
+    { ...port, press: () => Promise.resolve('More'), where: () => brought.promise },
+    () => ['en'],
+  )
+  tell(opened())
+  at.answer()
+  await sends(at, talk)
+  expect(await talk.controls.named('More')).toBe(true)
+  const second = { ...LOOK, text: 'second' }
+  tell({ ...opened(second, 2), now: { ...NOW, session: 's1' } })
+  called.length = 0
+  brought.resolve(LOOK)
+  await turns()
+  expect(talk.state()).toMatchObject({ session: 's1', desk: 2, look: { text: 'second' } })
+  expect(called).not.toContain('release 2')
+  const text = await (await sends(at, talk))()
+  expect(text).toContain('second')
+  expect(text).not.toContain('teh cat')
 })
 
 test('a question is told as one: a control may be called by it, and its words ask for no press', async () => {
