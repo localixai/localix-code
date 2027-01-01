@@ -129,7 +129,6 @@ impl Search {
             last: 0,
             said: 0,
             likely: 0.0,
-            way: 0.0,
             hope: 0,
             recall: going.recall(0, None),
             fresh: None,
@@ -229,7 +228,6 @@ impl Going<'_> {
             for (likely, (place, last)) in self.likeliest(guess, likely, lasts).0 {
                 let mut next = guess.clone();
                 next.likely += likely;
-                next.way += likely;
                 let piece = pieces[place];
                 if piece != 0 {
                     if let Some(hopes) = self.hopes {

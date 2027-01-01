@@ -14,10 +14,7 @@ pub(super) struct Guess {
     pub(super) last: usize,
     /// A number that is the same for the same text.
     pub(super) said: u64,
-    /// How likely the text is, however it was come to.
     pub(super) likely: f32,
-    /// And by the likeliest single way, which is the one its pieces' moments are of.
-    pub(super) way: f32,
     pub(super) hope: usize,
     pub(super) recall: Rc<Recall>,
     /// Its last piece is not remembered yet: that is work, done once the guess is known to go on.
@@ -31,8 +28,9 @@ pub(super) const fn longer(said: u64, piece: u32) -> u64 {
         .rotate_left(23)
 }
 
-/// `guess` among the others; one of the same text takes it in, and the likeliest way to it of all
-/// says where its pieces were written.
+/// `guess` among the others; one of the same text takes it in, and the likelier of the two says where its pieces were written. A
+/// third is held against the two together, so which came first may tell: with the moments of the likeliest way by itself more words
+/// were lost where a long sentence is cut (`benches/results/2027-01-01-voice-review.md`).
 pub(super) fn put(guesses: &mut Vec<Guess>, guess: Guess) {
     let same = guesses.iter_mut().find(|other| other.said == guess.said);
     if let Some(other) = same {
@@ -40,7 +38,7 @@ pub(super) fn put(guesses: &mut Vec<Guess>, guess: Guess) {
             other.likely.max(guess.likely),
             other.likely.min(guess.likely),
         );
-        if guess.way > other.way {
+        if guess.likely > other.likely {
             *other = guess;
         }
         other.likely = more + exp(less - more).ln_1p();
@@ -83,28 +81,25 @@ mod tests {
             last,
             said: 7,
             likely,
-            way: likely,
             hope: 0,
             recall: Rc::new(Recall::default()),
             fresh: None,
         }
     }
 
-    /// The sum of all is the text's; the moments are those of the way that was likeliest by itself, in whatever order they came.
+    /// The sum of both is the text's; the moments are those of the way that was likelier, whichever came first.
     #[test]
-    fn of_many_ways_to_one_text_the_likeliest_says_when_it_was_written() {
-        let two = [(1, 0.2), (2, 0.2), (3, 0.3)];
-        for order in [[0, 1, 2], [0, 2, 1], [1, 2, 0], [2, 1, 0]] {
+    fn of_two_ways_to_one_text_the_likelier_says_when_it_was_written() {
+        for ways in [[(2, -20.0), (1, -2.42)], [(1, -2.42), (2, -20.0)]] {
             let mut guesses = Vec::new();
-            for (last, share) in order.map(|at| two[at]) {
-                put(&mut guesses, guess(last, f32::ln(share)));
+            for (last, likely) in ways {
+                put(&mut guesses, guess(last, likely));
             }
             let [one] = &guesses[..] else {
                 panic!("one text is one guess")
             };
-            assert_eq!(one.last, 3, "{order:?}");
-            assert!((one.likely.exp() - 0.7).abs() < 1e-5);
-            assert!((one.way.exp() - 0.3).abs() < 1e-5);
+            assert_eq!(one.last, 1);
+            assert!((one.likely + 2.42).abs() < 1e-5);
         }
     }
 
