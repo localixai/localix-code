@@ -29,12 +29,7 @@ export function WingSection() {
   if (on === null) return null
   return (
     <SettingsSection>
-      <SwitchRow
-        name="Small window"
-        detail="Your chat, over whichever app you are in."
-        on={on}
-        toggle={() => switchWing(!on)}
-      />
+      <SwitchRow name="Small window" on={on} toggle={() => switchWing(!on)} />
       {on ? (
         <>
           <Row name="Shortcuts" open={() => askKeys(KEYS)} />
