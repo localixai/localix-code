@@ -14,6 +14,7 @@ import type { UiHost } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { useSlots } from '../slots.tsx'
 import { offerCaretIfFree } from '../lib/caret.ts'
+import { isComposed } from '../lib/composing.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import type { Dictate, Dictation } from './dictation.ts'
@@ -228,6 +229,7 @@ export function useDictation(
       key: (event) => {
         // One that only waits leaves the keys to the field.
         if (run.current === null || isWaiting(dictation.now())) return false
+        if (isComposed(event)) return false
         const act = { Escape: cancel, Enter: finish }[event.key]
         act?.()
         return act !== undefined

@@ -126,6 +126,23 @@ test('over a question Return and Escape are the voice’s while somebody speaks'
   expect([said, composer().voice.waits()]).toEqual([[], true])
 })
 
+test('keys of an input method, of another editor and of a dialog over it stay theirs', async () => {
+  const chat = await small()
+  await chat.draws('running', true)
+  await chat.hears('and what')
+  // WebKit tells the Return that ends a composition only by its old number.
+  expect(await press('Enter', { isComposing: true })).toBe(false)
+  expect(await press('Enter', { keyCode: 229 })).toBe(false)
+  const beside = document.body.appendChild(document.createElement('textarea'))
+  for (const key of ['Enter', 'Escape']) expect(await press(key, {}, beside)).toBe(false)
+  const dialog = document.body.appendChild(document.createElement('div'))
+  dialog.setAttribute('aria-modal', 'true')
+  expect(await press('Escape', {}, dialog)).toBe(false)
+  dialog.remove()
+  expect([composer().voice.phase, composer().voice.waits()]).toEqual(['listening', false])
+  expect(await press('Escape')).toBe(true)
+})
+
 test('with no call it opens for a press alone, and sends nothing by itself', async () => {
   const chat = await small(false)
   expect(chat.starts()).toBe(0)

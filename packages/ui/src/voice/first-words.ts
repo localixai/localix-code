@@ -25,6 +25,8 @@ const NO_NAMES = () => []
 const FRESH: Tried = { is: 'nothing' }
 
 export interface FirstWords {
+  /** The step it is, by what is drawn of it. */
+  readonly setPlace: (node: Element | null) => void
   readonly voice: Dictate
   readonly tried: Tried
   readonly speak: () => void
@@ -42,8 +44,10 @@ export function useFirstWords(): FirstWords {
   })
   const voice = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, { said, fell })
   usePause(voice, true)
-  useByHand(voice, true)
+  const [place, setPlace] = useState<Element | null>(null)
+  useByHand(voice, true, place)
   return {
+    setPlace,
     voice,
     tried,
     speak: () => {

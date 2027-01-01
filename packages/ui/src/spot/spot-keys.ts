@@ -6,6 +6,7 @@
  * in it. An agent at work goes on: only its Stop ends it.
  * While a voice is heard Return ends it and Escape drops it, whatever has the focus, and no button is pressed.
  */
+import { isComposed } from '../lib/composing.ts'
 import { pressedIs } from '../workspace/keys.ts'
 import { SESSIONS_KEYS } from './spot-sessions.tsx'
 import type { Spoken } from './spot-voice.ts'
@@ -74,7 +75,7 @@ function pressOf(key: string, acts: SpotKeyActs): (() => void) | null {
 /** Hears them until the returned call. */
 export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
   const first = (event: KeyboardEvent) => {
-    const { key, isComposing, shiftKey, altKey, metaKey, ctrlKey } = event
+    const { key, shiftKey, altKey, metaKey, ctrlKey } = event
     const taken = () => {
       event.preventDefault()
       event.stopPropagation()
@@ -84,7 +85,7 @@ export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
       acts.list()
       return
     }
-    if (isComposing || altKey || shiftKey) return
+    if (isComposed(event) || altKey || shiftKey) return
     const chord = chordOf(mac, event, acts)
     if (chord !== null) {
       taken()

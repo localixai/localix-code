@@ -48,6 +48,8 @@ interface Free extends Required<Heeds> {
   readonly halted: boolean
   /** Something is written that was not sent. */
   readonly written: boolean
+  /** The composer as it is drawn; null, it is not yet. */
+  readonly place: Element | null
   /** Something stands in the field's place. */
   readonly covered: boolean
   /** Bumped at each message that goes. */
@@ -270,7 +272,7 @@ export function useHandsFree(free: Free): HandsFree {
   const sends = useSends(free.send)
   const does = useOwnWords(free)
   usePause(voice, onCall && small?.held !== true)
-  useByHand(voice, covered)
+  useByHand(voice, covered, free.place)
   useOneQuestion(voice, asks)
   const over = useOverAsked(voice, onCall)
   const isForWindow = useForWindow(free, small, { does, sends })

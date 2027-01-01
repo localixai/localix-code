@@ -199,13 +199,17 @@ const Heard = (props: Parameters<typeof VoiceEdge>[0] & Parameters<typeof CallSt
 )
 
 /** What is said in it: the voice of its microphone, or of a call with its agent. */
-function useHeard({ session, draft }: ComposerProps, c: Composing, covered: boolean) {
+function useHeard(
+  { session, draft }: ComposerProps,
+  c: Composing,
+  { covered, place }: { readonly covered: boolean; readonly place: Element | null },
+) {
   useVoiceAround(c.voice, covered, session.id)
   const { id, items, turn } = session
   const written = isWritten(c.draft)
   const halted = turn.stopReason === 'cancelled'
   const fresh = draft !== undefined
-  return useHandsFree({ ...c, session: id, fresh, items, written, covered, turn, halted })
+  return useHandsFree({ ...c, session: id, fresh, items, written, covered, place, turn, halted })
 }
 
 export function Composer(props: ComposerProps) {
@@ -231,7 +235,7 @@ export function Composer(props: ComposerProps) {
   useKeysHome(c.field)
   const covered = Boolean(stands)
   const [place, setPlace] = useState<Element | null>(null)
-  const free = useHeard(props, c, covered)
+  const free = useHeard(props, c, { covered, place })
   useComposerHandle({
     write,
     mention: c.mention,

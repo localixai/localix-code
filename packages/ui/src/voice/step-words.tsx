@@ -145,7 +145,7 @@ export function WordsStep({ setup }: { readonly setup: VoiceSetup }) {
       `“${tried.text}”`
     ) : null
   return (
-    <div className="lx-voice-try">
+    <div ref={words.setPlace} className="lx-voice-try">
       <Voice dictation={voice.dictation} phase={voice.phase} />
       <h1 id="lx-welcome-title" className="lx-welcome-title">
         <RollingWords>{isHeard ? HEARD : title}</RollingWords>

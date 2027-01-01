@@ -1278,7 +1278,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   an answer's words; questions the same step by step, any other words as the person's own answer where there is a field for one, and "next", "back", "skip"; a
   form value by value, or a field's name and its value. Only the whole of what was said counts, and what fits two answers, or may mean the opposite,
   answers nothing and is listened for again. The computer is told the answers ahead (`expects`), so a word alone is heard. A secret is typed and never said, and what guards the computer itself (a device let in, a thing deleted for good) is
-  pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. A question that comes in the middle of
+  pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. An input method, another editor beside it and a dialog over it keep
+  theirs (`by-hand.ts`). A question that comes in the middle of
   a spoken message waits over the field, as it does for a typed one. One place listens at a time.
 - **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change
   of height glides in 200 ms from its foot; a line more, another width and anything under Reduce Motion is there at once. A text with no mistakes

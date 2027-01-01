@@ -62,6 +62,7 @@ function Chat(props: {
     written,
     covered: asks !== '',
     turn: session.turn,
+    place: null,
     halted,
   })
   return asks !== '' ? (
@@ -266,10 +267,12 @@ export function openSpokenChat() {
     await page.happyDOM.close()
   })
 
-  const press = (key: string) =>
+  /** `of`: what else the key says of itself; `at`: where it is pressed. */
+  const press = (key: string, of: object = {}, at: Element = document.body) =>
     act(async () => {
       const event = new page.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
-      document.body.dispatchEvent(event as never)
+      for (const [name, value] of Object.entries(of)) Object.defineProperty(event, name, { value })
+      at.dispatchEvent(event as never)
       return event.defaultPrevented
     })
   return { page, said, fell, small, press, composer: () => composer }
