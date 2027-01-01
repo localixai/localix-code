@@ -178,6 +178,53 @@
   pointer-events: auto;
 }
 
+.lx-shelf-lies {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+/* The open chat is the shelf's own: on its black, in the dark's values, with no ground, line or corners of its own. */
+.lx-shelf-chat {
+  --lx-popover-bg: var(--lx-shelf-bg);
+  --lx-popover-solid: var(--lx-shelf-bg);
+
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  /* As tall as a chat is read in, and never past the ends of its room (`--lx-shelf-long`): what is long scrolls. */
+  max-height: min(
+    calc(var(--lx-well-lg) + var(--lx-well-lg)),
+    calc(var(--lx-shelf-long) - 2 * var(--lx-space-5))
+  );
+  pointer-events: auto;
+  user-select: text;
+}
+
+.lx-shelf-chat :is(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-shelf-chat :is(.lx-spot, .lx-spot-open) > * {
+  flex: none;
+}
+
+.lx-shelf-chat .lx-spot > .lx-spot-open,
+.lx-shelf-chat .lx-spot-open > .lx-session {
+  flex: 0 1 auto;
+}
+
+.lx-shelf-chat .lx-spot {
+  flex: 0 1 auto;
+  border-radius: 0;
+  background: none;
+}
+
+.lx-shelf-chat .lx-spot::after {
+  content: none;
+}
+
 .lx-shelf-told {
   display: flex;
   box-sizing: border-box;

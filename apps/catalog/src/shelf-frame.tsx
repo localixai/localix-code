@@ -9,6 +9,8 @@ import { Shelf } from '@localix-code/ui/catalog'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { PouringShelf } from './shelf-chat-frame.tsx'
+
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
 const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
 const CALLS: readonly OnCall[] = ['listens', 'speaks', 'held']
@@ -63,6 +65,12 @@ function Frame({
   const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
   const call = CALLS.find((each) => each === query.get('call')) ?? null
   const news = useNews(items, query.get('on'))
+  if (query.has('pours'))
+    return (
+      <div className="catalog-screen" data-at={edge}>
+        <PouringShelf items={items} edge={edge} />
+      </div>
+    )
   return (
     <div className="catalog-screen" data-at={edge}>
       <Shelf

@@ -66,9 +66,11 @@ export const TIP = 13
 const FOOT = 17
 
 /** A card with a tip that grows out of its side as the shelf does out of the screen's. */
-export function cardPath({ points, middle, from, deep, long }: Card): string {
+export function cardPath({ points: wanted, middle, from, deep, long }: Card): string {
   const [near, far] = [from + TIP, from + deep]
   const [top, foot] = [middle - long / 2, middle + long / 2]
+  const most = foot - ROUND - FOOT
+  const points = Math.max(Math.min(wanted, most), Math.min(top + ROUND + FOOT, most))
   const i = ROUND * (1 - SOFT)
   return [
     `M${at(from, points)}`,

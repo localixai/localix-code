@@ -64,7 +64,7 @@ html[data-card] .lx-spot {
 }
 
 /* The composer's line round it, over what scrolls to its edge. */
-html:not([data-card]) .lx-spot::after {
+html:not([data-card]) .lx-spot-room > .lx-spot::after {
   content: '';
   position: absolute;
   inset: 0;

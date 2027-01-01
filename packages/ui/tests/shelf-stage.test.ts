@@ -12,6 +12,7 @@ function shelf() {
   const seen: string[] = []
   const by = new ShelfStage(
     (stage) => seen.push(stage),
+    () => seen.push('chat'),
     (run, ms) => {
       const one = { at: now + ms, run }
       due.add(one)
@@ -24,6 +25,20 @@ function shelf() {
   }
   return { by, seen, passes }
 }
+
+test('one that stays on a card wants the chat itself, and one that leaves it first does not', () => {
+  const { by, seen, passes } = shelf()
+  by.comes()
+  passes(90)
+  by.stays()
+  passes(160)
+  by.leaves()
+  passes(300)
+  by.stays()
+  expect(seen).toEqual(['marks', 'card'])
+  passes(620)
+  expect(seen).toEqual(['marks', 'card', 'chat'])
+})
 
 test('one that only goes past opens nothing', () => {
   const { by, seen, passes } = shelf()
