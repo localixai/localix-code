@@ -77,13 +77,15 @@ struct Facts: Sendable {
         let told = node.value(kAXValueAttribute)
         if isToggle { return Self.state(of: told) }
         if let date = told as? Date { return shown(date) }
+        // One browser goes on telling the day that stood there before; its parts tell the one that does.
+        if Self.dates.contains(role), let now = Parts.told(by: Hand.parts(of: node), of: node) { return now }
         return Self.words(told) ?? (isText ? "" : nil)
     }
 
     /// No more of it than the field shows, where that can be told: a page has fields for a day alone and for a time alone.
     private func shown(_ date: Date) -> String {
         let parts = role == "AXDateTimeArea" ? Hand.parts(of: node) : []
-        return Parts(widths: parts.map { $0.frame?.width ?? 0 })?.shown(date) ?? Self.clock.string(from: date)
+        return Parts(parts, of: node)?.shown(date) ?? Self.clock.string(from: date)
     }
 
     /// A date as the person's own clock has it, which is how one is set too.
