@@ -49,6 +49,23 @@ interface FootProps {
   readonly answer: Answered
 }
 
+/** The app's own commands as rows of the menu, each found once something is looked for. They may be a thousand and change
+ *  with the app alone, while the menu is drawn at each word of an answer. */
+function useNative(commands: readonly MenuCommand[]) {
+  return useMemo(() => {
+    const byId = new Map<string, MenuCommand>(
+      commands.flatMap((each) => (each.on ? [[`:menu ${pathOf(each)}`, each] as const] : [])),
+    )
+    const rows = [...byId].map(([id, each]) => ({
+      id,
+      label: pathOf(each),
+      ...(each.keys === '' ? {} : { keys: each.keys }),
+      sought: true,
+    }))
+    return { byId, rows }
+  }, [commands])
+}
+
 /** All that is not at hand, and what is done with the window itself. */
 function More(props: FootProps & { readonly restore: () => void }) {
   const { state, talk, offers, restore } = props
@@ -56,11 +73,9 @@ function More(props: FootProps & { readonly restore: () => void }) {
   const deeds = offers.all.filter(
     (id) => DEEDS[id].gives !== 'finds' && (state.asked !== null || !offers.atHand.includes(id)),
   )
-  const native = new Map<string, MenuCommand>(
-    state.native.flatMap((each) => (each.on ? [[`:menu ${pathOf(each)}`, each] as const] : [])),
-  )
+  const native = useNative(state.native)
   const act = (id: string): void => {
-    const command = native.get(id)
+    const command = native.byId.get(id)
     if (command !== undefined) return void talk.native.choose(command)
     if (id === HIDE.id) return talk.hide()
     talk.press(id as DeedId)
@@ -72,17 +87,7 @@ function More(props: FootProps & { readonly restore: () => void }) {
       align="end"
       restore={restore}
       openAsk={state.finds}
-      entries={[
-        ...deeds.map((id) => ({ id, label: DEEDS[id].label })),
-        HIDE,
-        // The app's own commands, once something is looked for.
-        ...[...native].map(([id, each]) => ({
-          id,
-          label: pathOf(each),
-          ...(each.keys === '' ? {} : { keys: each.keys }),
-          sought: true,
-        })),
-      ]}
+      entries={[...deeds.map((id) => ({ id, label: DEEDS[id].label })), HIDE, ...native.rows]}
       pick={({ id }) => act(id)}
       trigger={(trigger) => <IconButton {...trigger} icon="dots" size="sm" label="More" />}
     />

@@ -47,13 +47,20 @@ function shownItem(item: Item, byLines: boolean): Item {
   return now
 }
 
+/** Several parts of the window read it at each word of an answer: it is made once for all of them. */
+const shown = new WeakMap<SessionView, SessionView>()
+
 export function shownSession(session: SessionView): SessionView {
+  const was = shown.get(session)
+  if (was !== undefined) return was
   let byLines = false
   const items = session.items.map((item) => {
     if ('echo' in item) byLines = asksByLines(item)
     return shownItem(item, byLines)
   })
-  return { ...session, items }
+  const now = { ...session, items }
+  shown.set(session, now)
+  return now
 }
 
 /** What a session is called: the last question in it. Empty, nothing was asked. */
