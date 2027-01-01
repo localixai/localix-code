@@ -21,7 +21,8 @@ export interface ShelfItem {
 export type OnCall = 'listens' | 'speaks' | 'held'
 
 /** Which edge of the screen it is at. Everything else is told along that edge and inward from it. */
-export type Edge = 'left' | 'right' | 'top' | 'bottom'
+export const EDGES = ['right', 'left', 'top', 'bottom'] as const
+export type Edge = (typeof EDGES)[number]
 
 /** At rest a strip; the sessions' marks, as the pointer comes to it; and the card of one, as it stays there. */
 export type Stage = 'rest' | 'marks' | 'card'

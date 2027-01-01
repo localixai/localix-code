@@ -18,22 +18,18 @@ type Chat = ReturnType<typeof story>['state']['open'][keyof ReturnType<
 export const OTHERS = {
   questions: {
     label: 'A chat that is in no app asks, with answers to choose from',
-    told: null,
     other: 'questions',
   },
   runs: {
     label: 'A chat that is in no app asks for leave, with a long command',
-    told: null,
     other: 'long-run-ask',
   },
   link: {
     label: 'A chat that is in no app asks what is answered in its window',
-    told: null,
     other: 'link-ask',
   },
   named: {
     label: 'A chat named by a long message asks for leave',
-    told: null,
     other: 'named',
   },
   works: { label: 'A chat that is in no app asks, beside others', other: 'long-run-ask' },

@@ -199,7 +199,7 @@ test('a message that is being spoken goes with the person over the apps, and hom
   due.length = 0
   tell({ kind: 'closed' })
   // It stays in sight and open on the way, and the voice in it never stops.
-  expect([talk.state().stage, called]).toEqual(['open', ['folds']])
+  expect([talk.state().stage, called]).toEqual(['open', ['stays']])
   due.shift()?.()
   expect(called).toContain('open null unasked')
   tell(opened(MAIL, 3, null, false))

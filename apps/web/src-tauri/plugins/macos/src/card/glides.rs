@@ -24,7 +24,15 @@ use super::Frame;
 enum Way {
     Out,
     Home,
+    /// It gives way where it is, and is unseen until it is shown as something else.
+    Fold,
 }
+
+/// As much of a chat as the card begins and ends as: no larger than it is there itself.
+const CHAT: NSSize = NSSize {
+    width: 480.0,
+    height: 640.0,
+};
 
 /// With Reduce Motion the card comes and goes in this.
 const CALM: f64 = 0.15;
@@ -38,6 +46,8 @@ impl Way {
             _ if calm => CALM,
             Self::Out => 0.48,
             Self::Home => 0.36,
+            // As long as the page keeps what it showed (`spot-leaves.ts`).
+            Self::Fold => 0.12,
         }
     }
 
@@ -46,6 +56,7 @@ impl Way {
         match self {
             Self::Out if calm => vec![(0.0, now), (1.0, 1.0)],
             Self::Home if calm => vec![(0.0, now), (1.0, 0.0)],
+            Self::Fold => vec![(0.0, now), (1.0, 0.0)],
             Self::Out => vec![(0.0, now), (1.0 / 3.0, 1.0), (1.0, 1.0)],
             Self::Home => vec![(0.0, now), (0.5, now), (1.0, 0.0)],
         }
@@ -58,10 +69,10 @@ impl Way {
     }
 }
 
-/// Where in the chat at `chat` the card begins and ends: as much of it as the page can fill, in its middle and by its foot,
-/// where the chat's own field is. Larger, it would be clear past the page, and shrink instead of go.
-pub(super) fn within(chat: Frame, page: NSSize) -> Frame {
-    let (width, height) = (chat.width.min(page.width), chat.height.min(page.height));
+/// Where in the chat at `chat` the card begins and ends: as much of it as the card can fill, in its middle and by its foot,
+/// where the chat's own field is. Larger, it would be clear past that, and shrink instead of go.
+pub(super) fn within(chat: Frame) -> Frame {
+    let (width, height) = (chat.width.min(CHAT.width), chat.height.min(CHAT.height));
     Frame {
         x: chat.x + (chat.width - width) / 2.0,
         y: chat.y + chat.height - height,
@@ -110,7 +121,11 @@ fn left(calm: bool) -> Option<f64> {
 
 /// Whether how clear the card is, is its way's to say.
 pub(super) fn is_on() -> bool {
-    is_home() || WAITS.get().is_some() || left(calm()).is_some()
+    is_home() || is_folding() || WAITS.get().is_some() || left(calm()).is_some()
+}
+
+pub(super) fn is_folding() -> bool {
+    ON.get().is_some_and(|on| on.way == Way::Fold)
 }
 
 pub(super) fn is_home() -> bool {
@@ -147,6 +162,23 @@ pub(super) fn out(panel: &NSPanel, to: NSRect) {
     }
     fades(panel, Way::Out, calm);
     runs(Way::Out.takes(calm), None, || goes(panel, to, calm));
+}
+
+/// It is there at once and unseen: nobody wants it over what they look at.
+pub(super) fn stays(panel: &NSPanel, to: NSRect) {
+    counts();
+    ON.take();
+    WAITS.take();
+    panel.setFrame_display(to, true);
+}
+
+/// It gives way where it is.
+pub(super) fn folds(panel: &NSPanel) {
+    begins(Way::Fold);
+    fades(panel, Way::Fold, calm());
+    runs(Way::Fold.takes(false), None, || {
+        panel.animator().setAlphaValue(0.0);
+    });
 }
 
 /// On its way out it goes on to `to`, which its page has drawn it for meanwhile. False, it is on none.
@@ -261,11 +293,6 @@ fn runs(seconds: f64, ended: Option<&RcBlock<dyn Fn()>>, work: impl Fn()) {
 mod tests {
     use super::*;
 
-    const PAGE: NSSize = NSSize {
-        width: 480.0,
-        height: 640.0,
-    };
-
     #[test]
     fn it_begins_in_the_middle_of_the_chat_by_its_foot() {
         let chat = Frame {
@@ -274,7 +301,7 @@ mod tests {
             width: 900.0,
             height: 780.0,
         };
-        let from = within(chat, PAGE);
+        let from = within(chat);
         assert_eq!((from.width, from.height), (480.0, 640.0));
         assert_eq!(from.x + from.width / 2.0, chat.x + chat.width / 2.0);
         assert_eq!(from.y + from.height, chat.y + chat.height);
@@ -284,7 +311,7 @@ mod tests {
             height: 500.0,
             ..chat
         };
-        assert_eq!(within(narrow, PAGE), narrow);
+        assert_eq!(within(narrow), narrow);
     }
 
     #[test]

@@ -33,12 +33,15 @@ export function othersAsking(
 /** The chats this window has before the person: what one of them asks or ends with is said here. */
 export function chatsShown(
   view: Pick<ViewState, 'sessions' | 'settings' | 'open'>,
-  state: Pick<SpotState, 'works' | 'session' | 'away' | 'stage'>,
+  state: Pick<SpotState, 'works' | 'session' | 'away' | 'stage' | 'unread'>,
 ): readonly string[] {
   if (state.away) return []
   const own = state.stage === 'open' && state.session !== null ? [state.session] : []
   const asking = othersAsking(view, state).filter(({ id }) => askIn(view, id) !== null)
-  return [...own, ...state.works.map(({ session }) => session), ...asking.map(({ id }) => id)]
+  const works = state.works.map(({ session }) => session)
+  // Folded, each answer looks out at the screen's edge, and stays there until it is read.
+  const unread = view.settings.notifications === 'off' ? [] : state.unread
+  return [...new Set([...own, ...works, ...asking.map(({ id }) => id), ...unread])]
 }
 
 /** Has each of them here with its question, asked for once for as long as it waits. */

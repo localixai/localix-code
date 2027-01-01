@@ -45,13 +45,13 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   tell('opened', OPENED)
   tell('touched', { opening: 1 })
   tell('unopened')
-  tell('pointed', { is: true })
+  tell('edge', { edge: 'left' })
   tell('closed')
   expect(heard).toEqual([
     { kind: 'opened', ...OPENED },
     { kind: 'touched', opening: 1 },
     { kind: 'unopened' },
-    { kind: 'pointed', is: true },
+    { kind: 'edge', edge: 'left' },
     { kind: 'closed' },
   ])
   stop()
@@ -66,10 +66,12 @@ test('what cannot be read is said and never told to the page', async () => {
   await turns()
   tell('opened', { ...OPENED, app: { id: 1 } })
   tell('touched', {})
+  tell('edge', { edge: 'middle' })
   expect(heard).toEqual([])
   expect(warned).toEqual([
     'anywhere://opened could not be read',
     'anywhere://touched could not be read',
+    'anywhere://edge could not be read',
   ])
 })
 

@@ -13,6 +13,7 @@ import {
 
 import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
+import { Hand } from '../platform/tauri-hand.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import { DRAFTS, tellsShown } from './spot-shown.ts'
 
@@ -40,10 +41,12 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
   const follows = [machine.store.subscribe(told.shows), talk.subscribe(told.shows)]
   const words = pageChannel(DRAFTS)
   const alone = followDraftWay(machine.store.host, words, { from: 'wing', chat: talk.chatNow })
+  const points = shell.points(new Hand(document).moves)
   const unmount = mountSpot(root, { store: machine.store, talk, port: shell })
   return () => {
     for (const unfollow of follows) unfollow()
     alone()
+    points()
     words.close()
     told.stop()
     unmount()

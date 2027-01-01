@@ -1,65 +1,77 @@
 /**
- * The window comes and goes by itself: with an answer, and under the pointer that rests on the folded one;
- * and it never takes the keys of who types, nor comes once it is put away.
+ * What comes while the person is in another app looks out at the edge of the screen and opens no window: an answer stays there unread until they
+ * go to it or come back to Localix Code. The window itself comes along by itself only with a call, and then takes no keys.
  */
-import { afterEach, expect, setSystemTime, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
-import { MAIL, opened } from './support/spot.ts'
-import { begun, named, turn } from './support/spot-begun.ts'
+import { MAIL, NOW, opened } from './support/spot.ts'
+import { begun, named } from './support/spot-begun.ts'
 
-afterEach(() => void setSystemTime())
+const ids = (of: Iterable<string>) => Array.from(of, String)
+const at = (turn: 'idle' | 'running' | 'waiting', id = 'far') => [{ id, turn }]
 
-const run = (due: (() => void)[]) => {
-  for (const each of due.splice(0)) each()
-}
-
-test('an answer that comes while it is folded unfolds it, with no keys taken', async () => {
-  const { tell, tells, talk, asks, due, called, now } = begun()
-  await asks(MAIL, 1, 's1', false)
-  due.length = 0
-  tells('s1', turn('idle'))
-  expect(talk.state().news).toBe(true)
-  expect(called.at(-1)).toBe('open s1 unasked')
-  tell(opened(named('Slack'), 2, 's1', false))
-  expect([talk.state().by, now()]).toEqual(['answer', 's1'])
-  // They were at something in the app as it came.
-  tell({ kind: 'touched', opening: 2 })
-  expect(talk.state().stage).toBe('open')
-  setSystemTime(Date.now() + 10_000)
-  run(due)
-  expect(talk.state().news).toBe(false)
+test('an answer that comes while it is folded opens nothing, and is unread until they go to it', () => {
+  const { tell, talk, lists, called } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  const { unread, came } = talk.state()
+  expect([ids(unread), String(came?.id), called]).toEqual([['far'], 'far', []])
+  tell({ kind: 'now', now: NOW })
+  talk.pick('far')
+  tell(opened(MAIL, 1))
+  expect([String(talk.state().current), talk.state().unread.size]).toEqual(['far', 0])
 })
 
-test('put away, it stays away as an answer comes', async () => {
-  const { tells, talk, asks, called } = begun()
-  await asks(MAIL, 1, 's1', false)
-  talk.hide()
-  tells('s1', turn('idle'))
-  expect(called.at(-1)).toBe('leave')
+test('a question looks out as well, and answered it is no more than at work', () => {
+  const { talk, lists } = begun()
+  lists(at('running'))
+  lists(at('waiting'))
+  const asked = talk.state().came
+  expect([String(asked?.id), talk.state().unread.size]).toEqual(['far', 0])
+  lists(at('running'))
+  expect(talk.state().came).toBe(asked)
+  // The next one is told anew, though it is of the same session.
+  lists(at('waiting'))
+  expect(talk.state().came).not.toBe(asked)
 })
 
-test('the pointer that rests on the folded window unfolds it, and gone again folds it', () => {
-  const { tell, talk, due, called } = begun()
-  const points = (is: boolean) => {
-    tell({ kind: 'pointed', is })
-    run(due)
-  }
-  // On its way past it changes nothing.
-  tell({ kind: 'pointed', is: true })
-  tell({ kind: 'pointed', is: false })
-  run(due)
-  expect(called).toEqual([])
-  points(true)
-  expect(called).toEqual(['open null unasked'])
+test('of what was over before the page was there nothing is told', () => {
+  const { talk, lists } = begun()
+  lists([...at('idle'), ...at('waiting', 'near')])
+  expect([talk.state().unread.size, talk.state().came]).toEqual([0, null])
+})
+
+test('what they have open before them is read as it comes', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('running'))
+  talk.pick('far')
+  tell(opened(MAIL, 1))
+  lists(at('idle'))
+  expect(talk.state().unread.size).toBe(0)
+})
+
+test('folded with what had come before, it does not look out with that again', () => {
+  const { tell, talk, lists } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  tell(opened(named('Slack'), 1))
+  talk.leave()
+  expect([ids(talk.state().unread), talk.state().came]).toEqual([['far'], null])
+})
+
+test('back in Localix Code all of it is read', () => {
+  const { tell, talk, lists } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  tell({ kind: 'home' })
+  expect(talk.state().unread.size).toBe(0)
+})
+
+test('opened with nobody asking it is theirs as soon as they do something in it', () => {
+  const { tell, talk } = begun()
   tell(opened(MAIL, 1, null, false))
-  expect(talk.state().by).toBe('pointer')
-  points(false)
-  expect(talk.state().stage).toBe('gone')
-  run(due)
-  // Something was done in it: it is the person's.
-  points(true)
-  tell(opened(MAIL, 2, null, false))
+  expect(talk.state().by).toBe('itself')
   talk.coming.stay()
-  points(false)
-  expect([talk.state().stage, talk.state().by]).toEqual(['open', 'person'])
+  expect(talk.state().by).toBe('person')
 })

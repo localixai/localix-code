@@ -1,15 +1,11 @@
 /**
- * The window folded into the corner of the screen, and the talks that go on in it.
- * It is always there and small: its own button, and before it the pictures of the apps something goes on
- * in, each with how its talk stands. The pointer that rests on it unfolds the window (`spot-coming.ts`). For a moment
- * as a talk ends they are a line each, with what was said and the way to put it away. A press brings that app
- * in front with its talk. A question unfolds by itself over the rest, to be answered from any app,
- * folds back where it can wait, and unfolds again by a press. So does one of a chat that is in no app
- * (`spot-asked.ts`), by its own title. None of it takes a key.
+ * The other talks that go on, in the open window over other apps (folded, they are `spot-shelf.tsx`): the pictures of the apps
+ * something goes on in, each with how its talk stands. A press brings that app in front with its talk. A question unfolds by itself
+ * over the rest, to be answered from any app, folds back where it can wait, and unfolds again by a press. So does one of a chat
+ * that is in no app (`spot-asked.ts`), by its own title. None of it takes a key.
  */
 import type { Ask, SessionId, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
-import type { PointerEvent } from 'react'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import type { Marks, SessionMarkProps } from '../controls/session-mark.tsx'
@@ -17,17 +13,16 @@ import { marksOf, picturesOf } from '../controls/session-mark.tsx'
 import { focusAsked, useHasKeys, useYesNoKeys } from '../dock/ask-focus.ts'
 import { Asks } from '../dock/asks.tsx'
 import { useHost } from '../host.tsx'
-import { focusLost, typingIn } from '../lib/caret.ts'
+import { focusLost } from '../lib/caret.ts'
 import { folderName } from '../lib/paths.ts'
 import { questionSteps } from '../lib/question-steps.ts'
 import { sessionTitle, stopWords } from '../lib/session-facts.ts'
 import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
-import { keyWords, withKeys } from '../workspace/keys.ts'
+import { keyWords } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
 import { AppIcon, SessionIcon } from './app-icon.tsx'
 import { askIn, othersAsking, useAsked } from './spot-asked.ts'
 import { saysOf } from './spot-face.ts'
-import { usePictured } from './spot-leaves.ts'
 import type { SpotPort } from './spot-port.ts'
 import { shownSession } from './spot-shown.ts'
 import type { SpotState, Work } from './spot-state.ts'
@@ -161,80 +156,23 @@ function Name({ stood, port }: NameProps) {
   )
 }
 
-function StackLine({ stood, ...props }: RestProps & { readonly stood: Stood }) {
-  const host = useHost()
-  const { talk, port } = props
-  const { work, name } = stood
-  const end = (ended: Work) => {
-    if (!ended.ended) host.post({ type: 'cancel', session: ended.session })
-    talk.dismiss(ended)
-  }
-  return (
-    <div className="lx-spot-work">
-      <button type="button" className="lx-spot-work-open" onClick={opens(props, stood)}>
-        <Name stood={stood} port={port} />
-      </button>
-      {work === null ? null : (
-        <IconButton
-          icon={work.ended ? 'cross' : 'stop'}
-          size="sm"
-          label={`${work.ended ? 'Close' : 'Stop'} ${name}`}
-          onClick={() => end(work)}
-        />
-      )}
-    </div>
-  )
-}
-
-/** The rest of the stack: the apps' pictures, or a line for each. */
-export function SpotStack({
-  all,
-  lines,
-  ...props
-}: RestProps & { readonly all: readonly Stood[]; readonly lines: boolean }) {
+/** The rest of the stack, by its pictures. */
+export function SpotStack({ all, ...props }: RestProps & { readonly all: readonly Stood[] }) {
   if (all.length === 0) return null
   return (
-    <div
-      className="lx-spot-stack"
-      data-lines={lines || undefined}
-      role="group"
-      aria-label="Sessions in other apps"
-    >
-      {all.map((stood) =>
-        lines ? (
-          <StackLine key={stood.id} stood={stood} {...props} />
-        ) : (
-          <button
-            key={stood.id}
-            type="button"
-            className="lx-spot-small"
-            aria-label={`${stood.name}: ${stood.is}`}
-            title={`${stood.name}: ${stood.says}`}
-            onClick={opens(props, stood)}
-          >
-            <Picture stood={stood} port={props.port} />
-          </button>
-        ),
-      )}
-    </div>
-  )
-}
-
-/** The window folded into its corner: what goes on in other apps, and the button that opens it over
- *  the app in front, always the last one in the corner. `lines`: one of them has just ended. */
-export function SpotFolded(
-  props: RestProps & { readonly all: readonly Stood[]; readonly lines: boolean },
-) {
-  const { all, lines, port } = props
-  return (
-    <div className="lx-spot-folded" data-lines={(lines && all.length > 0) || undefined}>
-      <SpotStack {...props} />
-      <IconButton
-        icon="small-window"
-        label="Open Small Window"
-        title={withKeys('Open Small Window', 'open-small')}
-        onClick={() => port.open(null, true)}
-      />
+    <div className="lx-spot-stack" role="group" aria-label="Sessions in other apps">
+      {all.map((stood) => (
+        <button
+          key={stood.id}
+          type="button"
+          className="lx-spot-small"
+          aria-label={`${stood.name}: ${stood.is}`}
+          title={`${stood.name}: ${stood.says}`}
+          onClick={opens(props, stood)}
+        >
+          <Picture stood={stood} port={props.port} />
+        </button>
+      ))}
     </div>
   )
 }
@@ -277,20 +215,17 @@ function useKeysBack(): void {
  *  written to, in its own window, which has the keys. */
 export function StackAsk({
   stood,
-  alone,
   fold,
   talk,
   port,
 }: StackProps & {
   readonly stood: Stood
-  /** No window is open under it. */
-  readonly alone: boolean
   readonly fold: () => void
 }) {
   const { name, session } = stood
   const [ask] = session?.asks ?? []
   const keyed = useHasKeys()
-  const box = usePictured<HTMLElement>()
+  const box = useRef<HTMLElement>(null)
   useKeysBack()
   useEffect(() => {
     // The keys come to the window after it is drawn, and its web view then takes its first button.
@@ -299,12 +234,6 @@ export function StackAsk({
     return () => window.removeEventListener('focus', takes)
   }, [box])
   const open = () => goes(talk, stood)
-  // The folded window has no keys: words of the person's own are written in the open one.
-  const writes = (event: PointerEvent) => {
-    if (!alone || !(event.target instanceof Element) || !typingIn(event.target)) return
-    event.preventDefault()
-    open()
-  }
   const card =
     session !== undefined && ask !== undefined && isPressed(ask) ? (
       <Asks session={session} />
@@ -321,7 +250,6 @@ export function StackAsk({
       className="lx-spot-ask lx-arrive"
       aria-label={`${name} asks you`}
       data-keyed={keyed || undefined}
-      onPointerDownCapture={writes}
     >
       <div className="lx-spot-work">
         <button type="button" className="lx-spot-work-open" onClick={open}>

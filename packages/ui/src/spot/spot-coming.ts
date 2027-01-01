@@ -1,18 +1,14 @@
 /**
- * How the window over other apps comes and goes with nobody asking: an answer that comes while it is folded
- * unfolds it over the app in front, so the person goes on from there, and so does the pointer that rests on
- * the folded one. It takes no keys then, since they may be typing. One the pointer unfolded folds as
- * the pointer goes, unless something was done in it.
+ * How the window over other apps comes along with nobody asking: a call, or a message that is being spoken, goes with the person from app to app, and the window with it. It
+ * takes no keys then, since they may be typing. Anything else that comes, an answer or a question, looks out at the edge of the screen (`spot-shelf.tsx`).
  */
-import type { PageStore } from '../page/store.ts'
 import { holdCall } from '../voice/call.ts'
-import { askIn, othersAsking, SpotLater } from './spot-asked.ts'
-import { Folded } from './spot-folded.ts'
+import { SpotLater } from './spot-asked.ts'
 import type { SpotPort } from './spot-port.ts'
 import type { Later } from './spot-session.ts'
-import type { SpotState, Work } from './spot-state.ts'
+import type { SpotState } from './spot-state.ts'
 
-/** An answer that unfolds by itself is seen at least so long, whatever the person types meanwhile. */
+/** One that came by itself is seen at least so long, whatever the person types meanwhile. */
 const SEEN_MS = 6000
 
 /** A click in another app has it in front by then. */
@@ -32,40 +28,24 @@ interface Window {
 export class SpotComing {
   /** The questions the person has folded away. */
   readonly later = new SpotLater()
-  private readonly folded: Folded
-  /** What it is being opened by, where the person has not asked for it. */
-  private coming: SpotState['by'] = 'answer'
   /** When it was opened last. */
   private since = 0
 
   constructor(
-    private readonly store: PageStore,
     private readonly port: SpotPort,
     private readonly wait: Later,
     private readonly window: Window,
-  ) {
-    this.folded = new Folded(wait, {
-      news: (news) => window.set({ news }),
-      rests: () => this.rests(),
-      goes: () => this.goes(),
-    })
-  }
-
-  readonly pointed = (is: boolean): void => this.folded.pointed(is)
-
-  leaves(): void {
-    this.folded.leaves()
-  }
+  ) {}
 
   /** It is open now; by whom. */
   opened(asked: boolean): SpotState['by'] {
     this.since = Date.now()
-    return asked ? 'person' : this.coming
+    return asked ? 'person' : 'itself'
   }
 
-  /** It has come with an answer just now, maybe under the hands of who types. */
+  /** It has come by itself just now, maybe under the hands of who types. */
   isJustSeen(): boolean {
-    return this.window.state().by === 'answer' && Date.now() - this.since < SEEN_MS
+    return this.window.state().by === 'itself' && Date.now() - this.since < SEEN_MS
   }
 
   /** The person does something in it: whatever had opened it, it is theirs. */
@@ -76,7 +56,7 @@ export class SpotComing {
   /** The person has just gone to another app: it opens there, once that is in front. */
   goesAlong(stillGoing: () => boolean = () => true): void {
     this.wait(() => {
-      if (this.window.state().stage === 'gone' && stillGoing()) this.opens('answer', null)
+      if (this.window.state().stage === 'gone' && stillGoing()) this.port.open(null, false)
     }, CLICKED_MS)
   }
 
@@ -84,9 +64,9 @@ export class SpotComing {
   crosses(): void {
     const { opening, turn } = this.window.state()
     const isOnWay = () => this.window.state().turn === turn
-    this.port.leave(opening, true)
+    this.port.leave(opening, 'stays')
     this.wait(() => {
-      if (isOnWay()) this.opens('answer', null)
+      if (isOnWay()) this.port.open(null, false)
     }, CLICKED_MS)
     // It may not open there: nobody would see that they are still heard.
     this.wait(() => {
@@ -94,40 +74,5 @@ export class SpotComing {
       holdCall(true)
       this.window.leave()
     }, CROSSED_MS)
-  }
-
-  /** A talk of the folded window is over. */
-  ended({ session }: Work): void {
-    // Its line stands where the window does not open.
-    this.folded.ended()
-    if (!this.window.state().away && !this.asks()) this.opens('answer', session)
-  }
-
-  /** A question stands there, unfolded. */
-  private asks(): boolean {
-    const { view } = this.store.snapshot()
-    const state = this.window.state()
-    const chats = [
-      ...state.works.map(({ session }) => session),
-      ...othersAsking(view, state).map(({ id }) => id),
-    ]
-    const later = this.later.now()
-    return chats.map((id) => askIn(view, id)).some((ask) => ask !== null && !later.includes(ask))
-  }
-
-  /** Under a question nothing unfolds: that is there to be answered. */
-  private rests(): void {
-    if (this.window.state().stage !== 'open' && !this.asks()) this.opens('pointer', null)
-  }
-
-  private goes(): void {
-    const { stage, by, speaks } = this.window.state()
-    if (stage === 'open' && by === 'pointer' && !speaks && !this.window.isWritten())
-      this.window.leave()
-  }
-
-  private opens(by: SpotState['by'], from: string | null): void {
-    this.coming = by
-    this.port.open(from, false)
   }
 }

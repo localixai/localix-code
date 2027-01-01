@@ -13,6 +13,7 @@
 
 mod chat;
 mod commands;
+mod edge;
 mod heard;
 mod hold;
 mod now;
@@ -33,6 +34,7 @@ pub(crate) use commands::*;
 pub(crate) use now::Now;
 pub(crate) use place::Rect;
 
+use edge::Point;
 use on::On;
 
 /// The card's window, which is none of the person's.
@@ -49,8 +51,8 @@ pub(crate) enum Manner {
     Stays,
     /// It gives the ones it has back to the app under it, and is as with [`Manner::Stays`] from then on.
     Gives,
-    /// Folded into its corner of the screen: it never has any, and stands over every app.
-    Corner,
+    /// Folded to an edge of the screen: it never has any, and stands over every app.
+    Folded,
     /// Folded, with nothing to say: it leaves a full screen alone.
     Quiet,
 }
@@ -66,10 +68,14 @@ pub(crate) enum Heard {
     Went,
     /// They clicked there.
     Touched,
-    /// The pointer came to the card, or left it.
-    Pointed(bool),
-    /// They dragged the card here.
+    /// The pointer is over the card at this place of its page, while another app has the keys; none, it is not.
+    Points(Option<Point>),
+    /// They dragged the open card here.
     Moved(Rect),
+    /// The folded one is dragged: where the pointer took it, and where it is now.
+    Slides(Point, Point),
+    /// It was let go.
+    Slid,
     /// It has come home ([`Over::lands`]).
     Landed,
 }
@@ -81,6 +87,8 @@ pub(crate) trait Over: Send + Sync {
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
     /// Shows it there, or moves it: its lower right corner is what stays. `from`: it comes out of that place.
     fn show(&self, at: Rect, manner: Manner, from: Option<Rect>);
+    /// It fades out where it is, and another showing of it comes in its place.
+    fn fades(&self);
     /// It goes to `at`, or stays, and fades out: told as it is there ([`Heard::Landed`]), if it is not shown again meanwhile.
     fn lands(&self, at: Option<Rect>);
     /// The button is down on ground of the page's own: it goes with the pointer until that is let go.

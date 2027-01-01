@@ -44,8 +44,11 @@
     over = target
     const box = target.getBoundingClientRect()
     Object.assign(frame.style, {
-      display: 'block', left: `${box.left}px`, top: `${box.top}px`,
-      width: `${box.width}px`, height: `${box.height}px`,
+      display: 'block',
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
     })
   }
   const left = (event) => {
@@ -55,7 +58,15 @@
     event.preventDefault()
     event.stopImmediatePropagation()
   }
-  const SWALLOWED = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'auxclick', 'dblclick', 'contextmenu']
+  const SWALLOWED = [
+    'pointerdown',
+    'mousedown',
+    'pointerup',
+    'mouseup',
+    'auxclick',
+    'dblclick',
+    'contextmenu',
+  ]
   let gone = null
   let ended = false
   const end = (picked) => {

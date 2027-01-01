@@ -1,6 +1,6 @@
-//! Where the card stands: in the lower right corner of the screen the person works on, or where they dragged it, whole
-//! or folded, so that it is always in one place and never over what they are at. Pure; points from the top left of the
-//! first screen.
+//! Where the open card stands: in the lower right corner of the screen the person works on, or where they dragged it, so that it is
+//! always in one place and never over what they are at. Folded it is at an edge (`edge.rs`). Pure; points from the top left of
+//! the first screen.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ impl Rect {
         self.y + self.height
     }
 
-    fn holds(&self, x: f64, y: f64) -> bool {
+    pub(crate) fn holds(&self, x: f64, y: f64) -> bool {
         (self.x..self.x + self.width).contains(&x) && (self.y..self.bottom()).contains(&y)
     }
 }

@@ -5,7 +5,7 @@ import { bodyAt, markAt, roomOf } from '../src/shelf/shelf-room.ts'
 import { bodyPath, cardMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
-const ROOM = roomOf('right', COUNT)
+const ROOM = roomOf('right')
 const FULL = { count: COUNT, specks: COUNT - 1, long: ROOM.long }
 const numbers = (path: string) => path.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? []
 

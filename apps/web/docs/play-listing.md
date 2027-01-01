@@ -103,11 +103,11 @@ it): the app from Google Play is updated by Google Play alone.
 
 Collected and sent off the phone:
 
-| Type | When | Purpose | Optional |
-| --- | --- | --- | --- |
-| Email address, name | signing in to a Localix Account | account management | no |
-| User ids (the account's, the device's) | signing in | account management, app functionality | no |
-| Crash logs, diagnostics | the app fails | app functionality | no |
+| Type                                   | When                            | Purpose                               | Optional |
+| -------------------------------------- | ------------------------------- | ------------------------------------- | -------- |
+| Email address, name                    | signing in to a Localix Account | account management                    | no       |
+| User ids (the account's, the device's) | signing in                      | account management, app functionality | no       |
+| Crash logs, diagnostics                | the app fails                   | app functionality                     | no       |
 
 - Chats, files and photos: sent end to end encrypted to the person's own computer, which Google's
   form does not count as collected, and to the agent's provider at the person's own request.

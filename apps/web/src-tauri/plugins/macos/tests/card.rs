@@ -1,6 +1,6 @@
 //! The card takes the page out of the app's window, and that window must still have a content view: whoever asks a
 //! window for its own (every one is asked as the fingers come down on the trackpad) ends the app where there is none.
-//! And the open card says when the pointer comes and goes, though it has not the keys, and says once that it has come home.
+//! And the card says where the pointer is on it, though it has not the keys, and says once that it has come home.
 //! No window is shown for it.
 
 #[cfg(target_os = "macos")]
@@ -40,8 +40,12 @@ fn main() -> Result<(), &'static str> {
     points(main)?;
     assert_eq!(
         *told.borrow(),
-        [card::Told::Pointed(true), card::Told::Pointed(false)],
-        "each is told once"
+        [
+            // Under the card's own lower left corner, by the clear strip round it.
+            card::Told::Points(Some((532.0, 676.0))),
+            card::Told::Points(None)
+        ],
+        "where it is in the page, and once that it has left"
     );
     told.borrow_mut().clear();
     lands();
@@ -91,7 +95,7 @@ fn lands() {
     NSRunLoop::currentRunLoop().runUntilDate(&until);
 }
 
-/// The pointer comes to the card and leaves it, as the system says it to the view it watches: whichever app is in front, and
+/// The pointer moves over the card and leaves it, as the system says it to the view it watches: whichever app is in front, and
 /// whichever window has the keys.
 #[cfg(target_os = "macos")]
 fn points(main: objc2::MainThreadMarker) -> Result<(), &'static str> {
@@ -112,12 +116,13 @@ fn points(main: objc2::MainThreadMarker) -> Result<(), &'static str> {
     let options = area.options();
     assert!(options.contains(NSTrackingAreaOptions::ActiveAlways));
     assert!(options.contains(NSTrackingAreaOptions::MouseEnteredAndExited));
+    assert!(options.contains(NSTrackingAreaOptions::MouseMoved));
     let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
         NSEventType::MouseMoved, NSPoint::ZERO, NSEventModifierFlags::empty(), 0.0, 0, None, 0, 0, 0.0,
     )
     .ok_or("an event is made")?;
-    sight.mouseEntered(&event);
-    sight.mouseEntered(&event);
+    sight.mouseMoved(&event);
+    sight.mouseExited(&event);
     sight.mouseExited(&event);
     Ok(())
 }

@@ -1,5 +1,6 @@
 /** Where everything of the shelf stands, at rest and open: one table for its outline, its marks and the card. In the shelf's own measures (`shelf-shape.ts`). Pure. */
 import type { Edge } from './shelf-item.ts'
+import { MOST } from './shelf-item.ts'
 import { TIP } from './shelf-shape.ts'
 
 /** From one mark to the next. `count` below is of them all, the way to the chat with them. */
@@ -30,15 +31,18 @@ export const cardOf = (edge: Edge, asks = 1): { readonly deep: number; readonly 
   return isUpright(edge) ? { deep: CARD.wide, long: high } : { deep: high + TIP, long: CARD.wide }
 }
 
-/** How long and how deep the window is that all of it has room in: it never changes as the shelf opens. */
-export function roomOf(
-  edge: Edge,
-  count: number,
-): { readonly deep: number; readonly long: number } {
+const ownOf = (count: number): number => 2 * END + count * PITCH
+
+/** How long and how deep the window is that all of it has room in, with as many marks as there can be. A window is moved a moment before or
+ *  after its page is drawn, so this one never changes: not as the shelf opens, nor as a session comes. */
+export function roomOf(edge: Edge): { readonly deep: number; readonly long: number } {
   const { deep, long } = cardOf(edge)
-  const own = 2 * END + count * PITCH
-  return { deep: CARD.from + deep + AIR, long: Math.max(own, long) + 2 * AIR }
+  return { deep: CARD.from + deep + AIR, long: Math.max(ownOf(MOST + 1), long) + 2 * AIR }
 }
+
+/** So much of the room, about its middle, is ever drawn in with that many marks: the body, and the card at its last one. */
+export const spanOf = (edge: Edge, count: number): number =>
+  Math.max(ownOf(count), (count - 1) * PITCH + cardOf(edge).long)
 
 /** The room as the page lays it out. */
 export const sizeOf = (

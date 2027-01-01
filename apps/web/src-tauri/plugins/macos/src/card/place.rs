@@ -5,9 +5,9 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::NSScreen;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-/// The page's size: no smaller than the card ever is (`spot.css`).
+/// The page's size: no smaller than the card ever is (`spot.css`), nor the shelf at any edge (`shelf-room.ts`).
 pub(super) const PAGE: NSSize = NSSize {
-    width: 480.0,
+    width: 640.0,
     height: 640.0,
 };
 /// The window is larger than the card by this on each side, and clear there: the system draws a line round the square of a
@@ -58,6 +58,11 @@ pub(super) fn standing(at: NSRect) -> Frame {
         width: size.width,
         height: size.height,
     }
+}
+
+/// A point of the system's, as the app counts.
+pub(super) fn counted(at: NSPoint) -> (f64, f64) {
+    (at.x, top() - at.y)
 }
 
 /// The system counts from the bottom of the first screen.

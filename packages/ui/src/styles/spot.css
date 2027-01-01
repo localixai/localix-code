@@ -58,15 +58,9 @@ html[data-card] .lx-spot {
   backdrop-filter: none;
 }
 
-/* What the window showed until now (`spot-leaves.ts`): in its place, under the button, while the shell cuts the card. */
+/* What the window showed until now (`spot-leaves.ts`): in its place while the shell fades it. */
 .lx-spot-leaves {
-  position: absolute;
   pointer-events: none;
-}
-
-/* The button comes as that goes. */
-.lx-spot-leaves + .lx-spot > .lx-spot-folded {
-  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) both;
 }
 
 /* The composer's line round it, over what scrolls to its edge. */
@@ -400,48 +394,20 @@ html:not([data-card]) .lx-spot::after {
   padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
 }
 
-/* The other apps' talks: their pictures in a row, or a line for each. */
+/* The other apps' talks: their pictures in a row. */
 .lx-spot-stack {
   display: flex;
   flex: none;
   align-items: center;
 }
 
-.lx-spot-stack[data-lines] {
-  display: block;
-  width: var(--lx-pop-width);
-  max-height: calc(5 * var(--lx-row-md));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* Folded: a square with the window's button, whatever stands before it, so the button never moves. */
-.lx-spot-folded {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: var(--lx-row-lg);
-  padding: 0 calc((var(--lx-row-lg) - var(--lx-control-md)) / 2);
-}
-
-.lx-spot-folded[data-lines] {
-  align-items: flex-end;
-  gap: var(--lx-space-1);
-  height: auto;
-  padding-block: var(--lx-space-1) calc((var(--lx-row-lg) - var(--lx-control-md)) / 2);
-}
-
-.lx-spot:not([data-rest]) > .lx-spot-ask {
+.lx-spot > .lx-spot-ask {
   border-block-end: 1px solid var(--lx-line-soft);
 }
 
 /* A chat's title is longer than an app's name, and only its project stands behind it. */
 .lx-spot-ask .lx-spot-app {
   max-width: 75%;
-}
-
-.lx-spot-ask + .lx-spot-folded {
-  border-block-start: 1px solid var(--lx-line-soft);
 }
 
 .lx-spot-small {

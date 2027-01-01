@@ -11,6 +11,9 @@ import type { VoiceSpeaker } from '@localix-code/contracts'
 import { VOICE_SPEAKERS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
+import type { Edge } from '../shelf/shelf-item.ts'
+import { EDGES } from '../shelf/shelf-item.ts'
+
 export const THEMES = ['system', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
 
@@ -77,8 +80,10 @@ export interface Preferences {
   /** Whether the small window over other apps is there, where the host has one; null, nobody has chosen, and it is
    *  (`wing/wing-on.ts`). */
   readonly smallWindow: boolean | null
-  /** Folded, it leaves its button in the corner of the screen; else only what is at work shows there. */
+  /** Folded, its shelf is at the edge of the screen all the time; else only while something goes on or waits there. */
   readonly smallCorner: boolean
+  /** The edge of the screen it is folded to. */
+  readonly smallEdge: Edge
   /** Its shortcuts work over an app in full screen too; else that app has them (a game). */
   readonly smallFull: boolean
   /** Who answers aloud on a call (`voice/aloud.ts`): silence is the call's own, by its button there. */
@@ -98,6 +103,7 @@ export const DEFAULTS: Preferences = {
   agentChrome: false,
   smallWindow: null,
   smallCorner: true,
+  smallEdge: 'right',
   smallFull: true,
   answersBy: 'female',
 }
@@ -199,6 +205,7 @@ function decodePreferences(raw: string | null): Preferences {
       typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
     smallWindow: smallWindowIn(kept),
     smallCorner: (kept['smallCorner'] ?? kept['wingCorner']) !== false,
+    smallEdge: known(kept['smallEdge'], EDGES, DEFAULTS.smallEdge),
     smallFull: (kept['smallFull'] ?? kept['wingFull']) !== false,
     answersBy: known(kept['answersBy'], VOICE_SPEAKERS, DEFAULTS.answersBy),
   }

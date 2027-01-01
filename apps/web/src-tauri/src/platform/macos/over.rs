@@ -74,7 +74,9 @@ impl Over for Panel {
                 Told::Came => Heard::Came,
                 Told::Went => Heard::Went,
                 Told::Touched => Heard::Touched,
-                Told::Pointed(is) => Heard::Pointed(is),
+                Told::Points(at) => Heard::Points(at),
+                Told::Slides(from, to) => Heard::Slides(from, to),
+                Told::Slid => Heard::Slid,
                 Told::Moved(at) => Heard::Moved(rect(at)),
                 Told::Landed => Heard::Landed,
             });
@@ -89,10 +91,14 @@ impl Over for Panel {
             Manner::Takes => Keys::Taken,
             Manner::Stays => Keys::Left,
             Manner::Gives => Keys::Given,
-            Manner::Corner => Keys::Never,
+            Manner::Folded => Keys::Never,
             Manner::Quiet => Keys::Quiet,
         };
         card::show(frame(at), has, from.map(frame));
+    }
+
+    fn fades(&self) {
+        card::fades();
     }
 
     fn lands(&self, at: Option<Rect>) {

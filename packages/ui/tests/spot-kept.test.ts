@@ -4,7 +4,6 @@
  */
 import { expect, test } from 'bun:test'
 
-import { atRest } from '../src/spot/spot-state.ts'
 import { MAIL, NOW, opened, says, turns } from './support/spot.ts'
 import { begun, named, turn } from './support/spot-begun.ts'
 
@@ -40,35 +39,25 @@ test('words that were not sent wait, wherever it is opened next', () => {
 })
 
 test('left at work it goes on in the stack, and says it is done until they come to it', async () => {
-  const { tell, talk, asks, tells, called, now } = begun()
+  const { tell, talk, asks, tells, lists, called, now } = begun()
   await asks(MAIL, 1, 's1', false)
   const [work] = talk.state().works
   expect(talk.state().stage).toBe('gone')
   expect(work).toMatchObject({ session: 's1', app: { name: 'Mail' }, ended: false })
   // Its place is drawn anew at once, so nothing blinks.
   expect(called).toEqual(['folds'])
+  lists([{ id: 's1', turn: 'running' }])
   tells('s1', turn('idle'))
-  expect(atRest(talk.state().works)).toMatchObject([{ ended: true, seen: false }])
+  lists([{ id: 's1', turn: 'idle' }])
+  expect(talk.state().works).toMatchObject([{ ended: true, seen: false }])
+  expect([...talk.state().unread].map(String)).toEqual(['s1'])
   tell(opened(MAIL, 2, 's1'))
   expect(now()).toBe('s1')
   talk.leave()
-  // Read, it is behind the folded window's button, and goes on where that is opened next.
-  expect(called.at(-1)).toBe('folds')
-  expect(atRest(talk.state().works)).toEqual([])
+  // Read, it goes on where the window is opened next.
+  expect([called.at(-1), talk.state().unread.size]).toEqual(['folds', 0])
   tell(opened(named('Slack'), 3))
   expect([talk.state().works, now()]).toEqual([[], 's1'])
-})
-
-test('put away from the stack, a talk is still the one the window goes on with', async () => {
-  const { tell, talk, now, asks, tells } = begun()
-  await asks(MAIL, 1, 's1', false)
-  tells('s1', turn('idle'))
-  const [work] = talk.state().works
-  if (work === undefined) throw new Error('the stack is empty')
-  talk.dismiss(work)
-  expect([talk.state().works, talk.apps.of('s1')]).toEqual([[], null])
-  tell(opened(MAIL, 2))
-  expect(now()).toBe('s1')
 })
 
 test('a click in the app where the agent is at work folds the window, and does not stop it', async () => {
@@ -101,7 +90,7 @@ test('a click in the app folds the window, but for one in which something is hal
 test('put away, the folded window is back the next time it is opened', () => {
   const { tell, talk, called } = begun()
   talk.hide()
-  expect([talk.state().away, called.at(-1)]).toEqual([true, 'leave'])
+  expect([talk.state().away, called.at(-1)]).toEqual([true, 'goes'])
   tell(opened())
   talk.leave()
   expect([talk.state().away, called.at(-1)]).toEqual([false, 'folds'])

@@ -4,6 +4,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tauri::{AppHandle, Manager as _, State};
 
+use super::edge::Folded;
+use super::on::Leaves;
 use super::place::Size;
 use super::{Anywhere, Home, Theirs};
 
@@ -30,11 +32,10 @@ pub(crate) fn anywhere_icon(state: State<'_, Anywhere>, app: Theirs) -> Result<S
     Ok(format!("data:image/png;base64,{}", STANDARD.encode(png)))
 }
 
-/// The window is left, as it was opened by that `opening`; none, there is nothing more to see of it. `stays`: the page draws its
-/// stack in that place at once.
+/// The window is left, as it was opened by that `opening`; `how` says what becomes of it.
 #[tauri::command]
-pub(crate) fn anywhere_leave(state: State<'_, Anywhere>, opening: Option<u64>, stays: bool) {
-    state.with(|on| on.leave(opening, stays));
+pub(crate) fn anywhere_leave(state: State<'_, Anywhere>, opening: Option<u64>, how: Leaves) {
+    state.with(|on| on.leave(opening, how));
 }
 
 /// It opens over the app in front, with the chat `from`: `asked`, the person pressed the folded window. Else it takes no
@@ -64,24 +65,21 @@ pub(crate) fn anywhere_bring(shell: AppHandle, app: Theirs, from: String) {
     shell.state::<Anywhere>().bring(&shell, &app, from);
 }
 
-/// The window as large as its page drew it; `keys`, it has them; `corner`, it is folded, only to
-/// be noticed, and `quiet`, there is nothing in it to notice.
+/// The window as large as its page drew it; `keys`, it has them; `folded`, it is a shelf at an edge of the screen, and `quiet`, there is
+/// nothing on it to notice.
 #[tauri::command]
 pub(crate) fn anywhere_size(
     state: State<'_, Anywhere>,
     width: f64,
     height: f64,
     keys: bool,
-    corner: bool,
+    folded: Option<Folded>,
     quiet: bool,
 ) {
     let size = Size { width, height };
-    state.with(|on| {
-        if corner {
-            on.corner(size, quiet);
-        } else {
-            on.show(size, keys);
-        }
+    state.with(|on| match folded {
+        Some(folded) => on.folded(size, folded, quiet),
+        None => on.show(size, keys),
     });
 }
 

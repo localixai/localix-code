@@ -28,7 +28,6 @@ What the app's window allows the page of the phone plugin: the page's kept secre
 <th>Description</th>
 </tr>
 
-
 <tr>
 <td>
 

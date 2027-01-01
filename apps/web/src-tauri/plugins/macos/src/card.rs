@@ -3,7 +3,8 @@
 //! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
 //! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
 //! and go. The card is cut out of it here, with its round corners and its line, and glides from one height to the next
-//! (`card/moves.rs`), out of the chat it belongs to and home to it (`card/glides.rs`). The app is one with windows of its own
+//! (`card/moves.rs`), out of the chat it belongs to and home to it (`card/glides.rs`). Folded it is a shelf at the screen's edge, which its page draws
+//! whole, with nothing of the card's own round it (`card/ground.rs`). The app is one with windows of its own
 //! (TERM-203), and none of them comes in front, is hidden or hears a key by what is done in the card. All of it on the main
 //! thread.
 
@@ -22,7 +23,7 @@ pub(crate) use full::{in_order, window_of};
 pub use place::Frame;
 pub use pointer::drag;
 
-use ground::{ground, lined, rounded};
+use ground::{dressed, ground, rounded};
 use place::{Inset as _, MARGIN, PAGE, placed};
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -57,7 +58,7 @@ pub enum Keys {
 }
 
 impl Keys {
-    /// It is folded into its corner.
+    /// It is folded to an edge of the screen.
     const fn folded(self) -> bool {
         matches!(self, Self::Never | Self::Quiet)
     }
@@ -74,10 +75,16 @@ pub enum Told {
     Went,
     /// They clicked there.
     Touched,
-    /// The pointer came to the card, or left it. The page itself hears of none while the card has no keys.
-    Pointed(bool),
-    /// They dragged the card here.
+    /// The pointer is at this place of the page, from its top left; none, over none of the card. The page itself hears of none while the card
+    /// has no keys.
+    Points(Option<(f64, f64)>),
+    /// They dragged the open card here.
     Moved(Frame),
+    /// The folded one is dragged: where the pointer took it, and where it is, from the top left of the first screen. Where the card goes
+    /// is the app's to say.
+    Slides((f64, f64), (f64, f64)),
+    /// It was let go.
+    Slid,
     /// It has come home ([`lands`]).
     Landed,
 }
@@ -90,6 +97,9 @@ struct Held {
     page: Retained<NSView>,
     /// What cuts the card out of the page.
     cut: Retained<NSView>,
+    /// What lies under it, and whether that has a shadow of its own.
+    ground: Retained<NSView>,
+    shadowed: bool,
     /// The window the page came from, which has it back before it is closed.
     from: Retained<NSWindow>,
 }
@@ -218,6 +228,8 @@ pub fn stand(address: usize, hears: Hears) -> bool {
             panel,
             page,
             cut,
+            ground,
+            shadowed,
             from,
         });
     });
@@ -251,8 +263,8 @@ pub fn takes_keys() {
     });
 }
 
-/// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of a chat that stands
-/// there.
+/// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of what stands there. Folded or
+/// unfolded, it is another thing than it was, and comes in its own place.
 pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     with(|held| {
         let seen = held.panel.isVisible();
@@ -265,17 +277,23 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         if under::anew(last, keys, seen) {
             under::stands();
         }
+        let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
+        let is_other = last.folded() != keys.folded();
+        let anew = is_other || glides::is_folding() || (keys.folded() && !seen);
+        let begins = match from {
+            Some(from) => Some(placed(glides::within(from))),
+            None => anew.then_some(to),
+        };
         // Called back on its way home, it comes out again from where it is.
-        let far = from.is_some() || glides::is_home();
-        if let Some(from) = from {
-            glides::stands(&held.panel, placed(glides::within(from, PAGE)));
+        let far = begins.is_some() || glides::is_home();
+        if let Some(begins) = begins {
+            glides::stands(&held.panel, begins);
         }
         let room = held.cut.bounds().size.width;
         (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
-        lined(held);
-        let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
+        dressed(held, keys.folded());
         if !far && !glides::follows(&held.panel, to) {
-            let grows = seen && moves::grows(held.panel.frame(), to);
+            let grows = seen && !keys.folded() && moves::grows(held.panel.frame(), to);
             moves::bring(&held.panel, to, grows);
         }
         if keys == Keys::Taken {
@@ -283,7 +301,9 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         } else {
             held.panel.orderFrontRegardless();
         }
-        if from.is_some() {
+        if begins.is_some() && full::is_unwanted(&held.panel) {
+            glides::stays(&held.panel, to);
+        } else if begins.is_some() {
             glides::comes(&held.panel, &held.page, to);
         } else if far {
             glides::out(&held.panel, to);
@@ -293,11 +313,20 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     });
 }
 
+/// It fades where it is: another showing of it comes next.
+pub fn fades() {
+    with(|held| {
+        if held.panel.isVisible() {
+            glides::folds(&held.panel);
+        }
+    });
+}
+
 /// It goes home to the chat at `at`, or, none, stays where it is, and fades; what hears is told once it is gone, and hides it.
 pub fn lands(at: Option<Frame>) {
     listen(false);
     with(|held| {
-        let to = at.map(|at| placed(glides::within(at, PAGE)));
+        let to = at.map(|at| placed(glides::within(at)));
         glides::home(&held.panel, to, || {
             with(|held| (held.panel.ivars())(Told::Landed));
         });

@@ -377,6 +377,9 @@ export function callLeaves(session: SessionId): void {
 
 const useCall = (): Call | null => useSyncExternalStore(follow, () => call)
 
+/** The call, whichever session it is with. */
+export const useCallNow = useCall
+
 /** The call of that session; null, there is none. */
 export function useCallOf(session: SessionId | null): Call | null {
   const now = useCall()

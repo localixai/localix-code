@@ -23,7 +23,6 @@ What the app's window allows the page of the servers' plugin: each command of `s
 <th>Description</th>
 </tr>
 
-
 <tr>
 <td>
 

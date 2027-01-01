@@ -17,11 +17,6 @@ export class SpotApps {
     this.now.set(session, app)
   }
 
-  /** It is in no app any more. */
-  drop(session: SessionId): void {
-    this.now.delete(session)
-  }
-
   /** Those that are no more go. */
   only(is: (session: SessionId) => boolean): void {
     for (const session of this.now.keys()) if (!is(session)) this.now.delete(session)

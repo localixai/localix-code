@@ -1,24 +1,27 @@
 /**
  * The window over another app (docs/ui.md "Over other apps"), the whole page of a small window of
- * its own: the chat with its composer (`spot-open.tsx`). Folded (`spot-stack.tsx`) it is its button and what goes on in other apps. It is always in the same corner of the screen and grows up from its foot. The shell shows
- * the window at just the size it is drawn, so nothing here is laid out by the window's.
+ * its own: the chat with its composer (`spot-open.tsx`), always in the same corner of the screen, from whose foot it grows. Folded it is a
+ * shelf of the sessions at the screen's edge (`spot-shelf.tsx`). The shell shows the window at just the size it is drawn, so nothing
+ * here is laid out by the window's.
  */
 import type { ViewState } from '@localix-code/contracts'
 import type { MouseEvent } from 'react'
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 import { usePreferences } from '../lib/preferences.ts'
+import { MOST } from '../shelf/shelf-item.ts'
+import { spanOf } from '../shelf/shelf-room.ts'
 import { useCallOf } from '../voice/call.ts'
 import type { VoiceAsks } from '../voice/voice-answer.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
-import { useLeaves } from './spot-leaves.ts'
+import { useFolded } from './spot-leaves.ts'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
-import { atRest } from './spot-state.ts'
 import type { Stood } from './spot-stack.tsx'
-import { SpotFolded, SpotStack, StackAsk, useStack } from './spot-stack.tsx'
+import { onEdge, SpotShelf } from './spot-shelf.tsx'
+import { SpotStack, StackAsk, useStack } from './spot-stack.tsx'
 
 /** Whether the window has the keys. A call's card leaves them to the app under it, but for a question that stood there as the
  *  person called the window: that is what they came for. One that comes later takes none, for they may be typing. */
@@ -33,21 +36,27 @@ function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Stood | und
   return stage === 'open' && (!isCard || isCalledTo)
 }
 
-/** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that. `quiet`: nothing goes
- *  on in the stack nor asks; `keys`: it has the keys. */
-function useSize(
-  port: SpotPort,
-  state: SpotState,
-  { away, quiet, keys }: Readonly<Record<'away' | 'quiet' | 'keys', boolean>>,
-) {
-  const corner = state.stage === 'gone'
-  const none = corner && quiet && away
-  const box = useRef<HTMLDivElement>(null)
-  const { turn, stage } = state
+interface Drawn {
+  /** How many stand on the shelf; null, it is not folded. */
+  readonly count: number | null
+  /** Folded, and not to be seen. */
+  readonly none: boolean
+  /** Nothing goes on there nor asks. */
+  readonly quiet: boolean
+  /** It has the keys. */
+  readonly keys: boolean
+}
+
+/** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that. What fades is drawn no more, and has none. */
+function useSize(port: SpotPort, { turn, stage }: SpotState, drawn: Drawn) {
+  const { count, none, quiet, keys } = drawn
+  const { smallEdge: edge } = usePreferences()
+  const { room, isFolded } = useFolded(stage === 'gone')
+  const isDrawn = isFolded === (stage === 'gone')
   useLayoutEffect(() => {
-    const node = box.current
-    if (none) port.leave(null, false)
-    if (node === null || none) return undefined
+    const node = room.current
+    if (none) port.leave(null, 'goes')
+    if (node === null || none || !isDrawn) return undefined
     let told = ''
     const tell = () => {
       const { width, height } = node.getBoundingClientRect()
@@ -55,7 +64,7 @@ function useSize(
         width: Math.ceil(width),
         height: Math.ceil(height),
         keys,
-        corner,
+        folded: count === null ? null : { edge, span: spanOf(edge, count) },
         quiet,
       }
       const said = JSON.stringify(size)
@@ -67,8 +76,8 @@ function useSize(
     const watch = new ResizeObserver(tell)
     watch.observe(node)
     return () => watch.disconnect()
-  }, [port, turn, stage, keys, corner, quiet, none])
-  return box
+  }, [port, room, turn, isDrawn, count, keys, edge, quiet, none])
+  return { room, isFolded }
 }
 
 /** What is not ground of the window's own: it is pressed, written in, or its text is selected. */
@@ -94,45 +103,44 @@ export function SpotWindow(props: {
   const { smallCorner } = usePreferences()
   const away = state.away || !smallCorner
   const gone = state.stage === 'gone'
-  const works = atRest(state.works)
-  const { asks, rest, fold, unfold } = useStack(works, { talk, view, state })
+  const { asks, rest, fold, unfold } = useStack(state.works, { talk, view, state })
   const [over, setOver] = useState<VoiceAsks | null>(null)
-  const quiet = asks === undefined && rest.length === 0
+  const edge = onEdge(view, state)
+  const quiet = edge.every(({ is }) => is === 'rests')
+  const none = gone && ((quiet && away) || state.away)
   const keys = useTakesKeys(state, asks)
-  const box = useSize(port, state, { away, quiet, keys })
-  useLeaves(box, gone && asks === undefined)
-  if (gone && quiet && away) return null
+  const count = gone ? Math.min(edge.length, MOST) + 1 : null
+  const { room, isFolded } = useSize(port, state, { count, none, quiet, keys })
+  if (none) return null
+  if (gone)
+    return (
+      <div ref={room} className="lx-spot-room">
+        {isFolded ? <SpotShelf state={state} talk={talk} port={port} view={view} /> : null}
+      </div>
+    )
   const stack = { all: rest, talk, port, unfold }
   return (
-    <div ref={box} className="lx-spot-room">
+    <div ref={room} className="lx-spot-room">
       <div
         className="lx-ground lx-spot"
-        data-rest={gone || undefined}
         onMouseDown={presses(port)}
         onPointerDownCapture={talk.coming.stay}
         onKeyDownCapture={talk.coming.stay}
       >
         {asks === undefined ? null : (
           <VoiceAnswerProvider value={setOver}>
-            <StackAsk stood={asks} alone={gone} fold={fold} talk={talk} port={port} />
+            <StackAsk stood={asks} fold={fold} talk={talk} port={port} />
           </VoiceAnswerProvider>
         )}
-        {gone ? (
-          // A question alone is enough to look at.
-          asks === undefined || rest.length > 0 ? (
-            <SpotFolded {...stack} lines={state.news} />
-          ) : null
-        ) : (
-          <SpotOpen
-            key={state.drawn}
-            state={state}
-            talk={talk}
-            port={port}
-            view={view}
-            over={over}
-            others={<SpotStack {...stack} lines={false} />}
-          />
-        )}
+        <SpotOpen
+          key={state.drawn}
+          state={state}
+          talk={talk}
+          port={port}
+          view={view}
+          over={over}
+          others={<SpotStack {...stack} />}
+        />
       </div>
     </div>
   )

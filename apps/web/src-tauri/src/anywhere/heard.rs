@@ -19,9 +19,18 @@ pub(super) fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard
         }
         Heard::Came => keys.store(true, Ordering::Relaxed),
         Heard::Went => keys.store(false, Ordering::Relaxed),
-        Heard::Pointed(is) => tell(&app, "anywhere://pointed", json!({ "is": is })),
+        Heard::Points(at) => {
+            let at = at.map(|(x, y)| json!({ "x": x, "y": y }));
+            tell(&app, "anywhere://points", json!({ "at": at }));
+        }
         Heard::Moved(at) => {
             app.state::<Anywhere>().with(|on| on.moved(at));
+        }
+        Heard::Slides(from, to) => {
+            app.state::<Anywhere>().with(|on| on.slides(from, to));
+        }
+        Heard::Slid => {
+            app.state::<Anywhere>().with(On::slid);
         }
         // The system may say so while the window is worked on.
         Heard::Landed => later(&app, None, On::landed),

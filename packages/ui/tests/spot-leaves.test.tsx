@@ -1,44 +1,28 @@
 /**
- * What the window over other apps showed goes away with it (`spot/spot-leaves.ts`): as it folds, a picture of it stays under the
- * button for as long as the shell cuts the window down, read where it was read and out of reach. Nothing stays where another
- * window opens in its place, where less motion is asked for, or where no shell cuts anything.
+ * What the window over other apps showed goes away with it (`spot/spot-leaves.ts`): as it folds, a picture of it stays for as long
+ * as the shell fades the window, read where it was read and out of reach, and the shelf is drawn only then. Nothing stays where
+ * another window opens in its place, or where no shell fades anything.
  */
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
-import { act, useRef } from 'react'
+import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
-import { useLeaves, usePictured } from '../src/spot/spot-leaves.ts'
+import { useFolded, usePictured } from '../src/spot/spot-leaves.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
-const query = globalThis.matchMedia
-afterAll(async () => {
-  globalThis.matchMedia = query
-  await page.happyDOM.close()
-})
+afterAll(() => page.happyDOM.close())
 
-/** The fade the picture was given, which the test brings to its end. */
-let fade: { onfinish: (() => void) | null; readonly ms: unknown } | null = null
-let calm = false
 let root: Root | null = null
 
 beforeEach(() => {
   document.documentElement.dataset['card'] = ''
-  globalThis.matchMedia = ((asked: string) => ({
-    matches: calm && asked.includes('reduced-motion'),
-  })) as never
-  Object.assign(page.Element.prototype, {
-    animate: (_: unknown, { duration }: { duration: unknown }) =>
-      (fade = { onfinish: null, ms: duration }),
-    getAnimations: () => [],
-  })
+  Object.assign(page.Element.prototype, { getAnimations: () => [] })
 })
 afterEach(async () => {
   await act(async () => root?.unmount())
   root = null
-  fade = null
-  calm = false
   delete document.documentElement.dataset['card']
   document.body.innerHTML = ''
 })
@@ -54,13 +38,16 @@ function Open({ says }: { readonly says: string }) {
 }
 
 function Room({ says }: { readonly says: string | null }) {
-  const box = useRef<HTMLDivElement>(null)
-  useLeaves(box, says === null)
+  const { room, isFolded } = useFolded(says === null)
   return (
-    <div ref={box} className="lx-spot-room">
-      <div className="spot">
-        {says === null ? <button type="button">Wing</button> : <Open key={says} says={says} />}
-      </div>
+    <div ref={room} className="lx-spot-room">
+      {says === null ? (
+        isFolded && <nav>Shelf</nav>
+      ) : (
+        <div className="spot">
+          <Open key={says} says={says} />
+        </div>
+      )}
     </div>
   )
 }
@@ -71,55 +58,46 @@ async function show(says: string | null) {
   return document.querySelector<HTMLElement>('.lx-spot-leaves')
 }
 
-test('as the window folds its picture stays under the button, and is gone with the fade', async () => {
+const shelf = () => document.querySelector('nav')
+
+test('as the window folds its picture stays while the shell fades it, and then the shelf is there', async () => {
   expect(await show('An answer')).toBeNull()
   const talk = document.querySelector('.lx-scroller')
   if (talk) talk.scrollTop = 120
   const picture = await show(null)
-  expect(picture?.textContent).toBe('An answerSend')
+  expect([picture?.textContent, shelf()]).toEqual(['An answerSend', null])
   // On its own ground, by which it looks as it did.
   expect(picture?.classList.contains('spot')).toBe(true)
-  expect(picture?.firstElementChild?.className).toBe('open')
   expect(picture?.querySelector('.lx-scroller')?.scrollTop).toBe(120)
-  expect(picture?.inert).toBe(true)
-  expect(picture?.getAttribute('aria-hidden')).toBe('true')
-  // The button is after it, and so over it.
-  expect(picture?.nextElementSibling?.textContent).toBe('Wing')
-  expect(fade?.ms).toBe(200)
-  fade?.onfinish?.()
+  expect([picture?.inert, picture?.getAttribute('aria-hidden')]).toEqual([true, 'true'])
+  await act(() => Bun.sleep(160))
   expect(document.querySelector('.lx-spot-leaves')).toBeNull()
+  expect(shelf()).not.toBeNull()
 })
 
-test('opened again before that is over, nothing of it is left', async () => {
+test('opened again before that is over, nothing of it is left and no shelf comes', async () => {
   await show('An answer')
   expect(await show(null)).not.toBeNull()
   expect(await show('Another')).toBeNull()
+  await act(() => Bun.sleep(160))
+  expect([shelf(), document.querySelector('.spot')?.textContent]).toEqual([null, 'AnotherSend'])
 })
 
-test('a window that opens in the place of another leaves no picture', async () => {
+test('a window that opens in the place of another leaves no picture, and only the last one leaves', async () => {
   await show('An answer')
   expect(await show('Another')).toBeNull()
-  expect(document.querySelector('.spot')?.textContent).toBe('AnotherSend')
-})
-
-test('what was replaced by another before it folded is not what leaves', async () => {
-  await show('An answer')
-  await show('Another')
   expect((await show(null))?.textContent).toBe('AnotherSend')
 })
 
-test('drawn again while it fades, the button has it still', async () => {
+test('drawn again while it fades, it is the same picture', async () => {
   await show('An answer')
   const picture = await show(null)
   expect(await show(null)).toBe(picture)
 })
 
-test('with less motion, and where no shell cuts the window, nothing stays', async () => {
-  calm = true
+test('where no shell fades the window the shelf is there at once', async () => {
+  delete document.documentElement.dataset['card']
   await show('An answer')
   expect(await show(null)).toBeNull()
-  calm = false
-  delete document.documentElement.dataset['card']
-  await show('Another')
-  expect(await show(null)).toBeNull()
+  expect(shelf()).not.toBeNull()
 })

@@ -7,7 +7,7 @@ use super::super::chat::From;
 use super::super::place::Rect;
 use super::super::sight::{Came, Late, WAITS};
 use super::super::{later, tell};
-use super::{On, does};
+use super::{Leaves, On, does};
 
 impl On {
     /// Localix Code has come in front. An open window waits for its page to say where the chat stands; any other goes at once.
@@ -64,7 +64,7 @@ impl On {
     /// It is home: out of sight, and its page is told.
     pub(in crate::anywhere) fn landed(&mut self) {
         if self.sight.landed() {
-            self.leave(self.turns.front(), false);
+            self.leave(self.turns.front(), Leaves::Goes);
             tell(&self.app, "anywhere://closed", ());
         }
     }

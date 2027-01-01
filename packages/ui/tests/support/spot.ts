@@ -141,7 +141,7 @@ export function shell() {
     open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
     bring: (app, from) => void called.push(`bring ${app.name} ${from}`),
     drag: () => void called.push('drag'),
-    leave: (_opening, stays) => void called.push(stays ? 'folds' : 'leave'),
+    leave: (_opening, how) => void called.push(how),
     home: (session, folder, front) =>
       void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),
     allow: () => undefined,

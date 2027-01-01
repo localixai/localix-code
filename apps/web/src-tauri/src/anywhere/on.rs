@@ -1,11 +1,12 @@
 //! The window for the app in front, and what the shortcut comes to. How it opens is `on/opens.rs`, where it stands and whether
-//! it has the keys `on/stands.rs`, and how it goes with Localix Code `on/homes.rs`.
+//! it has the keys `on/stands.rs`, its shelf `on/shelf.rs`, and how it goes with Localix Code `on/homes.rs`.
 
 mod homes;
 mod opens;
+mod shelf;
 mod stands;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -15,13 +16,25 @@ use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
 use super::chat::From;
+use super::edge::{Along, Folded};
 use super::heard::hears;
 use super::hold::{HOLD, Hold, Let};
 use super::now::Now;
 use super::place::{Corner, Rect, Size};
 use super::sight::Sight;
 use super::turns::Turns;
-use super::{CARD, Manner, System, later, tell};
+use super::{CARD, System, later, tell};
+
+pub(crate) use stands::Leaves;
+
+/// The window folded, as its page drew it.
+#[derive(Clone, Copy, Debug)]
+struct Rests {
+    size: Size,
+    at: Folded,
+    /// Nothing on it goes on or waits.
+    quiet: bool,
+}
 
 pub(super) struct On {
     system: System,
@@ -41,11 +54,15 @@ pub(super) struct On {
     kept: PathBuf,
     /// It was shown open and not hidden since: a press of the shortcut goes by what the person sees.
     seen: bool,
-    /// Its size as last drawn, and how it stood folded.
+    /// Its size as it was drawn open last.
     size: Size,
-    folded: Manner,
     /// Its page has it drawn folded: it is seen so whenever it may be.
-    rests: bool,
+    rests: Option<Rests>,
+    /// How far along its edge the shelf is, and the file that is kept in.
+    along: Along,
+    along_kept: PathBuf,
+    /// While the shelf is dragged, how far from its middle it was taken.
+    taken: Option<f64>,
     /// The window has the keys. Told by it as it gets and loses them, maybe while this is worked on: so by itself.
     keys: Arc<AtomicBool>,
     /// It is to take them as it is shown next.
@@ -62,8 +79,8 @@ impl On {
     pub(super) fn begin(app: &AppHandle, system: System) -> Result<Self, String> {
         let folder = folder(app)?;
         std::fs::create_dir_all(&folder).map_err(|why| why.to_string())?;
-        let kept = app.path().app_config_dir().map_err(|why| why.to_string())?;
-        let kept = kept.join("corner.json");
+        let config = app.path().app_config_dir().map_err(|why| why.to_string())?;
+        let (kept, along_kept) = (config.join("corner.json"), config.join("shelf.json"));
         let page = WebviewUrl::App("index.html?card=1".into());
         let window = WebviewWindowBuilder::new(app, CARD, page)
             .title("Localix Code")
@@ -95,14 +112,15 @@ impl On {
             from: None,
             area: None,
             // None yet, or none that can be read: the screen's own corner.
-            corner: (std::fs::read(&kept).ok())
-                .and_then(|kept| serde_json::from_slice(&kept).ok())
-                .unwrap_or_default(),
+            corner: read(&kept),
             kept,
             seen: false,
             size: Size::default(),
-            folded: Manner::Quiet,
-            rests: false,
+            rests: None,
+            // None yet: the middle of the edge.
+            along: read(&along_kept),
+            along_kept,
+            taken: None,
             keys,
             takes: false,
             hears: false,
@@ -118,7 +136,7 @@ impl On {
 
     /// The page is there anew.
     pub(super) fn fresh(&mut self) {
-        self.leave(self.turns.front(), false);
+        self.leave(self.turns.front(), Leaves::Goes);
         self.hears = true;
         if std::mem::take(&mut self.called) {
             self.open(None, true);
@@ -196,6 +214,26 @@ impl Drop for On {
                 eprintln!("Localix Wing: the window did not close: {why}");
             }
         });
+    }
+}
+
+/// What was kept there; where nothing is that can be read, as it is at first.
+fn read<T: Default + serde::de::DeserializeOwned>(file: &Path) -> T {
+    let kept = std::fs::read(file).ok();
+    kept.and_then(|kept| serde_json::from_slice(&kept).ok())
+        .unwrap_or_default()
+}
+
+/// Kept for the next start; what hinders it is said, and nothing else comes of it.
+fn keep(file: &Path, what: &impl serde::Serialize) {
+    let written = || {
+        if let Some(folder) = file.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::write(file, serde_json::to_vec(what)?)
+    };
+    if let Err(why) = written() {
+        eprintln!("Localix Code: the small window's place was not kept: {why}");
     }
 }
 

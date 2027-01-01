@@ -5,7 +5,7 @@ use tauri::Manager as _;
 
 use super::super::now::Told;
 use super::super::{Anywhere, Theirs, tell};
-use super::On;
+use super::{Leaves, On};
 
 /// What it is open over, for the page.
 #[derive(Clone, Serialize)]
@@ -34,7 +34,11 @@ impl On {
             return tell(&self.app, "anywhere://unopened", ());
         };
         if asked {
-            self.leave(self.turns.front(), true);
+            self.leave(self.turns.front(), Leaves::Stays);
+        }
+        if !self.turns.is_open() && self.rests.is_some() {
+            // The shelf gives way while the page draws the chat that comes out of it.
+            self.fades();
         }
         let opening = self.turns.opens();
         self.stands_at(place, asked);

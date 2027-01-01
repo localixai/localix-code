@@ -3,9 +3,10 @@
  * (`src-tauri/src/anywhere`): which app it stands over, and the window itself. What the shell tells is parsed here
  * (S18), so nothing reaches the ui in a shape it does not know; what cannot be read is said to the log and dropped.
  */
-import { array, boolean, fields, number, orNull, string } from '@localix-code/contracts'
+import { array, boolean, fields, number, oneOf, orNull, string } from '@localix-code/contracts'
 import type { Decoder } from '@localix-code/contracts'
 import type { SpotApp, SpotNow, SpotPort, SpotTold } from '@localix-code/ui'
+import { EDGES } from '@localix-code/ui'
 
 import type { ShellCalls } from './port.ts'
 import { hearUntil } from './tauri-hear.ts'
@@ -14,6 +15,10 @@ import { hearUntil } from './tauri-hear.ts'
 export interface SpotShell extends SpotPort {
   /** The glass under the page is light or dark as the page is, or `follows` the system. */
   readonly look: (light: boolean, follows: boolean) => void
+  /** Hears where the pointer is over the window while that has no keys (`tauri-hand.ts`), until the returned call; null, it is over none of it. */
+  readonly points: (
+    heard: (at: { readonly x: number; readonly y: number } | null) => void,
+  ) => () => void
 }
 
 const app: Decoder<SpotApp> = fields({ id: string, name: string })
@@ -28,7 +33,8 @@ const now: Decoder<SpotNow> = fields({
 
 const opened = fields({ opening: number, from: orNull(string), asked: boolean, app, now })
 const touched = fields({ opening: number })
-const pointed = fields({ is: boolean })
+const edge = fields({ edge: oneOf(EDGES) })
+const points = fields({ at: orNull(fields({ x: number, y: number })) })
 const held = fields({ is: boolean })
 
 /** Each event of the window, read into what its page is told; null for one that cannot be read. */
@@ -45,9 +51,9 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
     const read = touched(payload)
     return read && { kind: 'touched', ...read }
   },
-  pointed: (payload) => {
-    const read = pointed(payload)
-    return read && { kind: 'pointed', ...read }
+  edge: (payload) => {
+    const read = edge(payload)
+    return read && { kind: 'edge', ...read }
   },
   held: (payload) => {
     const read = held(payload)
@@ -92,6 +98,16 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
   return {
     look: (light, follows) => tell('anywhere_look', { light, follows }),
     hear: (heard) => hearAll(shell, heard, { warn, failed }),
+    points: (heard) =>
+      hearUntil<unknown>(
+        (each) => shell.listen('anywhere://points', each),
+        (payload) => {
+          const told = points(payload)
+          if (told === null) warn('anywhere://points could not be read')
+          else heard(told.at)
+        },
+        failed('anywhere://points'),
+      ),
     icon: async (of) => {
       const address = string(await shell.invoke('anywhere_icon', { app: of }))
       if (address === null) throw new Error('the picture could not be read')
@@ -101,7 +117,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     open: (from, asked) => tell('anywhere_open', { from, asked }),
     bring: (of, from) => tell('anywhere_bring', { app: of, from }),
     drag: () => tell('anywhere_drag'),
-    leave: (opening, stays) => tell('anywhere_leave', { opening, stays }),
+    leave: (opening, how) => tell('anywhere_leave', { opening, how }),
     home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),
     allow: () => tell('microphone_settings'),
     voices: () => tell('anywhere_voices'),

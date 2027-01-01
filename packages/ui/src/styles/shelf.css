@@ -243,14 +243,18 @@
   font-weight: var(--lx-weight-strong, 600);
 }
 
-@media (hover: hover) {
-  .lx-shelf-answer:hover {
-    background: var(--lx-veil-4);
-  }
+/* The window has no keys, and the page hears of its pointer from the shell (`data-over`). */
+.lx-shelf-answer:is(:hover, [data-over]) {
+  background: var(--lx-veil-4);
+}
 
-  .lx-shelf-answer[data-yes]:hover {
-    background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-black));
-  }
+.lx-shelf-answer[data-yes]:is(:hover, [data-over]) {
+  background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-black));
+}
+
+.lx-shelf-stop > [data-over] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
 }
 
 .lx-shelf-answer:active {

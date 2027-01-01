@@ -49,7 +49,8 @@
   }
   const seen = (node) => {
     const parent = node.parentElement
-    if (!parent || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(parent.tagName)) return false
+    if (!parent || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(parent.tagName))
+      return false
     return parent.getClientRects().length > 0
   }
   const search = (text, matchCase) => {
@@ -57,9 +58,13 @@
     const walker = document.createTreeWalker(document.body ?? document.documentElement, 4, {
       acceptNode: (node) => (seen(node) ? 1 : 2),
     })
-    for (let node = walker.nextNode(); node && state.ranges.length < MOST; node = walker.nextNode()) {
+    for (
+      let node = walker.nextNode();
+      node && state.ranges.length < MOST;
+      node = walker.nextNode()
+    ) {
       const hay = matchCase ? node.data : node.data.toLowerCase()
-      for (let at = hay.indexOf(needle); at !== -1 && state.ranges.length < MOST; ) {
+      for (let at = hay.indexOf(needle); at !== -1 && state.ranges.length < MOST;) {
         const range = document.createRange()
         range.setStart(node, at)
         range.setEnd(node, at + needle.length)
@@ -79,7 +84,13 @@
     show()
   } else if (ask.type === 'step' && state.ranges.length > 0) {
     const total = state.ranges.length
-    state.at = ask.back ? (state.at <= 1 ? total : state.at - 1) : state.at >= total ? 1 : state.at + 1
+    state.at = ask.back
+      ? state.at <= 1
+        ? total
+        : state.at - 1
+      : state.at >= total
+        ? 1
+        : state.at + 1
     show()
   }
   return JSON.stringify({ at: state.at, total: state.ranges.length })

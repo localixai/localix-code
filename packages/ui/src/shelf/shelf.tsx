@@ -105,7 +105,7 @@ export function Shelf(props: ShelfProps) {
   const { stage, by, pointed, points, goes } = useStage(held, news)
   const shown = onShelf(items)
   const count = shown.length + 1
-  const room = roomOf(edge, count)
+  const room = roomOf(edge)
   // With no session the sliver still says where the chat is.
   const specks = count - (call === null && shown.length > 0 ? 1 : 0)
   const full = { count, specks, long: room.long }

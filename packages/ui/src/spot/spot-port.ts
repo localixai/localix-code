@@ -5,6 +5,8 @@
  * (`apps/web` `tauri-spot.ts`).
  */
 
+import type { Edge } from '../shelf/shelf-item.ts'
+
 /** An app of the person's, as the system's workspace knows it: nothing of what it shows is known. */
 export interface SpotApp {
   /** The system's id of it, or its name where it has none. */
@@ -38,9 +40,8 @@ export type SpotTold =
     }
   /** The person clicked in the app under the open window. */
   | { readonly kind: 'touched'; readonly opening: number }
-  /** The pointer came to the folded window, or left it: the system tells its page of none where the
-   *  window has no keys. */
-  | { readonly kind: 'pointed'; readonly is: boolean }
+  /** The person has dragged the folded window to that edge of the screen. */
+  | { readonly kind: 'edge'; readonly edge: Edge }
   /** The key that calls the window is held down, or, held, was let go. */
   | { readonly kind: 'held'; readonly is: boolean }
   /** The person has come to Localix Code's own window. */
@@ -63,11 +64,19 @@ interface SpotSize {
   readonly width: number
   readonly height: number
   readonly keys: boolean
-  /** The stack alone, only to be noticed: it stands over every app and never takes the keys. */
-  readonly corner: boolean
-  /** Nothing in that stack goes on or waits: over a full screen it is not wanted. */
+  /** Folded, at that edge of the screen: it stands over every app and never takes the keys; null, it is open. */
+  readonly folded: {
+    readonly edge: Edge
+    /** So much of it along the edge, from its middle, is to stay on the screen: the window is larger, and clear there. */
+    readonly span: number
+  } | null
+  /** Nothing there goes on or waits: over a full screen it is not wanted. */
   readonly quiet: boolean
 }
+
+/** What becomes of the window that is left: it fades, and is drawn folded in a moment; it stays in sight as it is, on its way over another
+ *  app; or it goes out of sight. */
+export type SpotLeaves = 'folds' | 'stays' | 'goes'
 
 export interface SpotPort {
   /** Hears what the shell tells, until the returned call. */
@@ -83,9 +92,8 @@ export interface SpotPort {
   readonly bring: (app: SpotApp, from: string) => void
   /** The pointer is down on ground of the window's own: it goes with it until it is let go. */
   readonly drag: () => void
-  /** The keys are the app's again, and the window out of sight; `stays`: it is drawn folded in its
-   *  place at once. `opening`: the one it was; a later one stays. */
-  readonly leave: (opening: number | null, stays: boolean) => void
+  /** The keys are the app's again. `opening`: the one it was; a later one stays. */
+  readonly leave: (opening: number | null, how: SpotLeaves) => void
   /** Has Localix Code's window show that chat, null a new one, and this window go to its place there; `front`, that
    *  window comes in front for it. */
   readonly home: (session: string | null, folder: string, front: boolean) => void

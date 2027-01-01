@@ -42,8 +42,22 @@ pub(super) fn rounded(view: &NSView) {
     }
 }
 
+/// The open card has its ground, its corners, its line and its shadow. The `folded` one has none of them: its page draws the whole of it,
+/// on nothing.
+pub(super) fn dressed(held: &Held, folded: bool) {
+    held.ground.setHidden(folded);
+    held.panel.setHasShadow(!folded && !held.shadowed);
+    if let Some(layer) = held.cut.layer().filter(|_| folded) {
+        layer.setCornerRadius(0.0);
+        layer.setBorderWidth(0.0);
+    } else {
+        rounded(&held.cut);
+        lined(held);
+    }
+}
+
 /// The line round the card, in the colour the system has for one between two of its own surfaces.
-pub(super) fn lined(held: &Held) {
+fn lined(held: &Held) {
     let line = RcBlock::new(|| {
         if let Some(layer) = held.cut.layer() {
             layer.setBorderWidth(1.0);

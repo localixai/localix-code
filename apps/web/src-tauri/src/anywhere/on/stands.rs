@@ -1,12 +1,26 @@
-//! Where the window stands and whether it has the keys: open or folded, in the corner the person has it in.
+//! Where the window stands and whether it has the keys: open, in the corner the person has it in.
 
 use std::sync::atomic::Ordering;
 
+use serde::Deserialize;
 use serde_json::json;
 
+use super::super::edge::Screen;
 use super::super::place::{Rect, Size, area_of, corner, corner_of};
 use super::super::{Manner, tell};
-use super::{On, does};
+use super::{On, does, keep};
+
+/// What becomes of the window that is left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Leaves {
+    /// It fades, and its page draws it folded in a moment.
+    Folds,
+    /// It stays in sight as it is, on its way over another app.
+    Stays,
+    /// Out of sight.
+    Goes,
+}
 
 impl On {
     /// On the screen of the app in front, or of the pointer where that has no window. `takes`: it is to have the keys as it is
@@ -29,18 +43,34 @@ impl On {
     }
 
     fn rooms(&self) -> Vec<Rect> {
+        self.screens().iter().map(|screen| screen.room).collect()
+    }
+
+    pub(super) fn screens(&self) -> Vec<Screen> {
         let monitors = self.app.available_monitors().unwrap_or_default();
-        monitors.iter().map(room).collect()
+        monitors.iter().map(screen).collect()
+    }
+
+    /// The screen it stood on last, or the first where that is there no more.
+    pub(super) fn screen(&self) -> Option<Screen> {
+        let screens = self.screens();
+        let last = screens.iter().find(|screen| Some(screen.room) == self.area);
+        last.or(screens.first()).copied()
     }
 
     /// Shows the window as large as its page drew it; not `keys`, those it has go back to the app. Nothing, where it was left
     /// meanwhile.
     pub(in crate::anywhere) fn show(&mut self, size: Size, keys: bool) {
-        (self.size, self.rests) = (size, false);
+        let shelf = self.mouth();
+        (self.size, self.rests) = (size, None);
         if !self.turns.is_open() || !self.sight.shows(self.seen) {
             return;
         }
-        let from = if self.seen { None } else { self.begins() };
+        let from = if self.seen {
+            None
+        } else {
+            self.begins().or(shelf)
+        };
         self.seen = true;
         let manner = if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
             self.keys.store(true, Ordering::Relaxed);
@@ -53,73 +83,54 @@ impl On {
         self.put(size, manner, from);
     }
 
-    /// Shows the window folded, in the same corner, unless it is open, or has it so once it may be seen. `quiet`: nothing in it
-    /// goes on or waits.
-    pub(in crate::anywhere) fn corner(&mut self, size: Size, quiet: bool) {
-        if !self.turns.is_open() {
-            self.folded = if quiet { Manner::Quiet } else { Manner::Corner };
-            (self.size, self.rests) = (size, true);
-            self.rests();
-        }
-    }
-
-    /// The folded window is where it stands folded, where it may be seen.
-    pub(super) fn rests(&self) {
-        if self.rests && !self.turns.is_open() && !self.sight.holds() {
-            self.put(self.size, self.folded, None);
-        }
-    }
-
-    /// The person dragged the window to `at`: it stands and opens there from now on, folded or not.
+    /// The person dragged the window to `at`: it stands and opens there from now on.
     pub(in crate::anywhere) fn moved(&mut self, at: Rect) {
         let areas = self.rooms();
         let Some(area) = area_of(at, &areas) else {
             return;
         };
         (self.area, self.corner) = (Some(area), corner_of(area, at));
-        if let Err(why) = self.keep() {
-            eprintln!("Localix Wing: its place was not kept: {why}");
-        }
+        keep(&self.kept, &self.corner);
         if self.seen {
             self.show(self.size, self.keys.load(Ordering::Relaxed));
-        } else {
-            self.rests();
         }
-    }
-
-    fn keep(&self) -> std::io::Result<()> {
-        if let Some(folder) = self.kept.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(&self.kept, serde_json::to_vec(&self.corner)?)
     }
 
     /// On the screen it stood on last, or on the first where that is there no more.
     fn put(&self, size: Size, manner: Manner, from: Option<Rect>) {
-        let areas = self.rooms();
-        let Some(area) = (self.area.filter(|area| areas.contains(area))).or(areas.first().copied())
-        else {
+        let Some(Screen { room, .. }) = self.screen() else {
             return;
         };
-        let (over, at) = (self.system.over, corner(area, self.corner, size));
+        let (over, at) = (self.system.over, corner(room, self.corner, size));
         does(&self.app, move || over.show(at, manner, from));
     }
 
-    /// The window is left as it was opened by that `opening`; nothing, where it has opened anew by now. `stays`: it is in sight until its page
-    /// has drawn what comes in its place, but not over Localix Code. On its way home it goes on.
-    pub(in crate::anywhere) fn leave(&mut self, opening: Option<u64>, stays: bool) {
+    /// The window is left as it was opened by that `opening`; nothing, where it has opened anew by now. Over Localix Code nothing of it
+    /// stays. On its way home it goes on.
+    pub(in crate::anywhere) fn leave(&mut self, opening: Option<u64>, how: Leaves) {
         if self.turns.is_open() && self.turns.front() != opening {
             return;
         }
         self.turns.leaves();
-        self.seen = false;
+        let was_seen = std::mem::take(&mut self.seen);
         self.keys.store(false, Ordering::Relaxed);
-        if !stays {
-            self.rests = false;
+        if how == Leaves::Goes {
+            self.rests = None;
         }
-        if !self.sight.is_landing() && (!stays || self.sight.is_code()) {
+        if self.sight.is_landing() {
+            return;
+        }
+        if how == Leaves::Goes || self.sight.is_code() {
             self.hide();
+        } else if how == Leaves::Folds && was_seen {
+            self.fades();
         }
+    }
+
+    /// It gives way where it is to what its page draws next.
+    pub(super) fn fades(&self) {
+        let over = self.system.over;
+        does(&self.app, move || over.fades());
     }
 
     pub(super) fn hide(&self) {
@@ -140,15 +151,20 @@ impl On {
     }
 }
 
-/// The room of a screen, without its menu bar and Dock.
-fn room(monitor: &tauri::Monitor) -> Rect {
+/// A screen as it is placed by: in points, whole and without its menu bar and Dock.
+fn screen(monitor: &tauri::Monitor) -> Screen {
     let (scale, room) = (monitor.scale_factor(), monitor.work_area());
-    let at = room.position.to_logical::<f64>(scale);
-    let size = room.size.to_logical::<f64>(scale);
-    Rect {
-        x: at.x,
-        y: at.y,
-        width: size.width,
-        height: size.height,
+    let rect = |at: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>| {
+        let (at, size) = (at.to_logical::<f64>(scale), size.to_logical::<f64>(scale));
+        Rect {
+            x: at.x,
+            y: at.y,
+            width: size.width,
+            height: size.height,
+        }
+    };
+    Screen {
+        whole: rect(*monitor.position(), *monitor.size()),
+        room: rect(room.position, room.size),
     }
 }

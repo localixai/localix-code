@@ -1,21 +1,31 @@
 /**
  * Settings, Small Window: the one switch of the window over other apps (`wing/wing-on.ts`), on until the person says otherwise and
  * this device's; a section only where the host has one. While it is on: its shortcuts, which Keyboard alone shows and changes,
- * and its button in the corner. What else there is to set is the chat's own.
+ * and the shelf of the sessions that it folds to. What else there is to set is the chat's own.
  */
 import { SettingsSection } from '@localix-code/ui-kit'
 
-import { setPreference, usePreferences } from '../lib/preferences.ts'
+import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
+import type { Edge } from '../shelf/shelf-item.ts'
+import { EDGES } from '../shelf/shelf-item.ts'
 import { switchWing, useWing } from '../wing/wing-on.ts'
 import { Row, SwitchRow } from './daemon-rows.tsx'
 import { askKeys } from './settings-at.ts'
+import { Choice } from './settings-controls.tsx'
 
 /** What Keyboard's search finds its shortcuts by: the group they stand in. */
 const KEYS = 'small window'
 
+const EDGE_WORDS: { readonly [E in Edge]: string } = {
+  right: 'Right',
+  left: 'Left',
+  top: 'Top',
+  bottom: 'Bottom',
+}
+
 export function WingSection() {
   const on = useWing()
-  const { smallCorner, smallFull } = usePreferences()
+  const { smallCorner, smallEdge, smallFull } = usePreferences()
   if (on === null) return null
   return (
     <SettingsSection>
@@ -35,10 +45,18 @@ export function WingSection() {
             toggle={() => setPreference('smallFull', !smallFull)}
           />
           <SwitchRow
-            name="Button in the corner"
-            detail="Stays there while the window is folded. Off, you see only an agent at work."
+            name="Always show the shelf"
+            detail="Your sessions at the edge of the screen. Off, it comes only while one works or asks."
             on={smallCorner}
             toggle={() => setPreference('smallCorner', !smallCorner)}
+          />
+          <Choice
+            title="Edge of the screen"
+            note="You can drag the shelf there, too."
+            value={smallEdge}
+            initial={DEFAULTS.smallEdge}
+            choices={EDGES.map((edge) => [edge, EDGE_WORDS[edge]] as const)}
+            set={(edge) => setPreference('smallEdge', edge as Edge)}
           />
         </>
       ) : null}

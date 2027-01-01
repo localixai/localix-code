@@ -2,7 +2,7 @@
  * The window over other apps as a person uses it, in a browser that draws it: an answer is asked for
  * where the field was, under the line that has Stop; at work it is one line, which a press unfolds and
  * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another app comes out of the
- * stack and folds back into it; the sessions before are a press away; folded it is a small button in the corner; a picture opened large goes
+ * stack and folds back into it; the sessions before are a press away; folded it is a shelf at the edge of the screen; a picture opened large goes
  * back to the talk.
  */
 import type { Page } from '@playwright/test'
@@ -123,7 +123,7 @@ test('Fold is the last button of the first line, at one place whatever the windo
   }
   expect(new Set(places).size).toBe(1)
   await page.getByRole('button', { name: 'Fold' }).click()
-  await expect(page.getByRole('button', { name: 'Open Small Window' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Sessions' })).toBeVisible()
   await expect(page.locator('.lx-spot-open')).toHaveCount(0)
 })
 
@@ -152,20 +152,41 @@ test('the picture, the field and the tools begin on one line, and nothing but wo
   }
 })
 
-test('folded it is one small button, with nothing else to press', async ({ page }) => {
+const sizeOf = async (page: Page) => {
+  const { width = 0, height = 0 } = (await page.locator('.lx-spot-room').boundingBox()) ?? {}
+  return [width, height]
+}
+
+test('folded, a shelf has the sessions that go on or wait, and the chat one press away', async ({
+  page,
+}) => {
   await opened(page, 'folded')
-  await expect(page.getByRole('button', { name: 'Open Small Window' })).toBeVisible()
-  await expect(page.getByRole('button')).toHaveCount(1)
-  const small = await page.locator('.lx-spot').boundingBox()
-  expect(small?.width).toBe(small?.height)
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf).toHaveAttribute('data-stage', 'rest')
+  await expect(shelf.getByRole('button', { name: /: Working$/ })).toHaveCount(1)
+  await expect(shelf.getByRole('button', { name: /: Asks you$/ })).toHaveCount(1)
+  await expect(shelf.getByRole('button', { name: 'Open Chat' })).toHaveCount(1)
+  // The shell places it by its size, which is one whatever stands there.
+  const alone = await sizeOf(page)
+  await opened(page, 'works')
+  expect(await sizeOf(page)).toEqual(alone)
+  // As deep and as long as the page the shell cuts it out of (`plugins/macos/src/card/place.rs`).
+  for (const each of alone) expect(each).toBeLessThanOrEqual(640)
 })
 
-test('with the button turned off nothing is left folded but what is at work', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"smallCorner":false}'))
-  await opened(page, 'folded')
-  await expect(page.locator('.lx-spot')).toHaveCount(0)
+test('an answer that comes looks out by itself with its words, and goes back', async ({ page }) => {
   await opened(page, 'works')
-  await expect(page.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf).toHaveAttribute('data-stage', 'card')
+  await expect(shelf.getByText('The receipt rounds once more.')).toBeVisible()
+  await expect(shelf).toHaveAttribute('data-stage', 'rest', { timeout: 8000 })
+  await expect(shelf.getByRole('button', { name: /: Done$/ })).toHaveCount(1)
+})
+
+test('with the shelf turned off it is there while something goes on or waits', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"smallCorner":false}'))
+  await opened(page, 'works')
+  await expect(page.getByRole('navigation', { name: 'Sessions' })).toBeVisible()
 })
 
 test('an answer has the way to Localix Code at hand, and the chat’s own tools under it', async ({
@@ -177,18 +198,6 @@ test('an answer has the way to Localix Code at hand, and the chat’s own tools 
   await expect(
     page.locator('.lx-composer-foot .lx-model-chip, .lx-composer-foot .lx-pickers'),
   ).not.toHaveCount(0)
-})
-
-test('folded, the other sessions are the pictures of their apps, and it is no taller', async ({
-  page,
-}) => {
-  const height = async () => (await page.locator('.lx-spot').boundingBox())?.height
-  await opened(page, 'folded')
-  const alone = await height()
-  await opened(page, 'works')
-  const stack = page.getByRole('group', { name: 'Sessions in other apps' })
-  await expect(stack.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
-  expect(await height()).toBe(alone)
 })
 
 test('the sessions before are listed by the stack, and one that is picked goes on', async ({
