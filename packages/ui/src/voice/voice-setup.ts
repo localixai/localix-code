@@ -88,7 +88,9 @@ function firstChosen(view: VoiceView): readonly string[] {
   return offered(view, navigator.languages.slice(0, 1)).map(({ code }) => code)
 }
 
-const NONE: readonly string[] = []
+/** Where nothing is heard yet, what is on its way already is waited for too: another window may have asked for it. */
+const comingFirst = (view: VoiceView): readonly string[] =>
+  view.languages.length > 0 ? [] : view.packs.filter(isComing).map(({ id }) => id)
 
 export function useVoiceSetup(view: VoiceView): VoiceSetup {
   const host = useHost()
@@ -97,7 +99,7 @@ export function useVoiceSetup(view: VoiceView): VoiceSetup {
   const [wanted, setSpeaks] = useState(true)
   const speaks = view.speech !== null && (wanted || isThere(view))
   // With what was known as it was asked for: the next word of the computer is of that too.
-  const [asked, setAsked] = useState({ packs: NONE, of: view })
+  const [asked, setAsked] = useState(() => ({ packs: comingFirst(view), of: view }))
   const [isHeard, setHeard] = useState(false)
   const packs = packsOf(view, chosen)
   const away = packs.filter((pack) => !isReady(pack) && !isComing(pack))

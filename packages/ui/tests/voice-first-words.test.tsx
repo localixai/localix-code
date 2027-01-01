@@ -296,6 +296,16 @@ test('a step that waits for one that was taken away says that it has stopped', a
   ])
 })
 
+test('a download begun in another window and stopped there is told as stopped, with what brings it', async () => {
+  // This window has asked for nothing: it was opened while the language was on its way.
+  await draws(viewOf(COMING), steps)
+  await draws(viewOf({ at: 'absent' }), steps)
+  expect([title(), button('Speak') === undefined]).toEqual(['Your Languages Did Not Come', true])
+  await press('Try Again')
+  expect(posted.at(-1)).toMatchObject({ type: 'voice.speech' })
+  expect(posted.map(({ type }) => type)).toContain('voice.add')
+})
+
 test('a step that is open says it itself, and what came with nobody asking here is not told', async () => {
   await draws(viewOf(COMING), steps)
   await draws(viewOf({ at: 'failed', why: 'space' }), steps)
