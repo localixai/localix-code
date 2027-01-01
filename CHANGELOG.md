@@ -76,6 +76,8 @@
 - While the agent asks you something, no tip about writing a message stands over its question.
 - Your agent fills in a form of ten fields in two seconds instead of three. In Chrome it writes a date into an empty field, which it took for a time, and reads back the date that stands
   there, not the one before.
+- A card in Contacts, and any list that draws its lines anew as you fill them in, is filled in right: what was meant for one field could land in the next. One field that cannot be written keeps
+  none of the others from it, and is named with why.
 - When your agent asks something long, the chat stays at its end. Its last lines went out of sight under the question, and the answer after it did too.
 - A long list in a question of the agent's keeps its lines and scrolls, with what it is about to do and the two buttons always in sight. It ran together into one block that
   could take half the chat.

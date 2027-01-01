@@ -14,6 +14,7 @@ extension Hand {
         }
         if facts.role == kAXPopUpButtonRole { return try await select(text, in: facts, asked: false) }
         let was = await off { Was(node) }
+        if let named, !named.isEmpty, !was.inPage, facts.label != named { throw Words("stale: another field stands there now") }
         if was.isNumber { return try await number(text, in: node, inPage: was.inPage) }
         if was.isDate { return try await date(text, in: node, inPage: was.inPage) }
         if !facts.isText, facts.subrole == kAXSearchFieldSubrole { return try await type(text, into: try await unfold(facts)) }
@@ -23,18 +24,37 @@ extension Hand {
             let name = try await enter(text)
             return name.isEmpty ? nil : try await type(name, into: facts)
         }
+        // It was written before it was looked for anew.
+        if !was.inPage, !text.isEmpty, await off({ node.string(kAXValueAttribute) == text }) { return nil }
         // A page may write what a field is told to hold into the one with the caret, so there the caret has to be in it first.
         let isBehind = await behind()
         let hasCaret = isBehind && !was.inPage ? false : await focus(node)
+        // A list draws its rows anew once the one before is left, a little after the caret has come.
+        if hasCaret, was.inRow { await rests() }
+        try await stands(facts, was)
         if was.settable, hasCaret || !was.inPage, await off({ node.set(kAXValueAttribute, text as CFString) }), case var shown = await shows(text, node), shown.isTaken {
             if was.inRow {
                 _ = await does(kAXConfirmAction, node)
-                shown = await shows(text, node)
+                await rests()
+                let now: @Sendable () async -> Showing = { await off { was.shown(text, as: facts) } }
+                _ = await Paste.until(within: Self.soon) { await now().isTaken }
+                shown = await now()
+                // A day that is written in numbers is shown by the name of its month.
+                if case let .another(now) = shown, !now.isEmpty, now != was.text { return "It shows \"\(now.shown.first(80))\"." }
+                if !shown.isTaken, await !off({ was.isStill(facts) }) { return "The app has drawn \"\(facts.label.first(60))\" anew, and whether it has the text is not known: look at it." }
             }
             guard shown.isTaken else { throw Words("the app put back what was there") }
             return hasCaret || was.inPage ? shown.said : "The field shows it, but whether the app has taken it is not known: look at what it changes."
         }
+        if !was.inPage, await off({ was.shown(text, as: facts).isTaken }) { return nil }
+        try await stands(facts, was)
         return try await paste(text, over: node)
+    }
+
+    /// An app may draw its fields anew as the caret leaves one or as one is taken, and a node stands for the next of them then: what is meant for the one
+    /// is not written into the other. It is looked for again by whoever asked.
+    private func stands(_ facts: Facts, _ was: Was) async throws(Words) {
+        guard await off({ was.isStill(facts) }) else { throw Words("stale: the control is gone") }
     }
 
     /// A search that is folded into its icon, where a window has no room for it: pressed, it is a field, and has the caret.
@@ -51,15 +71,51 @@ extension Hand {
     /// What is in a control before it is written into.
     private struct Was: Sendable {
         let isNumber, isDate, settable, inPage: Bool
+        let text: String
+        /// The list or the pane it stands in, which stays as the app draws its fields anew.
+        let holder: Node?
         /// It is one of the names or values of a list: the app takes a new one as it is confirmed, and shows it before that.
         let inRow: Bool
 
         init(_ node: Node) {
-            let (value, round) = (node.value(kAXValueAttribute), node.upwards().compactMap { $0.string(kAXRoleAttribute) })
+            let above = node.upwards().map { (node: $0, role: $0.string(kAXRoleAttribute) ?? "") }
+            let (value, round) = (node.value(kAXValueAttribute), above.map(\.role))
+            holder = above.first { Self.holds.contains($0.role) }?.node
+            text = value as? String ?? ""
             (isNumber, isDate) = (value is NSNumber, value is Date || node.string(kAXRoleAttribute).map(Facts.dates.contains) == true)
             settable = node.settable(kAXValueAttribute)
             inPage = round.contains("AXWebArea")
             inRow = !inPage && round.contains { $0 == kAXRowRole || $0 == kAXCellRole }
+        }
+
+        private static let holds: Set = [kAXTableRole, kAXOutlineRole, kAXListRole, kAXScrollAreaRole, kAXWindowRole]
+
+        /// The node is the field that it was. A page goes by its own names, which change as one writes.
+        func isStill(_ facts: Facts) -> Bool {
+            if inPage { return !facts.node.gone }
+            return Facts(facts.node).map { $0.role == facts.role && $0.label == facts.label } == true
+        }
+
+        /// What the field of that name shows of a text: the node itself, or the one that stands for it by now.
+        func shown(_ text: String, as facts: Facts) -> Showing {
+            let shows = { (node: Node) in Showing(node.string(kAXValueAttribute) ?? "", of: text) }
+            if inPage || isStill(facts) { return shows(facts.node) }
+            guard !facts.label.isEmpty, let holder else { return .another("") }
+            var (line, limit, first) = ([holder], Limit(.milliseconds(300), 600), Showing?.none)
+            while !line.isEmpty, !limit.over {
+                var next: [Node] = []
+                for node in line where limit.spend() {
+                    guard let now = Facts(node) else { continue }
+                    if now.role == facts.role, now.label == facts.label {
+                        let it = shows(node)
+                        if it.isTaken { return it }
+                        first = first ?? it
+                    }
+                    if !Kids.leaves.contains(now.role) { next += node.nodes(kAXChildrenAttribute, most: 100) }
+                }
+                line = next
+            }
+            return first ?? .another("")
         }
     }
 
@@ -85,7 +141,8 @@ extension Hand {
         let now: @Sendable () async -> Showing = { await off { Showing(node.string(kAXValueAttribute) ?? "", of: text) } }
         guard await Paste.until(within: Self.soon, { await now().isTaken }) else { return await now() }
         if let form {
-            await form.wrote(text, into: node)
+            let name = await off { Facts(node)?.label ?? "" }
+            await form.wrote(text, into: node, as: name)
             return .it
         }
         try? await Task.sleep(for: .milliseconds(80))

@@ -4,6 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
+import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
 import { nothingKnown } from '../src/host/spot/app-known.ts'
 import { appPage } from '../src/host/spot/app-page.ts'
 import { systemPage } from '../src/host/spot/system-page.ts'
@@ -83,4 +84,37 @@ test('a field with no name is found again by what it is and which of them it was
   expect(at.acts().filter((ref) => ref !== 'e2')).toEqual(['e7', 'e6'])
   // There are more of them now, and nobody knows which it is.
   expect(press([field('e2')], [field('e5'), field('e6')])).rejects.toThrow('stale')
+})
+
+/** An app that draws its card anew as a field of it takes the caret: the field is gone for a look, and the one that comes goes once more. */
+function redrawing(comes: readonly string[]) {
+  const left = ['e1', ...comes]
+  let isDrawn = true
+  const written: unknown[] = []
+  const ask: SpotShell['ask'] = async (_desk, what, args = {}) => {
+    if (what === 'around') return ((isDrawn = true), { shown: true, ms: 0 })
+    const fields = isDrawn ? [{ ref: left[0], role: 'textbox', name: 'Company' }] : []
+    if (what === 'outline')
+      return { epoch: '1.1', title: '', url: 'app://x', outline: '', elements: fields }
+    if (left.length > 1 || args['ref'] !== left[0]) {
+      left.shift()
+      isDrawn = false
+      throw new Error('stale: the control is gone')
+    }
+    written.push(args['ref'])
+    return {}
+  }
+  const page = appPage({ ask } as SpotShell, SAFARI, () => Promise.resolve(true), nothingKnown())
+  return { page, written }
+}
+
+test('a field whose app draws it anew as it is written into is looked for until it stands', async () => {
+  const at = redrawing(['e5', 'e9'])
+  await at.page.snapshot()
+  await at.page.act({ op: 'type', ref: 'e1', epoch: '1.1', value: 'Navy' })
+  expect(at.written).toEqual(['e9'])
+  // What is pressed is looked for once: another press of it may be one too many.
+  const other = redrawing(['e5', 'e9'])
+  await other.page.snapshot()
+  expect(other.page.act({ op: 'click', ref: 'e1', epoch: '1.1' })).rejects.toThrow('stale')
 })

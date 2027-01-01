@@ -16,6 +16,12 @@ const isStale = (error: unknown): boolean => /^(Error: )?stale:/.test(String(err
 const LATE_MS = 1500
 const ANYWAY_MS = 250
 
+/** What is written into: an app may draw a whole card anew as one field of it takes the caret or a text, and more than once. */
+const WRITTEN: ReadonlySet<string> = new Set(['type', 'select'])
+/** So often such a field is looked for, and so long each time. */
+const TRIES = 3
+const DRAWN_MS = 400
+
 interface AgainPorts {
   readonly outline: Outline
   /** One act as the desk does it. */
@@ -27,7 +33,8 @@ interface AgainPorts {
 }
 
 export function again({ outline, act, reopen, changed }: AgainPorts) {
-  const now = async ({ role, name, of, nth }: Read, isAgreed: boolean) => {
+  /** `isWritten`: an app puts a new empty line after one that is filled in, and so has more of a name than there were. */
+  const now = async ({ role, name, of, nth }: Read, isAgreed: boolean, isWritten: boolean) => {
     // What has no name is asked for by its role: all there is comes with it.
     const { elements, epoch } = await outline({ named: name === '' ? role : name })
     const alike = elements.filter((one) => one.role === role && one.name === name)
@@ -38,20 +45,23 @@ export function again({ outline, act, reopen, changed }: AgainPorts) {
       if (ofIt !== undefined && others.length === 0) return found(ofIt)
       if (isAgreed) return null
     }
+    const isMore = isWritten && name !== ''
     const nths = counted(alike)
     const { at = 0, among = 1 } = nth ?? {}
     return found(
       alike.find(({ ref }) => {
         const place = nths.get(ref)
         // One that is out of sight is among none.
-        return place === undefined ? alike.length === 1 : place.at === at && place.among === among
+        if (place === undefined) return alike.length === 1
+        return place.at === at && (isMore ? place.among >= among : place.among === among)
       }),
     )
   }
-  const late = async (control: Read, isAgreed: boolean) => {
-    const end = Date.now() + LATE_MS
+  const late = async (control: Read, one: ProbeAct, most = LATE_MS) => {
+    const [isAgreed, isWritten] = [one.asked === true, WRITTEN.has(one.op)]
+    const end = Date.now() + most
     for (;;) {
-      const found = await now(control, isAgreed)
+      const found = await now(control, isAgreed, isWritten)
       const left = end - Date.now()
       if (found !== null || left <= 0) return found
       await changed(Math.min(left, ANYWAY_MS))
@@ -59,16 +69,21 @@ export function again({ outline, act, reopen, changed }: AgainPorts) {
   }
   /** `anywhere`: in another window of the app too, which one that sends or pays is never looked for in. */
   return async (one: ProbeAct, control: Read, anywhere: boolean): Promise<Acted> => {
-    try {
-      return await act(one)
-    } catch (error) {
-      // Where a drag lets go is a ref too, of the same old outline.
-      if (!isStale(error) || one.op === 'drag') throw error
-      const isAgreed = one.asked === true
-      const found =
-        (await now(control, isAgreed)) ?? ((await reopen()) ? await late(control, isAgreed) : null)
-      if (found === null || (!anywhere && bookOf(found.epoch) !== bookOf(one.epoch))) throw error
-      return act({ ...one, ...found })
+    const isWritten = WRITTEN.has(one.op)
+    // It goes with what it was called: the same control may be another field by now.
+    let here = isWritten && control.name !== '' ? { ...one, named: control.name } : one
+    for (let left = isWritten ? TRIES : 1; ; left -= 1) {
+      try {
+        return await act(here)
+      } catch (error) {
+        // Where a drag lets go is a ref too, of the same old outline.
+        if (left === 0 || !isStale(error) || one.op === 'drag') throw error
+        const found =
+          (await late(control, one, isWritten ? DRAWN_MS : 0)) ??
+          ((await reopen()) ? await late(control, one) : null)
+        if (found === null || (!anywhere && bookOf(found.epoch) !== bookOf(one.epoch))) throw error
+        here = { ...here, ...found }
+      }
     }
   }
 }

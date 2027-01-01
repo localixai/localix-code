@@ -12,9 +12,9 @@ struct FormTests {
 
     @Test func aFieldWrittenTwiceIsLookedAtForWhatItWasGivenLast() {
         let form = Form()
-        form.wrote("Ada", into: name)
-        form.wrote("Patras", into: city, isPicked: true)
-        form.wrote("Ada Lovelace", into: name)
+        form.wrote("Ada", into: name, as: "Name")
+        form.wrote("Patras", into: city, as: "City", isPicked: true)
+        form.wrote("Ada Lovelace", into: name, as: "Name")
         #expect(form.fields.map(\.text) == ["Patras", "Ada Lovelace"])
         #expect(form.fields.map(\.isPicked) == [true, false])
         #expect(!form.isOver)

@@ -39,6 +39,8 @@ export interface ProbeAct {
   readonly asked?: boolean
   /** Another field of the same form is written right after: whoever can looks at them all once, with the last. */
   readonly more?: boolean
+  /** What a field was called as it was read, where whoever acts can tell that another one stands there now. */
+  readonly named?: string
 }
 
 /** What an act came to beyond being done. */

@@ -1324,6 +1324,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   sends, pays, publishes or deletes the question the person is to answer first (`asks`), in their language. "Send the letter to Anna?"
 - **A form is written at one go** (`program/form.ts`, `Form.swift`): all its fields are found in one look, none is waited for alone, and once the last is written all are looked at again. A list that the page
   has brought anew meanwhile is picked from again, a text the page writes its own way is told as it stands, and one it has put back is an error that names the field.
+  A field goes with what it was called as it was read, since an app that draws its lines anew has the same control stand for another of them: then it is looked for again by its name (`app-again.ts`), and nothing is
+  written into the one that stands there.
 - **A question begins with the agent's words, and under them, softer, is what is really done**: what is pressed, by the app's own name for it ("Press “Send” in
   Mail"), with the file whose menu it is in or what is chosen, the first three by name and how many more; a text with all its lines, a form with every field and what goes into it (`app-word.ts`, `app-asked.ts`). Both keep their lines, and each scrolls past eight of them, so that what is done and the two buttons are always in sight. A yes is to that one act: a step that asks does nothing else, and
   nothing is pressed where the selection or the row has changed while the person thought. Passwords are never typed, whatever the mode.

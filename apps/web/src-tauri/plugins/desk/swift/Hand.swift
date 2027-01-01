@@ -15,9 +15,12 @@ struct ActAsk: Decodable, Sendable {
     var asked: Bool?
     /// Another field of the same form is written right after (`Form.swift`).
     var more: Bool?
+    /// What a field was called as it was read: an app that draws its lines anew has the same control stand for another of them.
+    var named: String?
 
     /// What may bring another page. A text that is written brings none.
     static let presses: Set = ["click", "double"]
+    static let writes: Set = ["type", "select"]
 
     /// How much of what it comes to is waited for before the next step. A field was seen to have its text by then. What opens a menu,
     /// a file or what shows under a pointer is waited for whole: the answer says whether a menu is open.
@@ -84,8 +87,12 @@ struct Hand: Sendable {
     let front: @MainActor @Sendable () async throws(Words) -> Void
     /// Has it come in front, whoever has the keys: the wheel turns what is under the pointer.
     let inSight: @MainActor @Sendable () async throws(Words) -> Void
+    /// Until the app has come to rest: what it draws anew once a field is left, or taken, is there.
+    var rests: @MainActor @Sendable () async -> Void = { try? await Task.sleep(for: .milliseconds(80)) }
     /// The form it writes a field of with others to come, which are all looked at with the last; none, each thing is seen to by itself.
     var form: Form?
+    /// What the field that is written into was called as it was read; none, that is not known.
+    var named: String?
 
     static let soon = Duration.milliseconds(500)
     /// A form may keep a button off until its server has said yes.

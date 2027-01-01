@@ -5,7 +5,9 @@ import { Stop } from '@localix-code/program'
 
 import { actOn } from '../acting.ts'
 import type { Acting, Target } from '../acting.ts'
+import type { Control } from '../control.ts'
 import { isField, named } from '../controls.ts'
+import type { Named } from '../controls.ts'
 import { radioIn } from './radios.ts'
 import { quoted } from './sought.ts'
 import { controlsOf } from './tree.ts'
@@ -30,7 +32,7 @@ async function sorted(work: Work, all: readonly Field[]) {
   const none: string[] = []
   for (const field of all) {
     const [words, value] = field
-    const at = named(controls, words, 'type')
+    const at = calledBy(controls, words, value)
     const isCalled = 'ref' in at && at.near === undefined && fields.has(at.ref)
     try {
       // A group of the very words is meant before a field that only has them among its own.
@@ -46,6 +48,27 @@ async function sorted(work: Work, all: readonly Field[]) {
   }
   return { seen, left, none }
 }
+
+/** What is ticked and not written in. */
+const TICKED = /^(checkbox|switch|radio)$/
+
+/** The field of those words; of a field and a box that are called the same the value tells which is meant. */
+function calledBy(controls: readonly Control[], words: string, value: string): Named {
+  const at = named(controls, words, 'type')
+  if ('ref' in at || at.none === true) return at
+  const isTick = value === 'true' || value === 'false'
+  const one = named(
+    controls.filter(({ role }) => TICKED.test(role) === isTick),
+    words,
+    'type',
+  )
+  return 'ref' in one ? one : at
+}
+
+const WHOLE = 'form: '
+/** Why a field was not written. With the last of them all are looked at, and what is told then names the one it is of. */
+const saidOf = (words: string, why: string): string =>
+  why.startsWith(WHOLE) ? why.slice(WHOLE.length) : `${quoted(words)}: ${why}`
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -74,7 +97,14 @@ export async function filledIn(
     await work.doing(said, isFirst ? asks : null, act, isFirst ? about : undefined)
   }
   const { seen, left, none } = await sorted(work, all)
-  for (const [at, one] of seen.entries()) await put(one, at < seen.length - 1)
+  for (const [at, one] of seen.entries()) {
+    const isWord = !isAsked
+    await put(one, at < seen.length - 1).catch((error: unknown) => {
+      // What they were asked about all of it is no matter of one field.
+      if (error instanceof Stop || isWord) throw error
+      none.push(all.length === 1 ? messageOf(error) : saidOf(one.field[0], messageOf(error)))
+    })
+  }
   let isLate = false
   for (const field of left) {
     // The first of them was waited for, and nothing has come.

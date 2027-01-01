@@ -109,7 +109,7 @@ extension Front {
             let (form, whole) = formed(ask)
             var adds = try await worked(seen, quiet, until: form == nil ? ask.until : .written, shows: pressed) { hand throws(Words) in
                 var hand = hand
-                hand.form = form
+                (hand.form, hand.named) = (form, ask.named)
                 return try await self.act(ask, hand, seen)
             }
             if let whole, let said = try await hand(seen, quiet: quiet).looks(at: whole) { adds = [adds, said].compactMap(\.self).joined(separator: " ") }
@@ -241,6 +241,11 @@ extension Front {
 
     /// The form that an act writes a field of; or, where it is the last of one, that whole form, which is then looked at.
     private func formed(_ ask: ActAsk) -> (writes: Form?, whole: Form?) {
+        // What is pressed next has nothing to do with it.
+        guard ActAsk.writes.contains(ask.op) else {
+            form = nil
+            return (nil, nil)
+        }
         let open = form?.isOver == false ? form : nil
         form = ask.more == true ? open ?? Form() : nil
         return form == nil ? (nil, open) : (form, nil)
@@ -315,7 +320,7 @@ extension Front {
             try await self.comes(seen.app, keys: keys)
         }
         return Hand(app: seen.id, clipboard: clipboard, behind: behind, front: { () async throws(Words) in try await front(true) },
-                    inSight: { () async throws(Words) in try await front(false) })
+                    inSight: { () async throws(Words) in try await front(false) }, rests: { [weak self] in await self?.ear(of: seen.id).settled(.taken) })
     }
 
     static func read<T: Decodable>(_ type: T.Type, _ args: Data) throws(Words) -> T {

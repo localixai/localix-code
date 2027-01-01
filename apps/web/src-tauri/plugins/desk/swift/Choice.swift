@@ -62,7 +62,10 @@ extension Hand {
             try await picked(wanted, of: node, asked: asked, hasCommands: hasCommands)
         }
         await MainActor.run { Self.since[app] = .now }
-        await form?.wrote(wanted, into: node, isPicked: true)
+        if let form {
+            let name = await off { Facts(node)?.label ?? "" }
+            await form.wrote(wanted, into: node, as: name, isPicked: true)
+        }
     }
 
     private func picked(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {

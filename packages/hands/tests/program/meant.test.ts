@@ -144,6 +144,49 @@ test('each field of a form but the last of those that are there says that anothe
   expect(at.acts.map(({ more }) => more)).toEqual([undefined])
 })
 
+test('of a field and a box of one name the value tells which is meant', async () => {
+  const at = windowOf([field('Company', 'e1'), { r: 'checkbox', n: 'Company', e: 'e2' }])
+  const { run } = programsOver({ X: at.app })
+  await run("fill({ Company: 'Navy' }); fill('Company', true)")
+  expect(at.acts.map(({ ref, value }) => [ref, value])).toEqual([
+    ['e1', 'Navy'],
+    ['e2', 'true'],
+  ])
+})
+
+test('a field that cannot be written keeps none of the others from it, and is told with what it was', async () => {
+  const at = windowOf([field('First', 'e1'), field('Birthday', 'e2'), field('City', 'e3')])
+  const { run } = programsOver({
+    X: {
+      ...at.app,
+      does: (act) => {
+        if (act.ref === 'e2') throw new Error('the app put back what was there')
+        const told = at.app.does(act)
+        if (act.ref === 'e3') throw new Error('form: the textbox "First" shows nothing')
+        return told
+      },
+    },
+  })
+  const { report, missed } = await run("fill({ First: 'Ada', Birthday: 'soon', City: 'Patras' })")
+  expect([missed, [...at.values.keys()]]).toEqual([true, ['e1', 'e3']])
+  expect(report).toContain(
+    '“Birthday”: the app put back what was there\nthe textbox "First" shows nothing',
+  )
+  // After a no nothing more is written.
+  const no = windowOf([field('First', 'e1'), field('City', 'e3')])
+  const asked = programsOver({
+    X: {
+      ...no.app,
+      does: (act) => {
+        no.app.does(act)
+        throw new Error('the person said no')
+      },
+    },
+  })
+  await asked.run("fill({ First: 'Ada', City: 'Patras' }, { asks: 'So?' })")
+  expect(no.acts.map(({ ref }) => ref)).toEqual(['e1'])
+})
+
 test('a field that the others bring is filled in after them', async () => {
   const at = windowOf([{ r: 'checkbox', n: 'Gift', e: 'e1' }], () =>
     at.values.has('e1') ? [field('Words for the card', 'e2')] : [],
