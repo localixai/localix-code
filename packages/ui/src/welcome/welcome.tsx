@@ -1,7 +1,7 @@
 /**
  * The welcome (TERM-105, TERM-201): the first steps of Localix Code, the same in every place it is in, each step where there is
  * something to say of it: what this place does, the agents (as the steps are gone through again: a first start has just asked for
- * one), the languages a person speaks and the models they bring, remote access, Localix Wing, and the four places. Shown once
+ * one), the languages a person speaks and the models they bring, remote access, and the four places. Shown once
  * after a place first reached localixd, and again at the person's word in Settings. An extension has it in its panel, a window
  * over itself (`WelcomeOver`).
  */
@@ -15,9 +15,6 @@ import { REMOTE_FLAGS, useRemoteAccess } from '../machines/remote-access.tsx'
 import { useMayBring, useVoice } from '../voice/voice-context.tsx'
 import { useVoiceSetup } from '../voice/voice-setup.ts'
 import { VOICE_FLAG, voiceSteps } from '../voice/voice-step.tsx'
-import { useWing } from '../wing/wing-on.ts'
-import { WingStep } from '../wing/wing-step.tsx'
-import { keyWords } from '../workspace/keys.ts'
 import { Everywhere } from './everywhere.tsx'
 import { ProductPicture } from './pictures.tsx'
 import type { Product } from './products.ts'
@@ -52,7 +49,6 @@ function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameS
   const mayBring = useMayBring()
   const setup = useVoiceSetup(voice?.view ?? NO_VOICE)
   const remote = useRemoteAccess()
-  const wing = useWing()
   const all: readonly (FrameStep | null)[] = [
     {
       id: 'here',
@@ -66,7 +62,6 @@ function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameS
     again === true ? { id: 'agents', view: <AgentsStep leave={done} /> } : null,
     ...(voice === null || !mayBring ? [] : voiceSteps(setup)),
     remote && { id: 'remote', view: <RemoteStep remote={remote} /> },
-    wing && { id: 'wing', view: <WingStep wing={wing} keys={keyWords('open-wing')} /> },
     { id: 'everywhere', view: <Everywhere here={browser === true ? null : here} /> },
   ]
   const now = all.flatMap((step) => step ?? [])

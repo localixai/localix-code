@@ -1,7 +1,6 @@
 /**
  * Localix Wing's section of Settings: nothing where the host has no Wing; one switch, off until
- * chosen, that says what is; while it is on the way to its shortcut, the ideas, and the
- * system's leaves only while they are missing. No chord is said here: Keyboard has them.
+ * chosen, that says what is; while it is on the way to its shortcuts. No chord is said here: Keyboard has them.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -81,26 +80,4 @@ test('while on it leads to its shortcuts, found there, and says no chord itself'
   await act(async () => root?.render(<KeysSection />))
   expect(node.querySelectorAll('.lx-pref-chord').length).toBeGreaterThan(20)
   stop()
-})
-
-test('the system’s leaves are asked for only while it is on and has not them', async () => {
-  const shell = fakeWing({ reads: false, sees: false })
-  gone = setWing(shell.port)
-  const node = await drawn()
-  expect(button(node, 'Allow')).toBeUndefined()
-  await act(async () => toggle(node)?.click())
-  const allows = () =>
-    [...node.querySelectorAll('button')].filter(({ textContent }) => textContent === 'Allow…')
-  expect(allows().map((each) => each.getAttribute('aria-label'))).toEqual([
-    'Allow Accessibility',
-    'Allow Screen Recording',
-  ])
-  await act(async () => allows()[0]?.click())
-  expect(shell.of('allow')).toEqual([['reads']])
-  // The person gave it in the system's settings and came back.
-  const looks = shell.of('look').length
-  window.dispatchEvent(new page.Event('focus') as unknown as Event)
-  expect(shell.of('look').length).toBe(looks + 1)
-  await act(async () => shell.lets({ reads: true, sees: true }))
-  expect(button(node, 'Allow')).toBeUndefined()
 })

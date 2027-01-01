@@ -1,62 +1,22 @@
 /**
- * The door to Localix Wing at the side's foot, right of the account: a press opens its window over
- * the app the person was in, with the chat that is open here. The first one, while Wing may not read other apps yet, asks for all it needs in
- * the ui's one dialog: the system's two leaves and the keys that open it from then on. Cancel leaves
- * Wing as it was. Nothing where the host has no Wing (`wing-on.ts`).
+ * The way into the small window at the side's foot, right of the account: a press opens it over the app the person was in,
+ * with the chat that is open here. Nothing where the host has none (`wing-on.ts`).
  */
-import { useState } from 'react'
-
 import { IconButton } from '../controls/button.tsx'
-import { Dialog } from '../controls/dialog.tsx'
-import { OneKey } from '../home/one-key.tsx'
 import { withKeys } from '../workspace/keys.ts'
-import { WingLeaves } from './wing-leaves.tsx'
-import { openWing, switchWing, useWing } from './wing-on.ts'
+import { openWing, useWing } from './wing-on.ts'
 
 const OPEN = 'Open Wing'
 
 export function WingButton() {
-  const wing = useWing()
-  /** The first steps are up, and whether Wing was on before them. */
-  const [steps, setSteps] = useState<{ readonly was: boolean } | null>(null)
-  if (wing === null) return null
-  const press = () => {
-    if (wing.there.reads) return openWing()
-    setSteps({ was: wing.on })
-    switchWing(true)
-  }
-  const cancel = () => {
-    if (steps?.was === false) switchWing(false)
-    setSteps(null)
-  }
+  const on = useWing()
+  if (on === null) return null
   return (
-    <>
-      <IconButton
-        icon="wing"
-        label={OPEN}
-        title={wing.on ? withKeys(OPEN, 'open-wing') : OPEN}
-        onClick={press}
-      />
-      <Dialog
-        open={steps !== null}
-        tone="neutral"
-        icon="wing"
-        title="Localix Wing"
-        detail="Your agent, in any Mac app: the chat you have open here, in a small window over the app you are in. It fixes, translates, answers and fills in."
-        body={
-          <div className="lx-settings-rows">
-            <WingLeaves wing={wing} />
-            <OneKey id="open-wing" />
-          </div>
-        }
-        yes={OPEN}
-        off={!wing.there.reads}
-        onYes={() => {
-          setSteps(null)
-          openWing()
-        }}
-        onClose={cancel}
-      />
-    </>
+    <IconButton
+      icon="wing"
+      label={OPEN}
+      title={on ? withKeys(OPEN, 'open-wing') : OPEN}
+      onClick={openWing}
+    />
   )
 }

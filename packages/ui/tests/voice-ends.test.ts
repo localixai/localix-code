@@ -15,11 +15,11 @@ test('a refused microphone has the way to the system’s page where the app can 
   expect(toastNow()?.action).toBeUndefined()
   const asked: string[] = []
   const shell = {
-    there: () => Promise.resolve({ reads: false, sees: false }),
+    there: () => Promise.resolve({ before: false }),
     hear: () => none,
     on: none,
     full: none,
-    allow: (what: string) => void asked.push(what),
+    allow: () => void asked.push('allow'),
   }
   const gone = setWing(shell as unknown as WingPort)
   await Promise.resolve()
@@ -27,6 +27,6 @@ test('a refused microphone has the way to the system’s page where the app can 
   sayEnd('microphone-refused')
   toastNow()?.action?.run()
   sayEnd('no-microphone')
-  expect([asked, toastNow()?.action]).toEqual([['hears'], undefined])
+  expect([asked, toastNow()?.action]).toEqual([['allow'], undefined])
   gone()
 })

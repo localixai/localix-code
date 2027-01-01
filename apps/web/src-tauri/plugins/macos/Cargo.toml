@@ -3,7 +3,7 @@
 # (`src/clicks.rs`), the system's wake and display changes (`src/wake.rs`), the fingers on the
 # trackpad (`src/trackpad.rs`), the menu of the app's icon in the Dock (`src/dock.rs`), the app's
 # registered defaults (`src/defaults.rs`), what programs say to each other (`src/signals.rs`) and
-# which apps run (`src/apps.rs`), and the in-app browser's pages, each a WebKit view of its
+# which apps run (`src/apps.rs`), each by its picture (`src/icons.rs`), the microphone's leave (`src/microphone.rs`), and the in-app browser's pages, each a WebKit view of its
 # own over the window's page (`src/pages`).
 # Apart from the shell so that the shell keeps `unsafe_code` forbidden; here `unsafe` is denied
 # everywhere but those modules, where each block says why it holds.
@@ -140,6 +140,13 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = [
   "WKWebViewConfiguration",
   "WKWebsiteDataStore",
   "WKWindowFeatures",
+] }
+# The system's leave to hear the microphone (`src/microphone.rs`), and nothing else of it.
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "AVCaptureDevice",
+  "AVMediaFormat",
 ] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
   "std",

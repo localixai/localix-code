@@ -26,8 +26,6 @@ export interface ListEntry {
   readonly group?: string | null
   /** A hairline above it: the first of a group of a menu that has no headings. */
   readonly divided?: boolean
-  /** Too many to read down: it shows only once something is looked for. */
-  readonly sought?: boolean
 }
 
 export interface OptionListProps {
@@ -52,8 +50,7 @@ function searchText(entry: ListEntry): string {
 
 /** The entries holding every word of the query, in their order (groups stay together). */
 export function filterEntries(entries: readonly ListEntry[], query: string): readonly ListEntry[] {
-  if (query.trim() === '')
-    return entries.some(({ sought }) => sought) ? entries.filter(({ sought }) => !sought) : entries
+  if (query.trim() === '') return entries
   return entries.filter((entry) => matchesQuery(query, searchText(entry)))
 }
 

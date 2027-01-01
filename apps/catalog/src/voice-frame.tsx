@@ -57,16 +57,15 @@ export const VOICE_FIT = {
 
 const none = (): void => undefined
 
-/** A Mac's own window over other apps, which the system does not let read them yet. */
+/** A Mac's own small window, by which the page asks for the microphone. */
 const WING: Parameters<typeof setWing>[0] = {
-  there: () => Promise.resolve({ reads: false, sees: false }),
+  there: () => Promise.resolve({ before: false }),
   hear: () => none,
   on: none,
   full: none,
   open: none,
   from: none,
   lands: none,
-  look: none,
   now: none,
   allow: none,
   mayHear: () => Promise.resolve(true),

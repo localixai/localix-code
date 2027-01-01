@@ -1,6 +1,6 @@
 //! Localix Wing as Localix Code's own windows have it (TERM-203): the small window over other apps (`crate::anywhere`) is one more
 //! window of this app, made and closed by the person's switch. Here is what the chat's windows ask of it, who is told that the
-//! chat comes home, which app is in front, and what the system lets the app do, said again as that changes. The way between
+//! chat comes home, and which app is in front. The way between
 //! Localix Code's own window and the other apps is `front`. The one of an earlier release, which was a program of its own, is
 //! ended (`old`).
 
@@ -8,18 +8,16 @@ pub(super) mod front;
 mod old;
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use localix_desk::{Allowed, Leave};
-use localix_macos::{apps, signals};
+use localix_macos::{apps, microphone};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State, WebviewWindow, Window, WindowEvent};
 
 use super::keeper::held;
 use super::{presence, windows};
 use crate::anywhere::{Anywhere, CARD, Home, Now, Rect, on_screen};
 
-/// What every page hears as the system lets the app do more, or less.
-const THERE: &str = "wing://there";
 /// What one window hears: it is to show this chat and say where that stands.
 const HOME: &str = "wing://home";
 /// What the window in front hears as the shortcut is pressed there: its chat goes on over the app the person was in.
@@ -28,15 +26,18 @@ const FOLDS: &str = "wing://folds";
 const VOICES: &str = "ai.localix.code://settings/voice";
 /// How the pages hear of a link of the app's own (`tauri-returns.ts`).
 const LINK: &str = "deep-link://new-url";
-/// What the system posts as a program is let read other apps, or no more.
-const LEAVES: &str = "com.apple.accessibility.api";
-/// It is posted a moment before what the system answers has changed.
-const SETTLED: Duration = Duration::from_millis(300);
 
-/// What was told of it last.
+/// How it stood as the app was started.
+#[derive(Serialize)]
+pub(crate) struct There {
+    before: bool,
+}
+
+/// What is known of it.
 #[derive(Default)]
-pub(super) struct Wing {
-    allowed: Mutex<Option<Allowed>>,
+pub(crate) struct Wing {
+    /// It had been made on this computer before this start of the app.
+    before: AtomicBool,
     /// The window that had the focus last.
     last: Mutex<Option<String>>,
 }
@@ -44,24 +45,14 @@ pub(super) struct Wing {
 /// From the app's start, whether the person has the window on or not: the app they were in is known then as it is turned on.
 pub(super) fn begin(app: &AppHandle) {
     old::ends(app);
-    *held(&app.state::<Wing>().allowed) = allowed();
+    let state = app.state::<Wing>();
+    (state.before).store(Anywhere::was_on(app), Ordering::Relaxed);
     front::begin(app);
     let heard = app.clone();
     apps::follow_front(Box::new(move |own| {
         heard.state::<Anywhere>().fronts(own);
         front::minds(&heard);
     }));
-    let changed = app.clone();
-    signals::follow(
-        LEAVES,
-        Box::new(move |_| {
-            let app = changed.clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(SETTLED).await;
-                looks(&app);
-            });
-        }),
-    );
 }
 
 /// Which window was in front last, and that the small one is closed.
@@ -84,22 +75,6 @@ pub(super) fn of_window(window: &Window, event: &WindowEvent) {
             });
         }
         _ => {}
-    }
-}
-
-/// What the system lets the app do; none, there is no way to other apps on it.
-fn allowed() -> Option<Allowed> {
-    Some(localix_desk::desk()?.allowed())
-}
-
-/// Tells every page what the system lets the app do, where that is another thing than was told.
-fn looks(app: &AppHandle) {
-    let now = allowed();
-    if std::mem::replace(&mut *held(&app.state::<Wing>().allowed), now) == now {
-        return;
-    }
-    if let Err(why) = app.emit(THERE, now) {
-        eprintln!("Localix Wing: the pages were not told of it: {why}");
     }
 }
 
@@ -152,10 +127,13 @@ fn place(window: &WebviewWindow, at: Rect) -> Option<Rect> {
     on_screen((corner.x, corner.y), at)
 }
 
-/// What the system lets the app do; none, there is no Localix Wing on it.
+/// Whether there is one, and whether the person had it on here before this start: what was chosen then is kept apart by that
+/// from what nobody ever chose.
 #[tauri::command]
-pub(crate) fn wing_there() -> Option<Allowed> {
-    allowed()
+pub(crate) fn wing_there(state: State<'_, Wing>) -> There {
+    There {
+        before: state.before.load(Ordering::Relaxed),
+    }
 }
 
 /// The person's switch, told as each page starts too.
@@ -184,18 +162,24 @@ pub(crate) fn wing_lands(window: WebviewWindow, state: State<'_, Anywhere>, at: 
     state.lands(at.and_then(|at| place(&window, at)));
 }
 
-/// Has the system ask the person for what Localix Wing needs: `reads` other apps, or `sees` the screen.
+/// Whether the system lets the app hear the microphone: it asks the person the first time, and this waits for their word.
 #[tauri::command]
-pub(crate) fn wing_allow(what: Leave) {
-    if let Some(desk) = localix_desk::desk() {
-        desk.allow(what);
-    }
+pub(crate) async fn microphone_heard() -> Result<bool, String> {
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let tell = Mutex::new(Some(tell));
+    microphone::ask(Box::new(move |is| {
+        if let Some(tell) = held(&tell).take() {
+            // Nobody waits any more where the page is gone.
+            let _ = tell.send(is);
+        }
+    }));
+    told.await.map_err(|why| why.to_string())
 }
 
-/// Looks again what the system lets the app do: the person may have been in its settings.
+/// Shows where the person lets the app hear it.
 #[tauri::command]
-pub(crate) fn wing_look(app: AppHandle) {
-    looks(&app);
+pub(crate) fn microphone_settings() {
+    microphone::settings();
 }
 
 /// What is open in the window that tells it, which is the one in front, or was last.

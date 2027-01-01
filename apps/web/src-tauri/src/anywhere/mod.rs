@@ -1,9 +1,10 @@
-//! The window over any other app (TERM-190, TERM-196): one shortcut takes where the person is there, and a small window
-//! in the corner of the screen offers what can be done with it. The agent and its session are the page's, which is an ordinary client of
-//! localixd; here is what a page cannot do itself: look into the app in front and act there, stand over it, and put a text in.
+//! The small window over any other app (TERM-190, TERM-207): the chat that is open in Localix Code, in a corner of the screen,
+//! a shortcut away. The agent and its session are the page's, which is an ordinary client of localixd; here is what a page cannot do
+//! itself: stand over the app in front, and say which one that is. What that app shows is read by nobody, so the system asks the
+//! person for no leave.
 //!
-//! What another system needs of its own is behind two traits: the other apps (`localix_desk::Desk`) and a window that
-//! stands over them ([`Over`]). Here they are joined. It is a window of Localix Code's own (TERM-203), made while the person has
+//! What another system needs of its own is behind a trait, a window that stands over other apps ([`Over`]), and a few calls
+//! ([`System`]). It is a window of Localix Code's own (TERM-203), made while the person has
 //! it on, which shows the chat that is open there: it comes out of that chat, and goes home to it as Localix Code is in front
 //! again. What Localix Code's other windows ask of it is the platform's (on the Mac `platform/macos/wing.rs`).
 //!
@@ -12,10 +13,8 @@
 
 mod chat;
 mod commands;
-mod files;
 mod heard;
 mod hold;
-mod ideas;
 mod now;
 mod on;
 mod place;
@@ -24,7 +23,6 @@ mod turns;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use localix_desk::Desk;
 use localix_steady::steady;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _, WebviewWindow};
@@ -32,8 +30,6 @@ use tokio::sync::oneshot;
 
 pub(crate) use chat::on_screen;
 pub(crate) use commands::*;
-pub(crate) use files::*;
-pub(crate) use ideas::*;
 pub(crate) use now::Now;
 pub(crate) use place::Rect;
 
@@ -53,9 +49,6 @@ pub(crate) enum Manner {
     Stays,
     /// It gives the ones it has back to the app under it, and is as with [`Manner::Stays`] from then on.
     Gives,
-    /// It has none for a moment, while something is done in the app under it, and hears nothing. An app that comes in front by
-    /// that is the one it stands over after.
-    Aside,
     /// Folded into its corner of the screen: it never has any, and stands over every app.
     Corner,
     /// Folded, with nothing to say: it leaves a full screen alone.
@@ -71,7 +64,7 @@ pub(crate) enum Heard {
     Came,
     /// They went from it into the app under it, which has the keys now.
     Went,
-    /// They clicked or typed there.
+    /// They clicked there.
     Touched,
     /// The pointer came to the card, or left it.
     Pointed(bool),
@@ -90,8 +83,6 @@ pub(crate) trait Over: Send + Sync {
     fn show(&self, at: Rect, manner: Manner, from: Option<Rect>);
     /// It goes to `at`, or stays, and fades out: told as it is there ([`Heard::Landed`]), if it is not shown again meanwhile.
     fn lands(&self, at: Option<Rect>);
-    /// An app is opened for the person, or `is` no more: one that comes in front meanwhile is none they have gone to.
-    fn goes(&self, is: bool);
     /// The button is down on ground of the page's own: it goes with the pointer until that is let go.
     fn drag(&self);
     /// Out of sight: the keys are the app's in front again.
@@ -109,13 +100,26 @@ pub(crate) struct Home {
     cwd: String,
 }
 
+/// An app of the person's, as the system's workspace has it: nothing of what it shows is known.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Theirs {
+    /// The system's id of it, or its name where it has none.
+    pub(crate) id: String,
+    pub(crate) name: String,
+}
+
 /// What a system gives. Each is called on the main thread.
 #[derive(Clone, Copy)]
 pub(crate) struct System {
-    pub(crate) desk: fn() -> Option<Box<dyn Desk>>,
     pub(crate) over: &'static dyn Over,
     /// Whether Localix Code is the app in front.
-    pub(crate) front: fn() -> bool,
+    pub(crate) is_front: fn() -> bool,
+    /// The app in front, and where its window stands.
+    pub(crate) front: fn() -> Option<(Theirs, Option<Rect>)>,
+    /// Has that app come in front, and calls back once it is there; at once, where it does not run.
+    pub(crate) bring: fn(&Theirs, Box<dyn FnOnce()>),
+    /// That app's picture, a PNG.
+    pub(crate) icon: fn(&Theirs) -> Option<Vec<u8>>,
     /// Tells Localix Code's window in front, or the one that was last, that this chat is to be shown there; with the flag it is
     /// brought in front first.
     pub(crate) home: fn(&AppHandle, Home, bool),
@@ -143,6 +147,11 @@ impl Anywhere {
             wanted: Mutex::default(),
             now: Mutex::default(),
         }
+    }
+
+    /// Whether it was ever made on this computer: its folder is there from then on.
+    pub(crate) fn was_on(app: &AppHandle) -> bool {
+        on::folder(app).is_ok_and(|folder| folder.is_dir())
     }
 
     /// Works on it where it is on. On the main thread.
@@ -183,6 +192,23 @@ impl Anywhere {
     /// Opens it over the app that has just come in front of Localix Code, once the page is there.
     pub(crate) fn open(&self) {
         self.with(On::call);
+    }
+
+    /// That app comes in front, and the window opens over it with the chat `from`; or, where the app runs no more, over what is in
+    /// front: a talk outlives the app it was asked in.
+    pub(crate) fn bring(&self, app: &AppHandle, theirs: &Theirs, from: String) {
+        let app = app.clone();
+        // Outside the lock: it may be called back at once.
+        (self.system.bring)(
+            theirs,
+            Box::new(move || {
+                app.state::<Self>().with(|on| {
+                    // The system may tell of it only after this.
+                    on.other();
+                    on.open(Some(from), true);
+                });
+            }),
+        );
     }
 
     /// Localix Code has come in front, or, not `code`, another app.

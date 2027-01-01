@@ -1,12 +1,10 @@
 /**
  * Settings, Localix Wing: the one switch of the window over other apps (`wing/wing-on.ts`), off until
- * chosen and this device's; a section only where the host has a Wing. While it is on: what the
- * system does not let it do yet, its shortcuts, which Keyboard alone shows and changes, and its button in the corner. What else there is to set is the chat's own.
+ * chosen and this device's; a section only where the host has a Wing. While it is on: its shortcuts, which Keyboard alone shows and changes, and its button in the corner. What else there is to set is the chat's own.
  */
 import { SettingsSection } from '@localix-code/ui-kit'
 
 import { setPreference, usePreferences } from '../lib/preferences.ts'
-import { WingLeaves } from '../wing/wing-leaves.tsx'
 import { switchWing, useWing } from '../wing/wing-on.ts'
 import { Row, SwitchRow } from './daemon-rows.tsx'
 import { askKeys } from './settings-at.ts'
@@ -15,20 +13,19 @@ import { askKeys } from './settings-at.ts'
 const KEYS = 'localix wing'
 
 export function WingSection() {
-  const wing = useWing()
+  const on = useWing()
   const { wingCorner, wingFull } = usePreferences()
-  if (wing === null) return null
+  if (on === null) return null
   return (
     <SettingsSection>
       <SwitchRow
         name="Localix Wing"
         detail="A small window over the app you are in: your chat, always at hand."
-        on={wing.on}
-        toggle={() => switchWing(!wing.on)}
+        on={on}
+        toggle={() => switchWing(!on)}
       />
-      {wing.on ? (
+      {on ? (
         <>
-          <WingLeaves wing={wing} missing />
           <Row name="Shortcuts" open={() => askKeys(KEYS)} />
           <SwitchRow
             name="Shortcuts over full screen"

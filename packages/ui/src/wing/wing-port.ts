@@ -13,12 +13,10 @@ import type { SpotNow } from '../spot/spot-port.ts'
  *  another computer's. */
 export type WingNow = Omit<SpotNow, 'folder'>
 
-/** What the system can be asked to let the app do: read other apps, see their windows, hear the microphone. */
-export type SpotLeave = keyof SpotLeaves | 'hears'
-
-export interface SpotLeaves {
-  readonly reads: boolean
-  readonly sees: boolean
+/** How it stood as the app was started. */
+export interface WingThere {
+  /** It had been on on this computer before. */
+  readonly before: boolean
 }
 
 /** A place in this window, in its own pixels. */
@@ -31,8 +29,6 @@ export interface WingPlace {
 
 /** What this window hears of Wing. */
 export type WingTold =
-  /** What the system lets the app do has changed. */
-  | { readonly kind: 'there'; readonly there: SpotLeaves }
   /** The person comes back from Wing with that chat, null a new one: it is shown here, and `lands` says where. */
   | { readonly kind: 'home'; readonly session: SessionId | null; readonly folder: string }
   /** They pressed Wing's key here: the chat goes into Wing, over the app they were in before. */
@@ -51,7 +47,7 @@ export const hearsWing =
 
 export interface WingPort {
   /** Null where this app has no Wing in it. */
-  readonly there: () => Promise<SpotLeaves | null>
+  readonly there: () => Promise<WingThere | null>
   /** Hears what is told of it, until the returned call. */
   readonly hear: (heard: (told: WingTold) => void) => () => void
   /** The person's switch: its window is made, or gone. */
@@ -64,10 +60,8 @@ export interface WingPort {
   readonly from: (at: WingPlace) => void
   /** Wing's window goes into that place, and is gone; null, it goes where it is. */
   readonly lands: (at: WingPlace | null) => void
-  /** Has it look again what the system lets it do; `hear` tells. */
-  readonly look: () => void
-  /** Has the system ask the person for what Wing needs, or show where the microphone is allowed. */
-  readonly allow: (what: SpotLeave) => void
+  /** Shows where the system lets the app hear the microphone. */
+  readonly allow: () => void
   /** Whether the system lets the app hear the microphone: it asks the person the first time, and this waits for their word. True
    *  where the shell cannot say. */
   readonly mayHear: () => Promise<boolean>

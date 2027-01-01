@@ -96,7 +96,7 @@ export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
 export { keyLabel } from './workspace/keys.ts'
 // The small window over other apps, where the host's shell has one, and what is open.
-export type { SpotLeaves, WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
+export type { WingNow, WingPlace, WingPort, WingThere, WingTold } from './wing/wing-port.ts'
 export { followOpenNow } from './wing/open-now.ts'
 export { setWing, wingOn } from './wing/wing-on.ts'
 export { followCallWay } from './wing/call-way.ts'

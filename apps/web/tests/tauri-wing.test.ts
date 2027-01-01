@@ -41,7 +41,7 @@ const turns = async () => {
   for (let at = 0; at < 6; at += 1) await Promise.resolve()
 }
 
-const THERE = { reads: true, sees: false }
+const THERE = { before: true }
 
 test('each call is the shell’s command of its name', async () => {
   const { wing, asked } = shell({ wing_there: THERE })
@@ -54,24 +54,22 @@ test('each call is the shell’s command of its name', async () => {
   }
   wing.on(true)
   wing.open()
-  wing.look()
   wing.now(now)
   wing.full(false)
   wing.from(at)
   wing.lands(at)
   wing.lands(null)
-  wing.allow('reads')
+  wing.allow()
   expect(await wing.there()).toEqual(THERE)
   expect(asked).toEqual([
     ['wing_on', { on: true }],
     ['wing_open', null],
-    ['wing_look', null],
     ['wing_now', { now }],
     ['wing_full', { on: false }],
     ['wing_from', { at }],
     ['wing_lands', { at }],
     ['wing_lands', { at: null }],
-    ['wing_allow', { what: 'reads' }],
+    ['microphone_settings', null],
     ['wing_there', null],
   ])
 })
@@ -81,19 +79,16 @@ test('what the shell tells is heard until stopped, and what cannot be read is sa
   const heard: unknown[] = []
   const stop = wing.hear((told) => heard.push(told))
   await turns()
-  tell('there', THERE)
-  tell('there', { reads: 1 })
   tell('home', { session: 's1', cwd: '/w/shop' })
   tell('home', { session: null, cwd: '/w/shop' })
   tell('home', { session: 's1' })
   tell('folds')
   expect(heard).toEqual([
-    { kind: 'there', there: THERE },
     { kind: 'home', session: 's1', folder: '/w/shop' },
     { kind: 'home', session: null, folder: '/w/shop' },
     { kind: 'folds' },
   ])
-  expect(warned).toEqual(['wing://there could not be read', 'wing://home could not be read'])
+  expect(warned).toEqual(['wing://home could not be read'])
   stop()
   await turns()
   expect(hearers.size).toBe(0)
@@ -109,18 +104,18 @@ test('an app with no Wing has none, and a command that did not go is said', asyn
 
 /** What the page is told, asks and says where the shell answers so. */
 async function hears(answer: unknown): Promise<readonly unknown[]> {
-  const { wing, asked, warned } = shell({ anywhere_tell: answer })
+  const { wing, asked, warned } = shell({ microphone_heard: answer })
   return [await wing.mayHear(), asked, warned]
 }
 
 test('whether it may hear is the shell’s to say, and a shell that cannot leaves it to the page', async () => {
-  const asks = [['anywhere_tell', { what: 'hears', args: {} }]]
-  expect(await hears({ hears: false })).toEqual([false, asks, []])
-  expect(await hears({ hears: true })).toEqual([true, asks, []])
-  expect(await hears({ rejects: 'no question is called hears' })).toEqual([
+  const asks = [['microphone_heard', null]]
+  expect(await hears(false)).toEqual([false, asks, []])
+  expect(await hears(true)).toEqual([true, asks, []])
+  expect(await hears({ rejects: 'no such command' })).toEqual([
     true,
     asks,
-    ['whether the microphone may be heard: no question is called hears'],
+    ['whether the microphone may be heard: no such command'],
   ])
   expect(await hears(null)).toEqual([
     true,

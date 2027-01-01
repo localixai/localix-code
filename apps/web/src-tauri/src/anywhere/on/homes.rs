@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use super::super::chat::From;
 use super::super::place::Rect;
-use super::super::sight::{Came, Late, OPENS, WAITS};
+use super::super::sight::{Came, Late, WAITS};
 use super::super::{later, tell};
 use super::{On, does};
 
@@ -19,8 +19,8 @@ impl On {
             Came::Lands => {}
             Came::Waits(time) => self.minds(time),
             Came::Hides => {
-                if self.turns.front().is_some() {
-                    // It is just being opened, or a text is being put in.
+                if self.turns.is_open() {
+                    // It is just being opened.
                     self.folds();
                 }
                 self.turns.leaves();
@@ -31,11 +31,9 @@ impl On {
         tell(&self.app, "anywhere://home", ());
     }
 
-    /// Another app has come in front: the folded window is seen again, or the window opens there.
+    /// Another app has come in front: the folded window is seen again.
     pub(in crate::anywhere) fn other(&mut self) {
-        if let Some(desk) = self.sight.other() {
-            self.open(Some(desk), false);
-        }
+        self.sight.other();
         self.rests();
     }
 
@@ -79,18 +77,5 @@ impl On {
                 Late::Landed => on.landed(),
             }
         });
-    }
-
-    /// The app of that desk was opened from a chat of Localix Code's: its page opens the window over it, or has thought better
-    /// of it after a while.
-    pub(super) fn brought(&self, desk: u64) {
-        later(&self.app, Some(OPENS), move |on| on.settles(Some(desk)));
-    }
-
-    /// The window is open over the app that was opened, or will not be: the folded one is held back no more.
-    pub(super) fn settles(&mut self, desk: Option<u64>) {
-        if self.sight.settles(desk) {
-            self.rests();
-        }
     }
 }

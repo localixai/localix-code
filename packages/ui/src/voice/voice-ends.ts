@@ -5,7 +5,7 @@
 import type { VoiceEnd } from '@localix-code/contracts'
 
 import { showToast } from '../toast/store.ts'
-import { allowWing, canAllow } from '../wing/wing-on.ts'
+import { allowHearing, canAllow } from '../wing/wing-on.ts'
 
 /** Why the person is heard no more; `unsaid`, an answer on a call could not be said aloud. */
 export type Fell = VoiceEnd | 'unsaid'
@@ -32,7 +32,7 @@ export const wordsOf = (why: Fell): readonly [text: string, detail: string] => S
 export function sayEnd(why: Fell): void {
   const [text, detail] = wordsOf(why)
   const isMended = why === 'microphone-refused' && canAllow()
-  const action = isMended ? { label: 'Allow…', run: () => allowWing('hears') } : undefined
+  const action = isMended ? { label: 'Allow…', run: allowHearing } : undefined
   // The answer itself is there to read: nothing is wrong with it.
   showToast(text, why === 'unsaid' ? 'calm' : 'error', { detail, action })
 }

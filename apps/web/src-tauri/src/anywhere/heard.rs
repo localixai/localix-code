@@ -1,8 +1,7 @@
 //! What the window hears of the person, and who is told of it.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 use tauri::{AppHandle, Manager as _};
@@ -10,12 +9,9 @@ use tauri::{AppHandle, Manager as _};
 use super::on::On;
 use super::{Anywhere, Heard, later, tell};
 
-/// So long after the last click or key in the app under the window it is looked at again.
-const SETTLED: Duration = Duration::from_millis(150);
-
 /// What the window hears of the person comes to its page, and to `keys`, which says whether it has them.
 pub(super) fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard) + Send + Sync> {
-    let (app, keys, last) = (app.clone(), Arc::clone(keys), Arc::new(AtomicU64::new(0)));
+    let (app, keys) = (app.clone(), Arc::clone(keys));
     Box::new(move |heard| match heard {
         Heard::Away => {
             keys.store(false, Ordering::Relaxed);
@@ -29,15 +25,7 @@ pub(super) fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard
         }
         // The system may say so while the window is worked on.
         Heard::Landed => later(&app, None, On::landed),
-        Heard::Touched => {
-            let last = Arc::clone(&last);
-            let this = last.fetch_add(1, Ordering::Relaxed) + 1;
-            later(&app, Some(SETTLED), move |on| {
-                // The last of several is the one it has come to.
-                if last.load(Ordering::Relaxed) == this {
-                    on.touched();
-                }
-            });
-        }
+        // That app may have come in front by the very click: the system tells of it first.
+        Heard::Touched => later(&app, None, |on| on.touched()),
     })
 }

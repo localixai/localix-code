@@ -23,7 +23,7 @@ const turns = async () => {
   for (let at = 0; at < 4; at += 1) await Promise.resolve()
 }
 
-async function begun(there: Parameters<typeof fakeWing>[0] = {}) {
+async function begun(there?: Parameters<typeof fakeWing>[0]) {
   const shell = fakeWing(there)
   gone = setWing(shell.port)
   await turns()
@@ -48,14 +48,6 @@ test('opened, it is turned on by that, before it opens', async () => {
   expect(preferences().wing).toBe(true)
   // There is no chat on this page for it to come out of.
   expect(shell.called.map(([name]) => name)).toEqual(['on', 'full', 'on', 'open'])
-})
-
-test('a leave taken back by the system leaves the switch as the person has it', async () => {
-  setPreference('wing', true)
-  const shell = await begun()
-  shell.lets({ reads: false })
-  expect(wingOn()).toBe(true)
-  expect(shell.of('on')).toEqual([[true]])
 })
 
 test('whether its keys work over full screen is told as it is chosen', async () => {

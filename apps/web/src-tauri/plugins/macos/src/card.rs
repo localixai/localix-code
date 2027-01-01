@@ -17,11 +17,10 @@ mod place;
 mod pointer;
 mod under;
 
-pub(crate) use full::in_order;
 pub use full::is_full;
+pub(crate) use full::{in_order, window_of};
 pub use place::Frame;
 pub use pointer::drag;
-pub use under::goes;
 
 use ground::{ground, lined, rounded};
 use place::{Inset as _, MARGIN, PAGE, placed};
@@ -49,11 +48,8 @@ pub enum Keys {
     Taken,
     /// They stay where they are.
     Left,
-    /// The card gives them back to the app under it, and hears what is done there.
+    /// The card gives them back to the app under it, and hears the clicks there.
     Given,
-    /// The app under it has them for a moment, and nothing is heard: another app that comes in front meanwhile comes by what
-    /// is done there, and the card stands over that one after.
-    Lent,
     /// It stands over every app, only to be noticed, and a press on it takes none.
     Never,
     /// As [`Keys::Never`], and has nothing to say: it leaves a full screen alone.
@@ -76,7 +72,7 @@ pub enum Told {
     Came,
     /// They went from it into the app under it, which has the keys now.
     Went,
-    /// They clicked or typed there. Which key it was is not looked at.
+    /// They clicked there.
     Touched,
     /// The pointer came to the card, or left it. The page itself hears of none while the card has no keys.
     Pointed(bool),
@@ -100,7 +96,7 @@ struct Held {
 
 thread_local! {
     static CARD: RefCell<Option<Held>> = const { RefCell::new(None) };
-    /// What listens to the keys and clicks in other apps, while the card is seen.
+    /// What listens to the clicks in other apps, while the card is seen.
     static HEARS: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
     /// Whether it is fixed to the light or the dark; none, it is as the system is.
     static LOOKS: Cell<Option<bool>> = const { Cell::new(None) };
@@ -260,7 +256,7 @@ pub fn takes_keys() {
 pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     with(|held| {
         let seen = held.panel.isVisible();
-        if (keys.folded() || matches!(keys, Keys::Given | Keys::Lent)) && held.panel.isKeyWindow() {
+        if (keys.folded() || keys == Keys::Given) && held.panel.isKeyWindow() {
             // Gone and there again within one drawing, it has given the keys to the app in front.
             out(held);
             held.panel.orderFrontRegardless();
@@ -293,7 +289,7 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
             glides::out(&held.panel, to);
         }
         full::minds(&held.panel);
-        listen(matches!(keys, Keys::Taken | Keys::Left | Keys::Given));
+        listen(!keys.folded());
     });
 }
 
@@ -308,8 +304,8 @@ pub fn lands(at: Option<Frame>) {
     });
 }
 
-/// Hears, or no more, the person type and click in the app under the card: as each is let go, since what they choose by it
-/// is chosen then. All the while the card is in sight, though it has the keys: begun by the press that takes them from it,
+/// Hears, or no more, the person click in the app under the card, which needs no leave of the system's, as hearing them type
+/// would. All the while the card is in sight, though it has the keys: begun by the press that takes them from it,
 /// the end of that very press is never told.
 fn listen(on: bool) {
     if on == HEARS.with(|hears| hears.borrow().is_some()) {
@@ -323,9 +319,9 @@ fn listen(on: bool) {
         let heard = RcBlock::new(|_: NonNull<NSEvent>| {
             steady(|| with(|held| (held.panel.ivars())(Told::Touched)));
         });
-        let mask = NSEventMask::KeyUp | NSEventMask::LeftMouseUp;
         HEARS.set(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
-            mask, &heard,
+            NSEventMask::LeftMouseUp,
+            &heard,
         ));
     }
 }

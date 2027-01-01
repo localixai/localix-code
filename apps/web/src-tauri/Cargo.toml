@@ -116,16 +116,13 @@ serde_json = "1"
 serde = { version = "=1.0.230", features = ["derive"] }
 url = "=2.5.9"
 
-# The window over any other app: the other apps (`plugins/desk`), a strategy a system and none where there is
-# none yet, their window's picture on its way to the page, and the thoughts kept for a project (`ideas`).
+# The small window over any other app (`src/anywhere`): an app's picture on its way to the page, and its moments.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-localix-ideas = { path = "ideas" }
-localix-desk = { path = "plugins/desk" }
 base64 = "0.23.1"
 tokio = { version = "1.40", default-features = false, features = ["sync", "time"] }
 
 [workspace]
-members = ["ideas", "plugins/phone", "plugins/servers", "plugins/macos", "plugins/desk", "steady", "update"]
+members = ["plugins/phone", "plugins/servers", "plugins/macos", "steady", "update"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

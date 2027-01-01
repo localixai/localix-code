@@ -13,7 +13,7 @@ import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { RollingWords } from '../motion/rolling-words.tsx'
 import { useSlots } from '../slots.tsx'
-import { allowWing, useWing } from '../wing/wing-on.ts'
+import { allowHearing, useWing } from '../wing/wing-on.ts'
 import { came, takesTelling } from './comes-later.ts'
 import { Coming } from './coming.tsx'
 import type { Dictate } from './dictation.ts'
@@ -112,7 +112,7 @@ function Acts({ setup, words }: { readonly setup: VoiceSetup; readonly words: Fi
   return (
     <>
       {isRefused ? (
-        <Button look="ink" onClick={() => allowWing('hears')}>
+        <Button look="ink" onClick={allowHearing}>
           Allow…
         </Button>
       ) : null}

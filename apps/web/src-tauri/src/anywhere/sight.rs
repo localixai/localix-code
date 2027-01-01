@@ -7,10 +7,6 @@ use std::time::Duration;
 /// So long an open window waits to be told where its chat stands, and so long its way home may take at most: after that it is
 /// put away without it.
 pub(super) const WAITS: Duration = Duration::from_secs(1);
-/// So long after an app was opened from a chat of Localix Code its page has to open the window over it. The folded one is held
-/// back meanwhile, which would only be seen to flash.
-pub(super) const OPENS: Duration = Duration::from_secs(2);
-
 /// On its way home, or about to be.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Home {
@@ -49,10 +45,6 @@ pub(super) struct Sight {
     home: Home,
     /// The number of the last wait or way home, by which its time is told from an earlier one's.
     times: u64,
-    /// An app that was opened while Localix Code was in front, by its desk: the window is to open over it.
-    brought: Option<u64>,
-    /// The page has asked for that already, and the app is not in front yet.
-    opens: bool,
 }
 
 impl Sight {
@@ -73,8 +65,6 @@ impl Sight {
         if std::mem::replace(&mut self.code, true) {
             return None;
         }
-        // The person is back before the window was there.
-        (self.brought, self.opens) = (None, false);
         if matches!(self.home, Home::Lands(_)) {
             return Some(Came::Lands);
         }
@@ -86,47 +76,24 @@ impl Sight {
         Some(Came::Waits(self.times))
     }
 
-    /// Another app has come in front. The desk the window is to open over now, where its page has asked for it.
-    pub(super) fn other(&mut self) -> Option<u64> {
+    /// Another app has come in front.
+    pub(super) fn other(&mut self) {
         self.code = false;
         if matches!(self.home, Home::Waits(_)) {
             // The person was only passing by: it stays where it is.
             self.home = Home::Away;
         }
-        if std::mem::take(&mut self.opens) {
-            self.brought
-        } else {
-            None
-        }
     }
 
-    /// That app is being opened, to be the one in front.
-    pub(super) fn brings(&mut self, desk: u64) {
-        if self.code {
-            self.brought = Some(desk);
-        }
-    }
-
-    /// The window has opened over that app, or will not. False, it was another one.
-    pub(super) fn settles(&mut self, desk: Option<u64>) -> bool {
-        let is = desk.is_some() && self.brought == desk;
-        if is {
-            (self.brought, self.opens) = (None, false);
-        }
-        is
-    }
-
-    /// Whether the window may open now with nobody asking, with the talk of the desk `from`. Over an app that was just opened
-    /// it does as soon as that is in front.
-    pub(super) fn unasked(&mut self, from: Option<u64>) -> bool {
-        self.opens = self.code && from.is_some() && self.brought == from;
+    /// Whether the window may open now with nobody asking.
+    pub(super) const fn unasked(&self) -> bool {
         !self.code
     }
 
     /// The person asks for the window: whatever it was at is over. False, there is no other app for it to be over.
     pub(super) fn asked(&mut self) -> bool {
         if !self.code {
-            (self.home, self.brought, self.opens) = (Home::Away, None, false);
+            self.home = Home::Away;
         }
         !self.code
     }
@@ -138,7 +105,7 @@ impl Sight {
 
     /// Whether the folded window is kept out of sight.
     pub(super) const fn holds(&self) -> bool {
-        self.code || self.is_landing() || self.brought.is_some()
+        self.code || self.is_landing()
     }
 
     pub(super) const fn is_landing(&self) -> bool {
@@ -193,7 +160,7 @@ mod tests {
         assert_eq!(sight.came(false), Some(Came::Hides));
         assert_eq!(sight.came(false), None, "it was there already");
         assert!(sight.holds() && !sight.shows(false));
-        assert_eq!(sight.other(), None);
+        sight.other();
         assert!(!sight.holds() && sight.shows(false));
     }
 
@@ -235,41 +202,8 @@ mod tests {
     #[test]
     fn nothing_opens_over_localix_code() {
         let mut sight = Sight::of(true);
-        assert!(!sight.asked() && !sight.unasked(None) && !sight.unasked(Some(3)));
-        assert_eq!(sight.other(), None, "nor later, by itself");
-        assert!(sight.asked() && sight.unasked(None));
-    }
-
-    #[test]
-    fn it_opens_over_an_app_that_a_chat_has_opened_as_soon_as_that_is_in_front() {
-        // The page asks before the app is there, and after.
-        let mut sight = Sight::of(true);
-        sight.brings(4);
-        assert!(!sight.unasked(Some(4)));
-        assert_eq!(sight.other(), Some(4));
-        assert!(sight.holds(), "the folded one does not flash meanwhile");
-        assert!(sight.settles(Some(4)) && !sight.holds());
-        let mut sight = Sight::of(true);
-        sight.brings(4);
-        assert_eq!(sight.other(), None);
-        assert!(sight.holds() && sight.unasked(Some(4)));
-        assert!(!sight.settles(Some(3)) && !sight.settles(None));
-    }
-
-    #[test]
-    fn whoever_goes_back_to_localix_code_meanwhile_is_not_taken_away_again() {
-        let mut sight = Sight::of(true);
-        sight.brings(4);
+        assert!(!sight.asked() && !sight.unasked());
         sight.other();
-        assert_eq!(sight.came(false), Some(Came::Hides));
-        assert!(!sight.unasked(Some(4)));
-        assert_eq!(sight.other(), None);
-    }
-
-    #[test]
-    fn an_app_opened_from_another_one_holds_nothing_back() {
-        let mut sight = Sight::of(false);
-        sight.brings(4);
-        assert!(!sight.holds());
+        assert!(sight.asked() && sight.unasked());
     }
 }

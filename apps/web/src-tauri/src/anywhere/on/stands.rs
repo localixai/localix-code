@@ -1,5 +1,4 @@
-//! Where the window stands and whether it has the keys: open or folded, in the corner the person has it in, and out of the way for
-//! a moment while something is done in the app under it.
+//! Where the window stands and whether it has the keys: open or folded, in the corner the person has it in.
 
 use std::sync::atomic::Ordering;
 
@@ -10,8 +9,8 @@ use super::super::{Manner, tell};
 use super::{On, does};
 
 impl On {
-    /// On the screen of what the person is at, or of the pointer where nobody says where that is. `takes`: it is to have the
-    /// keys as it is shown.
+    /// On the screen of the app in front, or of the pointer where that has no window. `takes`: it is to have the keys as it is
+    /// shown.
     pub(super) fn stands_at(&mut self, place: Option<Rect>, takes: bool) {
         let monitors = self.app.available_monitors().unwrap_or_default();
         let pointer = || {
@@ -24,13 +23,9 @@ impl On {
                 ..Rect::default()
             })
         };
-        self.is_at(place.or_else(pointer).unwrap_or_default());
-        (self.stands, self.takes) = (true, takes);
-    }
-
-    /// Its screen is the one with `place` from now on.
-    pub(super) fn is_at(&mut self, place: Rect) {
+        let place = place.or_else(pointer).unwrap_or_default();
         self.area = area_of(place, &self.rooms());
+        self.takes = takes;
     }
 
     fn rooms(&self) -> Vec<Rect> {
@@ -42,14 +37,12 @@ impl On {
     /// meanwhile.
     pub(in crate::anywhere) fn show(&mut self, size: Size, keys: bool) {
         (self.size, self.rests) = (size, false);
-        if !self.stands || !self.sight.shows(self.seen) {
+        if !self.turns.is_open() || !self.sight.shows(self.seen) {
             return;
         }
         let from = if self.seen { None } else { self.begins() };
         self.seen = true;
-        let manner = if self.aside {
-            Manner::Aside
-        } else if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
+        let manner = if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
             self.keys.store(true, Ordering::Relaxed);
             Manner::Takes
         } else if !keys && self.keys.swap(false, Ordering::Relaxed) {
@@ -63,7 +56,7 @@ impl On {
     /// Shows the window folded, in the same corner, unless it is open, or has it so once it may be seen. `quiet`: nothing in it
     /// goes on or waits.
     pub(in crate::anywhere) fn corner(&mut self, size: Size, quiet: bool) {
-        if self.turns.front().is_none() {
+        if !self.turns.is_open() {
             self.folded = if quiet { Manner::Quiet } else { Manner::Corner };
             (self.size, self.rests) = (size, true);
             self.rests();
@@ -72,7 +65,7 @@ impl On {
 
     /// The folded window is where it stands folded, where it may be seen.
     pub(super) fn rests(&self) {
-        if self.rests && self.turns.front().is_none() && !self.sight.holds() {
+        if self.rests && !self.turns.is_open() && !self.sight.holds() {
             self.put(self.size, self.folded, None);
         }
     }
@@ -112,42 +105,15 @@ impl On {
         does(&self.app, move || over.show(at, manner, from));
     }
 
-    /// The app has its keys again and the window stays in sight: something is typed or pressed there. Which time this
-    /// is, for [`Self::returns`].
-    pub(in crate::anywhere) fn aside(&mut self) -> u64 {
-        self.asides += 1;
-        if !self.stands || self.aside {
-            return self.asides;
-        }
-        // Where the person had gone into the app themselves, the keys stay there after.
-        self.takes = self.keys.swap(false, Ordering::Relaxed);
-        self.aside = true;
-        self.put(self.size, Manner::Aside, None);
-        self.asides
-    }
-
-    /// The window has the keys again after that [`Self::aside`], if it is still open and nothing else is done by now.
-    pub(in crate::anywhere) fn returns(&mut self, time: u64) {
-        if self.asides == time && std::mem::take(&mut self.aside) {
-            self.show(self.size, true);
-        }
-    }
-
-    /// The window is out of sight and the place is still known: the text is put in.
-    pub(in crate::anywhere) fn yields(&mut self) {
-        self.shut();
-        self.hide();
-    }
-
-    /// The window over `desk` is left; nothing, where it is open over another by now. `stays`: it is in sight until its page
+    /// The window is left as it was opened by that `opening`; nothing, where it has opened anew by now. `stays`: it is in sight until its page
     /// has drawn what comes in its place, but not over Localix Code. On its way home it goes on.
-    pub(in crate::anywhere) fn leave(&mut self, desk: Option<u64>, stays: bool) {
-        if self.turns.front().is_some() && self.turns.front() != desk {
+    pub(in crate::anywhere) fn leave(&mut self, opening: Option<u64>, stays: bool) {
+        if self.turns.is_open() && self.turns.front() != opening {
             return;
         }
         self.turns.leaves();
-        self.stands = false;
-        self.shut();
+        self.seen = false;
+        self.keys.store(false, Ordering::Relaxed);
         if !stays {
             self.rests = false;
         }
@@ -156,21 +122,20 @@ impl On {
         }
     }
 
-    fn shut(&mut self) {
-        (self.seen, self.aside) = (false, false);
-        self.keys.store(false, Ordering::Relaxed);
-    }
-
     pub(super) fn hide(&self) {
         let over = self.system.over;
         does(&self.app, move || over.hide());
     }
 
-    /// The person did something in the app under the window: its page is told, which asks again what they have chosen.
+    /// The person clicked in the app under the window: its page is told.
     pub(in crate::anywhere) fn touched(&self) {
-        let there = self.stands && !self.aside && !self.keys.load(Ordering::Relaxed);
-        if let Some(desk) = self.turns.front().filter(|_| there) {
-            tell(&self.app, "anywhere://touched", json!({ "desk": desk }));
+        let there = !self.keys.load(Ordering::Relaxed);
+        if let Some(opening) = self.turns.front().filter(|_| there) {
+            tell(
+                &self.app,
+                "anywhere://touched",
+                json!({ "opening": opening }),
+            );
         }
     }
 }

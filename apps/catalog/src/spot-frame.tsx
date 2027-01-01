@@ -1,17 +1,11 @@
 /**
  * The window over other apps, alone (`?spot=<state>`): the ui's own page of it over a stand-in for
  * the shell and for the machine, told what each would tell for the state: which app it is over, what
- * the person asks, and what the agent has answered by then. Settings' section of it and its first steps are here too.
+ * the person asks, and what the agent has answered by then. Settings' section of it is here too.
  */
-import type { SpotApp, SpotPort, SpotTold, WingPort } from '@localix-code/ui'
+import type { SpotApp, SpotPort, SpotTold } from '@localix-code/ui'
 import { mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
-import {
-  beginCall,
-  setPreference,
-  shrinkCall,
-  WingButton,
-  WingSection,
-} from '@localix-code/ui/catalog'
+import { beginCall, setPreference, shrinkCall, WingSection } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
@@ -25,23 +19,17 @@ const none = () => undefined
 /** The window's own moments are shorter; an agent may take longer to begin. */
 const MOMENT_MS = 10_000
 
-/** Settings' section of Wing, or the button that opens it and the first steps it leads to. */
-function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame): void {
-  let tell: Parameters<WingPort['hear']>[0] = none
-  // One that runs is on, as the person has it.
-  setPreference('wing', there.runs)
+/** Settings' section of it. */
+function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
+  setPreference('wing', on)
   setWing({
-    there: () => Promise.resolve(there),
-    hear: (heard) => {
-      tell = heard
-      return none
-    },
+    there: () => Promise.resolve({ before: false }),
+    hear: () => none,
     on: none,
     full: none,
     open: none,
     from: none,
     lands: none,
-    look: none,
     allow: none,
     mayHear: () => Promise.resolve(true),
     now: none,
@@ -49,19 +37,13 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
   const store = machineOf({ label: '', told: null })
   createRoot(root).render(
     <UiScope state={store.snapshot().view} host={store.host} place="editor">
-      <div className="catalog-wide">{steps ? <WingButton /> : <WingSection />}</div>
+      <div className="catalog-wide">
+        <WingSection />
+      </div>
     </UiScope>,
   )
-  void (async () => {
-    if (steps) (await button(root, '.lx-icon-button'))?.click()
-    if (later !== undefined) {
-      await button(document.body, '.lx-dialog-card')
-      tell({ kind: 'there', there: later })
-    }
-    if (!steps) await button(root, '[role="switch"]')
-    // The switch is this device's preference: the frame leaves none behind.
-    localStorage.removeItem('lx-preferences')
-  })()
+  // The switch is this device's preference: the frame leaves none behind.
+  void button(root, '[role="switch"]').then(() => localStorage.removeItem('lx-preferences'))
 }
 
 /** A page of text, a letter and a table. */

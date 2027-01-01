@@ -1,9 +1,7 @@
 /**
- * The door to Localix Wing: one press opens it where it may read other apps; else the first steps
- * come up with Wing started for them, Open Wing off until it may, and Cancel leaves it as it was.
+ * The way into the small window at the side's foot: one press opens it, with no step before.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
-import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
@@ -13,8 +11,6 @@ import { WingButton } from '../src/wing/wing-button.tsx'
 import { setWing } from '../src/wing/wing-on.ts'
 import { openPage } from './support/page.ts'
 import { fakeWing } from './support/wing.ts'
-
-MotionGlobalConfig.skipAnimations = true
 
 const page = openPage()
 afterAll(() => page.close())
@@ -29,7 +25,7 @@ afterEach(async () => {
   setPreference('wing', false)
 })
 
-async function drawn(there: Parameters<typeof fakeWing>[0]) {
+async function drawn(there?: null) {
   const shell = fakeWing(there)
   gone = setWing(shell.port)
   const node = document.createElement('div')
@@ -43,8 +39,6 @@ const button = (label: string) =>
   [...document.querySelectorAll('button')].find(
     (each) => each.getAttribute('aria-label') === label || each.textContent === label,
   )
-const steps = () => document.querySelector('.lx-dialog-card')
-const yes = () => document.querySelector<HTMLButtonElement>('.lx-dialog-yes')
 
 test('an app with no Wing has no door to it', async () => {
   await drawn(null)
@@ -52,33 +46,8 @@ test('an app with no Wing has no door to it', async () => {
 })
 
 test('one press opens it, turned on by that', async () => {
-  const shell = await drawn({})
+  const shell = await drawn()
   await act(async () => button('Open Wing')?.click())
   expect(shell.of('open')).toHaveLength(1)
   expect(preferences().wing).toBe(true)
-  expect(steps()).toBeNull()
-})
-
-test('the first press asks for what it needs, and opens it once it may read', async () => {
-  const shell = await drawn({ reads: false, sees: false })
-  await act(async () => button('Open Wing')?.click())
-  expect(shell.of('on').at(-1)).toEqual([true])
-  expect(yes()?.disabled).toBe(true)
-  await act(async () => button('Allow Accessibility')?.click())
-  expect(shell.of('allow')).toEqual([['reads']])
-  await act(async () => shell.lets({ reads: true }))
-  // Seeing the screen can wait: nothing but a picture needs it.
-  expect(button('Allow Screen Recording')).toBeDefined()
-  expect(yes()?.disabled).toBe(false)
-  await act(async () => yes()?.click())
-  expect(shell.of('open')).toHaveLength(1)
-})
-
-test('cancelled, it is as it was', async () => {
-  const shell = await drawn({ reads: false })
-  await act(async () => button('Open Wing')?.click())
-  await act(async () => button('Cancel')?.click())
-  expect(preferences().wing).toBe(false)
-  expect(shell.of('on').at(-1)).toEqual([false])
-  expect(shell.of('open')).toHaveLength(0)
 })

@@ -1,26 +1,21 @@
 /**
  * Localix Wing as Localix Code's own window has it, over the shell's commands and events
- * (`src-tauri/src/platform/macos/wing`): the person's switch, what the system lets the app do, what is open
+ * (`src-tauri/src/platform/macos/wing`): the person's switch, what is open
  * here, and the chat's way from one window into the other. Wing's own page is `tauri-spot.ts`. What the
  * shell tells is parsed here (S18); what cannot be read is said to the log and dropped.
  */
 import { boolean, branded, fields, orNull, sessionId, string } from '@localix-code/contracts'
 import type { Decoder } from '@localix-code/contracts'
-import type { SpotLeaves, WingPort, WingTold } from '@localix-code/ui'
+import type { WingPort, WingThere, WingTold } from '@localix-code/ui'
 
 import type { ShellCalls } from './port.ts'
 import { hearUntil } from './tauri-hear.ts'
 
-const there: Decoder<SpotLeaves> = fields({ reads: boolean, sees: boolean })
-const heard = fields({ hears: boolean })
+const there: Decoder<WingThere> = fields({ before: boolean })
 const home = fields({ session: orNull(branded(sessionId)), cwd: string })
 
 /** Each event of the shell's, read; null for one that cannot be. */
 const TOLD: { readonly [K in WingTold['kind']]: (payload: unknown) => WingTold | null } = {
-  there: (payload) => {
-    const read = there(payload)
-    return read && { kind: 'there', there: read }
-  },
   home: (payload) => {
     const read = home(payload)
     return read && { kind: 'home', session: read.session, folder: read.cwd }
@@ -61,13 +56,12 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
     open: () => ask('wing_open'),
     from: (at) => ask('wing_from', { at }),
     lands: (at) => ask('wing_lands', { at }),
-    look: () => ask('wing_look'),
-    allow: (what) => ask('wing_allow', { what }),
+    allow: () => ask('microphone_settings'),
     mayHear: async () => {
       const said = await shell
-        .invoke('anywhere_tell', { what: 'hears', args: {} })
-        .then((answer) => heard(answer) ?? 'it could not be read', String)
-      if (typeof said !== 'string') return said.hears
+        .invoke('microphone_heard')
+        .then((answer) => boolean(answer) ?? 'it could not be read', String)
+      if (typeof said === 'boolean') return said
       warn(`whether the microphone may be heard: ${said}`)
       return true
     },

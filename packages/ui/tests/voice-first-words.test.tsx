@@ -125,11 +125,11 @@ test('they are said as soon as a language is here, a pause ends them, and they g
 test('no word, and a microphone that is refused, are said in the step, with what mends them', async () => {
   const allowed: string[] = []
   const shell = {
-    there: () => Promise.resolve({ reads: true, sees: true }),
+    there: () => Promise.resolve({ before: false }),
     hear: () => () => undefined,
     on: () => undefined,
     full: () => undefined,
-    allow: (what: string) => void allowed.push(what),
+    allow: () => void allowed.push('microphone'),
   }
   const gone = setWing(shell as unknown as WingPort)
   await draws(viewOf(READY), steps)
@@ -142,7 +142,7 @@ test('no word, and a microphone that is refused, are said in the step, with what
   expect(title()).toBe('The microphone is not allowed')
   expect(toastNow()).toBeNull()
   await press('Allow…')
-  expect(allowed).toEqual(['hears'])
+  expect(allowed).toEqual(['microphone'])
   await press('Speak Again')
   expect(started()).toHaveLength(3)
   gone()

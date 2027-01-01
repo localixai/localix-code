@@ -229,7 +229,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   'other-open': { ...OTHERS.open, told: AT, own: WHY, answer: SAYS },
 }
 
-/** The window's states, then its first steps and its section of Settings, as the catalogue lists them. */
+/** The window's states, then its section of Settings, as the catalogue lists them. */
 export const SPOT_FRAMES: readonly (readonly [string, string])[] = Object.entries({
   ...STATES,
   ...SETTINGS,

@@ -17,7 +17,7 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{NSNotification, NSRect};
 
-use super::{HAS, Keys, with};
+use super::{Frame, HAS, Keys, with};
 
 thread_local! {
     /// What hears that another space is shown: a full screen is one of its own.
@@ -67,6 +67,19 @@ const MENU_BAR: i64 = 24;
 pub(crate) fn in_order() -> Vec<i64> {
     let apps = shown().into_iter().filter(|one| one.layer == 0);
     apps.map(|one| one.app).collect()
+}
+
+/// Where the first window of that app stands, by its process; none, it has none on a screen.
+pub(crate) fn window_of(app: i32) -> Option<Frame> {
+    let mut shown = shown().into_iter();
+    let CGRect { origin, size } =
+        (shown.find(|one| one.layer == 0 && one.app == i64::from(app)))?.at;
+    Some(Frame {
+        x: origin.x,
+        y: origin.y,
+        width: size.width,
+        height: size.height,
+    })
 }
 
 /// Whether an app has the whole of `screen`: there is no menu bar over it, and a window of the app in front is as wide and
