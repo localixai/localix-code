@@ -86,6 +86,8 @@
 - Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
   There a press opens it.
 - A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.
+- Open Wing over another app while your agent still works in the one before, and Wing stays with the app you are in. It could go back to the one before, and your next message took the text there along.
+- While you answer a question aloud, Return and Escape you press in a file or a terminal beside the chat, or to choose a word of a Japanese or Chinese keyboard, do there what they always do. They ended what you were saying.
 - Wing says Done as soon as the agent has finished in your app, while it is still writing its closing words.
 - Wing's first line shows the picture of the app you are in now. It kept the one before when the session went on to another app.
 - What needs your word in an app is no longer told by a list of words, which knew some languages and asked about every button in Chinese, Japanese or Arabic. Your agent
@@ -95,6 +97,7 @@
   “can you translate this, please”, “make it shorter”, “what is this about”. These words are English only now; whatever else you say, in any language, goes to your agent.
 - Wing knows what each app can do from the app's own menu, in the app's language. By voice say a command as the app calls it, “export as PDF” or “new private window”,
   and it is done at once, without your agent. In Wing's … menu type a few letters to find any of them, with its keys.
+- Find a command in Wing opens the app's own commands, with their keys and a search, and asks no agent. It used to send your agent the whole menu, your recent files and visited pages among it.
 - By voice, press anything you see by its name: “Subscribe”, “press Compose”, on any site and in any app, in the language it is written in. It is pressed at once,
   without your agent and without asking, whatever the button does.
 - Wing has eight more things to do with a text or a page: make it longer, simpler, formal or friendly, turn it into a list, find the dates, say what to ask, and write a
