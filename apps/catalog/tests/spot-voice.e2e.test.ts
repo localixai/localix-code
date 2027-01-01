@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-test.use({ viewport: { width: 620, height: 700 } })
+test.use({ viewport: { width: 680, height: 800 } })
 
 const boxOf = async (page: Page, selector: string) => {
   const box = await page.locator(selector).boundingBox()
@@ -69,64 +69,58 @@ test('with no language yet the window asks which to bring, whole and with nothin
   await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
 })
 
-test('a call is a card over the app, unfolds to its session and back, and is held and ended from both', async ({
+/** What is seen of a mark of the shelf: its button has no size of its own. */
+const markOf = (page: Page, name: RegExp) =>
+  page.locator('.lx-shelf').getByRole('button', { name }).locator('.lx-shelf-mark')
+
+test('a call is a bar that says what is said, opens to its own buttons, and has its chat a press away', async ({
   page,
 }) => {
   await page.goto('/?spot=call-answers')
   await page.waitForSelector('html[data-pressed]')
-  const card = page.getByRole('group', { name: 'Call' })
-  await expect(card).toContainText('The cart is mended. Shall I run its tests?')
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf.getByText('The cart is mended. Shall I run its tests?')).toBeVisible()
   await expect(page.locator('.lx-composer')).toBeHidden()
-  await expect(card).toHaveAttribute('data-phase', 'speaks')
-  const end = card.getByRole('button', { name: 'Hang Up' })
-  const before = await end.boundingBox()
-  await card.getByRole('button', { name: 'Stop Speaking' }).click()
-  await expect(card).toHaveAttribute('data-phase', 'listens')
-  await expect(card.getByRole('button', { name: 'Mute the Answers' })).toBeVisible()
-  expect(await end.boundingBox()).toEqual(before)
-  await card.getByRole('button', { name: 'Hold the Call' }).click()
-  await expect(card).toContainText('On hold')
-  await card.getByRole('button', { name: 'Show the Session' }).click()
+  const { x = 0, y = 0, width = 0, height = 0 } = (await shelf.boundingBox()) ?? {}
+  await page.mouse.move(x + width - 8, y + height / 2)
+  await expect(shelf).toHaveAttribute('data-stage', 'marks')
+  await markOf(page, /^Hold/).click()
+  await markOf(page, /^Go On/).click()
+  // The voice leads to the session, which has the call in it.
+  await page.locator('.lx-shelf-mark').first().click()
   await expect(page.locator('.lx-composer')).toBeVisible()
-  await expect(card).toContainText('On hold')
+  const call = page.getByRole('group', { name: 'Call' })
+  await call.getByRole('button', { name: 'Hold the Call' }).click()
+  await expect(call).toContainText('On hold')
   await page.getByRole('button', { name: 'Fold' }).click()
   await expect(page.locator('.lx-composer')).toBeHidden()
-  await card.getByRole('button', { name: 'Go On' }).click()
-  await card.getByRole('button', { name: 'Hang Up' }).click()
-  await expect(card).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Call' })).toBeVisible()
-  await page.getByRole('button', { name: 'Call' }).click()
-  await expect(card).toContainText('0:0')
+  await expect(page.locator('.lx-shelf-live')).toHaveCount(1)
+  await page.mouse.move(4, 4)
+  await expect(shelf).toHaveAttribute('data-stage', 'rest')
+  await page.mouse.move(x + width - 8, y + height / 2)
+  await expect(shelf).toHaveAttribute('data-stage', 'marks')
+  await markOf(page, /^(Hang Up|End)/).click()
+  await expect(page.locator('.lx-shelf-live')).toHaveCount(0)
 })
 
-test('what is said on a call is read on its card, and its buttons stay where they are', async ({
-  page,
-}) => {
+test('what is heard on a call is read beside its bar', async ({ page }) => {
   await page.goto('/?spot=call-hears')
-  const card = page.getByRole('group', { name: 'Call' })
-  const end = page.getByRole('button', { name: 'Hang Up' })
-  await expect(card).toContainText('Listening…')
-  const [before, wide] = [await end.boundingBox(), await card.boundingBox()]
-  await expect(card).toContainText('queue', { timeout: 15_000 })
-  await expect(card.locator('.lx-call-line')).toHaveAttribute('dir', 'auto')
-  expect((await end.boundingBox())?.y).toBe(before?.y)
-  expect((await end.boundingBox())?.x).toBe(before?.x)
-  expect((await card.boundingBox())?.width).toBe(wide?.width)
+  await expect(page.locator('.lx-shelf-caption')).toContainText('queue', { timeout: 15_000 })
+  await expect(page.locator('.lx-composer')).toBeHidden()
 })
 
-/** The page of the window, which is as tall as that ever gets (`place.rs` `TALLEST`), and on a low screen less. */
-for (const height of [640, 460])
+/** The strip the window has, on a low screen too. */
+for (const height of [800, 460])
   test(`a long talk gives way to what stands under it, on a call too, ${height} tall`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 480, height })
+    await page.setViewportSize({ width: 680, height })
     for (const state of ['long', 'call-long']) {
       await page.goto(`/?spot=${state}`)
       await page.waitForSelector('html[data-pressed]')
-      await page.evaluate(() => document.documentElement.setAttribute('data-card', ''))
       const foot = await boxOf(page, '.lx-composer-foot')
       expect([state, foot.y + foot.height <= height]).toEqual([state, true])
       expect((await boxOf(page, '.lx-spot-head')).y).toBeGreaterThanOrEqual(0)
-      expect((await boxOf(page, '.lx-scroller')).height).toBeGreaterThan(200)
+      expect((await boxOf(page, '.lx-scroller')).height).toBeGreaterThan(120)
     }
   })

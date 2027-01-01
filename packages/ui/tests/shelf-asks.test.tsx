@@ -38,6 +38,7 @@ const call = (item: ShelfItem): OnCall => ({
   says: 'Something said before',
   isHeard: false,
   item,
+  asks: item,
   hold: () => {},
   end: () => {},
 })

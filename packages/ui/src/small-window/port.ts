@@ -1,8 +1,7 @@
 /**
  * What a host's shell gives Localix Code's own window for the small window over other apps
  * (docs/ui.md "Over other apps"): the same app's second window, which goes on with the chat that is open
- * here. This one turns it on and off, tells it what is open, and says where in it the chat stands, so the one
- * comes out of the other and goes back into it. What the small window's own page asks of its shell is
+ * here. This one turns it on and off, and tells it what is open. What the small window's own page asks of its shell is
  * `small-window/spot/spot-port.ts`. A host that has no such window gives none, and nothing of it shows.
  */
 import type { SessionId } from '@localix-code/contracts'
@@ -19,17 +18,9 @@ export interface SmallWindowThere {
   readonly before: boolean
 }
 
-/** A place in this window, in its own pixels. */
-export interface SmallWindowPlace {
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-}
-
 /** What this window hears of the small window. */
 export type SmallWindowTold =
-  /** The person comes back from the small window with that chat, null a new one: it is shown here, and `lands` says where. */
+  /** The person comes back from the small window with that chat, null a new one: it is shown here. */
   | { readonly kind: 'home'; readonly session: SessionId | null; readonly folder: string }
   /** They pressed its key here: the chat goes into the small window, over the app they were in before. */
   | { readonly kind: 'folds' }
@@ -56,9 +47,5 @@ export interface SmallWindowPort {
   readonly full: (on: boolean) => void
   /** Opens it over the app the person was in before this one. */
   readonly open: () => void
-  /** The chat stands there: the small window comes out of that place as it is shown next. */
-  readonly from: (at: SmallWindowPlace) => void
-  /** The small window goes into that place, and is gone; null, it goes where it is. */
-  readonly lands: (at: SmallWindowPlace | null) => void
   readonly now: (now: SmallWindowNow) => void
 }

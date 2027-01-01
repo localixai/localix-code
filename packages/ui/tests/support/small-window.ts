@@ -27,8 +27,6 @@ export function fakeSmallWindow(there: SmallWindowThere | null = { before: false
     on: call('on'),
     full: call('full'),
     open: call('open'),
-    from: call('from'),
-    lands: call('lands'),
     now: call('now'),
   }
   return {

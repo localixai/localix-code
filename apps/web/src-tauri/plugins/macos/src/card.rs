@@ -1,19 +1,16 @@
 //! The small window that stands over other apps (`src/spot`): a panel of the system's own that has the keys while
 //! the app under it stays in front, on every space and over a full screen. A window cannot be made one after it was
-//! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
-//! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
-//! and go. The card is cut out of it here, with its round corners and its line, and glides from one height to the next
-//! (`card/moves.rs`), out of the chat it belongs to and home to it (`card/glides.rs`). Folded it is a shelf at the screen's edge, which its page draws
-//! whole, with nothing of the card's own round it (`card/ground.rs`). The app is one with windows of its own
+//! begun, so the panel is the app's own and the page is moved into it; the window it came from is never shown. It is a clear strip along an
+//! edge of the screen, and its page draws all there is in it: the shelf, and the chat that comes out of that. So nothing of what opens or
+//! moves is the window's own. It takes the pointer only where something is drawn (`card/parts.rs`), and comes and goes clear
+//! (`card/clear.rs`). The app is one with windows of its own
 //! (TERM-203), and none of them comes in front, is hidden or hears a key by what is done in the card. All of it on the main
 //! thread.
 
+mod clear;
 mod drawn;
 mod full;
-mod glides;
-mod ground;
 mod keys;
-mod moves;
 mod parts;
 mod place;
 mod pointer;
@@ -24,10 +21,8 @@ pub use full::is_full;
 pub(crate) use full::{in_order, window_of};
 pub use parts::parts;
 pub use place::Frame;
-pub use pointer::drag;
 
-use ground::{black, dressed, ground, rounded};
-use place::{Inset as _, MARGIN, PAGE, placed};
+use place::placed;
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
@@ -45,6 +40,12 @@ use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
 /// Over the menus of other apps, as the system's own search is.
 const LEVEL: isize = 101;
+/// Its size until it is told one.
+const FIRST: NSSize = NSSize {
+    width: 600.0,
+    height: 800.0,
+};
+
 /// Whether the card has the keys of the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keys {
@@ -81,15 +82,11 @@ pub enum Told {
     /// The pointer is at this place of the page, from its top left; none, over none of the card. The page itself hears of none while the card
     /// has no keys.
     Points(Option<(f64, f64)>),
-    /// They dragged the open card here.
-    Moved(Frame),
-    /// The folded one is dragged: where the pointer took it, and where it is, from the top left of the first screen. Where the card goes
+    /// The shelf is dragged: where the pointer took it, and where it is, from the top left of the first screen. Where that goes
     /// is the app's to say.
     Slides((f64, f64), (f64, f64)),
     /// It was let go.
     Slid,
-    /// It has come home ([`lands`]).
-    Landed,
 }
 
 type Hears = Box<dyn Fn(Told)>;
@@ -98,11 +95,8 @@ type Hears = Box<dyn Fn(Told)>;
 struct Held {
     panel: Retained<Panel>,
     page: Retained<NSView>,
-    /// What cuts the card out of the page.
-    cut: Retained<NSView>,
-    /// What lies under it, and whether that has a shadow of its own.
-    ground: Retained<NSView>,
-    shadowed: bool,
+    /// What the page lies in, which says where the pointer is.
+    sight: Retained<NSView>,
     /// The window the page came from, which has it back before it is closed.
     from: Retained<NSWindow>,
 }
@@ -115,8 +109,6 @@ thread_local! {
     static LOOKS: Cell<Option<bool>> = const { Cell::new(None) };
     /// It is put away by the app, and not left by the person.
     static HIDING: Cell<bool> = const { Cell::new(false) };
-    /// It stands where it is to be opened ([`opens`]).
-    static OPENS: Cell<bool> = const { Cell::new(false) };
     /// How it was shown last.
     static HAS: Cell<Keys> = const { Cell::new(Keys::Left) };
 }
@@ -169,7 +161,7 @@ impl Panel {
         let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
         // SAFETY: NSWindow's designated initializer, with values of its own types.
         unsafe {
-            msg_send![super(this), initWithContentRect: NSRect::new(NSPoint::ZERO, NSSize::new(4.0 * MARGIN, 4.0 * MARGIN)), styleMask: style,
+            msg_send![super(this), initWithContentRect: NSRect::new(NSPoint::ZERO, FIRST), styleMask: style,
                 backing: NSBackingStoreType::Buffered, defer: true]
         }
     }
@@ -205,38 +197,24 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     panel.setCanHide(false);
     // SAFETY: it is held here until the app ends.
     unsafe { panel.setReleasedWhenClosed(false) };
+    // The shadow is the page's to draw, round what is there.
+    panel.setHasShadow(false);
     look(&panel);
-    let clear = NSView::new(main);
-    panel.setContentView(Some(&clear));
-    let (ground, shadowed) = ground(main);
-    // Glass has a shadow of its own; the window casts that of what has none.
-    panel.setHasShadow(!shadowed);
-    clear.addSubview(&ground);
-    // Its right edge stays with the card's, as its foot does: the page is drawn in that corner.
-    page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
-    page.setFrame(NSRect::new(NSPoint::ZERO, PAGE));
-    let cut = pointer::sight(main);
-    rounded(&cut);
-    cut.addSubview(&page);
-    clear.addSubview(&cut);
+    let sight = pointer::sight(main);
+    panel.setContentView(Some(&sight));
+    page.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    page.setFrame(sight.bounds());
+    sight.addSubview(&page);
     rate::follows_screen(&page);
-    // Both follow the panel, on its way to another size too.
-    for part in [&ground, &cut] {
-        part.setFrame(clear.bounds().inset(MARGIN));
-        part.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-    }
     // The window has given its page away, and whoever asks one with no content view for it ends the app.
     from.setContentView(Some(&NSView::new(main)));
     CARD.with(|card| {
         *card.borrow_mut() = Some(Held {
             panel,
             page,
-            cut,
-            ground,
-            shadowed,
+            sight,
             from,
         });
     });
@@ -270,11 +248,10 @@ pub fn takes_keys() {
     });
 }
 
-/// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of what stands there. Folded or
-/// unfolded, it is another thing than it was, and comes in its own place.
-pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
+/// Shows it at `frame`, or has it there otherwise than it was. Elsewhere than it stood it is unseen until its page is drawn there.
+pub fn show(frame: Frame, keys: Keys) {
     with(|held| {
-        let seen = held.panel.isVisible();
+        let seen = held.panel.isVisible() && !clear::is_going();
         if (keys.folded() || keys == Keys::Given) && held.panel.isKeyWindow() {
             // Gone and there again within one drawing, it has given the keys to the app in front.
             out(held);
@@ -284,47 +261,16 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         if under::anew(last, keys, seen) {
             under::stands();
         }
-        let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
-        let is_other = last.folded() != keys.folded();
-        // It is there already, and only grows.
-        let opens = OPENS.replace(false) && !keys.folded() && from.is_none();
-        let anew = is_other || glides::is_folding() || (keys.folded() && !seen);
-        let begins = match from {
-            _ if opens => None,
-            Some(from) => Some(placed(glides::within(from))),
-            // The chat comes out of the very card that was pressed.
-            None if is_other && !keys.folded() => Some(parts::mouth(held).unwrap_or(to)),
-            None => anew.then_some(to),
-        };
-        // Called back on its way home, it comes out again from where it is.
-        let far = opens || begins.is_some() || glides::is_home();
-        if let Some(begins) = begins {
-            glides::stands(&held.panel, begins);
-        }
-        let room = held.cut.bounds().size.width;
-        (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
-        dressed(held, keys.folded());
-        if opens {
-            // The page draws the chat a moment after it has told its size.
-            drawn::once(&held.page, || with(|held| black(held, false)));
-        } else {
-            black(held, false);
-        }
-        if !far && !glides::follows(&held.panel, to) {
-            let grows = seen && !keys.folded() && moves::grows(held.panel.frame(), to);
-            moves::bring(&held.panel, to, grows);
+        let to = placed(frame);
+        let comes = !seen || held.panel.frame() != to;
+        if comes {
+            clear::comes(&held.panel, &held.page);
+            held.panel.setFrame_display(to, true);
         }
         if keys == Keys::Taken {
             takes(held);
         } else {
             held.panel.orderFrontRegardless();
-        }
-        if begins.is_some() && full::is_unwanted(&held.panel) {
-            glides::stays(&held.panel, to);
-        } else if begins.is_some() {
-            glides::comes(&held.panel, &held.page, to);
-        } else if far {
-            glides::out(&held.panel, to);
         }
         full::minds(&held.panel);
         parts::minds(held);
@@ -332,41 +278,17 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     });
 }
 
-/// The folded card is about to be opened. What was pressed of it gets the ground of an open one at once and stands alone, where it is, with the
-/// page under it as it was: so nothing is between the two while the page draws the chat.
-pub fn opens() {
-    with(|held| {
-        let mouth = parts::mouth(held).filter(|_| held.panel.isVisible() && HAS.get().folded());
-        let Some(mouth) = mouth else { return };
-        let (was, at) = (held.panel.frame().origin, held.page.frame().origin);
-        glides::ends(&held.panel);
-        held.panel.setFrame_display(mouth, false);
-        let moved = NSPoint::new(was.x - mouth.origin.x, was.y - mouth.origin.y);
-        held.page
-            .setFrameOrigin(NSPoint::new(at.x + moved.x, at.y + moved.y));
-        dressed(held, false);
-        black(held, true);
-        OPENS.set(true);
-    });
+/// It fades where it is: its page draws it for another place next.
+pub fn fades() {
+    with(|held| clear::goes(&held.panel, || {}));
 }
 
-/// It fades where it is: another showing of it comes next.
-pub fn fades() {
+/// It fades and is out of sight, if it is not shown again meanwhile.
+pub fn goes() {
     with(|held| {
         if held.panel.isVisible() {
-            glides::folds(&held.panel);
+            clear::goes(&held.panel, hide);
         }
-    });
-}
-
-/// It goes home to the chat at `at`, or, none, stays where it is, and fades; what hears is told once it is gone, and hides it.
-pub fn lands(at: Option<Frame>) {
-    listen(false);
-    with(|held| {
-        let to = at.map(|at| placed(glides::within(at)));
-        glides::home(&held.panel, to, || {
-            with(|held| (held.panel.ivars())(Told::Landed));
-        });
     });
 }
 
@@ -418,7 +340,7 @@ pub fn hide() {
     listen(false);
     with(|held| {
         out(held);
-        glides::ends(&held.panel);
+        clear::ends(&held.panel);
     });
     // Out of sight it has nothing under the pointer, and is told of it anew.
     pointer::lost();

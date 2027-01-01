@@ -1,11 +1,10 @@
-//! Where the window stands: folded, a shelf at an edge of the screen the person works on, as far along it as they have
-//! dragged it. It grows out of the very edge, so it is placed by the whole screen and not by the room the Dock leaves; at the top
-//! alone it hangs from the menu bar, which is not to be covered. Open, the chat is beside the shelf it came out of, in the room the Dock
-//! leaves: the two are one thing in one place. Pure; points from the top left of the first screen.
+//! Where the window stands: a clear strip along the whole of an edge of the screen the person works on, and how far along it the shelf is that its
+//! page draws there, as they have dragged it. It is at the very edge, so it is placed by the whole screen and not by the room the Dock leaves; at the
+//! top alone it hangs from the menu bar, which is not to be covered. Pure; points from the top left of the first screen.
 
 use serde::{Deserialize, Serialize};
 
-use super::place::{Rect, Size};
+use super::place::Rect;
 
 /// An edge of a screen, as the page names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,12 +16,22 @@ pub(crate) enum Edge {
     Bottom,
 }
 
-/// The window as its page folds it.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-pub(crate) struct Folded {
+/// The shelf as its page draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Shelf {
     pub(crate) edge: Edge,
-    /// So much of it along the edge, from its middle, stays on the screen: it is larger, and clear there.
+    /// So much of it along the edge, about its middle, stays on the screen.
     pub(crate) span: f64,
+}
+
+/// The room the page has in the window, and where the middle of the shelf is along that.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub(crate) struct Place {
+    pub(crate) deep: f64,
+    pub(crate) long: f64,
+    pub(crate) middle: f64,
+    /// So much at its far end is the Dock's, which the chat leaves clear.
+    pub(crate) dock: f64,
 }
 
 /// How far along the edge its middle is, as a share of that: of whatever screen it comes to stand on.
@@ -47,8 +56,6 @@ pub(crate) type Point = (f64, f64);
 
 /// Less than this the pointer is to another edge, and the shelf still stays at its own: in a corner it would go to and fro.
 const STAYS: f64 = 48.0;
-/// Between the open window and the edges of the screen's room.
-const GAP: f64 = 8.0;
 
 impl Edge {
     const ALL: [Self; 4] = [Self::Right, Self::Left, Self::Top, Self::Bottom];
@@ -81,7 +88,7 @@ impl Screen {
     }
 
     /// The middle of the shelf along its edge: all of its span is on the screen.
-    fn middle(&self, of: Folded, along: Along) -> f64 {
+    fn middle(&self, of: Shelf, along: Along) -> f64 {
         let (from, long) = self.line(of.edge);
         let half = (of.span / 2.0).min(long / 2.0);
         along
@@ -90,72 +97,52 @@ impl Screen {
             .clamp(from + half, from + long - half)
     }
 
-    /// The place of that size at the edge, its middle there.
-    fn at(&self, edge: Edge, middle: f64, Size { width, height }: Size) -> Rect {
+    /// The strip at that edge, so `deep`, or as deep as the screen is.
+    pub(crate) fn strip(&self, edge: Edge, deep: f64) -> Rect {
         let frame = self.frame();
-        let (x, y) = match edge {
-            Edge::Right => (frame.x + frame.width - width, middle - height / 2.0),
-            Edge::Left => (frame.x, middle - height / 2.0),
-            Edge::Top => (middle - width / 2.0, frame.y),
-            Edge::Bottom => (middle - width / 2.0, frame.y + frame.height - height),
+        let width = if edge.is_upright() {
+            deep.min(frame.width)
+        } else {
+            frame.width
+        };
+        let height = if edge.is_upright() {
+            frame.height
+        } else {
+            deep.min(frame.height)
         };
         Rect {
-            x,
-            y,
+            x: if edge == Edge::Right {
+                frame.x + frame.width - width
+            } else {
+                frame.x
+            },
+            y: if edge == Edge::Bottom {
+                frame.y + frame.height - height
+            } else {
+                frame.y
+            },
             width,
             height,
         }
     }
 
-    /// Where the shelf is that its page drew at that size.
-    pub(crate) fn shelf(&self, of: Folded, along: Along, size: Size) -> Rect {
-        self.at(of.edge, self.middle(of, along), size)
-    }
-
-    /// The open window by its shelf, level with it: as much of it as the room has place for. `foot`: where its foot is already, which stays as
-    /// it grows, since that is where the person writes; none, its middle is the shelf's.
-    pub(crate) fn beside(&self, of: Folded, along: Along, size: Size, foot: Option<f64>) -> Rect {
-        let Rect {
-            x,
-            y,
-            width,
-            height,
-        } = self.room;
-        let size = Size {
-            width: size.width.min(2.0f64.mul_add(-GAP, width)),
-            height: size.height.min(2.0f64.mul_add(-GAP, height)),
-        };
-        let middle = self.middle(of, along);
-        let held = |at: f64, from: f64, long: f64, own: f64| {
-            at.clamp(from + GAP, (from + long - GAP - own).max(from + GAP))
-        };
-        let level = foot.map_or(middle - size.height / 2.0, |foot| foot - size.height);
-        let (left, top) = match of.edge {
-            Edge::Right => (x + width - GAP - size.width, level),
-            Edge::Left => (x + GAP, level),
-            Edge::Top => (middle - size.width / 2.0, y + GAP),
-            Edge::Bottom => (middle - size.width / 2.0, y + height - GAP - size.height),
-        };
-        Rect {
-            x: held(left, x, width, size.width),
-            y: held(top, y, height, size.height),
-            width: size.width,
-            height: size.height,
-        }
-    }
-
-    /// The open window where the person has dragged its lower right corner: all of it in the room.
-    pub(crate) fn dragged(&self, (right, foot): Point, Size { width, height }: Size) -> Rect {
-        let room = self.room;
-        let held = |at: f64, from: f64, long: f64, own: f64| {
-            at.clamp(from + GAP, (from + long - GAP - own).max(from + GAP))
-        };
-        let height = height.min(2.0f64.mul_add(-GAP, room.height));
-        Rect {
-            x: held(right - width, room.x, room.width, width),
-            y: held(foot - height, room.y, room.height, height),
-            width,
-            height,
+    /// The page's room in that strip.
+    pub(crate) fn place(&self, of: Shelf, along: Along, deep: f64) -> Place {
+        let strip = self.strip(of.edge, deep);
+        let (from, long) = self.line(of.edge);
+        Place {
+            deep: if of.edge.is_upright() {
+                strip.width
+            } else {
+                strip.height
+            },
+            long,
+            middle: self.middle(of, along) - from,
+            dock: if of.edge.is_upright() {
+                (self.whole.bottom() - self.room.bottom()).max(0.0)
+            } else {
+                0.0
+            },
         }
     }
 
@@ -179,7 +166,7 @@ impl Screen {
     }
 
     /// How far from the middle of the shelf it was taken at `at`.
-    pub(crate) fn taken(&self, of: Folded, along: Along, at: Point) -> f64 {
+    pub(crate) fn taken(&self, of: Shelf, along: Along, at: Point) -> f64 {
         coordinate(of.edge, at) - self.middle(of, along)
     }
 
@@ -211,46 +198,52 @@ mod tests {
         whole: rect(0.0, 0.0, 1440.0, 900.0),
         room: rect(0.0, 30.0, 1440.0, 790.0),
     };
-    const SIZE: Size = Size {
-        width: 400.0,
-        height: 600.0,
-    };
-
-    const fn folded(edge: Edge) -> Folded {
-        Folded { edge, span: 200.0 }
+    const fn shelf(edge: Edge) -> Shelf {
+        Shelf { edge, span: 200.0 }
     }
 
     #[test]
-    fn it_grows_out_of_the_very_edge_and_hangs_from_the_menu_bar() {
-        let at = |edge, size| SCREEN.shelf(folded(edge), Along::default(), size);
-        assert_eq!(at(Edge::Right, SIZE), rect(1040.0, 165.0, 400.0, 600.0));
-        assert_eq!(at(Edge::Left, SIZE), rect(0.0, 165.0, 400.0, 600.0));
-        assert_eq!(at(Edge::Top, SIZE), rect(520.0, 30.0, 400.0, 600.0));
+    fn it_is_the_whole_of_an_edge_and_hangs_from_the_menu_bar() {
+        let at = |edge| SCREEN.strip(edge, 600.0);
+        assert_eq!(at(Edge::Right), rect(840.0, 30.0, 600.0, 870.0));
+        assert_eq!(at(Edge::Left), rect(0.0, 30.0, 600.0, 870.0));
+        assert_eq!(at(Edge::Top), rect(0.0, 30.0, 1440.0, 600.0));
         // Over the Dock, and not over the room it leaves.
-        assert_eq!(at(Edge::Bottom, SIZE).y + 600.0, 900.0);
+        assert_eq!(at(Edge::Bottom), rect(0.0, 300.0, 1440.0, 600.0));
+        // No deeper than the screen.
+        assert_eq!(SCREEN.strip(Edge::Top, 2000.0).height, 870.0);
     }
 
     #[test]
-    fn what_is_drawn_stays_on_the_screen_though_its_clear_room_does_not() {
-        let end = SCREEN.shelf(folded(Edge::Right), Along(1.0), SIZE);
-        assert_eq!(end.y + SIZE.height / 2.0, 800.0);
+    fn the_shelf_is_in_the_middle_of_its_strip_and_whole_at_its_end() {
+        let of = shelf(Edge::Right);
+        let place = SCREEN.place(of, Along::default(), 600.0);
+        assert_eq!(
+            place,
+            Place {
+                deep: 600.0,
+                long: 870.0,
+                middle: 435.0,
+                dock: 80.0
+            }
+        );
+        assert_eq!(SCREEN.place(of, Along(1.0), 600.0).middle, 770.0);
         // One longer than its edge is in the middle of it.
-        let long = Folded {
+        let long = Shelf {
             edge: Edge::Left,
             span: 2000.0,
         };
-        let middle = SCREEN.shelf(long, Along(0.1), SIZE).y + SIZE.height / 2.0;
-        assert_eq!(middle, 465.0);
+        assert_eq!(SCREEN.place(long, Along(0.1), 600.0).middle, 435.0);
     }
 
     #[test]
     fn dragged_it_goes_along_with_the_hand_that_took_it_by_its_end() {
-        let of = folded(Edge::Right);
+        let of = shelf(Edge::Right);
         let from = SCREEN.taken(of, Along::default(), (1430.0, 505.0));
         assert_eq!(from, 40.0);
         let along = SCREEN.along(Edge::Right, (1420.0, 605.0), from);
-        let at = SCREEN.shelf(of, along, SIZE);
-        assert!((at.y + SIZE.height / 2.0 - 565.0).abs() < 1e-9);
+        let middle = SCREEN.place(of, along, 600.0).middle;
+        assert!((middle - 535.0).abs() < 1e-9);
     }
 
     #[test]
@@ -263,47 +256,5 @@ mod tests {
         // As near to one as to the other, it stays.
         assert_eq!(near(Edge::Right, 1420.0, 890.0), Edge::Right);
         assert_eq!(near(Edge::Bottom, 1430.0, 880.0), Edge::Bottom);
-    }
-
-    #[test]
-    fn open_it_is_level_with_its_shelf_and_grows_up_from_its_foot() {
-        let of = folded(Edge::Right);
-        let size = |height| Size {
-            width: 444.0,
-            height,
-        };
-        let open = SCREEN.beside(of, Along::default(), size(300.0), None);
-        // The shelf's middle is at 465.
-        assert_eq!(open, rect(988.0, 315.0, 444.0, 300.0));
-        let grown = SCREEN.beside(of, Along::default(), size(400.0), Some(open.bottom()));
-        assert_eq!((grown.y, grown.bottom()), (215.0, 615.0));
-        // With no more room over it, it goes down.
-        let tall = SCREEN.beside(of, Along::default(), size(640.0), Some(open.bottom()));
-        assert_eq!((tall.y, tall.bottom()), (38.0, 678.0));
-        // A shelf near the end of its edge: the chat is as near to it as it can be, over the Dock.
-        let low = SCREEN.beside(of, Along(1.0), size(300.0), None);
-        assert_eq!(low.bottom(), 812.0);
-    }
-
-    #[test]
-    fn at_each_edge_it_is_beside_the_shelf() {
-        let at = |edge| SCREEN.beside(folded(edge), Along::default(), SIZE, None);
-        assert_eq!(at(Edge::Left).x, 8.0);
-        assert_eq!((at(Edge::Top).x, at(Edge::Top).y), (520.0, 38.0));
-        assert_eq!(at(Edge::Bottom).bottom(), 812.0);
-        assert!(
-            SCREEN
-                .beside(
-                    folded(Edge::Right),
-                    Along::default(),
-                    Size {
-                        width: 444.0,
-                        height: 2000.0
-                    },
-                    None
-                )
-                .height
-                < 790.0
-        );
     }
 }

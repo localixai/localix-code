@@ -28,8 +28,6 @@ function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
     on: none,
     full: none,
     open: none,
-    from: none,
-    lands: none,
     now: none,
   })
   const store = machineOf({ label: '', told: null })
@@ -140,21 +138,35 @@ export function drawSpot(root: HTMLElement, name: string): void {
   if (settings !== undefined) return drawSettings(root, settings)
   const frame = STATES[name]
   if (frame === undefined) return
+  root.className = 'catalog-screen'
+  root.dataset['at'] = 'right'
   // As its own page is (`apps/web` `card.tsx`): the room's width says nothing of the window's type.
   document.documentElement.dataset['frame'] = ''
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
+  let placed = ''
+  /** Past those a frame tells by itself. */
+  let opening = 10
   const port: SpotPort = {
     hear: (heard) => {
       tell = heard
       if (frame.told !== null) queueMicrotask(() => heard(frame.told as SpotTold))
       return none
     },
-    size: none,
-    open: none,
+    // The shell gives it the whole of an edge.
+    stands: ({ deep, edge }) => {
+      const isUpright = edge === 'left' || edge === 'right'
+      const long = isUpright ? innerHeight : innerWidth
+      const said = `${deep} ${long}`
+      if (said === placed) return
+      placed = said
+      queueMicrotask(() =>
+        tell({ kind: 'place', place: { deep, long, middle: long / 2, dock: 0 } }),
+      )
+    },
+    open: (how) => queueMicrotask(() => tell(opened((opening += 1), how))),
     leave: none,
     parts: none,
-    drag: none,
     home: none,
     voices: none,
     warn: none,

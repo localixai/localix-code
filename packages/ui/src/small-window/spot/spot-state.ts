@@ -2,14 +2,17 @@
 import type { SessionId } from '@localix-code/contracts'
 
 import type { Fell } from '../../voice/voice-ends.ts'
-import type { SpotNow } from './spot-port.ts'
+import type { SpotNow, SpotPlace } from './spot-port.ts'
 import type { Unread } from './spot-unread.ts'
 import { ALL_READ } from './spot-unread.ts'
 
 export interface SpotState extends Unread {
   readonly stage: 'gone' | 'open'
-  /** What it was opened by: the person, or by itself, as it goes along with a call; then it has no keys. */
-  readonly by: 'person' | 'itself'
+  /** What it was opened by: the person; their pointer, which only has a look and lets go of it as it leaves; or by itself, as it goes along
+   *  with a call. Only the person's has the keys. */
+  readonly by: 'person' | 'pointer' | 'itself'
+  /** Where the shelf is; null, the shell has not said yet. */
+  readonly place: SpotPlace | null
   /** Another opening is another turn. */
   readonly turn: number
   /** The turn it was drawn anew at last: one the person speaks in goes on over the next app as it is. */
@@ -35,6 +38,7 @@ export interface SpotState extends Unread {
 export const NOTHING: SpotState = {
   stage: 'gone',
   by: 'person',
+  place: null,
   turn: 0,
   drawn: 0,
   opening: null,

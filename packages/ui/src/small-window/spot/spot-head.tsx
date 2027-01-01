@@ -1,8 +1,7 @@
 /**
  * The first line of the window over other apps, where there is something to say in it: what the chat is
- * about, whose press lists the sessions; then what goes on in others, a new one, Localix Code's window with it, and Fold.
+ * about, whose press lists the sessions; then a new one, Localix Code's window with it, and Fold.
  */
-import type { ReactNode } from 'react'
 
 import { IconButton } from '../../controls/button.tsx'
 import type { MenuAsk } from '../../controls/menu.tsx'
@@ -19,10 +18,9 @@ export function SpotHead(props: {
   /** What was asked in it last; null, nothing yet. */
   readonly asked: string | null
   readonly sessions: readonly Session[]
-  readonly others: ReactNode
   readonly ask: MenuAsk | null
 }) {
-  const { talk, busy, asked, sessions, others, ask } = props
+  const { talk, busy, asked, sessions, ask } = props
   return (
     <div className="lx-spot-head">
       <SpotSessions
@@ -33,7 +31,6 @@ export function SpotHead(props: {
         ask={ask}
       />
       <span className="lx-spot-gap" />
-      {others}
       {asked !== null ? (
         <IconButton
           icon="plus"

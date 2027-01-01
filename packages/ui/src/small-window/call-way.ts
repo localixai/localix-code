@@ -10,7 +10,7 @@ import { hearHanded, withdraw } from '../voice/call.ts'
 import { handVoice, isSpokenTo, takeVoice } from '../voice/recording.ts'
 import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import { chatOf } from '../workspace/route.ts'
-import { comesFrom, smallWindowOn } from './switch.ts'
+import { smallWindowOn } from './switch.ts'
 
 /** Told that they are back, the window has the keys by then. */
 const BACK_MS = 2000
@@ -44,7 +44,6 @@ export function followCallWay(
   })
   const leaves = () => {
     if (!smallWindowOn() || !isSpokenTo()) return
-    comesFrom()
     leaving = chat()
     handVoice('away', leaving)
   }

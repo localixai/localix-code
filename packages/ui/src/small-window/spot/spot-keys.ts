@@ -27,7 +27,7 @@ const isTaken = (event: KeyboardEvent): boolean => {
   return (
     document.querySelector('.lx-in-page, .lx-dialog') !== null ||
     (at instanceof Element &&
-      (at.closest('button, [role="menu"], [role="listbox"], .lx-ask, .lx-asked-there') !== null ||
+      (at.closest('button, [role="menu"], [role="listbox"], .lx-ask') !== null ||
         at.getAttribute('aria-expanded') === 'true'))
   )
 }

@@ -5,7 +5,7 @@
  */
 
 import type { Edge } from '../../lib/screen-edge.ts'
-import type { Part } from '../../shelf/shelf-room.ts'
+import type { Part, Room } from '../../shelf/shelf-room.ts'
 
 /** What is open in Localix Code: the chat, its own folder, and what a new one starts with to be of the
  *  same agent. `folder` is always there: the shell has one for no project. */
@@ -18,18 +18,31 @@ export interface SpotNow {
   readonly options: readonly { readonly option: string; readonly value: string }[]
 }
 
+/** By what the window opens from its page: a press on the shelf; the pointer that rests there, which has a look at the chat and gives it no
+ *  keys; or something the person speaks to, which goes along with them. */
+export type SpotOpens = 'pressed' | 'pointed' | 'along'
+
+/** The room the shelf has in the window, and where its middle is in that. */
+export interface SpotPlace extends Room {
+  readonly middle: number
+  /** So much at the far end is the Dock's, which the chat leaves clear. */
+  readonly dock: number
+}
+
 export type SpotTold =
   | {
       readonly kind: 'opened'
       /** Which opening this is, by the shell's count: what is told of an earlier one is over. */
       readonly opening: number
-      /** The person asked for it, and it has the keys. */
-      readonly asked: boolean
+      /** `called`: by its shortcut, or from Localix Code. */
+      readonly by: SpotOpens | 'called'
       readonly now: SpotNow
     }
   /** The person clicked in the app under the open window. */
   | { readonly kind: 'touched'; readonly opening: number }
-  /** The person has dragged the folded window to that edge of the screen. */
+  /** The shelf is there from now on: the person drags it, or has gone to another screen. */
+  | { readonly kind: 'place'; readonly place: SpotPlace }
+  /** The person has dragged the shelf to that edge of the screen. */
   | { readonly kind: 'edge'; readonly edge: Edge }
   /** The key that calls the window is held down, or, held, was let go. */
   | { readonly kind: 'held'; readonly is: boolean }
@@ -49,35 +62,34 @@ export type SpotHears = {
   readonly [K in SpotTold['kind']]: (what: Extract<SpotTold, { kind: K }>) => void
 }
 
-interface SpotSize {
-  readonly width: number
-  readonly height: number
+/** What the page draws. */
+export interface SpotDrawn {
+  readonly edge: Edge
+  /** So deep a strip of the screen it needs, inward from the edge. */
+  readonly deep: number
+  /** So much of the shelf, along the edge, is to stay on the screen. */
+  readonly span: number
+  /** The chat stands beside the shelf, or goes on unseen behind a call's bar. */
+  readonly open: boolean
   readonly keys: boolean
-  /** Folded, at that edge of the screen: it stands over every app and never takes the keys; null, it is open. */
-  readonly folded: {
-    readonly edge: Edge
-    /** So much of it along the edge, from its middle, is to stay on the screen: the window is larger, and clear there. */
-    readonly span: number
-  } | null
   /** Nothing there goes on or waits: over a full screen it is not wanted. */
   readonly quiet: boolean
 }
 
-/** What becomes of the window that is left: it fades, and is drawn folded in a moment; it stays in sight as it is, on its way over another
- *  app; or it goes out of sight. */
+/** What becomes of the window that is left: its chat goes back into the shelf; it stays as it is, on its way over another app; or it goes out of
+ *  sight. */
 type SpotLeaves = 'folds' | 'stays' | 'goes'
 
 export interface SpotPort {
   /** Hears what the shell tells, until the returned call. */
   readonly hear: (heard: (told: SpotTold) => void) => () => void
-  /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
-  readonly size: (size: SpotSize) => void
-  /** Where the folded window is drawn, in the page: it takes the pointer there alone, and the rest is the app's under it. */
+  /** Shows the window with what its page draws now. */
+  readonly stands: (drawn: SpotDrawn) => void
+  /** Where the page is drawn, the body of the shelf first, by which that is dragged: the window takes the pointer there alone, and the rest
+   *  is the app's under it. */
   readonly parts: (drawn: readonly Part[]) => void
-  /** Opens the window over the app in front. `asked`: as the shortcut does; else it takes no keys. */
-  readonly open: (asked: boolean) => void
-  /** The pointer is down on ground of the window's own: it goes with it until it is let go. */
-  readonly drag: () => void
+  /** Opens the window over the app in front. */
+  readonly open: (how: SpotOpens) => void
   /** The keys are the app's again. `opening`: the one it was; a later one stays. */
   readonly leave: (opening: number | null, how: SpotLeaves) => void
   /** Has Localix Code's window show that chat, null a new one, and this window go to its place there; `front`, that

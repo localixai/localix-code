@@ -16,6 +16,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { MOTION } from '../motion/transitions.ts'
+import { typingIn } from '../lib/caret.ts'
 import type { Edge } from '../lib/screen-edge.ts'
 import type { Now } from './shelf-beside.tsx'
 import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
@@ -25,13 +26,19 @@ import { Live, useLoud, useWords } from './shelf-live.tsx'
 import { CALL, One, OPEN } from './shelf-mark.tsx'
 import { ShelfPane } from './shelf-pane.tsx'
 import type { Full, Pane, Part, Room } from './shelf-room.ts'
-import { bodyAt, FROM, markAt, partsOf, roomOf, sizeOf } from './shelf-room.ts'
+import { bodyAt, FROM, markAt, partsOf, roomOf, sizeOf, tallOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
 import { ShelfStage } from './shelf-stage.ts'
 
 /** The keys are at it. A web view puts the focus on its first button as its window is shown, though that has no keys and nobody asked. */
 const isByKeys = ({ target }: { readonly target: Element }): boolean =>
   document.hasFocus() && target.matches(':focus-visible')
+
+/** An answer is being written in it: the pointer may go. */
+const isWriting = (shelf: HTMLElement | null): boolean =>
+  document.hasFocus() &&
+  shelf?.contains(document.activeElement) === true &&
+  typingIn(document.activeElement)
 
 /** In so much time a card or a chat is back in it, for the most part. */
 const TAKEN_S = 0.13
@@ -167,6 +174,14 @@ function useStays(props: ShelfProps) {
   })
   const { isLeft } = stays
   const wasAt = useRef(false)
+  const wasOpen = useRef(isOpen)
+  const { by } = stays
+  useEffect(() => {
+    // Put away under the pointer, it is not wanted back at once.
+    if (wasOpen.current && !isOpen && !isLeft) by.folds()
+    wasOpen.current = isOpen
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
   useEffect(() => {
     if (isOpen && isLeft && wasAt.current) left?.()
     wasAt.current = !isLeft
@@ -225,8 +240,10 @@ export function Shelf(props: ShelfProps) {
       data-edge={edge}
       data-stage={stage}
       aria-label="Sessions"
-      style={{ ...sizeOf(edge, room), '--lx-shelf-long': `${room.long}px` } as CSSProperties}
-      onPointerLeave={by.leaves}
+      style={
+        { ...sizeOf(edge, room), '--lx-shelf-tall': `${tallOf(edge, room)}px` } as CSSProperties
+      }
+      onPointerLeave={() => (isWriting(box.current) ? undefined : by.leaves())}
       onFocus={(event) => (isByKeys(event) ? by.opens() : undefined)}
       onBlur={(event) =>
         event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()

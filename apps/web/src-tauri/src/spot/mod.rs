@@ -1,17 +1,16 @@
 //! The small window over any other app (TERM-190, TERM-207): the chat that is open in Localix Code, by its shelf at an edge of the screen,
 //! a shortcut away. The agent and its session are the page's, which is an ordinary client of localixd; here is what a page cannot do
-//! itself: stand over the app in front. Which one that is, and what it shows, is read by nobody, so the system asks the
+//! itself: stand over the app in front, as a clear strip at the edge of the screen in which the page draws the shelf and the chat that comes out
+//! of it. Which one that is, and what it shows, is read by nobody, so the system asks the
 //! person for no leave.
 //!
 //! What another system needs of its own is behind a trait, a window that stands over other apps ([`Over`]), and a few calls
 //! ([`System`]). It is a window of Localix Code's own (TERM-203), made while the person has
-//! it on, which shows the chat that is open there: it comes out of that chat, and goes home to it as Localix Code is in front
-//! again. What Localix Code's other windows ask of it is the platform's (on the Mac `platform/macos/small.rs`).
+//! it on, which shows the chat that is open there, and is out of sight while Localix Code is in front. What Localix Code's other windows ask of it is the platform's (on the Mac `platform/macos/small.rs`).
 //!
 //! All of it is worked on the main thread alone ([`Spot::with`], [`on_main`]): it asks the system about its screens, which
 //! waits for that thread, and one that waited for this meanwhile would hold up every chat.
 
-mod chat;
 mod commands;
 mod edge;
 mod heard;
@@ -19,7 +18,6 @@ mod hold;
 mod now;
 mod on;
 mod place;
-mod sight;
 mod turns;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -29,7 +27,6 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _, WebviewWindow};
 use tokio::sync::oneshot;
 
-pub(crate) use chat::on_screen;
 pub(crate) use commands::*;
 pub(crate) use now::Now;
 pub(crate) use place::Rect;
@@ -70,14 +67,10 @@ pub(crate) enum Heard {
     Touched,
     /// The pointer is over the card at this place of its page, while another app has the keys; none, it is not.
     Points(Option<Point>),
-    /// They dragged the open card here.
-    Moved(Rect),
-    /// The folded one is dragged: where the pointer took it, and where it is now.
+    /// The shelf is dragged: where the pointer took it, and where it is now.
     Slides(Point, Point),
     /// It was let go.
     Slid,
-    /// It has come home ([`Over::lands`]).
-    Landed,
 }
 
 /// How a system has a window stand over another app and take the keys while that app stays in front. Each call is made
@@ -85,19 +78,16 @@ pub(crate) enum Heard {
 pub(crate) trait Over: Send + Sync {
     /// Makes `window` one; `heard` is told what the person does while it is seen.
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
-    /// Shows it there, or moves it: its lower right corner is what stays. `from`: it comes out of that place; none, out of what was folded.
-    fn show(&self, at: Rect, manner: Manner, from: Option<Rect>);
-    /// The folded window is about to be opened: what was pressed of it stands there alone, and the open one comes out of that.
-    fn opens(&self);
-    /// It fades out where it is, and another showing of it comes in its place.
+    /// Shows it there. Elsewhere than it stood it is seen once its page is drawn.
+    fn show(&self, at: Rect, manner: Manner);
+    /// It fades where it is, and is shown in another place next.
     fn fades(&self);
-    /// It goes to `at`, or stays, and fades out: told as it is there ([`Heard::Landed`]), if it is not shown again meanwhile.
-    fn lands(&self, at: Option<Rect>);
-    /// The folded window is drawn here alone, in its page's own points, and takes the pointer nowhere else.
+    /// It fades and is out of sight, if it is not shown again meanwhile.
+    fn goes(&self);
+    /// Something is drawn here alone, in its page's own points, and it takes the pointer nowhere else; the first is the body of the shelf, by
+    /// which that is dragged.
     fn parts(&self, drawn: Vec<Rect>);
-    /// The button is down on ground of the page's own: it goes with the pointer until that is let go.
-    fn drag(&self);
-    /// Out of sight: the keys are the app's in front again.
+    /// Out of sight at once: the keys are the app's in front again.
     fn hide(&self);
     /// Lets go of the window before it is closed.
     fn gone(&self);
@@ -197,16 +187,6 @@ impl Spot {
     /// Localix Code has come in front, or, not `code`, another app.
     pub(crate) fn fronts(&self, code: bool) {
         self.with(if code { On::came } else { On::other });
-    }
-
-    /// The chat stands at `at` in Localix Code: the next showing begins there.
-    pub(crate) fn from(&self, at: Option<Rect>) {
-        self.with(|on| on.from(at));
-    }
-
-    /// The window goes home: to `at`, where the chat stands, or, none, it only fades.
-    pub(crate) fn lands(&self, at: Option<Rect>) {
-        self.with(|on| on.lands(at));
     }
 
     /// What is open now: the window goes by it. Nothing where that is what was open.

@@ -81,6 +81,18 @@ test('folded by a press it does not open again under the same hand, and does a l
   expect(seen.at(-1)).toBe('marks')
 })
 
+test('the hand that comes back to it just after opens it still, a moment later', () => {
+  const { by, seen, passes } = shelf()
+  by.opens()
+  by.folds()
+  passes(100)
+  by.comes()
+  passes(300)
+  expect(seen).toEqual(['card', 'rest'])
+  passes(400)
+  expect(seen).toEqual(['card', 'rest', 'marks'])
+})
+
 test('with news it looks out by itself and goes back, unless the pointer comes to it meanwhile', () => {
   const { by, seen, passes } = shelf()
   by.peeks()

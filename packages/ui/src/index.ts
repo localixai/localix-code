@@ -98,7 +98,6 @@ export { keyLabel } from './workspace/keys.ts'
 // The small window over other apps, where the host's shell has one, and what is open.
 export type {
   SmallWindowNow,
-  SmallWindowPlace,
   SmallWindowPort,
   SmallWindowThere,
   SmallWindowTold,
@@ -107,7 +106,6 @@ export { followOpenNow } from './small-window/open-now.ts'
 export { setSmallWindow, smallWindowOn } from './small-window/switch.ts'
 export { followCallWay } from './small-window/call-way.ts'
 export { followSmallWindowWay } from './small-window/window-way.ts'
-export { chatPlace } from './small-window/chat-place.ts'
 export { chatOf as routeChat } from './workspace/route.ts'
 export { atPage } from './lib/at-page.ts'
 export { pageChannel } from './lib/page-channel.ts'
@@ -117,7 +115,7 @@ export { mountSpot } from './small-window/spot/spot-page.tsx'
 export { EDGES } from './lib/screen-edge.ts'
 export { setMicrophone } from './voice/microphone-leave.ts'
 export type { MicrophonePort } from './voice/microphone-leave.ts'
-export type { SpotNow, SpotPort, SpotTold } from './small-window/spot/spot-port.ts'
+export type { SpotNow, SpotOpened, SpotPort, SpotTold } from './small-window/spot/spot-port.ts'
 export { chipText } from './small-window/spot/spot-turns.ts'
 export { SpotTalk } from './small-window/spot/spot-talk.ts'
 export { chatsShown } from './small-window/spot/spot-asked.ts'

@@ -1,6 +1,6 @@
 //! The card takes the page out of the app's window, and that window must still have a content view: whoever asks a
 //! window for its own (every one is asked as the fingers come down on the trackpad) ends the app where there is none.
-//! And the card says where the pointer is on it, though it has not the keys, and says once that it has come home.
+//! And the card says where the pointer is on it, though it has not the keys, and told to go it is out of sight a moment later.
 //! No window is shown for it.
 
 #[cfg(target_os = "macos")]
@@ -41,20 +41,13 @@ fn main() -> Result<(), &'static str> {
     assert_eq!(
         *told.borrow(),
         [
-            // Under the card's own lower left corner, by the clear strip round it.
-            card::Told::Points(Some((532.0, 676.0))),
+            // Its lower left corner.
+            card::Told::Points(Some((0.0, 800.0))),
             card::Told::Points(None)
         ],
         "where it is in the page, and once that it has left"
     );
-    told.borrow_mut().clear();
-    if sleeps() {
-        println!(
-            "the screen sleeps, and the system ends no animation then: its way home is not checked"
-        );
-    } else {
-        comes_home(main, &told)?;
-    }
+    goes(main)?;
     let left = window
         .contentView()
         .ok_or("the window the page was taken from still has a content view")?;
@@ -71,54 +64,38 @@ fn main() -> Result<(), &'static str> {
     Ok(())
 }
 
-/// It goes home, tells so once, and is there unseen.
+/// Shown at a place it is there, without the keys; told to go it is out of sight a moment later, and called back meanwhile it stays.
 #[cfg(target_os = "macos")]
-fn comes_home(
-    main: objc2::MainThreadMarker,
-    told: &std::cell::RefCell<Vec<localix_macos::card::Told>>,
-) -> Result<(), &'static str> {
-    use localix_macos::card;
+fn goes(main: objc2::MainThreadMarker) -> Result<(), &'static str> {
+    use localix_macos::card::{Frame, Keys, goes, show};
     use objc2_app_kit::NSApplication;
+    use objc2_foundation::{NSDate, NSRunLoop, NSSize};
 
-    lands();
-    assert_eq!(*told.borrow(), [card::Told::Landed], "it is home, once");
     let class = objc2::runtime::AnyClass::get(c"LocalixCard").ok_or("the card is a panel")?;
     let panel = (NSApplication::sharedApplication(main).windows().iter())
         .find(|window| objc2::runtime::NSObjectProtocol::isKindOfClass(&**window, class))
         .ok_or("it stands")?;
-    let at = panel.frame();
-    assert!(panel.alphaValue() < 0.01, "and is not seen any more");
-    assert_eq!(
-        at.origin.x + at.size.width / 2.0,
-        550.0,
-        "in the middle of the chat"
-    );
+    let passes = || {
+        let until = NSDate::dateWithTimeIntervalSinceNow(0.5);
+        NSRunLoop::currentRunLoop().runUntilDate(&until);
+    };
+    let at = Frame {
+        x: 0.0,
+        y: 100.0,
+        width: 600.0,
+        height: 500.0,
+    };
+    show(at, Keys::Quiet);
+    assert!(panel.isVisible() && !panel.isKeyWindow());
+    assert_eq!(panel.frame().size, NSSize::new(600.0, 500.0));
+    goes();
+    show(at, Keys::Quiet);
+    passes();
+    assert!(panel.isVisible(), "it was called back");
+    goes();
+    passes();
+    assert!(!panel.isVisible(), "it is gone");
     Ok(())
-}
-
-/// The screen is dark: the person is away, or the lid is shut.
-#[cfg(target_os = "macos")]
-fn sleeps() -> bool {
-    use objc2_core_graphics::{CGDisplayIsAsleep, CGMainDisplayID};
-    CGDisplayIsAsleep(CGMainDisplayID())
-}
-
-/// The card goes home, is called to another place in the chat on its way, and time goes by until it is there.
-#[cfg(target_os = "macos")]
-fn lands() {
-    use localix_macos::card::{Frame, lands};
-    use objc2_foundation::{NSDate, NSRunLoop};
-
-    for x in [300.0, 200.0] {
-        lands(Some(Frame {
-            x,
-            y: 100.0,
-            width: 700.0,
-            height: 500.0,
-        }));
-    }
-    let until = NSDate::dateWithTimeIntervalSinceNow(1.0);
-    NSRunLoop::currentRunLoop().runUntilDate(&until);
 }
 
 /// The pointer moves over the card and leaves it, as the system says it to the view it watches: whichever app is in front, and
@@ -134,7 +111,6 @@ fn points(main: objc2::MainThreadMarker) -> Result<(), &'static str> {
     let class = AnyClass::get(c"LocalixCardSight").ok_or("the card has a view that sees")?;
     let sight = (NSApplication::sharedApplication(main).windows().iter())
         .filter_map(|window| window.contentView())
-        .flat_map(|all| all.subviews().to_vec())
         .find(|view| view.isKindOfClass(class))
         .ok_or("it stands in the card")?;
     let areas = sight.trackingAreas();

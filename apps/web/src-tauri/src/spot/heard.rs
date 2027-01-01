@@ -23,17 +23,12 @@ pub(super) fn hears(app: &AppHandle, keys: &Arc<AtomicBool>) -> Box<dyn Fn(Heard
             let at = at.map(|(x, y)| json!({ "x": x, "y": y }));
             tell(&app, "spot://points", json!({ "at": at }));
         }
-        Heard::Moved(at) => {
-            app.state::<Spot>().with(|on| on.moved(at));
-        }
         Heard::Slides(from, to) => {
             app.state::<Spot>().with(|on| on.slides(from, to));
         }
         Heard::Slid => {
             app.state::<Spot>().with(On::slid);
         }
-        // The system may say so while the window is worked on.
-        Heard::Landed => later(&app, None, On::landed),
         // That app may have come in front by the very click: the system tells of it first.
         Heard::Touched => later(&app, None, |on| on.touched()),
     })

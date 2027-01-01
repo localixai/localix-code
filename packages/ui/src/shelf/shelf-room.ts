@@ -2,7 +2,7 @@
 import type { Edge } from '../lib/screen-edge.ts'
 import type { Stage } from './shelf-item.ts'
 import { MOST } from './shelf-item.ts'
-import { placed, TIP } from './shelf-shape.ts'
+import { CHAT_AIR, placed, TIP } from './shelf-shape.ts'
 
 /** From one mark to the next. `count` below is of them all, the way to the chat with them. */
 const PITCH = 52
@@ -75,7 +75,16 @@ export const sizeOf = (
 export interface Room {
   readonly deep: number
   readonly long: number
+  /** So much at the far end is another's, and an open chat leaves it clear. */
+  readonly dock?: number
 }
+
+/** So deep a room has place for an open chat on that edge, with what a spring runs past its end and the shadow. */
+export const deepOf = (edge: Edge): number => (isUpright(edge) ? 600 : 760)
+
+/** As tall as an open chat may be there. */
+export const tallOf = (edge: Edge, { deep, long, dock = 0 }: Room): number =>
+  isUpright(edge) ? long - dock - 2 * CHAT_AIR : deep - FROM.open - TIP - CHAT_AIR
 
 /** All there is on it: how many marks, how many of them are told at rest, and where along the edge its middle is. */
 export interface Full {

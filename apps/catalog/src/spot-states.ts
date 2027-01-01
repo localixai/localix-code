@@ -3,7 +3,7 @@
  * person asks, what the agent answers, and what other sessions are at by then.
  */
 import type { VOICES } from '@localix-code/fixtures'
-import type { SpotTold } from '@localix-code/ui'
+import type { SpotOpened, SpotTold } from '@localix-code/ui'
 
 import { askStates } from './spot-asks.ts'
 import { callStates } from './spot-calls.ts'
@@ -61,10 +61,10 @@ const NOW = {
   harness: null,
   options: [],
 }
-export const opened = (opening = 1): SpotTold => ({
+export const opened = (opening = 1, by: SpotOpened['by'] = 'called'): SpotTold => ({
   kind: 'opened',
   opening,
-  asked: true,
+  by,
   now: NOW,
 })
 

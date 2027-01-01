@@ -3,14 +3,15 @@
  * answers nobody has read, and the session something has just come of. A session is seen at work first: of one that was over as the page began nothing is
  * told. Back in Localix Code they have its own list for that, and here nothing is unread any more.
  */
-import type { SessionRow, TurnState } from '@localix-code/contracts'
+import type { SessionRow, TurnState, ViewState } from '@localix-code/contracts'
 
 import { BUSY } from '../../lib/session-facts.ts'
+import { NEWS_MS } from '../../shelf/shelf-stage.ts'
 
 export interface Unread {
   readonly unread: ReadonlySet<string>
   /** A new one each time something comes. */
-  readonly came: { readonly id: string } | null
+  readonly came: { readonly id: string; readonly asks: boolean; readonly at: number } | null
 }
 
 export const ALL_READ: Unread = { unread: new Set(), came: null }
@@ -31,10 +32,18 @@ export class SpotUnread {
       const was = this.was.get(id)
       this.was.set(id, turn)
       if (was === undefined || was === turn || id === at) continue
-      if (ASKS[turn]) this.put(id, this.now.unread.has(id), true)
+      if (ASKS[turn]) this.put(id, this.now.unread.has(id), true, true)
       else this.put(id, !BUSY[turn], !BUSY[turn])
     }
     return this.now !== before
+  }
+
+  /** The session whose question looks out at the edge now; null, none does. */
+  asking({ sessions, settings }: Pick<ViewState, 'sessions' | 'settings'>): string | null {
+    const { came } = this.now
+    if (came === null || !came.asks || settings.notifications === 'off') return null
+    const isSeen = Date.now() - came.at < NEWS_MS.asks
+    return isSeen && sessions.some(({ id, turn }) => id === came.id && ASKS[turn]) ? came.id : null
   }
 
   /** They have gone to it. */
@@ -47,10 +56,10 @@ export class SpotUnread {
     this.now = ALL_READ
   }
 
-  private put(id: string, isUnread: boolean, comes: boolean): void {
+  private put(id: string, isUnread: boolean, comes: boolean, asks = false): void {
     const unread = new Set(this.now.unread)
     if (isUnread) unread.add(id)
     else unread.delete(id)
-    this.now = { unread, came: comes ? { id } : this.now.came }
+    this.now = { unread, came: comes ? { id, asks, at: Date.now() } : this.now.came }
   }
 }

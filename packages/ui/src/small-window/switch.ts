@@ -6,7 +6,6 @@
 import { useSyncExternalStore } from 'react'
 
 import { preferences, setPreference, watchPreferences } from '../lib/preferences.ts'
-import { chatPlace } from './chat-place.ts'
 import type { SmallWindowPort, SmallWindowThere } from './port.ts'
 
 const nothing = () => {}
@@ -55,17 +54,10 @@ export function setSmallWindow(next: SmallWindowPort): () => void {
 /** The person's switch. */
 export const switchSmallWindow = (on: boolean): void => setPreference('smallWindow', on)
 
-/** Its window comes out of the chat's field as it is shown next. */
-export function comesFrom(): void {
-  const at = chatPlace()
-  if (at !== null) port?.from(at)
-}
-
-/** Opens it over the app the person was in, with the chat that is open here, out of its place: turned
+/** Opens it over the app the person was in, with the chat that is open here: turned
  *  on by that, where it was off. */
 export function openSmallWindow(): void {
   switchSmallWindow(true)
-  comesFrom()
   port?.open()
 }
 

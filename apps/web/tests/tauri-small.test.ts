@@ -45,7 +45,6 @@ const THERE = { before: true }
 
 test('each call is the shell’s command of its name', async () => {
   const { small, asked } = shell({ small_there: THERE })
-  const at = { x: 1, y: 2, width: 3, height: 4 }
   const now = {
     session: 's1',
     project: '/w/shop',
@@ -56,18 +55,12 @@ test('each call is the shell’s command of its name', async () => {
   small.open()
   small.now(now)
   small.full(false)
-  small.from(at)
-  small.lands(at)
-  small.lands(null)
   expect(await small.there()).toEqual(THERE)
   expect(asked).toEqual([
     ['small_on', { on: true }],
     ['small_open', null],
     ['small_now', { now }],
     ['small_full', { on: false }],
-    ['small_from', { at }],
-    ['small_lands', { at }],
-    ['small_lands', { at: null }],
     ['small_there', null],
   ])
 })

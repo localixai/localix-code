@@ -1,8 +1,8 @@
 /**
- * The window over another app while it is open, by its face (`spot-face.ts`): the composer a chat has
+ * The chat beside the shelf, by its face (`spot-face.ts`): the composer a chat has
  * with a few things of its own at its field (`spot-foot.tsx`); one line while the agent works (`spot-line.tsx`),
  * its question under it; and all of the talk, from the beginning of its last answer (`spot-head.tsx` is
- * over it). It is as tall as what it holds.
+ * over it). It is as tall as what it holds. On a call it goes on behind the bar, whose microphone is its composer's.
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
@@ -23,14 +23,12 @@ import { onMac } from '../../workspace/key-table.ts'
 import { keyWords } from '../../workspace/keys.ts'
 import type { AnswerNow } from './spot-answer.ts'
 import { useAnswer, useRead } from './spot-answer.ts'
-import { SpotCall, useCallFace } from './spot-call.tsx'
 import type { Face } from './spot-face.ts'
 import { faceOf, talkOf } from './spot-face.ts'
 import { First, Tells } from './spot-first.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotEnded, SpotTools } from './spot-foot.tsx'
 import { spotKeys } from './spot-keys.ts'
-import { usePictured } from './spot-leaves.ts'
 import type { SpotPort } from './spot-port.ts'
 import { SpotProject } from './spot-project.tsx'
 import { useSessions } from './spot-sessions.tsx'
@@ -46,8 +44,6 @@ interface OpenProps {
   readonly view: ViewState
   /** The question of another chat that stands over it, as it is answered aloud. */
   readonly over: VoiceAsks | null
-  /** What goes on in other sessions, while it is small. */
-  readonly others: ReactNode
 }
 
 /** The view with the window's chat as it is read, and whether anything is said in it. */
@@ -147,20 +143,27 @@ function isReadIn(face: Face, unfolded: boolean, says: boolean): boolean {
   return says && face !== 'works' && (face !== 'asks' || unfolded)
 }
 
-/** The keys go to the field as the window opens, and as the field comes back into it. */
-function useFocus(turn: string, writes: boolean): void {
+/** The keys go to the field as the window opens, and as the field comes back into it; where a question stands, to that. */
+function useFocus(turn: string, to: 'field' | 'question' | null): void {
   const host = useHost()
   useEffect(() => {
-    if (!writes) return undefined
-    // A question that stands over the window is what the person has come for.
+    if (to === null) return undefined
     const focus = () => {
-      if (!focusAsked(document.querySelector('.lx-spot-ask'))) host.signal({ type: 'focus' })
+      if (to === 'field') host.signal({ type: 'focus' })
+      else focusAsked(document.querySelector('.lx-spot-open'))
     }
     focus()
     // The keys come to the window after it is drawn, and its web view then takes its first button.
     window.addEventListener('focus', focus)
     return () => window.removeEventListener('focus', focus)
-  }, [host, turn, writes])
+  }, [host, turn, to])
+}
+
+const FOCUS: { readonly [F in Face]: 'field' | 'question' | null } = {
+  fresh: 'field',
+  works: null,
+  asks: 'question',
+  answer: 'field',
 }
 
 export function SpotOpen(props: OpenProps) {
@@ -173,15 +176,12 @@ export function SpotOpen(props: OpenProps) {
   const read = useRead(session, state, answer)
   const [ask, setAsk] = useState<MenuAsk | null>(null)
   const list = () => setAsk({ asked: () => setAsk(null) })
-  const face = useCallFace(
-    id,
-    faceOf({
-      asks: (session?.asks.length ?? 0) > 0,
-      busy: answer.busy,
-      asked: (session?.items.length ?? 0) > 0,
-      open: read.open,
-    }),
-  )
+  const face = faceOf({
+    asks: (session?.asks.length ?? 0) > 0,
+    busy: answer.busy,
+    asked: (session?.items.length ?? 0) > 0,
+    open: read.open,
+  })
   useEffect(() =>
     spotKeys(onMac(), {
       voice: talk.voice.now,
@@ -200,17 +200,9 @@ export function SpotOpen(props: OpenProps) {
   }, [opens])
   const shown = useShown(view, session)
   const sessions = useSessions(state, view)
-  useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
-  const box = usePictured<HTMLDivElement>()
+  useFocus(`${id} ${turn}`, session === undefined ? null : FOCUS[face])
   return (
-    <div ref={box} className="lx-spot-open lx-arrive" data-face={face}>
-      <SpotCall
-        talk={talk}
-        view={view}
-        session={session}
-        busy={answer.busy}
-        shown={face === 'call'}
-      />
+    <div className="lx-spot-open" data-face={face}>
       {session === undefined ? (
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (
@@ -238,10 +230,3 @@ export function SpotOpen(props: OpenProps) {
     </div>
   )
 }
-
-/** It beside the shelf, which has the ground: Escape takes it back into that. */
-export const SpotBeside = ({ folds, ...open }: OpenProps & { readonly folds: () => void }) => (
-  <div className="lx-spot" onKeyDown={(event) => (event.key === 'Escape' ? folds() : undefined)}>
-    <SpotOpen {...open} />
-  </div>
-)

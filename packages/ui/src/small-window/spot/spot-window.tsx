@@ -1,106 +1,158 @@
 /**
- * The window over another app (docs/ui.md "Over other apps"), the whole page of a small window of
- * its own: the chat with its composer (`spot-open.tsx`), always by its shelf, where from its foot it grows. Folded it is a
- * shelf of the sessions at the screen's edge (`spot-shelf.tsx`). The shell shows the window at just the size it is drawn, so nothing
- * here is laid out by the window's.
+ * The window over other apps (docs/ui.md "Over other apps"), the whole page of a small window of its own: a shelf of the sessions at the edge of the screen
+ * (`shelf/shelf.tsx`), out of which the chat comes with its composer (`spot-open.tsx`). The shell gives it a clear strip along that edge, and all that
+ * opens and moves there is drawn here. On a call the chat goes on behind the shelf's bar, out of sight: its composer is the microphone.
  */
-import type { ViewState } from '@localix-code/contracts'
-import type { MouseEvent } from 'react'
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import type { SessionView, ViewState } from '@localix-code/contracts'
+import type { PointerEvent, ReactNode, RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 
+import { Asks } from '../../dock/asks.tsx'
+import { typingIn } from '../../lib/caret.ts'
 import { usePreferences } from '../../lib/preferences.ts'
+import type { OnCall, ShelfItem } from '../../shelf/shelf-item.ts'
 import { MOST } from '../../shelf/shelf-item.ts'
-import { spanOf } from '../../shelf/shelf-room.ts'
-import { useCallOf } from '../../voice/call.ts'
+import { deepOf, spanOf } from '../../shelf/shelf-room.ts'
+import { Shelf } from '../../shelf/shelf.tsx'
+import { shrinkCall, useCallOf } from '../../voice/call.ts'
 import type { VoiceAsks } from '../../voice/voice-answer.ts'
 import { VoiceAnswerProvider } from '../../voice/voice-answer.ts'
-import { useFolded } from './spot-leaves.ts'
+import { useOnCall } from './spot-call.tsx'
 import { SpotOpen } from './spot-open.tsx'
-import type { Asker } from './spot-others.tsx'
-import { OtherAsk, OthersAsk, useOthers } from './spot-others.tsx'
-import type { SpotPort } from './spot-port.ts'
+import type { SpotDrawn, SpotPort } from './spot-port.ts'
+import { useItems } from './spot-shelf.tsx'
 import type { SpotState } from './spot-state.ts'
+import { useLasting, useLate } from './spot-stays.ts'
 import type { SpotTalk } from './spot-talk.ts'
-import { onEdge, SpotShelf } from './spot-shelf.tsx'
 
-/** Whether the window has the keys. A call's card leaves them to the app under it, but for a question that stood there as the
- *  person called the window: that is what they came for. One that comes later takes none, for they may be typing. */
-function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Asker | undefined): boolean {
-  const isCard = useCallOf(session)?.small === true
-  const [called, setCalled] = useState<{ turn: number; to: string | undefined }>({
-    turn,
-    to: undefined,
-  })
-  if (called.turn !== turn) setCalled({ turn, to: by === 'person' ? asks?.id : undefined })
-  const isCalledTo = asks !== undefined && called.turn === turn && called.to === asks.id
-  return stage === 'open' && (!isCard || isCalledTo)
+/** An answer is written in a card of the shelf, which has the keys for that long: from the press in its field until that is gone or the person is. */
+function useWrites(view: ViewState, isOpen: boolean) {
+  const [writes, setWrites] = useState(false)
+  useEffect(() => {
+    if (!typingIn(document.activeElement)) setWrites(false)
+  }, [view, isOpen])
+  useEffect(() => {
+    const leaves = () => setWrites(false)
+    window.addEventListener('blur', leaves)
+    return () => window.removeEventListener('blur', leaves)
+  }, [])
+  const presses = (event: PointerEvent) => (typingIn(event.target) ? setWrites(true) : undefined)
+  return { writes: writes && !isOpen, presses }
 }
 
-/** The chat it stands with is still to be fetched, or has none of its talk yet. */
-const isComing = ({ session, now }: SpotState, { open }: ViewState): boolean => {
-  if (session === null) return (now?.session ?? null) !== null
-  const chat = open[session]
-  return now?.session === session && (chat === undefined || chat.open === 'opening')
-}
-
-interface Drawn {
-  /** How many stand on the shelf; null, it is not folded. */
-  readonly count: number | null
-  /** Folded, and not to be seen. */
-  readonly none: boolean
-  /** The chat it opens with is not here yet. */
-  readonly coming: boolean
-  /** Nothing goes on there nor asks. */
-  readonly quiet: boolean
-  /** It has the keys. */
-  readonly keys: boolean
-}
-
-/** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that. What fades is drawn no more, and has none. */
-function useSize(port: SpotPort, { turn, stage }: SpotState, drawn: Drawn) {
-  const { count, none, coming, quiet, keys } = drawn
-  const { smallEdge: edge } = usePreferences()
-  const { room, isFolded } = useFolded(stage === 'gone', coming)
-  const isDrawn = isFolded === (stage === 'gone')
+/** Tells the shell what is drawn, each time that changes; null, nothing is to be seen. */
+function useStands(port: SpotPort, turn: number, drawn: SpotDrawn | null): void {
+  const said = JSON.stringify(drawn)
   useLayoutEffect(() => {
-    const node = room.current
-    if (none) port.leave(null, 'goes')
-    if (node === null || none || !isDrawn) return undefined
-    let told = ''
-    const tell = () => {
-      const { width, height } = node.getBoundingClientRect()
-      const size = {
-        width: Math.ceil(width),
-        height: Math.ceil(height),
-        keys,
-        folded: count === null ? null : { edge, span: spanOf(edge, count) },
-        quiet,
-      }
-      const said = JSON.stringify(size)
-      if (said === told || size.width === 0) return
-      told = said
-      port.size(size)
+    if (drawn === null) port.leave(null, 'goes')
+    else port.stands(drawn)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [port, turn, said])
+}
+
+interface Kept {
+  readonly node: HTMLElement
+  /** Where it goes on out of sight. */
+  readonly behind: RefObject<HTMLElement | null>
+}
+
+/** The place of what goes on though it is not shown: here while this is drawn. */
+function Holds({ node, behind }: Kept) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const at = box.current
+    at?.append(node)
+    return () => {
+      if (node.parentNode === at) behind.current?.append(node)
     }
-    tell()
-    const watch = new ResizeObserver(tell)
-    watch.observe(node)
-    return () => watch.disconnect()
-  }, [port, room, turn, isDrawn, count, keys, edge, quiet, none])
-  return { room, isFolded }
+  }, [node, behind])
+  return <div ref={box} className="lx-spot-holds" />
 }
 
-/** What is not ground of the window's own: it is pressed, written in, or its text is selected. */
-const HELD =
-  'button, a, input, textarea, [role="button"], [contenteditable], .lx-session, .lx-in-page, .lx-dialog'
-
-/** A press keeps the keys in the field, and a text is still selected by the pointer. On the window's own ground the
- *  whole of it is dragged. */
-const presses = (port: SpotPort) => (event: MouseEvent) => {
-  const at = event.target
-  if (!(at instanceof Element)) return
-  if (at.closest('button, [role="button"]') !== null) event.preventDefault()
-  else if (event.button === 0 && at.closest(HELD) === null) port.drag()
+/** The open chat in an element of its own, which goes from the shelf to where it is out of sight and back with all it is at. */
+function useHeld(chat: ReactNode) {
+  const [node] = useState(() => {
+    const made = document.createElement('div')
+    made.className = 'lx-spot-holds'
+    return made
+  })
+  const behind = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (node.parentNode === null) behind.current?.append(node)
+  }, [node])
+  return {
+    draws: <Holds node={node} behind={behind} />,
+    behind: (
+      <>
+        <div ref={behind} hidden />
+        {createPortal(chat, node)}
+      </>
+    ),
+  }
 }
+
+/** What another session asks on a call, as its chat asks it and out of sight: its answers are heard by the call's own microphone. */
+function Aloud(props: {
+  readonly session: SessionView | undefined
+  readonly put: (asks: VoiceAsks | null) => void
+}) {
+  const { session, put } = props
+  if (session === undefined) return null
+  return (
+    <div hidden>
+      <VoiceAnswerProvider value={put}>
+        <Asks session={session} />
+      </VoiceAnswerProvider>
+    </div>
+  )
+}
+
+/** What looks out by itself: nothing with notices off, and on a call no question, which the bar puts. */
+function useNews({ settings }: ViewState, { came }: SpotState, call: OnCall | null) {
+  const isOff = settings.notifications === 'off' || (call !== null && came?.asks === true)
+  return isOff ? null : came
+}
+
+/** The chat the bar stands for asks another session's question. */
+const asksElsewhere = (call: OnCall | null, { open }: ViewState): SessionView | undefined => {
+  const id = call?.asks?.id
+  return id === undefined || id === call?.of
+    ? undefined
+    : Object.values(open).find((each) => each.id === id)
+}
+
+/** How the chat stands: shown beside the shelf, or behind a call's bar; and the state it is drawn by. */
+function useChat(state: SpotState, view: ViewState) {
+  const isOpen = state.stage === 'open'
+  const isBar = useCallOf(state.session)?.small === true
+  const isLate = useLate(state, view)
+  const shown = useLasting(state)
+  return { isOpen, isBar, isShown: isOpen && !isBar && !isLate, shown }
+}
+
+/** What the shell is told of it; null, there is nothing to see: put away, or with nothing that goes on where the person wants none of it then. */
+function useDrawn(
+  { by, away }: SpotState,
+  items: readonly ShelfItem[],
+  { isOpen, isBar, shown }: Pick<ReturnType<typeof useChat>, 'isOpen' | 'isBar' | 'shown'>,
+  writes: boolean,
+): SpotDrawn | null {
+  const { smallCorner, smallEdge: edge } = usePreferences()
+  const quiet = items.every(({ is }) => is === 'rests')
+  if (shown === null && (away || (quiet && !smallCorner))) return null
+  const span = spanOf(edge, Math.min(items.length, MOST) + 1)
+  const keys = writes || (isOpen && by === 'person' && !isBar)
+  return { edge, deep: deepOf(edge), span, open: isOpen, keys, quiet }
+}
+
+/** A press in the chat makes it the person's, and one in a card's field has the keys come there. */
+const pressesIn =
+  (talk: SpotTalk, presses: (event: PointerEvent) => void) =>
+  (event: PointerEvent): void => {
+    presses(event)
+    if (event.target instanceof Element && event.target.closest('.lx-spot') !== null) talk.stay()
+  }
 
 export function SpotWindow(props: {
   readonly talk: SpotTalk
@@ -109,48 +161,52 @@ export function SpotWindow(props: {
 }) {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
-  const { smallCorner } = usePreferences()
-  const away = state.away || !smallCorner
-  const gone = state.stage === 'gone'
-  const coming = isComing(state, view)
-  const { asks, rest, fold, unfold } = useOthers(talk, view, state)
+  const { smallEdge: edge } = usePreferences()
+  const at = useChat(state, view)
+  const { isOpen, isShown, shown } = at
+  const items = useItems(view, state)
+  const call = useOnCall(view, talk, items)
+  const { writes, presses } = useWrites(view, isShown)
   const [over, setOver] = useState<VoiceAsks | null>(null)
-  const edge = onEdge(view, state)
-  const quiet = edge.every(({ is }) => is === 'rests')
-  const none = gone && ((quiet && away) || state.away)
-  const keys = useTakesKeys(state, asks)
-  const count = gone ? Math.min(edge.length, MOST) + 1 : null
-  const { room, isFolded } = useSize(port, state, { count, none, coming, quiet, keys })
-  if (none) return null
-  if (gone || isFolded)
-    return (
-      <div ref={room} className="lx-spot-room">
-        {isFolded ? <SpotShelf state={state} talk={talk} port={port} view={view} /> : null}
+  const drawn = useDrawn(state, items, at, writes)
+  useStands(port, state.turn, drawn)
+  const held = useHeld(
+    shown === null ? null : (
+      <div className="lx-spot">
+        <SpotOpen key={shown.drawn} state={shown} talk={talk} port={port} view={view} over={over} />
       </div>
-    )
+    ),
+  )
+  const news = useNews(view, state, call)
+  const pick = (id: string) => {
+    if (id === call?.of) shrinkCall(false)
+    talk.pick(id)
+  }
   return (
-    <div ref={room} className="lx-spot-room">
-      <div
-        className="lx-ground lx-spot"
-        onMouseDown={presses(port)}
-        onPointerDownCapture={talk.coming.stay}
-        onKeyDownCapture={talk.coming.stay}
-      >
-        {asks === undefined ? null : (
-          <VoiceAnswerProvider value={setOver}>
-            <OtherAsk asker={asks} fold={fold} talk={talk} />
-          </VoiceAnswerProvider>
-        )}
-        <SpotOpen
-          key={state.drawn}
-          state={state}
-          talk={talk}
-          port={port}
-          view={view}
-          over={over}
-          others={<OthersAsk all={rest} unfold={unfold} />}
+    <div
+      className="lx-spot-room"
+      data-edge={edge}
+      onPointerDownCapture={pressesIn(talk, presses)}
+      onKeyDownCapture={talk.stay}
+    >
+      {held.behind}
+      <Aloud session={at.isBar ? asksElsewhere(call, view) : undefined} put={setOver} />
+      {drawn === null || state.place === null ? null : (
+        <Shelf
+          key={edge}
+          items={items}
+          edge={edge}
+          room={state.place}
+          draws={port.parts}
+          pick={pick}
+          open={() => (isOpen ? talk.stay() : port.open('pressed'))}
+          call={call}
+          news={news}
+          chat={isShown ? { of: state.session, draws: held.draws } : null}
+          dwells={talk.peeks}
+          left={talk.unpeeks}
         />
-      </div>
+      )}
     </div>
   )
 }

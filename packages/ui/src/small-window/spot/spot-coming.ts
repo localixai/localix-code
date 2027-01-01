@@ -3,8 +3,7 @@
  * takes no keys then, since they may be typing. Anything else that comes, an answer or a question, looks out at the edge of the screen (`spot-shelf.tsx`).
  */
 import { holdCall } from '../../voice/call.ts'
-import { SpotLater } from './spot-asked.ts'
-import type { SpotPort } from './spot-port.ts'
+import type { SpotOpened, SpotPort } from './spot-port.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState } from './spot-state.ts'
 
@@ -17,6 +16,13 @@ const CLICKED_MS = 250
 /** It is open over the next app by then, or will not be. */
 const CROSSED_MS = 2500
 
+const BY: { readonly [B in SpotOpened['by']]: SpotState['by'] } = {
+  called: 'person',
+  pressed: 'person',
+  pointed: 'pointer',
+  along: 'itself',
+}
+
 interface Window {
   readonly state: () => SpotState
   readonly set: (next: Partial<SpotState>) => void
@@ -26,8 +32,6 @@ interface Window {
 }
 
 export class SpotComing {
-  /** The questions the person has folded away. */
-  readonly later = new SpotLater()
   /** When it was opened last. */
   private since = 0
 
@@ -38,9 +42,9 @@ export class SpotComing {
   ) {}
 
   /** It is open now; by whom. */
-  opened(asked: boolean): SpotState['by'] {
+  opened(by: SpotOpened['by']): SpotState['by'] {
     this.since = Date.now()
-    return asked ? 'person' : 'itself'
+    return BY[by]
   }
 
   /** It has come by itself just now, maybe under the hands of who types. */
@@ -48,15 +52,10 @@ export class SpotComing {
     return this.window.state().by === 'itself' && Date.now() - this.since < SEEN_MS
   }
 
-  /** The person does something in it: whatever had opened it, it is theirs. */
-  readonly stay = (): void => {
-    if (this.window.state().by !== 'person') this.window.set({ by: 'person' })
-  }
-
   /** The person has just gone to another app: it opens there, once that is in front. */
   goesAlong(stillGoing: () => boolean = () => true): void {
     this.wait(() => {
-      if (this.window.state().stage === 'gone' && stillGoing()) this.port.open(false)
+      if (this.window.state().stage === 'gone' && stillGoing()) this.port.open('along')
     }, CLICKED_MS)
   }
 
@@ -66,7 +65,7 @@ export class SpotComing {
     const isOnWay = () => this.window.state().turn === turn
     this.port.leave(opening, 'stays')
     this.wait(() => {
-      if (isOnWay()) this.port.open(false)
+      if (isOnWay()) this.port.open('along')
     }, CLICKED_MS)
     // It may not open there: nobody would see that they are still heard.
     this.wait(() => {

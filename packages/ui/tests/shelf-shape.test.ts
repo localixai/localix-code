@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 
 import { bodyAt, cardOf, FROM, markAt, partsOf, roomOf, sizeOf } from '../src/shelf/shelf-room.ts'
-import { bodyPath, cardMiddle, placed } from '../src/shelf/shelf-shape.ts'
+import { bodyPath, cardMiddle, chatMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
 const ROOM = roomOf('right')
@@ -45,6 +45,21 @@ test('the card stays in its room and its tip off its corners', () => {
   expect(cardMiddle(200, 84, 400)).toBe(200)
   expect(cardMiddle(50, 84, 400)).toBe(50)
   expect(cardMiddle(30, 300, 400)).toBe(143)
+})
+
+/** The foot of a chat so long, whose mark is at 400. */
+const at = (long: number, foot: number | null) =>
+  chatMiddle(400, { long, room: 800, foot }) + long / 2
+
+test('a chat keeps its foot as it grows, and its mark is beside it all the same', () => {
+  const foot = at(300, null)
+  expect(foot).toBe(550)
+  expect(at(400, foot)).toBe(foot)
+  // One line is left of it: that is by its mark, and not where the field was.
+  expect(at(56, foot)).toBeLessThan(440)
+  // It is never past the room.
+  expect(at(760, foot)).toBe(780 - 8)
+  expect(chatMiddle(790, { long: 200, room: 800, foot: null })).toBe(688)
 })
 
 test('inward is inward from every edge', () => {

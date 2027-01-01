@@ -1,4 +1,4 @@
-//! A place on the screens and the size of what stands there. Where the window does is `edge.rs`. Pure; points from the top left of the first
+//! A place on the screens. Where the window does is `edge.rs`. Pure; points from the top left of the first
 //! screen.
 
 use serde::Deserialize;
@@ -20,13 +20,6 @@ impl Rect {
     pub(crate) fn holds(&self, x: f64, y: f64) -> bool {
         (self.x..self.x + self.width).contains(&x) && (self.y..self.bottom()).contains(&y)
     }
-}
-
-/// The window as its page drew it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Size {
-    pub(crate) width: f64,
-    pub(crate) height: f64,
 }
 
 /// The room of the screen, one of `areas`, that has the middle of `at`; else of the first.

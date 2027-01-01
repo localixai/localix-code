@@ -37,7 +37,7 @@ async function offered() {
 
 test('a session that comes after the small window has opened takes the call then', async () => {
   const { tell, answer, big, talk } = await offered()
-  tell(opened(1, false))
+  tell(opened(1, 'along'))
   await told()
   expect([talk.state().session, callNow()]).toEqual([null, null])
   answer()
@@ -48,7 +48,7 @@ test('a session that comes after the small window has opened takes the call then
 
 test('one that does not come in time is not waited for, and the other window is told', async () => {
   const { tell, answer, big, passes } = await offered()
-  tell(opened(1, false))
+  tell(opened(1, 'along'))
   await passes()
   expect(big.heard.at(-1)).toEqual({ cannot: 'other' })
   answer()
@@ -58,7 +58,7 @@ test('one that does not come in time is not waited for, and the other window is 
 
 test('folded before its session has come, the small window takes no call', async () => {
   const { tell, answer } = await offered()
-  tell(opened(1, false))
+  tell(opened(1, 'along'))
   tell({ kind: 'closed' })
   answer()
   await told()

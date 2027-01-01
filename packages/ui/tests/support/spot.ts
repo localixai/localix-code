@@ -9,7 +9,13 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
 import type { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
-import type { SpotNow, SpotPort, SpotTold } from '../../src/small-window/spot/spot-port.ts'
+import type {
+  SpotNow,
+  SpotOpened,
+  SpotOpens,
+  SpotPort,
+  SpotTold,
+} from '../../src/small-window/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
   session: null,
@@ -28,10 +34,13 @@ const MODEL = {
   choices: { groups: [] },
 }
 /** The window opened over an app, by the shortcut where nothing else is said. */
-export const opened = (opening = 1, asked = true): Extract<SpotTold, { kind: 'opened' }> => ({
+export const opened = (
+  opening = 1,
+  by: SpotOpened['by'] = 'called',
+): Extract<SpotTold, { kind: 'opened' }> => ({
   kind: 'opened',
   opening,
-  asked,
+  by,
   now: NOW,
 })
 
@@ -81,6 +90,7 @@ export function machine() {
     host: {
       post: (intent: Intent) => posted.push(intent),
       signal: () => undefined,
+      listen: () => () => undefined,
       readDraft: drafts.read,
       writeDraft: drafts.write,
       followDrafts: drafts.follow,
@@ -119,6 +129,12 @@ export function machine() {
   }
 }
 
+const OPENS: { readonly [K in SpotOpens]: string } = {
+  pressed: 'open',
+  pointed: 'open to look',
+  along: 'open unasked',
+}
+
 export function shell() {
   const called: string[] = []
   let heard: ((told: SpotTold) => void) | null = null
@@ -127,10 +143,9 @@ export function shell() {
       heard = hears
       return () => undefined
     },
-    size: () => undefined,
-    open: (asked) => void called.push(asked ? 'open' : 'open unasked'),
+    stands: () => undefined,
+    open: (how) => void called.push(OPENS[how]),
     parts: () => undefined,
-    drag: () => void called.push('drag'),
     leave: (_opening, how) => void called.push(how),
     home: (session, folder, front) =>
       void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),

@@ -1,7 +1,7 @@
 /**
  * The questions that come to the window over other apps: any chat of this computer that waits for the person asks here too, while Localix Code's own window is not in front (then
  * there is no small window). Notices that are turned off, and a window that was put away, keep them out of
- * here. What the person has folded away waits behind its picture (`SpotLater`), and is not put again.
+ * here.
  */
 import type { SessionRow, TurnState, ViewState } from '@localix-code/contracts'
 import { useEffect, useRef } from 'react'
@@ -13,7 +13,7 @@ const WAITS: { readonly [T in TurnState]: boolean } = { idle: false, running: fa
 
 /** The question that stands in that chat, told from the next one though it says the same; null, there is
  *  none, or it is not known here yet. */
-export function askIn({ open }: Pick<ViewState, 'open'>, id: string): unknown {
+function askIn({ open }: Pick<ViewState, 'open'>, id: string): unknown {
   const chat = Object.values(open).find((each) => each.id === id)
   const first = chat?.asks?.[0]
   return first === undefined ? null : `${id} ${first.id}`
@@ -51,26 +51,4 @@ export function useAsked(rows: readonly SessionRow[], { open }: Pick<ViewState, 
         host.post({ type: 'session.open', id, cwd })
     asked.current = new Set(rows.map(({ id }) => id))
   }, [host, rows, open])
-}
-
-/** The questions the person has folded away, to come back to. */
-export class SpotLater {
-  private all: readonly unknown[] = []
-  private readonly watchers = new Set<() => void>()
-
-  readonly now = (): readonly unknown[] => this.all
-
-  readonly subscribe = (watcher: () => void): (() => void) => {
-    this.watchers.add(watcher)
-    return () => void this.watchers.delete(watcher)
-  }
-
-  readonly put = (ask: unknown): void => this.set([...this.all, ask])
-
-  readonly takes = (ask: unknown): void => this.set(this.all.filter((each) => each !== ask))
-
-  private set(all: readonly unknown[]): void {
-    this.all = all
-    for (const watcher of this.watchers) watcher()
-  }
 }

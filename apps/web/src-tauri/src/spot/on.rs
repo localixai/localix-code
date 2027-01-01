@@ -1,41 +1,28 @@
-//! The window for the app in front, and what the shortcut comes to. How it opens is `on/opens.rs`, where it stands and whether
-//! it has the keys `on/stands.rs`, its shelf `on/shelf.rs`, and how it goes with Localix Code `on/homes.rs`.
+//! The window for the app in front, and what the shortcut comes to. How it opens is `on/opens.rs`, and where it stands, whether
+//! it has the keys and how it goes as Localix Code comes in front `on/stands.rs`.
 
-mod homes;
 mod opens;
-mod shelf;
 mod stands;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
 
 use localix_steady::steady;
 use serde_json::json;
 use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
-use super::chat::From;
-use super::edge::{Along, Edge, Folded, Point};
+use super::edge::{Along, Place};
 use super::heard::hears;
 use super::hold::{HOLD, Hold, Let};
 use super::now::Now;
-use super::place::{Rect, Size};
-use super::sight::Sight;
+use super::place::Rect;
 use super::turns::Turns;
-use super::{CARD, System, later, tell};
+use super::{CARD, Manner, System, later, tell};
 
-pub(crate) use stands::Leaves;
-
-/// The window folded, as its page drew it.
-#[derive(Clone, Copy, Debug)]
-struct Rests {
-    size: Size,
-    at: Folded,
-    /// Nothing on it goes on or waits.
-    quiet: bool,
-}
+pub(crate) use opens::Opens;
+pub(crate) use stands::{Drawn, Leaves};
 
 pub(super) struct On {
     system: System,
@@ -44,25 +31,17 @@ pub(super) struct On {
     folder: PathBuf,
     /// Which opening it is open by.
     turns: Turns,
-    /// Whether it may be seen, by who is in front.
-    sight: Sight,
-    /// Where the chat stands that it comes out of next.
-    from: Option<From>,
+    /// Localix Code is the app in front: it has the chat itself, and the window is out of sight.
+    code: bool,
     /// The room of the screen they were on last.
     area: Option<Rect>,
-    /// The shelf as its page drew it last: the open window is beside it.
-    shelf: Folded,
-    /// Since when it is open, and where its foot is by now.
-    since: Instant,
-    foot: Option<f64>,
-    /// Where the person has dragged the open window, until it folds: its lower right corner.
-    dragged: Option<Point>,
-    /// It was shown open and not hidden since: a press of the shortcut goes by what the person sees.
+    /// What its page draws; none, nothing, or it is to draw it for another edge first.
+    drawn: Option<Drawn>,
+    /// The place its page was told last, and where and how it was shown; none, it is out of sight.
+    told: Option<Place>,
+    shown: Option<(Rect, Manner)>,
+    /// It was shown open and not left since: a press of the shortcut goes by what the person sees.
     seen: bool,
-    /// Its size as it was drawn open last.
-    size: Size,
-    /// Its page has it drawn folded: it is seen so whenever it may be.
-    rests: Option<Rests>,
     /// How far along its edge the shelf is, and the file that is kept in.
     along: Along,
     along_kept: PathBuf,
@@ -113,20 +92,12 @@ impl On {
             app: app.clone(),
             folder,
             turns: Turns::default(),
-            sight: Sight::of((system.is_front)()),
-            from: None,
+            code: (system.is_front)(),
             area: None,
-            // None yet, or none that can be read: the screen's own corner.
-            shelf: Folded {
-                edge: Edge::Right,
-                span: 0.0,
-            },
-            since: Instant::now(),
-            foot: None,
-            dragged: None,
+            drawn: None,
+            told: None,
+            shown: None,
             seen: false,
-            size: Size::default(),
-            rests: None,
             // None yet: the middle of the edge.
             along: read(&along_kept),
             along_kept,
@@ -147,26 +118,26 @@ impl On {
     /// The page is there anew.
     pub(super) fn fresh(&mut self) {
         self.leave(self.turns.front(), Leaves::Goes);
-        self.hears = true;
+        (self.hears, self.told) = (true, None);
         if std::mem::take(&mut self.called) {
-            self.open(true);
+            self.open(Opens::Called);
         }
     }
 
     /// It is called from Localix Code, which has just given the front back: it opens, whatever stands.
     pub(super) fn call(&mut self) {
         // The system has not told of that app yet.
-        self.sight.other();
+        self.code = false;
         self.called = !self.hears;
         if self.hears {
-            self.open(true);
+            self.open(Opens::Called);
         }
     }
 
     /// The shortcut went down: a window that is not there opens at once. In Localix Code the chat there turns into it, which is
     /// for that window to begin.
     pub(super) fn press(&mut self) {
-        if self.sight.is_code() {
+        if self.code {
             (self.system.folds)(&self.app);
             let press = self.hold.down(false);
             return self.lasts(press);
@@ -180,7 +151,7 @@ impl On {
         let folds = self.seen && self.keys.load(Ordering::Relaxed);
         let press = self.hold.down(folds);
         if !folds {
-            self.open(true);
+            self.open(Opens::Called);
         }
         self.lasts(press);
     }

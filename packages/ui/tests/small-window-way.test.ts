@@ -1,41 +1,40 @@
 /**
  * The way between Localix Code's window and the small window: come back, the person has the chat here that they
- * were at there, its window lands on the chat's field once that is drawn, and what is half written comes along.
+ * were at there, with the keys in its field once that is drawn, and what is half written comes along.
  */
 import { expect, test } from 'bun:test'
 
-import type { SmallWindowPlace } from '../src/small-window/port.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
 import { followDraftWay } from '../src/small-window/draft-way.ts'
-import { placeIn } from '../src/small-window/chat-place.ts'
 import { followSmallWindowWay } from '../src/small-window/window-way.ts'
 import { channels } from './support/channel.ts'
 import { machine } from './support/spot.ts'
 import { fakeSmallWindow } from './support/small-window.ts'
 
-const AT: SmallWindowPlace = { x: 1, y: 2, width: 3, height: 4 }
-
-function way(place: () => SmallWindowPlace | null = () => AT) {
+function way(isDrawn = () => true) {
   const at = machine()
   const shell = fakeSmallWindow()
   const front = new EventTarget()
   const went: unknown[] = []
-  followSmallWindowWay(at.store, shell.port, {
+  const signals: string[] = []
+  const signal = ({ type }: { readonly type: string }) => void signals.push(type)
+  const store = { ...at.store, host: { ...at.store.host, signal } }
+  followSmallWindowWay(store, shell.port, {
     goes: (...to) => void went.push(to),
     front,
-    place,
+    isDrawn,
     later: (run) => run(),
   })
   const home = (session: string | null) =>
     shell.tells({ kind: 'home', session: session as never, folder: '/w/shop' })
-  return { ...at, ...shell, front, went, home }
+  return { ...at, ...shell, front, went, signals, home }
 }
 
-test('the chat they were at in the small window is shown here, and its window lands on it', () => {
-  const { home, went, of: _, called } = way()
+test('the chat they were at in the small window is shown here, and the keys are in its field', () => {
+  const { home, went, signals } = way()
   home('c1')
   expect(went).toEqual([['c1', '/w/shop']])
-  expect(called).toEqual([['lands', AT]])
+  expect(signals).toEqual(['focus'])
 })
 
 test('the chat that is open here already is not gone to again', () => {
@@ -53,34 +52,24 @@ test('a new chat they wrote in there is the new one here', () => {
   expect(went).toEqual([[null, '/w/shop']])
 })
 
-test('its place is waited for while the chat is still being drawn, and not for ever', () => {
+test('its field is waited for while the chat is still being drawn, and not for ever', () => {
   let looks = 0
-  const late = way(() => ((looks += 1) > 3 ? AT : null))
+  const late = way(() => (looks += 1) > 3)
   late.home('c1')
-  expect(late.called).toEqual([['lands', AT]])
-  const never = way(() => null)
+  expect(late.signals).toEqual(['focus'])
+  const never = way(() => false)
   never.home('c1')
-  expect(never.called).toEqual([['lands', null]])
+  expect(never.signals).toEqual([])
 })
 
 test('another chat they chose here on the way is what they came for', () => {
-  const { front, opens, home, went, called } = way()
+  const { front, opens, home, went, signals } = way()
   opens('c1')
   front.dispatchEvent(new Event('blur'))
   opens('c2')
   home('c3')
   expect(went).toEqual([])
-  expect(called).toEqual([['lands', null]])
-})
-
-test('the small window is as wide as its own window where it comes out of a wide field', () => {
-  expect(placeIn({ x: 100, y: 5, width: 800, height: 90 })).toEqual({
-    x: 260,
-    y: 5,
-    width: 480,
-    height: 90,
-  })
-  expect(placeIn({ x: 10, y: 5, width: 300, height: 90 }).width).toBe(300)
+  expect(signals).toEqual([])
 })
 
 const later = () => () => undefined

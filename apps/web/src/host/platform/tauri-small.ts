@@ -56,8 +56,6 @@ export function tauriSmallWindow(shell: ShellCalls, warn: (text: string) => void
     on: (on) => ask('small_on', { on }),
     full: (on) => ask('small_full', { on }),
     open: () => ask('small_open'),
-    from: (at) => ask('small_from', { at }),
-    lands: (at) => ask('small_lands', { at }),
     now: (now) => ask('small_now', { now }),
   }
 }

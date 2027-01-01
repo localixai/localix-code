@@ -2,9 +2,8 @@
 
 use tauri::{AppHandle, Manager as _, State};
 
-use super::edge::Folded;
-use super::on::Leaves;
-use super::place::{Rect, Size};
+use super::on::{Drawn, Leaves, Opens};
+use super::place::Rect;
 use super::{Home, Spot};
 
 /// The window's page is there and hears: it begins with nothing, and what was open before it did is told again.
@@ -29,23 +28,17 @@ pub(crate) fn spot_leave(state: State<'_, Spot>, opening: Option<u64>, how: Leav
     state.with(|on| on.leave(opening, how));
 }
 
-/// It opens over the app in front: `asked`, the person pressed the folded window. Else it takes no
-/// keys, and nothing comes of it where it is open already or Localix Code is in front.
+/// It opens over the app in front, as `how` says. But for a press nothing comes of it where it is open already, and nothing ever where
+/// Localix Code is in front.
 #[tauri::command]
-pub(crate) fn spot_open(state: State<'_, Spot>, asked: bool) {
-    state.with(|on| on.open(asked));
+pub(crate) fn spot_open(state: State<'_, Spot>, how: Opens) {
+    state.with(|on| on.open(how));
 }
 
-/// Where the page has drawn the folded window: the rest of it is clear, and the app's under it.
+/// Where the page has drawn something, the body of the shelf first: the rest of the window is clear, and the app's under it.
 #[tauri::command]
 pub(crate) fn spot_parts(state: State<'_, Spot>, drawn: Vec<Rect>) {
     state.system.over.parts(drawn);
-}
-
-/// The button is down on ground of the page's own, folded or open: the window goes with the pointer until it is let go.
-#[tauri::command]
-pub(crate) fn spot_drag(state: State<'_, Spot>) {
-    state.system.over.drag();
 }
 
 /// The chat goes on in Localix Code, whose window in front, or the last that was, shows it; `front`, it is brought in front for
@@ -56,22 +49,10 @@ pub(crate) fn spot_home(app: AppHandle, session: Option<String>, cwd: String, fr
     home(&app, Home { session, cwd }, front);
 }
 
-/// The window as large as its page drew it; `keys`, it has them; `folded`, it is a shelf at an edge of the screen, and `quiet`, there is
-/// nothing on it to notice.
+/// What the page draws now.
 #[tauri::command]
-pub(crate) fn spot_size(
-    state: State<'_, Spot>,
-    width: f64,
-    height: f64,
-    keys: bool,
-    folded: Option<Folded>,
-    quiet: bool,
-) {
-    let size = Size { width, height };
-    state.with(|on| match folded {
-        Some(folded) => on.folded(size, folded, quiet),
-        None => on.show(size, keys),
-    });
+pub(crate) fn spot_stands(state: State<'_, Spot>, drawn: Drawn) {
+    state.with(|on| on.stands(drawn));
 }
 
 /// Localix Code comes in front with its Settings at the languages that can be spoken.

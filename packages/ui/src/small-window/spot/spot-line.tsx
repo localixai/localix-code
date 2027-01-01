@@ -1,10 +1,9 @@
 /**
  * The window's one line while its agent works or waits for a word: the sessions, what the agent is at in
- * its own words, what others ask, Stop and Fold, always at the same end. A press on the words
+ * its own words, Stop and Fold, always at the same end. A press on the words
  * unfolds the talk, to read along or to say more.
  */
 import type { SessionId } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
 
 import { IconButton } from '../../controls/button.tsx'
 import type { MenuAsk } from '../../controls/menu.tsx'
@@ -20,14 +19,13 @@ export function SpotLine(props: {
   readonly sessions: readonly Session[]
   readonly mark: Mark
   readonly says: string
-  readonly others: ReactNode
   readonly talk: SpotTalk
   readonly unfold: () => void
   readonly stop: () => void
   readonly session: SessionId
   readonly ask: MenuAsk | null
 }) {
-  const { sessions, mark, says, others, talk, unfold, stop, session, ask } = props
+  const { sessions, mark, says, talk, unfold, stop, session, ask } = props
   const heard = useHeardNow(session)
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
@@ -49,7 +47,6 @@ export function SpotLine(props: {
           <IconButton icon="pause" size="sm" label="Hold the Call" onClick={() => holdCall(true)} />
         </>
       ) : null}
-      {others}
       <IconButton icon="stop" size="sm" label="Stop" onClick={stop} />
       <SpotFold talk={talk} />
     </div>

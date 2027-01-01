@@ -1,5 +1,5 @@
 /**
- * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. Under it a
+ * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. With the chat beside it, it is the window's own (`?spot=<state>`). Under it a
  * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come, `&on=<number>` the card of that one, which looks out by itself where the
  * frame is not held, `&call=<phase|acted>` a call (`shelf-call.tsx`), and `&none` no session.
  */
@@ -11,7 +11,6 @@ import { createRoot } from 'react-dom/client'
 
 import { useAsking } from './shelf-asks.tsx'
 import { useActedCall } from './shelf-call.tsx'
-import { PouringShelf } from './shelf-chat-frame.tsx'
 
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
 const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
@@ -55,6 +54,13 @@ function useNews(items: readonly ShelfItem[], on: string | null) {
   return news
 }
 
+/** The whole of that edge, as the window over other apps has it: a question unfolds there. */
+function roomOf(edge: Edge) {
+  const isUpright = edge === 'left' || edge === 'right'
+  const [deep, long] = isUpright ? [600, innerHeight] : [760, innerWidth]
+  return { deep, long, middle: long / 2 }
+}
+
 function Frame({
   stage,
   query,
@@ -67,12 +73,6 @@ function Frame({
   const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
   const call = useActedCall(query.get('call'), query.has('asks') ? items[1] : items[2])
   const news = useNews(items, query.get('on'))
-  if (query.has('pours'))
-    return (
-      <div className="catalog-screen" data-at={edge}>
-        <PouringShelf items={items} edge={edge} call={call} news={news} />
-      </div>
-    )
   return (
     <div className="catalog-screen" data-at={edge}>
       <Shelf
@@ -82,7 +82,7 @@ function Frame({
         open={none}
         call={call}
         news={news}
-        {...(stage === undefined ? {} : { held: stage })}
+        {...(stage === undefined ? { room: roomOf(edge) } : { held: stage })}
       />
     </div>
   )

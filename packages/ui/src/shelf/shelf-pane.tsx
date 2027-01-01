@@ -20,7 +20,7 @@ import type { Edge } from '../lib/screen-edge.ts'
 import { MOTION } from '../motion/transitions.ts'
 import type { Pane, Room } from './shelf-room.ts'
 import { chatPane, paneBox, SEED, sizeOf } from './shelf-room.ts'
-import { cardMiddle, cardPath, LAID } from './shelf-shape.ts'
+import { cardMiddle, cardPath, chatMiddle, LAID } from './shelf-shape.ts'
 
 /** So long a chat that has just come finds its size: until then it is level with its mark, and then its foot stays. */
 const SETTLES_MS = 600
@@ -78,29 +78,32 @@ function useTarget(
   { card, chat, at, from, edge, room }: PaneProps,
   size: ReturnType<typeof useSize>['size'],
 ) {
-  const foot = useRef<{ readonly since: number; at: number } | null>(null)
-  const last = useRef<Pane | null>(null)
+  const foot = useRef<{ readonly since: number; at: number; by: number } | null>(null)
+  const was = useRef<Pane | null>(null)
   // A chat that is not laid out yet has the place of the card it pours out of.
   const isNatural = chat !== null || card?.isNatural === true
-  if (chat !== null && size === null) return last.current
+  if (chat !== null && size === null) return was.current
   if (size === null || !isNatural) {
     foot.current = null
-    last.current = null
+    was.current = null
     if (card === null) return null
     const { deep, long } = card
-    last.current = { from, deep, long, middle: cardMiddle(at, long, room.long) }
-    return last.current
+    was.current = { from, deep, long, middle: cardMiddle(at, long, room.long) }
+    return was.current
   }
   const { deep, long } = chatPane(edge, size)
-  foot.current ??= { since: Date.now(), at: 0 }
-  const level = Math.min(Math.max(at, long / 2 + AIR), room.long - long / 2 - AIR)
+  foot.current ??= { since: Date.now(), at: 0, by: at }
+  // Dragged, the shelf takes the chat along.
+  if (foot.current.by !== at) foot.current = { since: Date.now(), at: 0, by: at }
   const isSettled = Date.now() - foot.current.since > SETTLES_MS
-  const middle = isSettled ? Math.max(foot.current.at - long / 2, long / 2 + AIR) : level
+  const middle = chatMiddle(at, {
+    long,
+    room: room.long - (room.dock ?? 0),
+    foot: isSettled ? foot.current.at : null,
+  })
   foot.current.at = middle + long / 2
   return { from, deep, long, middle }
 }
-/** Between an open chat and the ends of the room. */
-const AIR = 12
 
 type Springs = {
   readonly [K in 'points' | 'middle' | 'from' | 'deep' | 'long']: MotionValue<number>

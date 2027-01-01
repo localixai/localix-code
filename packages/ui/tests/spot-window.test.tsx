@@ -1,19 +1,20 @@
 /**
- * The keys of the window over other apps as its page asks the shell for them (`small-window/spot/spot-window.tsx`): a question from another chat
- * has them once the person has called the window to it, whatever stands under it: a call's card or an agent at work. Nobody else
- * is given them.
+ * The window over other apps as its page draws it and asks the shell for it (`small-window/spot/spot-window.tsx`): a shelf with the chat beside it, which has the keys only where the
+ * person called or pressed it; on a call a bar, behind which the chat goes on.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import type { TurnView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { beginCall, endCall, shrinkCall } from '../src/voice/call.ts'
-import { MEANT_AFTER } from '../src/lib/meant.ts'
+import { beginCall, endCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
-import { drawnSpot, known } from './support/spot-drawn.ts'
+import { NOW, opened } from './support/spot.ts'
+import { drawnSpot, known, PLACE } from './support/spot-drawn.ts'
 
 const page = openPage()
 const query = globalThis.matchMedia
+globalThis.requestAnimationFrame = (run) => page.requestAnimationFrame(run) as unknown as number
+globalThis.cancelAnimationFrame = (at) => page.cancelAnimationFrame(at as never)
 globalThis.matchMedia = page.matchMedia.bind(page) as unknown as typeof matchMedia
 page.Element.prototype.getBoundingClientRect = () => ({ width: 300, height: 60 }) as never
 
@@ -37,57 +38,64 @@ async function drawn(turn: TurnView['state'] = 'idle') {
   return at
 }
 
-const question = () => document.querySelector<HTMLElement>('.lx-spot-ask .lx-ask')
-const key = (name: string) =>
+const chat = () => document.querySelector('.lx-shelf-chat .lx-spot-open')
+const shelf = () => document.querySelector('.lx-shelf')
+const marks = () =>
+  [...document.querySelectorAll('.lx-shelf-one')].map((mark) => mark.getAttribute('aria-label'))
+const mark = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('.lx-shelf-one')].find((each) =>
+    each.getAttribute('aria-label')?.startsWith(name),
+  )
+const press = (at: HTMLElement | null | undefined) =>
   act(async () => {
-    const event = new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
-    ;(document.activeElement ?? document.body).dispatchEvent(event as unknown as Event)
-  })
-/** A question takes no answer in its first moment (`lib/meant.ts`). */
-const stands = () => act(() => Bun.sleep(MEANT_AFTER + 20))
-/** The system gives this window the keys, and its web view puts them on the first button. */
-const comes = () =>
-  act(async () => {
-    document.querySelector('button')?.focus()
-    window.dispatchEvent(new page.Event('focus') as unknown as Event)
+    at?.dispatchEvent(new page.MouseEvent('pointerdown', { bubbles: true }) as unknown as Event)
+    at?.click()
   })
 
-test('called to a question, a call’s card has the keys for as long as that stands', async () => {
-  const { calls, asks, keys } = await drawn()
+test('called, the chat is beside the shelf with the keys, and left it goes back into that', async () => {
+  const { calls, keys, talk, stood } = await drawn()
+  expect([shelf() !== null, chat(), stood()?.open]).toEqual([true, null, false])
   await calls(1)
-  await act(async () => {
-    beginCall(known('s1'))
-    shrinkCall(true)
-  })
-  expect(keys()).toBe(false)
-  // It comes while they type in their app.
-  await asks()
-  expect([question() !== null, keys()]).toEqual([true, false])
-  await calls(2)
+  expect([chat() !== null, keys(), stood()?.open]).toEqual([true, true, true])
+  await act(async () => talk.leave())
+  expect([keys(), stood()?.open]).toEqual([false, false])
+})
+
+test('looked at by the pointer it has no keys, and pressed it has', async () => {
+  const { tells, keys, talk } = await drawn()
+  await act(async () => talk.peeks('s1'))
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: null } })
+  expect([chat() !== null, keys()]).toEqual([true, false])
+  await press(document.querySelector<HTMLElement>('.lx-spot'))
   expect(keys()).toBe(true)
-  await comes()
-  expect(document.activeElement === question()).toBe(true)
-  await stands()
-  await key('Escape')
-  expect([question() === null, keys()]).toEqual([true, false])
 })
 
-test('called to a question over an agent at work, the question has the keys', async () => {
-  const { calls, asks } = await drawn('running')
-  await asks()
+test('on a call it is a bar with no keys, the chat going on behind it, and a press has the chat back', async () => {
+  const { calls, keys } = await drawn()
   await calls(1)
-  await comes()
-  expect(document.activeElement === question()).toBe(true)
+  const before = document.querySelector('.lx-spot-open')
+  await act(async () => beginCall(known('s1')))
+  expect([document.querySelector('.lx-shelf-live') !== null, keys()]).toEqual([true, false])
+  expect(document.querySelector('.lx-spot-open')).toBe(before)
+  await press(document.querySelector<HTMLElement>('.lx-shelf-one'))
+  await press(document.querySelector<HTMLElement>('.lx-shelf-one'))
+  expect([document.querySelector('.lx-spot-open') === before, keys()]).toEqual([true, true])
 })
 
-test('while the open chat asks, another chat’s question waits by its mark until it is pressed', async () => {
-  const { calls, asks, asksHere } = await drawn('running')
+test('another chat’s question is a mark of the shelf, and a press has that chat in the window', async () => {
+  const { calls, asks, asksHere, talk } = await drawn('running')
   await calls(1)
   await asksHere()
   await asks()
-  expect(question()).toBeNull()
-  const waits = document.querySelector<HTMLElement>('.lx-spot-others .lx-spot-small')
-  expect(waits?.getAttribute('aria-label')).toBe('Dogs: Asks you')
-  await act(async () => waits?.click())
-  expect(question()).not.toBeNull()
+  expect(marks().some((name) => name?.startsWith('Dogs'))).toBe(true)
+  await press(mark('Dogs'))
+  expect(String(talk.state().session)).toBe('s2')
+})
+
+test('before the shell has said where, nothing is drawn', async () => {
+  const at = await drawnSpot('idle', null, null)
+  ;({ stop } = at)
+  expect(shelf()).toBeNull()
+  await at.tells({ kind: 'place', place: PLACE })
+  expect(shelf()).not.toBeNull()
 })

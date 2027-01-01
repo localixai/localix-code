@@ -1,35 +1,71 @@
-//! Where the window stands and whether it has the keys: open, beside its shelf.
+//! Where the window stands and whether it has the keys; how its shelf is dragged along the edge, or to another one; and how it goes as it is
+//! left and as Localix Code comes in front.
 
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::json;
 
-use super::super::edge::Screen;
-use super::super::place::{Rect, Size, area_of};
-use super::super::{Manner, tell};
-use super::{On, does};
+use super::super::edge::{Along, Edge, Point, Screen, Shelf};
+use super::super::place::{Rect, area_of};
+use super::super::{Manner, later, tell};
+use super::{On, does, keep};
 
-/// So long as it opens its page finds its size, and it stays level with its shelf; then its foot is where it is.
-const OPENS: Duration = Duration::from_millis(700);
+/// By then it has faded (`plugins/macos/src/card/clear.rs`).
+const GOES: Duration = Duration::from_millis(220);
+
+/// What its page draws.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+pub(crate) struct Drawn {
+    edge: Edge,
+    /// So deep a strip it asks for, inward from the edge.
+    deep: f64,
+    /// So much of the shelf, along the edge, is to stay on the screen.
+    span: f64,
+    /// The chat is open beside the shelf.
+    open: bool,
+    /// It is to have the keys.
+    keys: bool,
+    /// Nothing there goes on or waits: over a full screen it is not wanted.
+    quiet: bool,
+}
+
+impl Drawn {
+    const fn shelf(self) -> Shelf {
+        Shelf {
+            edge: self.edge,
+            span: self.span,
+        }
+    }
+
+    /// How the window stands with that, which does not take the keys now.
+    const fn manner(self, had_keys: bool) -> Manner {
+        match self {
+            Self { keys: true, .. } => Manner::Stays,
+            _ if had_keys => Manner::Gives,
+            Self { open: true, .. } => Manner::Stays,
+            Self { quiet: true, .. } => Manner::Quiet,
+            Self { .. } => Manner::Folded,
+        }
+    }
+}
 
 /// What becomes of the window that is left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Leaves {
-    /// It fades, and its page draws it folded in a moment.
+    /// Its page takes the chat back into the shelf.
     Folds,
-    /// It stays in sight as it is, on its way over another app.
+    /// It stays as it is, on its way over another app.
     Stays,
     /// Out of sight.
     Goes,
 }
 
 impl On {
-    /// On the screen of the app in front, or of the pointer where that has no window. `takes`: it is to have the keys as it is
-    /// shown.
-    pub(super) fn stands_at(&mut self, place: Option<Rect>, takes: bool) {
+    /// On the screen of the app in front, or of the pointer where that has no window.
+    pub(super) fn stands_at(&mut self, place: Option<Rect>) {
         let monitors = self.app.available_monitors().unwrap_or_default();
         let pointer = || {
             let at = self.app.cursor_position().ok()?;
@@ -42,108 +78,134 @@ impl On {
             })
         };
         let place = place.or_else(pointer).unwrap_or_default();
-        self.area = area_of(place, &self.rooms());
-        self.takes = takes;
+        let rooms: Vec<Rect> = self.screens().iter().map(|screen| screen.room).collect();
+        self.area = area_of(place, &rooms);
     }
 
-    fn rooms(&self) -> Vec<Rect> {
-        self.screens().iter().map(|screen| screen.room).collect()
-    }
-
-    pub(super) fn screens(&self) -> Vec<Screen> {
+    fn screens(&self) -> Vec<Screen> {
         let monitors = self.app.available_monitors().unwrap_or_default();
         monitors.iter().map(screen).collect()
     }
 
     /// The screen it stood on last, or the first where that is there no more.
-    pub(super) fn screen(&self) -> Option<Screen> {
+    fn screen(&self) -> Option<Screen> {
         let screens = self.screens();
         let last = screens.iter().find(|screen| Some(screen.room) == self.area);
         last.or(screens.first()).copied()
     }
 
-    /// Shows the window as large as its page drew it; not `keys`, those it has go back to the app. Nothing, where it was left
-    /// meanwhile.
-    pub(in crate::spot) fn show(&mut self, size: Size, keys: bool) {
-        (self.size, self.rests) = (size, None);
-        if !self.turns.is_open() || !self.sight.shows(self.seen) {
+    /// Its page draws that now.
+    pub(in crate::spot) fn stands(&mut self, drawn: Drawn) {
+        // Given to another app by a press there, the keys are not taken back by what comes here.
+        self.takes |= drawn.keys && !self.drawn.is_some_and(|last| last.keys);
+        self.drawn = Some(drawn);
+        self.puts();
+    }
+
+    /// The window is where its page's shelf is, where it may be seen. What was drawn for how it stood before is no matter.
+    fn puts(&mut self) {
+        let is_now = |drawn: &Drawn| drawn.open == self.turns.is_open() && !self.code;
+        let (Some(drawn), Some(screen)) = (self.drawn.filter(is_now), self.screen()) else {
             return;
+        };
+        let place = screen.place(drawn.shelf(), self.along, drawn.deep);
+        if self.told.replace(place) != Some(place) {
+            tell(&self.app, "spot://place", place);
         }
-        let from = if self.seen { None } else { self.begins() };
-        if !self.seen {
-            self.since = Instant::now();
-        }
-        self.seen = true;
-        let manner = if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
+        self.seen = drawn.open;
+        let takes = std::mem::take(&mut self.takes) && drawn.keys;
+        let manner = if takes {
             self.keys.store(true, Ordering::Relaxed);
             Manner::Takes
-        } else if !keys && self.keys.swap(false, Ordering::Relaxed) {
-            Manner::Gives
         } else {
-            Manner::Stays
+            drawn.manner(!drawn.keys && self.keys.swap(false, Ordering::Relaxed))
         };
-        self.put(size, manner, from);
-    }
-
-    /// The person dragged the open window to `at`: it is there until it folds, and then at its shelf again.
-    pub(in crate::spot) fn moved(&mut self, at: Rect) {
-        let areas = self.rooms();
-        self.area = area_of(at, &areas).or(self.area);
-        self.dragged = Some((at.x + at.width, at.bottom()));
-        if self.seen {
-            self.show(self.size, self.keys.load(Ordering::Relaxed));
+        let strip = screen.strip(drawn.edge, drawn.deep);
+        if takes || self.shown != Some((strip, manner)) {
+            self.shown = Some((strip, manner));
+            let over = self.system.over;
+            does(&self.app, move || over.show(strip, manner));
         }
     }
 
-    /// On the screen it stood on last, or on the first where that is there no more.
-    fn put(&mut self, size: Size, manner: Manner, from: Option<Rect>) {
-        let Some(screen) = self.screen() else {
+    /// The person took the shelf at `from` and has it at `to` by now: it goes along its edge with the pointer, or to the edge, and the
+    /// screen, that the pointer is at.
+    pub(in crate::spot) fn slides(&mut self, from: Point, to: Point) {
+        // With none its page draws it for another edge just now.
+        let (Some(drawn), Some(screen)) = (self.drawn, self.screen()) else {
             return;
         };
-        let at = if let Some(corner) = self.dragged {
-            screen.dragged(corner, size)
+        let along = self.along;
+        let taken = *(self.taken).get_or_insert_with(|| screen.taken(drawn.shelf(), along, from));
+        let (x, y) = to;
+        let screens = self.screens();
+        let on = (screens.iter().find(|one| one.whole.holds(x, y))).map_or(screen, |one| *one);
+        self.area = Some(on.room);
+        let edge = on.nearest(drawn.edge, to);
+        if edge == drawn.edge {
+            self.along = on.along(edge, to, taken);
+            self.puts();
         } else {
-            let foot = self.foot.filter(|_| self.since.elapsed() > OPENS);
-            let at = screen.beside(self.shelf, self.along, size, foot);
-            self.foot = Some(at.bottom());
-            at
-        };
-        let over = self.system.over;
-        does(&self.app, move || over.show(at, manner, from));
+            self.turns_to(edge, on.along(edge, to, 0.0));
+        }
     }
 
-    /// The window is left as it was opened by that `opening`; nothing, where it has opened anew by now. Over Localix Code nothing of it
-    /// stays. On its way home it goes on.
+    /// Its page draws it for that edge first, which is the person's own setting, and it is seen there then.
+    fn turns_to(&mut self, edge: Edge, along: Along) {
+        (self.along, self.taken, self.drawn, self.shown) = (along, Some(0.0), None, None);
+        let over = self.system.over;
+        does(&self.app, move || over.fades());
+        tell(&self.app, "spot://edge", json!({ "edge": edge }));
+    }
+
+    /// It was let go, and stays there.
+    pub(in crate::spot) fn slid(&mut self) {
+        if self.taken.take().is_some() {
+            keep(&self.along_kept, &self.along);
+        }
+    }
+
+    /// The window is left as it was opened by that `opening`; nothing, where it has opened anew by now.
     pub(in crate::spot) fn leave(&mut self, opening: Option<u64>, how: Leaves) {
         if self.turns.is_open() && self.turns.front() != opening {
             return;
         }
         self.turns.leaves();
-        let was_seen = std::mem::take(&mut self.seen);
-        (self.foot, self.dragged) = (None, None);
-        self.keys.store(false, Ordering::Relaxed);
+        self.seen = false;
         if how == Leaves::Goes {
-            self.rests = None;
+            self.drawn = None;
+            self.goes();
         }
-        if self.sight.is_landing() {
+    }
+
+    fn goes(&mut self) {
+        self.shown = None;
+        self.keys.store(false, Ordering::Relaxed);
+        let over = self.system.over;
+        does(&self.app, move || over.goes());
+    }
+
+    /// Localix Code has come in front, and has the chat itself. The window goes as it is, and folds once nobody sees it; who only passes by
+    /// finds it where it was.
+    pub(in crate::spot) fn came(&mut self) {
+        if std::mem::replace(&mut self.code, true) {
             return;
         }
-        if how == Leaves::Goes || self.sight.is_code() {
-            self.hide();
-        } else if how == Leaves::Folds && was_seen {
-            self.fades();
-        }
+        // Its page knows whether the person had another chat here.
+        tell(&self.app, "spot://home", ());
+        self.goes();
+        later(&self.app, Some(GOES), |on| {
+            if on.code && on.turns.is_open() {
+                on.leave(on.turns.front(), Leaves::Folds);
+                tell(&on.app, "spot://closed", ());
+            }
+        });
     }
 
-    /// It gives way where it is to what its page draws next.
-    pub(super) fn fades(&self) {
-        let over = self.system.over;
-        does(&self.app, move || over.fades());
-    }
-
-    pub(super) fn hide(&self) {
-        let over = self.system.over;
-        does(&self.app, move || over.hide());
+    /// Another app has come in front: the window is seen again.
+    pub(in crate::spot) fn other(&mut self) {
+        self.code = false;
+        self.puts();
     }
 
     /// The person clicked in the app under the window: its page is told.
@@ -170,5 +232,41 @@ fn screen(monitor: &tauri::Monitor) -> Screen {
     Screen {
         whole: rect(*monitor.position(), *monitor.size()),
         room: rect(room.position, room.size),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DRAWN: Drawn = Drawn {
+        edge: Edge::Right,
+        deep: 600.0,
+        span: 300.0,
+        open: false,
+        keys: false,
+        quiet: false,
+    };
+
+    #[test]
+    fn it_has_no_keys_but_where_its_page_asks_and_gives_back_those_it_had() {
+        let quiet = Drawn {
+            quiet: true,
+            ..DRAWN
+        };
+        let open = Drawn {
+            open: true,
+            ..DRAWN
+        };
+        assert_eq!(DRAWN.manner(false), Manner::Folded);
+        assert_eq!(quiet.manner(false), Manner::Quiet);
+        assert_eq!(open.manner(false), Manner::Stays);
+        assert_eq!(open.manner(true), Manner::Gives);
+        // An answer is written in a card of the shelf.
+        let written = Drawn {
+            keys: true,
+            ..DRAWN
+        };
+        assert_eq!(written.manner(false), Manner::Stays);
     }
 }

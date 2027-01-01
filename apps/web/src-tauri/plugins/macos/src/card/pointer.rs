@@ -1,7 +1,6 @@
 //! The pointer on the card. The system tells a page of its own pointer only in a window that has the keys, and the folded
-//! card never has them: so what is under the page says where the pointer is, folded or open. The folded card is dragged by any part
-//! of it, along the edge it is at, which is the app's to say (`Told::Slides`); the open one goes with the pointer, by ground of its
-//! own, which only its page knows (`drag`). A press that does not move is the page's.
+//! card has none: so what is under the page says where the pointer is. The shelf is dragged by any part of its body, along the edge it is
+//! at, which is the app's to say (`Told::Slides`). A press that does not move is the page's.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -14,13 +13,13 @@ use objc2::{
     AnyThread as _, DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send,
 };
 use objc2_app_kit::{
-    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSPanel, NSTrackingArea,
-    NSTrackingAreaOptions, NSView,
+    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSTrackingArea, NSTrackingAreaOptions,
+    NSView,
 };
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSPoint, NSSize};
 
-use super::place::{PAGE, counted, standing};
-use super::{HAS, Held, Told, with};
+use super::place::counted;
+use super::{Held, Told, with};
 
 /// So far the pointer goes with its button down before it drags: a hand that presses shakes.
 const SHAKES: f64 = 4.0;
@@ -28,21 +27,19 @@ const SHAKES: f64 = 4.0;
 /// A press on the card.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Press {
-    /// Where the pointer was, and the panel's lower right corner, on the screen: the page may draw the card wider on its way.
+    /// Where the pointer was, on the screen.
     at: NSPoint,
-    corner: NSPoint,
-    /// It holds the card, which goes with the pointer once that has moved.
+    /// It is on the body of the shelf, which goes with the pointer once that has moved.
     holds: bool,
     drags: bool,
 }
 
 impl Press {
-    /// The same press with the pointer at `now`, and where the card's corner goes with it; none, it stays.
-    fn moved(self, now: NSPoint) -> Option<(Self, NSPoint)> {
+    /// The same press with the pointer at `now`; none, nothing goes with it.
+    fn moved(self, now: NSPoint) -> Option<Self> {
         let (right, up) = (now.x - self.at.x, now.y - self.at.y);
         let drags = self.holds && (self.drags || right.hypot(up) >= SHAKES);
-        let to = NSPoint::new(self.corner.x + right, self.corner.y + up);
-        drags.then_some((Self { drags, ..self }, to))
+        drags.then_some(Self { drags, ..self })
     }
 }
 
@@ -107,39 +104,16 @@ fn over(event: Option<&NSEvent>) {
     with(|held| {
         super::parts::minds(held);
         let event = event.filter(|_| !held.panel.isKeyWindow());
-        let at = event.map(|event| {
-            let room = held.cut.bounds().size;
-            in_page(
-                held.cut
-                    .convertPoint_fromView(event.locationInWindow(), None),
-                room,
-            )
-        });
+        let at = event.map(|event| in_page(event.locationInWindow(), held.sight.bounds().size));
         if OVER.replace(at.is_some()) || at.is_some() {
             (held.panel.ivars())(Told::Points(at));
         }
     });
 }
 
-/// A point of the card, whose size is `room`, as its page counts: that lies in the card's lower right corner, and begins at its top.
+/// A point of the card, whose size is `room`, as its page counts, which fills it and begins at its top.
 pub(super) const fn in_page(at: NSPoint, room: NSSize) -> (f64, f64) {
-    (PAGE.width - room.width + at.x, PAGE.height - at.y)
-}
-
-/// The same point of the page as the card counts.
-pub(super) const fn from_page((x, y): (f64, f64), room: NSSize) -> (f64, f64) {
-    (x - PAGE.width + room.width, PAGE.height - y)
-}
-
-/// The button went down on ground of the page's own: the card goes with the pointer until it is let go, and what the pointer
-/// has gone since it went down counts. Nothing, where it is up again by now.
-pub fn drag() {
-    if let Some(press) = PRESS.get() {
-        PRESS.set(Some(Press {
-            holds: true,
-            ..press
-        }));
-    }
+    (at.x, room.height - at.y)
 }
 
 /// The button is down on the card.
@@ -196,8 +170,7 @@ fn pressed(event: &NSEvent) -> Hears {
         if kind == NSEventType::LeftMouseDown {
             PRESS.set(ours.then(|| Press {
                 at: NSEvent::mouseLocation(),
-                corner: corner(held.panel.frame()),
-                holds: HAS.get().folded(),
+                holds: super::parts::is_body(held, event.locationInWindow()),
                 drags: false,
             }));
         } else if let Some(press) = PRESS.get() {
@@ -209,11 +182,7 @@ fn pressed(event: &NSEvent) -> Hears {
                 PRESS.set(None);
                 if press.drags {
                     hears = away(event).map_or(Hears::It, Hears::Instead);
-                    (held.panel.ivars())(if HAS.get().folded() {
-                        Told::Slid
-                    } else {
-                        Told::Moved(standing(held.panel.frame()))
-                    });
+                    (held.panel.ivars())(Told::Slid);
                 }
             }
         }
@@ -221,37 +190,14 @@ fn pressed(event: &NSEvent) -> Hears {
     hears
 }
 
-/// The lower right corner.
-fn corner(of: NSRect) -> NSPoint {
-    NSPoint::new(of.origin.x + of.size.width, of.origin.y)
-}
-
-const fn cornered(size: NSSize, at: NSPoint) -> NSRect {
-    NSRect::new(NSPoint::new(at.x - size.width, at.y), size)
-}
-
-/// Where the card goes: to `to`, or, while the open one is dragged, where the hand has it.
-pub(super) fn held(panel: &NSPanel, to: NSRect) -> NSRect {
-    if !HAS.get().folded() && PRESS.get().is_some_and(|press| press.drags) {
-        cornered(to.size, corner(panel.frame()))
-    } else {
-        to
-    }
-}
-
-/// Whether the card goes with the pointer now.
+/// Whether the shelf goes with the pointer now.
 fn follows(held: &Held, press: Press) -> bool {
     let now = NSEvent::mouseLocation();
-    let Some((press, to)) = press.moved(now) else {
+    let Some(press) = press.moved(now) else {
         return false;
     };
     PRESS.set(Some(press));
-    if HAS.get().folded() {
-        (held.panel.ivars())(Told::Slides(counted(press.at), counted(now)));
-        return true;
-    }
-    held.panel
-        .setFrameOrigin(cornered(held.panel.frame().size, to).origin);
+    (held.panel.ivars())(Told::Slides(counted(press.at), counted(now)));
     true
 }
 
@@ -275,46 +221,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_card_drawn_wider_under_the_hand_keeps_its_corner() {
-        let folded = NSRect::new(NSPoint::new(1300.0, 80.0), NSSize::new(108.0, 108.0));
-        let wider = cornered(NSSize::new(132.0, 108.0), corner(folded));
-        assert_eq!(wider.origin, NSPoint::new(1276.0, 80.0));
-        assert_eq!(corner(wider), corner(folded));
-    }
-
-    #[test]
-    fn the_page_lies_in_the_lower_right_corner_of_the_card() {
-        let room = NSSize::new(400.0, 600.0);
-        // The card's own upper left, and its lower right.
-        assert_eq!(in_page(NSPoint::new(0.0, 600.0), room), (240.0, 40.0));
-        assert_eq!(in_page(NSPoint::new(400.0, 0.0), room), (640.0, 640.0));
-        assert_eq!(from_page((240.0, 40.0), room), (0.0, 600.0));
+    fn the_page_fills_the_card_and_begins_at_its_top() {
+        let room = NSSize::new(600.0, 900.0);
+        assert_eq!(in_page(NSPoint::new(0.0, 900.0), room), (0.0, 0.0));
+        assert_eq!(in_page(NSPoint::new(600.0, 0.0), room), (600.0, 900.0));
     }
 
     const DOWN: Press = Press {
         at: NSPoint::new(1310.0, 90.0),
-        corner: NSPoint::new(1408.0, 80.0),
         holds: false,
         drags: false,
     };
 
     #[test]
-    fn a_press_moves_the_card_only_where_it_holds_it() {
+    fn a_press_takes_the_shelf_along_only_by_its_body() {
         let far = NSPoint::new(1290.0, 120.0);
-        assert_eq!(DOWN.moved(far), None, "words are selected in the open card");
+        assert_eq!(DOWN.moved(far), None, "words are selected in the chat");
         let held = Press {
             holds: true,
             ..DOWN
         };
-        // The page's word comes a moment after the pointer has begun to move: nothing of the way is lost.
         let gone = held.moved(far);
-        assert_eq!(
-            gone.map(|(press, to)| (press.drags, to)),
-            Some((true, NSPoint::new(1388.0, 110.0)))
-        );
+        assert!(gone.is_some_and(|press| press.drags));
         // Back where it began it is still dragged.
-        let back = gone.and_then(|(press, _)| press.moved(DOWN.at));
-        assert_eq!(back.map(|(_, to)| to), Some(DOWN.corner));
+        assert!(gone.and_then(|press| press.moved(DOWN.at)).is_some());
     }
 
     #[test]

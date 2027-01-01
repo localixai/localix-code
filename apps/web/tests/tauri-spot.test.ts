@@ -10,7 +10,8 @@ import type { ShellCalls } from '../src/host/platform/port.ts'
 import { tauriSpot } from '../src/host/platform/tauri-spot.ts'
 
 const NOW = { session: null, project: '/w/shop', folder: '/w/shop', harness: null, options: [] }
-const OPENED = { now: NOW, opening: 1, asked: true }
+const OPENED = { now: NOW, opening: 1, by: 'called' as const }
+const PLACE = { deep: 600, long: 870, middle: 435, dock: 80 }
 
 function shell(answer: (command: string) => Promise<unknown> = () => Promise.resolve(null)) {
   const asked: (readonly [string, unknown])[] = []
@@ -44,12 +45,14 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   tell('opened', OPENED)
   tell('touched', { opening: 1 })
   tell('unopened')
+  tell('place', PLACE)
   tell('edge', { edge: 'left' })
   tell('closed')
   expect(heard).toEqual([
     { kind: 'opened', ...OPENED },
     { kind: 'touched', opening: 1 },
     { kind: 'unopened' },
+    { kind: 'place', place: PLACE },
     { kind: 'edge', edge: 'left' },
     { kind: 'closed' },
   ])
@@ -65,11 +68,33 @@ test('what cannot be read is said and never told to the page', async () => {
   await turns()
   tell('opened', { ...OPENED, now: { session: 1 } })
   tell('touched', {})
+  tell('opened', { ...OPENED, by: 'chance' })
   tell('edge', { edge: 'middle' })
   expect(heard).toEqual([])
   expect(warned).toEqual([
     'spot://opened could not be read',
     'spot://touched could not be read',
+    'spot://opened could not be read',
     'spot://edge could not be read',
+  ])
+})
+
+test('what the page asks is the shell’s command of its name', async () => {
+  const { spot, asked } = shell()
+  const drawn = {
+    edge: 'right',
+    deep: 600,
+    span: 300,
+    open: true,
+    keys: true,
+    quiet: false,
+  } as const
+  spot.stands(drawn)
+  spot.open('pointed')
+  spot.leave(1, 'folds')
+  expect(asked).toEqual([
+    ['spot_stands', { drawn }],
+    ['spot_open', { how: 'pointed' }],
+    ['spot_leave', { opening: 1, how: 'folds' }],
   ])
 })

@@ -70,8 +70,53 @@ test('back in Localix Code all of it is read', () => {
 
 test('opened with nobody asking it is theirs as soon as they do something in it', () => {
   const { tell, talk } = begun()
-  tell(opened(1, false))
+  tell(opened(1, 'along'))
   expect(talk.state().by).toBe('itself')
-  talk.coming.stay()
+  talk.stay()
   expect(talk.state().by).toBe('person')
+})
+
+test('where the pointer rests they have a look at that chat, and are at their own still', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('own')
+  opens('far')
+  lists([{ id: 'own' }, ...at('idle')])
+  tell({ kind: 'now', now: { ...NOW, session: 'own' } })
+  talk.peeks('far')
+  expect(called).toEqual(['open to look'])
+  tell(opened(1, 'pointed'))
+  const { session, current, by } = talk.state()
+  expect([String(session), String(current), by]).toEqual(['far', 'own', 'pointer'])
+  talk.unpeeks()
+  expect([talk.state().stage, called.at(-1)]).toEqual(['gone', 'folds'])
+  // Localix Code is come back to with the chat it has.
+  tell({ kind: 'home' })
+  expect(called.some((each) => each.startsWith('home'))).toBe(false)
+})
+
+test('pressed, the chat they only looked at is theirs, and the pointer may go', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: NOW })
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.stay()
+  talk.unpeeks()
+  const { stage, current, by } = talk.state()
+  expect([stage, String(current), by]).toEqual(['open', 'far', 'person'])
+  // And nothing that is pointed at takes its place.
+  talk.peeks('other')
+  expect(String(talk.state().session)).toBe('far')
+})
+
+test('called while a question looks out, the window is for that question', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('own')
+  opens('far')
+  tell({ kind: 'now', now: { ...NOW, session: 'own' } })
+  lists([{ id: 'own' }, ...at('running')])
+  lists([{ id: 'own' }, ...at('waiting')])
+  tell(opened(1))
+  expect(String(talk.state().session)).toBe('far')
 })

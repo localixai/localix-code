@@ -16,9 +16,9 @@ use tauri::{AppHandle, Emitter as _, Manager as _, State, WebviewWindow, Window,
 
 use super::keeper::held;
 use super::{presence, windows};
-use crate::spot::{CARD, Home, Now, Rect, Spot, on_screen};
+use crate::spot::{CARD, Home, Now, Spot};
 
-/// What one window hears: it is to show this chat and say where that stands.
+/// What one window hears: it is to show this chat.
 const HOME: &str = "small://home";
 /// What the window in front hears as the shortcut is pressed there: its chat goes on over the app the person was in.
 const FOLDS: &str = "small://folds";
@@ -116,17 +116,6 @@ pub(super) fn voices(app: &AppHandle) {
     }
 }
 
-/// `at` in the page of `window`, on the screens; none, that window is out of sight, or it is no place.
-fn place(window: &WebviewWindow, at: Rect) -> Option<Rect> {
-    if !window.is_visible().ok()? || window.is_minimized().ok()? {
-        return None;
-    }
-    // The page fills its window, under the system's buttons too, and a pixel of it is a point.
-    let corner = window.inner_position().ok()?;
-    let corner = corner.to_logical::<f64>(window.scale_factor().ok()?);
-    on_screen((corner.x, corner.y), at)
-}
-
 /// Whether there is one, and whether the person had it on here before this start: what was chosen then is kept apart by that
 /// from what nobody ever chose.
 #[tauri::command]
@@ -142,24 +131,12 @@ pub(crate) fn small_on(app: AppHandle, on: bool) -> Result<(), String> {
     app.state::<Spot>().turn(&app, on)
 }
 
-/// The chat stands there in the page that says so: the small window's next showing begins there.
-#[tauri::command]
-pub(crate) fn small_from(window: WebviewWindow, state: State<'_, Spot>, at: Rect) {
-    state.from(place(&window, at));
-}
-
 /// Opens it over the app the person was in before Localix Code, which has the front again; the windows here stay where they are.
 #[tauri::command]
 pub(crate) fn small_open(app: AppHandle) {
     if app.state::<Spot>().is_on() {
         apps::give_back(Box::new(move || app.state::<Spot>().open()));
     }
-}
-
-/// It goes to that place in the page, where its chat stands, and is gone; none, it fades where it is.
-#[tauri::command]
-pub(crate) fn small_lands(window: WebviewWindow, state: State<'_, Spot>, at: Option<Rect>) {
-    state.lands(at.and_then(|at| place(&window, at)));
 }
 
 /// What is open in the window that tells it, which is the one in front, or was last.

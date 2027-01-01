@@ -35,8 +35,10 @@ export interface OnCall {
   /** What is said now, by the person (`isHeard`) or the agent; empty, nothing. */
   readonly says: string
   readonly isHeard: boolean
-  /** Its session, which stands at the call and not among the others: what it asks is asked by the bar itself. */
+  /** Its session, which stands at the call and not among the others. */
   readonly item?: ShelfItem | undefined
+  /** What is asked by the bar itself while nobody is at the shelf, by its own session or another: the voice may answer. */
+  readonly asks?: ShelfItem | undefined
   readonly hold: () => void
   readonly end: () => void
   /** Hears how loud the person is, until the returned call. */

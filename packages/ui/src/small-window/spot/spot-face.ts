@@ -10,8 +10,8 @@ import { basename, dirname, isTemporary } from '../../lib/paths.ts'
 import { serverTool } from '../../lib/tool-words.ts'
 import { windowTitle } from '../../lib/window-face.ts'
 
-/** `works` is one line and `call` a call's card (`spot-call.tsx`); the others are as tall as what they hold. */
-export type Face = 'fresh' | 'works' | 'asks' | 'answer' | 'call'
+/** `works` is one line; the others are as tall as what they hold. */
+export type Face = 'fresh' | 'works' | 'asks' | 'answer'
 
 export function faceOf(at: {
   /** The agent waits for the person. */

@@ -99,6 +99,25 @@ export const cardMiddle = (points: number, long: number, room: number): number =
   return Math.min(Math.max(within, points - reach), points + reach)
 }
 
+/** Between an open chat and the ends of its room. */
+export const CHAT_AIR = 12
+
+/** Where an open chat stands by its mark: level with that, or, as it grows, by its `foot`, where the person writes, for as long as its tip is not on a
+ *  corner of it. It is in the room before all else, by its beginning where it is too long for that. */
+export const chatMiddle = (
+  points: number,
+  {
+    long,
+    room,
+    foot,
+  }: { readonly long: number; readonly room: number; readonly foot: number | null },
+): number => {
+  const reach = Math.max(0, long / 2 - Math.min(ROUNDEST, long / 2 - FOOT) - FOOT)
+  const wanted = foot === null ? points : foot - long / 2
+  const near = Math.min(Math.max(wanted, points - reach), points + reach)
+  return Math.max(Math.min(near, room - long / 2 - CHAT_AIR), long / 2 + CHAT_AIR)
+}
+
 /** The transform that lays what is told so on an edge of a room so deep. */
 export const LAID: { readonly [E in Edge]: (deep: number) => string } = {
   left: () => 'matrix(1 0 0 1 0 0)',

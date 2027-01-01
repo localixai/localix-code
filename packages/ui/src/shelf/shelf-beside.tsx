@@ -80,8 +80,8 @@ function cardAt(
 
 /** What a call shows by the bar itself as nobody is at it: what its agent asks, which the voice may answer, before what is said. */
 function callCard({ edge, pick }: Of, call: OnCall, words: string): PaneCard | null {
-  const { item } = call
-  if (item?.is === 'asks') {
+  const { asks: item } = call
+  if (item !== undefined) {
     const hint = item.answers === undefined ? {} : { hint: 'Say yes or no' }
     const draws = <Told item={item} press={() => pick(item.id)} {...hint} />
     return { id: ':asks', ...sizeFor(edge, item), draws }

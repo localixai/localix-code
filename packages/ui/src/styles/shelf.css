@@ -191,16 +191,13 @@
   display: flex;
   flex-direction: column;
   width: max-content;
-  /* As tall as a chat is read in, and never past the ends of its room (`--lx-shelf-long`): what is long scrolls. */
-  max-height: min(
-    calc(var(--lx-well-lg) + var(--lx-well-lg)),
-    calc(var(--lx-shelf-long) - 2 * var(--lx-space-5))
-  );
+  /* As tall as a chat is read in, and never past the ends of its room (`--lx-shelf-tall`): what is long scrolls. */
+  max-height: min(calc(var(--lx-well-lg) + var(--lx-well-lg)), var(--lx-shelf-tall));
   pointer-events: auto;
   user-select: text;
 }
 
-.lx-shelf-chat :is(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
+:where(.lx-shelf-chat) :where(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -217,12 +214,6 @@
 
 .lx-shelf-chat .lx-spot {
   flex: 0 1 auto;
-  border-radius: 0;
-  background: none;
-}
-
-.lx-shelf-chat .lx-spot::after {
-  content: none;
 }
 
 .lx-shelf-told {

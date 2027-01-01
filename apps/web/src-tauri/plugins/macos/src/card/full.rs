@@ -122,13 +122,12 @@ pub(super) fn is_unwanted(panel: &NSPanel) -> bool {
     HAS.get() == Keys::Quiet && (panel.screen()).is_some_and(|screen| is_whole(&screen, &shown()))
 }
 
-/// Has the card seen, or not, by what is in front. On a long way it comes and goes by that.
+/// Has the card seen, or not, by what is in front. As it comes and goes that is its way's to say.
 pub(super) fn minds(panel: &NSPanel) {
-    if super::glides::is_on() {
+    if super::clear::is_on() {
         return;
     }
     let unseen = is_unwanted(panel);
-    // Clear, it lets every press through, as its margins always do; told to, it would keep those of the margins after.
     panel.setAlphaValue(if unseen { 0.0 } else { 1.0 });
 }
 

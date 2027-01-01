@@ -3,7 +3,6 @@
  * (`spot-face.ts`), and why an answer ended early.
  */
 import type { SessionView } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
 
 import type { MenuAsk } from '../../controls/menu.tsx'
 import { useHost } from '../../host.tsx'
@@ -17,16 +16,10 @@ import type { Session } from './spot-sessions.tsx'
 import { titleOf } from './spot-shown.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
-interface RoundProps {
-  readonly talk: SpotTalk
-  /** What other sessions ask, while it is small. */
-  readonly others: ReactNode
-}
-
 /** The window's first line. At work and asking it is all there is of the talk; else it is the head, over a field that is
  *  the chat's own and holds nothing but what is written. A chat in which something was said names itself there. */
 export function First(props: {
-  readonly open: RoundProps
+  readonly open: { readonly talk: SpotTalk }
   readonly session: SessionView
   readonly answer: AnswerNow
   readonly read: ReturnType<typeof useRead>
@@ -36,7 +29,7 @@ export function First(props: {
   readonly ask: MenuAsk | null
 }) {
   const { open, session, answer, read, face, sessions, ask } = props
-  const { talk, others } = open
+  const { talk } = open
   const host = useHost()
   if (face === 'works' || face === 'asks')
     return (
@@ -44,7 +37,6 @@ export function First(props: {
         sessions={sessions}
         mark={face === 'asks' ? 'warn' : 'spinner'}
         says={answer.says}
-        others={others}
         talk={talk}
         unfold={read.unfold}
         session={session.id}
@@ -59,7 +51,6 @@ export function First(props: {
       // A question the agent did not take is in none of its turns, and still waits over the field.
       asked={session.items.length === 0 && face === 'fresh' ? null : titleOf(session)}
       sessions={sessions}
-      others={others}
       ask={ask}
     />
   )

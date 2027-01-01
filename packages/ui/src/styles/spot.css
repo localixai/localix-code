@@ -1,41 +1,21 @@
 /*
- * The window over another app (docs/ui.md "Over other apps", `small-window/spot/spot-window.tsx`): it is shown at
- * its page's own size. The page itself is larger than it ever gets and never changes, and the
- * shell cuts the window out of it with its round corners and its line, so neither waits for the page
- * to be drawn. The document is the ground (`page.css`, `data-card`), as a menu's panel is: the window's
- * tone where the window is glass, the raised ground where it is solid. In the catalogue `.lx-spot` is
- * that ground, its corners and its line. Its measures are its own, never the page's.
+ * The window over other apps (docs/ui.md "Over other apps", `small-window/spot/spot-window.tsx`): a clear strip along an edge of the screen, all of it the
+ * page's. The shelf stands in it, and the chat on the shelf's own ground (`shelf.css`). Its measures are its own, never the page's.
  */
 .lx-spot-room {
   /* The height the chat scrolls in. */
   --lx-spot-most: calc(var(--lx-well-lg) + var(--lx-well-sm));
-
-  display: flex;
-  flex-direction: column;
-  width: max-content;
 }
 
-/* It grows up and to the left from its lower right corner, which the shell holds in place, and never past
-   its page, of which the shell can show no more: what is read in it scrolls sooner. Said with no weight of
-   its own, so that a face still hides what it has no room for. */
 :where(html[data-card]) .lx-spot-room {
   position: fixed;
-  inset: auto 0 0 auto;
-  max-height: 100dvh;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-:where(html[data-card]) :is(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-:where(html[data-card]) :is(.lx-spot, .lx-spot-open) > * {
-  flex: none;
-}
-
-:where(html[data-card]) .lx-spot > .lx-spot-open {
-  flex: 0 1 auto;
+.lx-spot-holds {
+  display: contents;
 }
 
 .lx-spot {
@@ -44,33 +24,7 @@
 
   position: relative;
   overflow: hidden;
-  border-radius: var(--lx-radius-4);
-  background: var(--lx-popover-bg);
   color: var(--lx-popover-fg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-}
-
-html[data-card] .lx-spot {
-  border-radius: 0;
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* What the window showed until now (`spot-leaves.ts`): in its place while the shell fades it. */
-.lx-spot-leaves {
-  pointer-events: none;
-}
-
-/* The composer's line round it, over what scrolls to its edge. */
-html:not([data-card]) .lx-spot-room > .lx-spot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--lx-edge, var(--lx-popover-border));
-  border-radius: inherit;
-  pointer-events: none;
 }
 
 .lx-spot-open {
@@ -98,7 +52,8 @@ html:not([data-card]) .lx-spot-room > .lx-spot::after {
   display: flex;
   align-items: center;
   gap: var(--lx-space-1);
-  height: calc(var(--lx-row-lg) + var(--lx-space-3));
+  /* As high as the pane has its round corners with its tip between them (`shelf/shelf-shape.ts`). */
+  height: calc(var(--lx-row-lg) + var(--lx-space-6));
   padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
 }
 
@@ -368,18 +323,6 @@ html:not([data-card]) .lx-spot-room > .lx-spot::after {
   gap: var(--lx-space-1);
 }
 
-/* Clear of the mark on the corner of the picture before it. */
-.lx-spot-app {
-  flex: none;
-  margin-inline-start: var(--lx-space-0);
-  max-width: 50%;
-  overflow: hidden;
-  font-size: var(--lx-text-md);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The window's first line: its picture stands in line with the field's words, its buttons over the field's own. */
 .lx-spot-head {
   display: flex;
@@ -389,120 +332,16 @@ html:not([data-card]) .lx-spot-room > .lx-spot::after {
   padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
 }
 
-/* The sessions that ask and wait: their marks in a row. */
-.lx-spot-others {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-.lx-spot > .lx-spot-ask {
-  border-block-end: 1px solid var(--lx-line-soft);
-}
-
-/* A chat's title is longer than an app's name, and only its project stands behind it. */
-.lx-spot-ask .lx-spot-app {
-  max-width: 75%;
-}
-
-.lx-spot-small {
-  display: grid;
-  width: var(--lx-row-md);
-  height: var(--lx-row-md);
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: none;
-  place-items: center;
-}
-
-.lx-spot-work {
-  display: flex;
-  align-items: center;
-  border-radius: var(--lx-radius-2);
-}
-
-.lx-spot-work-open {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  height: var(--lx-row-md);
-  padding: 0 var(--lx-space-2);
-  border: 0;
-  background: none;
-  border-radius: var(--lx-radius-2);
-  color: var(--lx-popover-fg);
-  font: inherit;
-  text-align: start;
-}
-
 @media (hover: hover) {
   .lx-spot-line-open:hover,
-  .lx-spot-small:hover,
-  button.lx-spot-switch:hover,
-  .lx-spot-work-open:hover {
+  button.lx-spot-switch:hover {
     background: var(--lx-veil-2);
   }
 }
 
 .lx-spot-line-open:active,
-.lx-spot-small:active,
-button.lx-spot-switch:active,
-.lx-spot-work-open:active {
+button.lx-spot-switch:active {
   background: var(--lx-veil-3);
-}
-
-/* A question from another session: its line, and what is asked under it. */
-.lx-spot-ask {
-  width: calc(var(--lx-pop-width) + var(--lx-well-sm) / 2);
-  padding: var(--lx-space-1) var(--lx-space-2);
-}
-
-/* Over an open window it is as wide as that. */
-.lx-spot > .lx-spot-ask:has(+ .lx-spot-open) {
-  width: auto;
-}
-
-/* Its line has said who asks. */
-.lx-spot-ask .lx-ask {
-  max-height: var(--lx-well-lg);
-  padding: 0 var(--lx-space-2) var(--lx-space-2);
-}
-
-.lx-spot-ask .lx-ask-head {
-  display: none;
-}
-
-.lx-asked-there {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-height: var(--lx-row-lg);
-  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
-}
-
-.lx-spot-ask .lx-asked-there {
-  padding-block: 0 var(--lx-space-1);
-  padding-inline: var(--lx-space-2) 0;
-}
-
-/* It has come up over another app, which has the keys: none is promised but the one that brings them. */
-.lx-spot-ask:not([data-keyed]) .lx-kbd {
-  display: none;
-}
-
-.lx-spot-keys {
-  margin: 0;
-  padding: 0 var(--lx-space-2) var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-}
-
-/* The keys rest on the whole question: a ring round it would say nothing more. */
-.lx-asked-there:focus {
-  outline: none;
 }
 
 /* The window's one line while its session is still being made. */

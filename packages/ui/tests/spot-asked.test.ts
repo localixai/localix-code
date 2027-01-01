@@ -1,13 +1,12 @@
 /**
  * What a chat asks comes to the window over other apps from any chat of this computer: it is brought
- * here with its question, stands over the open window until it is answered or folded away, and what
- * is to be written goes to that very chat, opened over the app in front. What is said here is no system notice as well.
+ * here with its question, and what is to be written may go to that very chat, opened over the app in front. What is said here is no system notice as well.
  */
 import { expect, test } from 'bun:test'
 
 import type { SessionView } from '@localix-code/contracts'
 
-import { askIn, chatsShown, othersAsking } from '../src/small-window/spot/spot-asked.ts'
+import { chatsShown, othersAsking } from '../src/small-window/spot/spot-asked.ts'
 import { NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 
@@ -33,17 +32,6 @@ test('put away, or with notices off, nothing comes unasked', () => {
   expect(othersAsking(view, talk.state())).toEqual([])
   const off = { ...view, settings: { ...view.settings, notifications: 'off' as const } }
   expect(othersAsking(off, { ...talk.state(), away: false })).toEqual([])
-})
-
-test('the next question is another one, though the last was folded away', () => {
-  const { store, talk, lists, opens, tells } = begun()
-  lists([waits])
-  opens('far')
-  tells('far', asksOf('4'))
-  const now = () => askIn(store.snapshot().view, 'far')
-  talk.coming.later.put(now())
-  tells('far', asksOf('5'))
-  expect(talk.coming.later.now()).not.toContain(now())
 })
 
 test('one that is to be written to opens over the app in front, with the keys and its question', () => {

@@ -1,17 +1,12 @@
 /*
- * A call with an agent as a small card (`voice/call-card.tsx`): one line of what goes on over the voice and the clock,
- * and its buttons, each at its place whatever is said. The end is the one thing in colour.
+ * A call with an agent in its session, over the field (`voice/call-strip.tsx`): that it is on, the voice and the clock, and its buttons. The end is the one
+ * thing in colour.
  */
 .lx-call {
   display: flex;
   align-items: center;
   gap: var(--lx-space-1);
   position: relative;
-}
-
-.lx-call-card {
-  width: calc(var(--lx-pop-width) + var(--lx-well-sm) * 0.75);
-  padding: var(--lx-space-3);
 }
 
 /* Over the field, across the composer. */
@@ -30,16 +25,7 @@
   padding: 0;
 }
 
-/* A call that is its card is nothing else of the window. */
-.lx-spot-open[data-face='call'] {
-  width: max-content;
-}
-
-.lx-spot-open[data-face='call'] > :not(.lx-call) {
-  display: none;
-}
-
-/* The voice as a light from under the card, as high as it is loud: seen from the corner of the eye. */
+/* The voice as a light from under it, as high as it is loud: seen from the corner of the eye. */
 .lx-call::before {
   content: '';
   position: absolute;
@@ -69,14 +55,6 @@
   opacity: 0;
 }
 
-.lx-call-lead {
-  display: grid;
-  flex: none;
-  width: var(--lx-row-md);
-  height: var(--lx-row-md);
-  place-items: center;
-}
-
 .lx-call-says {
   display: flex;
   flex: 1;
@@ -91,10 +69,6 @@
   text-align: start;
 }
 
-button.lx-call-says:active {
-  opacity: var(--lx-press-opacity);
-}
-
 .lx-call-line {
   overflow: hidden;
   font-size: var(--lx-text-md);
@@ -103,17 +77,6 @@ button.lx-call-says:active {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-}
-
-/* Reserve both lines so the window and its buttons stay put. Follow the newest words only during dictation. */
-.lx-call-card .lx-call-line {
-  block-size: 2lh;
-  text-wrap: balance;
-}
-
-.lx-call-line[data-heard='true'] {
-  display: block;
-  text-wrap: wrap;
 }
 
 .lx-call-strip .lx-call-line {
@@ -143,7 +106,7 @@ button.lx-call-says:active {
   font-variant-numeric: tabular-nums;
 }
 
-/* The microphone is shut: nothing in the card moves. */
+/* The microphone is shut: nothing moves. */
 .lx-call:not([data-phase='listens']) .lx-voice-bars > i {
   --lx-loud: 0;
 }

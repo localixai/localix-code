@@ -9,7 +9,7 @@ import { act } from 'react'
 
 import { createPageStore } from '../../src/page/store.ts'
 import { mountSpot } from '../../src/small-window/spot/spot-page.tsx'
-import type { SpotPort } from '../../src/small-window/spot/spot-port.ts'
+import type { SpotDrawn, SpotPlace, SpotPort } from '../../src/small-window/spot/spot-port.ts'
 import { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
 import { NOW, opened, shell } from './spot.ts'
 
@@ -18,6 +18,9 @@ export const known = (of: string) => {
   if (id === null) throw new Error('fixture id rejected')
   return id
 }
+
+/** A strip along the right edge of a screen. */
+export const PLACE: SpotPlace = { deep: 600, long: 800, middle: 400, dock: 0 }
 
 /** What another chat asks leave for. */
 const LEAVE: SessionView['asks'] = [
@@ -54,8 +57,12 @@ const chat = (turn: TurnView['state']): SessionView => ({
   background: [],
 })
 
-/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says. */
-export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceView | null = null) {
+/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says; `place`: where its shelf is, as the shell says at once. */
+export async function drawnSpot(
+  turn: TurnView['state'] = 'idle',
+  voice: VoiceView | null = null,
+  place: SpotPlace | null = PLACE,
+) {
   const posted: Intent[] = []
   const store = createPageStore({
     post: (intent) => {
@@ -82,10 +89,10 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
   }
   store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: view }] })
   const { port, tell, called } = shell()
-  const sizes: Parameters<SpotPort['size']>[0][] = []
+  const stood: SpotDrawn[] = []
   const due: (() => void)[] = []
   const wait = (run: () => void) => (due.push(run), () => undefined)
-  const spot: SpotPort = { ...port, size: (size) => void sizes.push(size) }
+  const spot: SpotPort = { ...port, stands: (drawn) => void stood.push(drawn) }
   const talk = new SpotTalk(store, spot, wait)
   const root = document.body.appendChild(document.createElement('div'))
   let unmount: (() => void) | undefined
@@ -93,6 +100,7 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
     unmount = mountSpot(root, { store, talk, port: spot, microphone: 'computer' })
   })
   const tells = (told: Parameters<typeof tell>[0]) => act(async () => tell(told))
+  if (place !== null) await tells({ kind: 'place', place })
   return {
     stop: () => {
       unmount?.()
@@ -108,7 +116,9 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
     calls: (opening: number) =>
       tells({ ...opened(opening), now: { ...NOW, session: known('s1') } }),
     /** The window has the keys, as the shell was asked last. */
-    keys: () => sizes.at(-1)?.keys,
+    keys: () => stood.at(-1)?.keys,
+    /** What the shell was told last of what is drawn. */
+    stood: () => stood.at(-1),
     /** The open chat has one of its own. */
     asksHere: () =>
       act(async () => {

@@ -29,7 +29,12 @@ const now: Decoder<SpotNow> = fields({
   options: array(fields({ option: string, value: string })),
 })
 
-const opened = fields({ opening: number, asked: boolean, now })
+const opened = fields({
+  opening: number,
+  by: oneOf(['called', 'pressed', 'pointed', 'along'] as const),
+  now,
+})
+const place = fields({ deep: number, long: number, middle: number, dock: number })
 const touched = fields({ opening: number })
 const edge = fields({ edge: oneOf(EDGES) })
 const points = fields({ at: orNull(fields({ x: number, y: number })) })
@@ -48,6 +53,10 @@ const TOLD: { readonly [K in SpotTold['kind']]: (payload: unknown) => SpotTold |
   touched: (payload) => {
     const read = touched(payload)
     return read && { kind: 'touched', ...read }
+  },
+  place: (payload) => {
+    const read = place(payload)
+    return read && { kind: 'place', place: read }
   },
   edge: (payload) => {
     const read = edge(payload)
@@ -106,10 +115,9 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
         },
         failed('spot://points'),
       ),
-    size: (size) => tell('spot_size', { ...size }),
-    open: (asked) => tell('spot_open', { asked }),
+    stands: (drawn) => tell('spot_stands', { drawn }),
+    open: (how) => tell('spot_open', { how }),
     parts: (drawn) => tell('spot_parts', { drawn }),
-    drag: () => tell('spot_drag'),
     leave: (opening, how) => tell('spot_leave', { opening, how }),
     home: (session, folder, front) => tell('spot_home', { session, cwd: folder, front }),
     voices: () => tell('spot_voices'),

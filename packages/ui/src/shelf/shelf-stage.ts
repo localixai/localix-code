@@ -11,7 +11,7 @@ const GOES_MS = 450
 const DWELLS_MS = 620
 const LEFT_MS = 600
 /** So long it shows by itself what has come, unless the pointer comes to it meanwhile; a question, which an agent waits with, for longer. */
-const NEWS_MS = { said: 5000, asks: 14_000 } as const
+export const NEWS_MS = { said: 5000, asks: 14_000 } as const
 
 type Later = (run: () => void, ms: number) => () => void
 
@@ -41,8 +41,8 @@ export class ShelfStage {
   /** The pointer is over it. */
   readonly comes = (): void => {
     this.stop()
-    if (this.stage !== 'rest' || this.isLeft) return
-    this.stop = this.wait(() => this.goes('marks'), COMES_MS)
+    if (this.stage !== 'rest') return
+    this.stop = this.wait(() => this.goes('marks'), this.isLeft ? LEFT_MS : COMES_MS)
   }
 
   /** The pointer is on one of the sessions, or the keys are. */

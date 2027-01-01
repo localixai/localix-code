@@ -66,8 +66,6 @@ impl Over for Panel {
                 Told::Points(at) => Heard::Points(at),
                 Told::Slides(from, to) => Heard::Slides(from, to),
                 Told::Slid => Heard::Slid,
-                Told::Moved(at) => Heard::Moved(rect(at)),
-                Told::Landed => Heard::Landed,
             });
         };
         window
@@ -75,7 +73,7 @@ impl Over for Panel {
             .is_ok_and(|window| card::stand(window.addr(), Box::new(told)))
     }
 
-    fn show(&self, at: Rect, manner: Manner, from: Option<Rect>) {
+    fn show(&self, at: Rect, manner: Manner) {
         let has = match manner {
             Manner::Takes => Keys::Taken,
             Manner::Stays => Keys::Left,
@@ -83,27 +81,19 @@ impl Over for Panel {
             Manner::Folded => Keys::Never,
             Manner::Quiet => Keys::Quiet,
         };
-        card::show(frame(at), has, from.map(frame));
-    }
-
-    fn opens(&self) {
-        card::opens();
+        card::show(frame(at), has);
     }
 
     fn fades(&self) {
         card::fades();
     }
 
-    fn lands(&self, at: Option<Rect>) {
-        card::lands(at.map(frame));
+    fn goes(&self) {
+        card::goes();
     }
 
     fn parts(&self, drawn: Vec<Rect>) {
         card::parts(drawn.into_iter().map(frame).collect());
-    }
-
-    fn drag(&self) {
-        card::drag();
     }
 
     fn hide(&self) {
