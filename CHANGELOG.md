@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a call you can speak over your agent: it falls silent, stops what it is doing and does what you said. Before, it heard only "stop", and only in English. An "uh-huh" does not stop it.
 - You say which chats may use the apps on your Mac. A button under the field turns it on for that chat alone, and off again at once; a chat you begin in Wing may from the start, and any other asks you once.
 - The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.
 - An update of Localix Code that is ready says so over the field, with Update.

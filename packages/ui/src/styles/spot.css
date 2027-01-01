@@ -134,7 +134,11 @@ html:not([data-card]) .lx-spot::after {
 
 /* What may be said while it works, for as long as the microphone is open. */
 .lx-spot-line-hears {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
 }

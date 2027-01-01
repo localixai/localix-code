@@ -38,7 +38,7 @@ export interface Pace {
 
 const TALK_PACE: Pace = { done: () => DONE_MS, bySound: () => false, nobody: NOBODY_MS }
 
-/** While an agent works: "stop" is done as soon as it is said. */
+/** While an agent works: "stop" is done as soon as it is said, and anything else is a message as it ever is. */
 export const STOP_PACE: Pace = {
   done: (text) => (isStop(text) ? 300 : DONE_MS),
   bySound: isStop,
@@ -104,7 +104,7 @@ export class Utterance {
 
   /** What the computer says of the silence there is now: how likely it is an end; null, nothing. */
   told(finished: number | null): void {
-    this.finished = this.pace === TALK_PACE ? finished : null
+    this.finished = finished
   }
 
   loud(level: number, now: number): void {
@@ -127,7 +127,7 @@ export class Utterance {
     const bySound = this.pace.bySound(this.text)
     const open = !bySound && this.isOpen()
     const ends = this.finished === null ? this.repeated || endsSentence(this.text) : this.isOver()
-    if (!open && this.pace === TALK_PACE && this.voiceAt > 0 && ends) {
+    if (!open && !bySound && this.voiceAt > 0 && ends) {
       const [still, quiet] = this.isOver() ? [SETTLED_MS, SOON_MS] : [STABLE_MS, QUIET_MS]
       // A late transcript must still stand unchanged for a moment. A noisy room cannot postpone it forever.
       const ready = Math.max(this.wordAt + still, this.voiceAt + quiet)

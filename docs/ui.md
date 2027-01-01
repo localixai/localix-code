@@ -1246,7 +1246,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   another, and none that stood there before the call or came while it was muted or held (`Call.last`). They are said by a woman or a man, whichever is chosen in Settings, Voice, and with the first language; both are one download. There is no third choice that is silence: a call is made
   silent by its own speaker, which is in sight on every call of a computer that can speak, and where the voice is not here yet leads to it, so a call is never silent for a reason nobody sees. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
   loud as it is and taking the text's ink as it is heard. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
-  the person's words, and "stop" is listened for as at work. A hold, the mute beside it, something written and the next message silence it at once, and an answer the person has stopped is not read. One that could not be said, or whose
+  the person's words, and who speaks over it is heard as at work. A hold, the mute beside it, something written and the next message silence it at once, and an answer the person has stopped is not read. One that could not be said, or whose
   sound the browser or the system holds back for three seconds, is over: a line says so once, and the call listens again. In Wing the agent is told
   that its beginning is heard (`aloud-ask.ts`), so it says there what matters. The player stays where the answer began. Its id travels with the call: Stop Speaking in either window skips just this answer,
   and the microphone for a message waits for the last sample. The speaker mutes future answers as well; a download mark in its place means the voice is not installed.
@@ -1274,11 +1274,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   again waits until all of it is there; a page of System Settings opened for the first time, for as long as another program takes to draw it.
 - **Pointing opens nothing in Wing** (`usePointing`, `controls/in-page.tsx`): a panel there is a page in place of the talk, so it would take what is pointed at from under the
   pointer, shut, and open again. A picture, the usage ring and an answer's figures open by a press.
-- **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), on a call, with a microphone
-  apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
-  to do next. A short word may stand before it ("no, stop"); inside a sentence it stops nothing. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
-  it is not drawn, sent or kept. Typing does not shut it. For as long as it is open the field says "Type to queue, or say “stop”", and Wing's
-  line "Say “stop”". A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
+- **Who speaks is listened to, and the agent gives way** (`voice/stop-ear.ts`, `voice/breaks-in.ts`; owner, 2027-01-01), on a call, with a microphone
+  of its own, apart from the message's: the first word hushes the answer being said, three end the work while more is still to come, or fewer once they are over, and
+  all of it goes as the next message. "Stop", "wait", «стоп», «подожди» and their like stop at once and are no message. An "uh-huh", a thank-you and the answer's own
+  words back from the speakers end nothing; a command of the window's is done and ends nothing either. What is heard stands where the field and Wing's line say what
+  they take: "Type to queue, or just speak", "Just speak". Typing does not shut it. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
   the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
 - **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat and in Wing. One of another chat that stands over
   a call in Wing has the word first, for its answers alone (`over-asked.ts`): all else, and what was begun before it came, goes to the call. A line under the

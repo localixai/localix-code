@@ -53,7 +53,7 @@ test('unpunctuated text needs confirmation, and a revision loses it', () => {
   expect(said.due(1700).within).toBe(1200)
 })
 
-test('a continuation, missing sound or a separate pace never takes the faster path', () => {
+test('a continuation, or missing sound never takes the faster path', () => {
   for (const text of ['طيب،', '好，', 'ここで…', 'Well...', 'Wait —', 'show me and']) {
     const said = new Utterance(0)
     said.loud(0.7, 1000)
@@ -64,10 +64,6 @@ test('a continuation, missing sound or a separate pace never takes the faster pa
   const silent = new Utterance(0)
   silent.heard('Ready.', 1200)
   expect(silent.due(1200).within).toBe(1200)
-  const ear = new Utterance(0, STOP_PACE)
-  ear.loud(0.7, 1000)
-  ear.heard('Stop, use another one.', 1200)
-  expect(ear.due(1200).within).toBe(1200)
 })
 
 test('while the voice goes on it is not over, but a loud room does not hold it', () => {
@@ -192,10 +188,17 @@ test('they go on, and what was told of the silence before is of no use', () => {
   expect(said.due(1400).within).toBe(2500)
 })
 
-test('while an agent works only "stop" is waited for, however likely anything else is over', () => {
-  const said = new Utterance(0, STOP_PACE)
-  said.loud(0.7, 1000)
-  said.heard('nice weather', 1100)
-  said.told(0.95)
-  expect(said.due(1100).within).toBe(1200)
+/** How long is waited after those words, said to an agent at work. */
+const said = (text: string, finished: number | null) => {
+  const one = new Utterance(0, STOP_PACE)
+  one.loud(0.7, 1000)
+  one.heard(text, 1100)
+  one.told(finished)
+  return one.due(1100).within
+}
+
+test('while an agent works a message ends as it ever does, and "stop" sooner', () => {
+  expect(said('открой другой файл', 0.95)).toBe(350)
+  expect(said('открой другой', 0.1)).toBe(2500)
+  expect(said('stop', null)).toBeLessThan(said('открой другой файл', null))
 })

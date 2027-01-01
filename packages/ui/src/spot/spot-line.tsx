@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { IconButton } from '../controls/button.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { holdCall } from '../voice/call.ts'
-import { useHearsStop } from '../voice/stop-ear.ts'
+import { useHeardNow } from '../voice/stop-ear.ts'
 import type { Mark } from './app-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import type { SpotPort } from './spot-port.ts'
@@ -30,7 +30,7 @@ export function SpotLine(props: {
   readonly ask: MenuAsk | null
 }) {
   const { sessions, port, mark, says, others, talk, unfold, stop, session, ask } = props
-  const hears = useHearsStop(session)
+  const heard = useHeardNow(session)
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
       <SpotSessions all={sessions} pick={talk.pick} port={port} mark={mark} ask={ask} />
@@ -45,9 +45,9 @@ export function SpotLine(props: {
           {says}
         </span>
       </button>
-      {hears ? (
+      {heard !== null ? (
         <>
-          <span className="lx-spot-line-hears">Say “stop”</span>
+          <span className="lx-spot-line-hears">{heard === '' ? 'Just speak' : heard}</span>
           <IconButton icon="pause" size="sm" label="Hold the Call" onClick={() => holdCall(true)} />
         </>
       ) : null}

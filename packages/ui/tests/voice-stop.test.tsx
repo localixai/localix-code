@@ -1,6 +1,5 @@
 /**
- * On a call, while the agent works, the person is heard for "stop" alone: it ends the work, and the agent
- * is told what to do next.
+ * On a call, while the agent works, whoever speaks is heard: the work ends, and the agent is told what they said.
  */
 import { expect, test } from 'bun:test'
 import { act } from 'react'
@@ -10,16 +9,60 @@ import { openSpokenChat } from './support/spoken-chat.tsx'
 
 const { said, fell, small, press, composer } = openSpokenChat()
 
-test('at work it hears "stop" and nothing else', async () => {
+const cancels = (chat: Awaited<ReturnType<typeof small>>) =>
+  chat.types().filter((type) => type === 'cancel').length
+
+test('who speaks at work is listened to: it ends at once, and all they said is the next message', async () => {
   const chat = await small(true, true)
   await chat.draws('running')
-  expect([chat.asksFor(), composer().voice.phase]).toEqual(['Type to queue, or say “stop”', 'idle'])
-  await chat.says('so I told him yes')
-  expect([chat.prompts(), chat.types().includes('cancel'), composer().draft.text]).toEqual([
-    [],
-    false,
-    '',
+  expect([chat.asksFor(), composer().voice.phase]).toEqual(['Type to queue, or just speak', 'idle'])
+  await chat.hears('нет не')
+  expect([cancels(chat), chat.asksFor()]).toEqual([0, 'нет не'])
+  await chat.hears('нет не туда открой')
+  expect(cancels(chat)).toBe(1)
+  await chat.draws('idle')
+  // They are in the middle of it: the message's microphone waits, and nothing goes yet.
+  expect([chat.starts(), chat.prompts()]).toEqual([1, []])
+  await chat.says('Нет, не туда, открой Заметки.')
+  expect([cancels(chat), chat.prompts()]).toEqual([
+    1,
+    [[{ kind: 'text', text: 'Нет, не туда, открой Заметки.' }]],
   ])
+})
+
+test('a short word that is no command ends the work as it is over', async () => {
+  const chat = await small(true, true)
+  await chat.draws('running')
+  await chat.says('Быстрее!')
+  await chat.draws('idle')
+  expect([cancels(chat), chat.prompts()]).toEqual([1, [[{ kind: 'text', text: 'Быстрее!' }]]])
+})
+
+test('an "uh-huh" ends nothing, in Russian neither, and the ear stays open', async () => {
+  const chat = await small(true, true)
+  await chat.draws('running')
+  for (const words of ['Uh huh.', 'Ага, угу.', 'Хорошо, спасибо.']) await chat.says(words)
+  expect([cancels(chat), chat.prompts(), composer().draft.text]).toEqual([0, [], ''])
+  expect(chat.asksFor()).toBe('Type to queue, or just speak')
+})
+
+test('the Russian words for "stop" stop, and are no message', async () => {
+  for (const words of ['Стоп!', 'Подожди.', 'Так, стоп, хватит.']) {
+    const chat = await small(true, true)
+    await chat.draws('running')
+    await chat.says(words)
+    await chat.draws('idle')
+    expect([words, cancels(chat), chat.prompts()]).toEqual([words, 1, []])
+  }
+})
+
+test('a voice that breaks off after the work has ended leaves what was heard as the message', async () => {
+  const chat = await small(true, true)
+  await chat.draws('running')
+  await chat.hears('открой лучше другой файл')
+  await chat.draws('idle')
+  await chat.ends('too-long')
+  expect(chat.prompts()).toEqual([[{ kind: 'text', text: 'открой лучше другой файл' }]])
 })
 
 test('"stop" ends the work, and what is said next goes to the agent', async () => {
@@ -91,7 +134,7 @@ const ears = (chat: Awaited<ReturnType<typeof small>>) =>
 test('a voice that has lasted its longest is followed by another, and nothing is said of it', async () => {
   const chat = await small(true)
   await chat.draws('running')
-  await chat.hears('so I told him')
+  await chat.hears('uh huh')
   expect(ears(chat)).toBe(1)
   await chat.ends('too-long')
   expect([ears(chat), fell]).toEqual([2, []])
@@ -102,7 +145,7 @@ test('a voice that has lasted its longest is followed by another, and nothing is
 test('what ends the ear for "stop" is told only where the person can mend it', async () => {
   const chat = await small(true)
   await chat.draws('running')
-  await chat.hears('so I told him')
+  await chat.hears('uh huh')
   // Nothing of it is in the message.
   await chat.ends('broken')
   // It is opened anew: "stop" is to be heard for as long as the work goes on.

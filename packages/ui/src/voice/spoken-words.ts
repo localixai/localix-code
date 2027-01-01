@@ -1,8 +1,8 @@
 /**
  * What a whole utterance says to the window and not to the agent: yes or no to a question that stands, how to
  * go on in one of several steps, or one of the few things a window does itself. Only all of it counts: "yes" is an answer, "yes, but
- * first look at the other one" is a message. The words are English alone; anything else said is for the agent, which knows every
- * language. Pure.
+ * first look at the other one" is a message. The words are English alone, but for those that stop the agent and those that mean
+ * nothing by themselves, which are Russian too; anything else said is for the agent, which knows every language. Pure.
  */
 
 export type SpokenCommand =
@@ -84,10 +84,10 @@ const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
 }
 
 /** What stops the agent, over a question too. */
-const HALTS = ['stop', 'stop it']
+const HALTS = ['stop', 'stop it', 'стоп', 'остановись', 'хватит', 'прекрати']
 
-/** The same at work, where nothing else is listened for and a "wait" can mean nothing but that. */
-export const STOPS: readonly string[] = [...HALTS, 'wait', 'hold on']
+/** The same at work, where a "wait" can mean nothing but that. */
+export const STOPS: readonly string[] = [...HALTS, 'wait', 'hold on', 'подожди', 'погоди', 'постой']
 
 const LONGEST_FIRST = STOPS.toSorted((a, b) => b.length - a.length)
 
@@ -100,7 +100,10 @@ function afterStop(said: string): string | null {
 }
 
 /** What people say right before a command, or after it: no part of what is to be done. */
-const INTERJECTIONS = wordsOf('no|oh|hey|ok|okay|please|well|so|um|uh|hmm|hm|ah')
+const INTERJECTIONS = wordsOf(
+  'no|yes|yeah|oh|hey|ok|okay|please|well|so|um|uh|huh|mhm|hmm|hm|ah|thanks|good|great|nice|cool|' +
+    'да|нет|ага|угу|ну|так|эм|э|ой|ах|хм|мм|окей|ок|ладно|хорошо|понятно|ясно|отлично|спасибо|пожалуйста',
+)
 
 const PAUSE = /[.,!?;:—–…-]/u
 
@@ -113,10 +116,17 @@ function begun(text: string): { readonly said: string; readonly parted: boolean 
   return isLast ? { said: next.said, parted: PAUSE.test(gap) } : next
 }
 
-const isInterjection = (text: string): boolean =>
+/** Nothing but such words: who listens says them too. */
+export const isInterjection = (text: string): boolean =>
   bare(text)
     .split(' ')
     .every((word) => word === '' || INTERJECTIONS.has(word))
+
+/** What is said after those it begins with. */
+export const lessInterjections = (text: string): string => {
+  const { said } = begun(text.trim())
+  return isInterjection(said) ? '' : said
+}
 
 /** Said to a question: not an answer to it, but an end to the work it is asked for. */
 export const isHalt = (text: string): boolean => isAmong(text, HALTS)
@@ -169,6 +179,14 @@ function among<K extends string>(
 
 /** Null, it is an answer, or nothing of the question's. */
 export const stepIn = (text: string): SpokenStep | null => among(STEPS, text)
+
+/** What is said so far may still become one of the window's own commands. */
+export const isTowardCommand = (text: string): boolean => {
+  const said = polite(text)
+  return Object.values(COMMANDS).some((words) =>
+    [...words].some((command) => command === said || command.startsWith(`${said} `)),
+  )
+}
 
 /** Null, it is for the agent. */
 export const commandIn = (text: string): SpokenCommand | null => among(COMMANDS, polite(text))
