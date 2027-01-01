@@ -6,7 +6,7 @@ import { afterAll, afterEach, expect, test } from 'bun:test'
 import type { TurnView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { beginCall, endCall } from '../src/voice/call.ts'
+import { beginCall, endCall, shrinkCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
 import { NOW, opened } from './support/spot.ts'
 import { drawnSpot, known, PLACE } from './support/spot-drawn.ts'
@@ -39,6 +39,8 @@ async function drawn(turn: TurnView['state'] = 'idle') {
 }
 
 const chat = () => document.querySelector('.lx-shelf-chat .lx-spot-open')
+/** The pane beside the shelf is a chat's; one that goes is still drawn for a moment. */
+const isChat = () => document.querySelector('.lx-shelf-card')?.hasAttribute('data-chat') === true
 const shelf = () => document.querySelector('.lx-shelf')
 const marks = () =>
   [...document.querySelectorAll('.lx-shelf-one')].map((mark) => mark.getAttribute('aria-label'))
@@ -54,7 +56,7 @@ const press = (at: HTMLElement | null | undefined) =>
 
 test('called, the chat is beside the shelf with the keys, and left it goes back into that', async () => {
   const { calls, keys, talk, stood } = await drawn()
-  expect([shelf() !== null, chat(), stood()?.open]).toEqual([true, null, false])
+  expect([shelf() !== null, chat() !== null, stood()?.open]).toEqual([true, false, false])
   await calls(1)
   expect([chat() !== null, keys(), stood()?.open]).toEqual([true, true, true])
   await act(async () => talk.leave())
@@ -76,10 +78,24 @@ test('on a call it is a bar with no keys, the chat going on behind it, and a pre
   const before = document.querySelector('.lx-spot-open')
   await act(async () => beginCall(known('s1')))
   expect([document.querySelector('.lx-shelf-live') !== null, keys()]).toEqual([true, false])
-  expect(document.querySelector('.lx-spot-open')).toBe(before)
+  expect(document.querySelector('.lx-spot-open') === before).toBe(true)
   await press(document.querySelector<HTMLElement>('.lx-shelf-one'))
   await press(document.querySelector<HTMLElement>('.lx-shelf-one'))
   expect([document.querySelector('.lx-spot-open') === before, keys()]).toEqual([true, true])
+})
+
+test('ended at the bar the call leaves the shelf alone, and opens no chat', async () => {
+  const { calls, talk, stood } = await drawn()
+  await calls(1)
+  await act(async () => beginCall(known('s1')))
+  await act(async () => endCall())
+  expect([talk.state().stage, isChat(), stood()?.open]).toEqual(['gone', false, false])
+  // In the open chat it ends and the chat stays.
+  await calls(2)
+  await act(async () => beginCall(known('s1')))
+  await act(async () => shrinkCall(false))
+  await act(async () => endCall())
+  expect([talk.state().stage, isChat()]).toEqual(['open', true])
 })
 
 test('another chat’s question is a mark of the shelf, and a press has that chat in the window', async () => {
@@ -95,7 +111,7 @@ test('another chat’s question is a mark of the shelf, and a press has that cha
 test('before the shell has said where, nothing is drawn', async () => {
   const at = await drawnSpot('idle', null, null)
   ;({ stop } = at)
-  expect(shelf()).toBeNull()
+  expect(shelf() === null).toBe(true)
   await at.tells({ kind: 'place', place: PLACE })
-  expect(shelf()).not.toBeNull()
+  expect(shelf() === null).toBe(false)
 })

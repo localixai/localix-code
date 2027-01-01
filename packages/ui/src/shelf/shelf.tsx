@@ -244,7 +244,7 @@ export function Shelf(props: ShelfProps) {
         { ...sizeOf(edge, room), '--lx-shelf-tall': `${tallOf(edge, room)}px` } as CSSProperties
       }
       onPointerLeave={() => (isWriting(box.current) ? undefined : by.leaves())}
-      onFocus={(event) => (isByKeys(event) ? by.opens() : undefined)}
+      onFocus={(event) => (isByKeys(event) ? by.focused() : undefined)}
       onBlur={(event) =>
         event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()
       }

@@ -61,7 +61,10 @@ export class ShelfStage {
     this.stop = this.wait(() => this.goes('rest'), GOES_MS)
   }
 
-  /** The keys came to it: all of it is there at once. */
+  /** The keys came to it. Just put away they come by themselves: the system gives them to the first button there is. */
+  readonly focused = (): void => (this.isLeft ? undefined : this.opens())
+
+  /** All of it is there at once. */
   readonly opens = (): void => {
     this.stop()
     this.goes('card')

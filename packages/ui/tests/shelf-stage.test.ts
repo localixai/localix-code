@@ -93,6 +93,17 @@ test('the hand that comes back to it just after opens it still, a moment later',
   expect(seen).toEqual(['card', 'rest', 'marks'])
 })
 
+test('keys that come to it as it is put away are not meant for it', () => {
+  const { by, seen, passes } = shelf()
+  by.opens()
+  by.folds()
+  by.focused()
+  expect(seen).toEqual(['card', 'rest'])
+  passes(700)
+  by.focused()
+  expect(seen).toEqual(['card', 'rest', 'card'])
+})
+
 test('with news it looks out by itself and goes back, unless the pointer comes to it meanwhile', () => {
   const { by, seen, passes } = shelf()
   by.peeks()

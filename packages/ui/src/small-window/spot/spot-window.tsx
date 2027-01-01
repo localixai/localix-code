@@ -122,10 +122,27 @@ const asksElsewhere = (call: OnCall | null, { open }: ViewState): SessionView | 
     : Object.values(open).find((each) => each.id === id)
 }
 
+/** Whether the chat goes on behind a call's bar. One whose call is ended there stays behind it, and is left: nobody has asked for the chat. */
+function useBar({ session, stage, turn }: SpotState, leave: () => void): boolean {
+  const call = useCallOf(session)
+  /** The opening it went behind the bar in. */
+  const [behind, setBehind] = useState<number | null>(null)
+  const isOpen = stage === 'open'
+  const isBar = isOpen && call?.small === true
+  if (isBar && behind !== turn) setBehind(turn)
+  if (call?.small === false && behind !== null) setBehind(null)
+  const isEnded = isOpen && call === null && behind === turn
+  useEffect(() => {
+    if (isEnded) leave()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEnded])
+  return isBar || isEnded
+}
+
 /** How the chat stands: shown beside the shelf, or behind a call's bar; and the state it is drawn by. */
-function useChat(state: SpotState, view: ViewState) {
+function useChat(state: SpotState, view: ViewState, leave: () => void) {
   const isOpen = state.stage === 'open'
-  const isBar = useCallOf(state.session)?.small === true
+  const isBar = useBar(state, leave)
   const isLate = useLate(state, view)
   const shown = useLasting(state)
   return { isOpen, isBar, isShown: isOpen && !isBar && !isLate, shown }
@@ -162,7 +179,7 @@ export function SpotWindow(props: {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
   const { smallEdge: edge } = usePreferences()
-  const at = useChat(state, view)
+  const at = useChat(state, view, talk.leave)
   const { isOpen, isShown, shown } = at
   const items = useItems(view, state)
   const call = useOnCall(view, talk, items)

@@ -5,12 +5,14 @@
 .lx-spot-room {
   /* The height the chat scrolls in. */
   --lx-spot-most: calc(var(--lx-well-lg) + var(--lx-well-sm));
+
+  /* At rest the marks stand at the very edge, unseen and past it. */
+  overflow: hidden;
 }
 
 :where(html[data-card]) .lx-spot-room {
   position: fixed;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
 }
 

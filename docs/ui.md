@@ -1141,46 +1141,47 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   out into the small window, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
   with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never the small one.
   Over a full screen both keys work, or are left to that app, by a switch in Settings.
-- **The chat goes from the one into the other** (`small-window/window-way.ts`, `glides.rs`): the small window comes out of the chat's own field and glides to its place by the shelf in
-  0.48 s; on the way back it glides into that field and is gone in 0.36 s, while Localix Code's window fades in under it. Under Reduce Motion only the
-  opacity changes. What is half written goes along, attachments too (`small-window/draft-way.ts`), and the caret stands in the field. A new chat with words in it is
-  Localix Code's new chat; one with none leaves Localix Code at the chat it had. While Localix Code is in front there is
-  no small window, folded or open.
+- **While Localix Code is in front there is no small window**: it has the chat itself. The small window fades where it is in 0.18 s as Localix Code's comes in front, and
+  over the next app its shelf is there again; called from there, the chat comes out of the shelf. What is half written goes along, attachments too (`small-window/draft-way.ts`), and the caret
+  stands in the field (`small-window/window-way.ts`). A new chat with words in it is Localix Code's new chat; one with none leaves Localix Code at the chat it had.
 - **The chat it opens with is the one open in Localix Code** (`spot-here.ts`), until the person goes to another here or begins one, and that until
   they open something else there. Coming back they have the chat they were at. A new one is an ordinary chat of Localix Code's list, from its first message.
-- **It has one place, its shelf's** (`spot/edge.rs`, `Screen::beside`): the open window stands at the same edge of the screen, level with the shelf, in the room the Dock and the menu bar
-  leave. The card that was pressed becomes the chat: it takes the ground of an open window where it stands, black until the chat is drawn, and grows from there (`card::opens`). A chat
-  that is still to be fetched is waited for in the card for 0.4 s at most, so no other one is seen first (`useFolded`). Once it is open its foot stays, since that is where the person writes, and it
-  grows up; with no more room over it, down. Dragged by ground of its own it is there until it folds. To have both elsewhere the person drags the shelf.
+- **It is one body, the shelf and what comes out of that.** The window is a clear strip along the whole of an edge of the screen (`spot/edge.rs`, `Screen::strip`), and its page draws all
+  there is in it, so nothing that opens or moves is the window's own. A card, a whole question, a call's words and the chat are one pane (`shelf/shelf-pane.tsx`) on one set of springs: it comes out of the
+  shelf's side as a drop does, its tip on the mark it is of, pours from a card's size to a chat's (`MOTION.pour`) and is drawn back where it points (`MOTION.drawn`). What is in it lies still in its place
+  and is uncovered, so no word moves. An open chat is on the shelf's black too. It is level with its mark as it opens; as it grows its foot stays, since that is where the person writes, but never so far
+  that its tip leaves it (`chatMiddle`). It leaves the Dock clear. A chat that is still to be fetched is waited for in the card for 0.4 s at most, so no other one is seen first (`spot-stays.ts`).
+- **The pointer has a look, a press goes there** (`SpotTalk.peeks`, `stay`): who rests on a session's card for 0.6 s has its chat come out of that, with no keys, and it goes back as the pointer leaves; the
+  chat they were at is theirs still, here and in Localix Code. A press on the mark, on the card or in the chat makes it theirs, with the keys, and it stays. While such a one is open the pointer opens no other.
+  A card with a question is not exchanged for its chat: it is answered where it is.
 - **It folds, and never closes** (`spot-fold.tsx`): − is the last button of its first line in every face, at the
   same place; Esc, ⌘W and ⌥Space do the same. There is no ×, since nothing is lost: the session goes on.
-- **Folded it is a shelf at the edge of the screen** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver nine points deep with a speck for each session of this computer
+- **Folded it is the shelf alone** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver nine points deep with a speck for each session of this computer
   that is at work, asks, or has an answer nobody has read, and for the chat the person is at. As the pointer rests on it the sliver grows out of the edge into a
-  shelf of their marks, and the card of the one that is pointed at stands beside it: its name, how it stands, its last words, and Stop for one at work. A press on a mark or
-  on its card opens that chat; the last mark opens the chat the person is at. The pointer that goes past opens nothing, and nothing of it ever takes the keys.
+  shelf of their marks, and the card of the one that is pointed at stands beside it: its name, how it stands, its last words, and Stop for one at work. The last mark opens the chat the person is at. The
+  pointer that goes past opens nothing.
   - It is as black as the frame round the screen in both themes (`--lx-shelf-bg`), and its shoulders run into the edge. One spring moves its outline, its marks and how clear they are
     (`MOTION.unfold`), and the card is one that travels along (`MOTION.glide`), its words changed in place. A state is told by its shape as well as its colour: a ring that turns is at work, a whole
     orange one asks, a green one has answered. Under Reduce Motion each stage is there at once.
-  - **What comes looks out by itself**, once, for five seconds: an answer, or a question with its words. No window opens over what the person is at. The mark stays until they have gone to that chat or
-    come back to Localix Code. With Notices off nothing looks out.
-  - **Don't and Allow stand in the card** only where the whole of what is asked is read there (`askedIn`): a leave of one line, with no files and nothing left out. Any other question opens its chat.
-  - On a call the last mark is the call's: bars that move while somebody is heard, and lie still on hold.
-  - **It is dragged along its edge, or to another one** of any screen, by any part of it (`anywhere/edge.rs`): it never leaves the edge. At the top it hangs from the menu bar.
-  - The window it stands in never changes its size as it opens (`roomOf`), and takes the pointer only where the shelf is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
+  - **What comes looks out by itself**, once: an answer for five seconds, a question, which an agent waits with, for fourteen. No window opens over what the person is at. The mark stays until they have gone to
+    that chat or come back to Localix Code. With Notices off nothing looks out. ⌥Space pressed while a question looks out has the chat that asks, its question with the keys.
+  - **A question is answered on the shelf** (`askedIn`). Don't and Allow stand in the card where the whole of what is asked is read there: a leave of one line, with no files and nothing left out. Any other looks
+    out with its gist, and as the pointer comes to it it unfolds as its chat asks it (`dock/asks.tsx`): the command, the answers by their numbers, the field for words of one's own. A press in that field brings the
+    keys here, until the answer has gone or the person has; while it is written in, the pointer may leave. Answered, the card says how the work goes, with Stop.
+  - **It is dragged along its edge, or to another one** of any screen, by any part of its body (`spot/on/stands.rs`), with the chat that is open beside it: it never leaves the edge. At the top it hangs from the menu bar.
+  - The window takes the pointer only where something is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
     Since it has no keys the page hears of the pointer from the shell (`tauri-hand.ts`), and marks the button under it (`data-over`).
   - With Always Show the Shelf off in Settings, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
     opened again.
-- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: folded, at the shelf; over
-  the open window its question unfolds by the chat's title and its project, and is answered there: a leave, or a
-  question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer opens over the
-  app in front. One question stands at a time, the open chat's own first. − puts it behind its session's mark in the window's first line (`spot-others.tsx`) until that is pressed, and it does not unfold again. Answered elsewhere it is
-  gone. With Notices off, or the small window put away, none comes. What the small window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
-  question that has not come up in the small window within a second and a half is.
+- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: at the shelf, by its mark, whatever is open beside that. While a chat is open
+  the mark turns orange and nothing takes the chat's place; a press on it has that chat with its question. Answered elsewhere it is gone. With Notices off, or the small window put away, none comes. What the small
+  window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a question that has not come up in the small window within a second and a half is.
+- **On a call the shelf is the call's** (`shelf/shelf-live.tsx`, `spot-call.tsx`): at rest a little bar with the voice, as loud as it is, and the clock; what is heard or answered is read beside it, and gone with the words.
+  What an agent asks, its own or another session's, the bar puts itself, and the answer is said or pressed. As it opens its own marks come first and stand apart: the voice, which leads to the chat, Hold and Hang Up. The
+  chat goes on behind the bar, out of sight: its composer is the microphone (`useHeld` in `spot-window.tsx`), and it comes back with all it was at.
 - **It opens by itself only with a call** (`spot-coming.ts`), or a message that is being spoken, which goes with the person from app to app. It takes no keys then: they may be typing.
 - **It goes out of the way by itself.** The person who clicks in the app under it has gone on with their work, and it folds. It stays where something is half written, and where
   they speak: they look at what they write or speak of. Typing there is not heard, since that would take a leave of the system's. Scrolling the app never folds it.
-- **What it showed goes away with it** (`spot-leaves.ts`): as it folds, the last picture of the chat fades with the window in 0.12 s, and the shelf comes where it stands. An open
-  window comes out of the card that was pressed there, or of the shelf, as it does out of the chat's field in Localix Code.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
   - _fresh_, a head with the chat's mark and New Session, the field under it and the composer's tools;
   - _at work_, one line (`spot-line.tsx`): the chat's mark with the turning one, the agent's last words (till it
@@ -1221,8 +1222,8 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   It goes with the person between the two windows (`small-window/call-way.ts`, `small-window/spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With the small window off it goes on in Localix Code, out of sight.
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into the small window's field: the voice begins there first, then the one it was in ends, and what that had heard
-  comes with the draft and stands before the words that follow. On to a third app the small window stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way the small window comes out of the chat's field, as when it is opened by hand.
-  Both shapes show the same state: listening, working, speaking or held. A call waiting for its microphone says only On a call. The small window keeps two lines for the latest words, in the direction of their text. The buttons stay put.
+  comes with the draft and stands before the words that follow. On to a third app the small window stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. 
+  Both shapes show the same state: listening, working, speaking or held. A call waiting for its microphone says only On a call. The small window has the latest words beside its bar, in the direction of their text.
   A settled phrase can go by the silence since the last sound, not a second full wait after the words arrived. A thought left open still gets the longer pause. Which of the two it is the computer
   hears by the sound and the words, where it can for the language (`done`, `utterance.ts`), and else the last word tells: finished, it goes half a second after the voice; who is thinking is waited for.
   Held or ended in the middle of a sentence, the microphone shuts with the call, and what was heard stays in the message, unsent. Where the small window is hidden, or cannot open, the call is on hold: nobody is heard by what they cannot see. So it is on the way from Localix Code
@@ -1260,8 +1261,7 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. An input method, another editor beside it and a dialog over it keep
   theirs (`by-hand.ts`). A question that comes in the middle of
   a spoken message waits over the field, as it does for a typed one. One place listens at a time.
-- **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change
-  of height glides in 200 ms from its foot; a line more, another width and anything under Reduce Motion is there at once.
+- **It grows by what it holds**, up to a height it scrolls from, and never past its strip, on the springs of the pane; under Reduce Motion it is there at once.
 - **A message is one of the chat it stands with.** A new chat is made ahead, in the open chat's folder and with its
   agent, model and thought level; one that nothing was asked in is in no list, and its words wait for the next (`spot-fresh.ts`).
 - **One chat, in whatever app the window is opened over.** Only New Session (⌘N, +) begins another. An agent that failed ends none.
