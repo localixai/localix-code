@@ -39,7 +39,7 @@ pub(super) fn comes(app: &AppHandle, window: &WebviewWindow) {
     fade::shows(&all, || {
         presence::reopened(app);
         if let Err(why) = window.set_focus() {
-            eprintln!("Localix Wing: the window did not come in front: {why}");
+            eprintln!("the small window: it did not come in front: {why}");
         }
     });
 }

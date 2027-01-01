@@ -109,20 +109,12 @@ async function scrolled(call: Call, to: string): Promise<string> {
   return `Scrolled ${way}: now at screen ${(stand.at + 1).toFixed(1)} of ${stand.of.toFixed(1)}.`
 }
 
-/** A text brought into sight, wherever in the page it is; `soon`: so long, in ms, it may still come by itself. */
-async function sought(
-  call: Call,
-  text: string,
-  soon = 0,
-): Promise<{ said: string; missed: boolean }> {
+/** A text brought into sight, wherever in the page it is. */
+async function sought(call: Call, text: string): Promise<{ said: string; missed: boolean }> {
   const pane = words(call.input['within'])
   const found = pane === '' ? null : await find(call, pane, 'in')
   if (found !== null && 'why' in found) throw new Error(found.why)
-  const { found: how, screens } = await call.page.seek({
-    text,
-    ...found,
-    ...(soon > 0 ? { soon } : {}),
-  })
+  const { found: how, screens } = await call.page.seek({ text, ...found })
   const after = screens > 0 ? ` (${screens} screens on)` : ''
   const SAID = {
     here: `Found "${text}"${after}: it is in sight.`,
@@ -196,14 +188,12 @@ async function typed(call: Call): Promise<boolean> {
   try {
     if (text !== '') {
       await page.type(text)
-      const came = page.came?.() ?? null
-      report.push(`Typed ${Array.from(text).length} characters.${came === null ? '' : ` ${came}`}`)
+      report.push(`Typed ${Array.from(text).length} characters.`)
     }
     if (keys.length > 0) {
       const delay = Math.min(num(input['key_delay_ms']) ?? DEFAULT_KEY_DELAY_MS, MAX_KEY_DELAY_MS)
       await press(page, keys, delay)
-      const came = page.came?.() ?? null
-      report.push(`Pressed ${keys.length} keys.${came === null ? '' : ` ${came}`}`)
+      report.push(`Pressed ${keys.length} keys.`)
     }
     return false
   } catch (error) {

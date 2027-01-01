@@ -1,4 +1,4 @@
-//! The shortcuts that work in any app: New Session from Any App, the one that opens Localix Wing (`crate::anywhere`), and the one
+//! The shortcuts that work in any app: New Session from Any App, the one that opens the small window (`crate::anywhere`), and the one
 //! that goes to Localix Code and back (`wing/front.rs`). The page
 //! tells each one's chord from the one shortcut table as it starts and whenever the person changes it or takes it off, and
 //! the system gives its press to the app alone. Needs no permission of the person's: the system tells the app of these

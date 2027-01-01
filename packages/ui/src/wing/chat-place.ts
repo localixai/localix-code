@@ -1,13 +1,13 @@
 /**
- * Where the chat stands in this window, for Localix Wing to come out of it and go back into it: at its
- * field, about as wide as Wing's own window, since that is the part both have.
+ * Where the chat stands in this window, for the small window to come out of it and go back into it: at its
+ * field, about as wide as the small window, since that is the part both have.
  */
 import type { WingPlace } from './wing-port.ts'
 
-/** Wing's window is not wider than this (`--lx-dialog-width`). */
+/** The small window is not wider than this (`--lx-dialog-width`). */
 const WIDTH_MOST = 480
 
-/** The part of a field that becomes Wing's window: its middle. */
+/** The part of a field that becomes the small window: its middle. */
 export function placeIn({ x, y, width, height }: WingPlace): WingPlace {
   const takes = Math.min(width, WIDTH_MOST)
   return { x: x + (width - takes) / 2, y, width: takes, height }

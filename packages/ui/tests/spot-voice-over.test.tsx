@@ -1,5 +1,5 @@
 /**
- * A question of another chat stands over Wing while a call goes on in the chat under it: what answers it is its answer, and no
+ * A question of another chat stands over the small window while a call goes on in the chat under it: what answers it is its answer, and no
  * message of that other chat's; all else that is said goes on to the agent of the call.
  */
 import { afterAll, afterEach, expect, setSystemTime, test } from 'bun:test'
@@ -39,7 +39,7 @@ const VOICE: VoiceView = {
   hears: null,
 }
 
-/** Wing with its chat on a call, whose microphone is open. */
+/** The small window with its chat on a call, whose microphone is open. */
 async function onCall() {
   const at = await drawnSpot('idle', VOICE)
   ;({ stop } = at)

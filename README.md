@@ -44,7 +44,7 @@
 | **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
 | **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
 | **Emulators in a tab** | An iPhone simulator, an Android emulator or a virtual machine that [twin](https://localix.ai/twin) runs on your computer opens beside the chat: its screen is live, you click and type in it, and your agent checks its work there. What a new one needs comes by itself, once you say yes. |
-| **In any app on the Mac** | [Localix Wing](https://localix.ai/code/docs/wing) is a small window over any app: press <kbd>⌥</kbd><kbd>Space</kbd>, or hold the keys and speak. The agent you already work with goes on there with your project and model, and it can use your apps: press, type, fill in a form, tick a reminder or rename a folder of files without opening a window. It asks before it sends, pays, publishes or deletes. |
+| **Over any app on the Mac** | The chat you have open goes on in a small window over whatever you are in: press <kbd>⌥</kbd><kbd>Space</kbd>, or hold the keys and speak. Watch a video, answer your agent, and go on. It asks macOS for no permission but the microphone. |
 | **By voice** | [Speak](https://localix.ai/code/docs/voice) a message anywhere you can type one. The microphone and call button stay beside Send as you type. Your own computer turns it into text, in 78 languages. |
 | **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
@@ -54,18 +54,13 @@
   <sub>The agent's change on an iPhone and an Android phone, <a href="https://localix.ai/code/docs/emulators">beside the chat</a></sub>
 </p>
 
-## Your agent in every app
+## Your chat over every app
 
-<p align="center">
-  <img src="assets/wing-dark.jpg" width="860" alt="A Mac's desktop: a note with a trip's costs, Calculator showing 130, and Localix Wing in the corner with the agent's answer, 130 each"><br>
-  <sub>Asked what a trip comes to for each of four, the agent pressed the keys in Calculator and wrote it in the note. The presses are real, its words were written for the picture.</sub>
-</p>
+Press <kbd>⌥</kbd><kbd>Space</kbd> in any app, and the chat you have open in Localix Code is there in the corner of the screen: the same session, model and files, with what you had half written. It says what your agent is at, unfolds with an answer, and a question of any session is answered there. Press it again and it folds. <kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd> brings the large window with the same chat.
 
-A desktop agent usually starts from nothing: it sees the screen and presses. Localix Wing is a window of Localix Code, so the agent in it has your project, its files, Git, a terminal and the chat so far, and your Mac's apps besides. It can find a mistake on a page, fix it in the code, run the tests and look at the page again, all in one chat. Open the chat large on the Mac, or answer it from your phone.
+What you are at in that app stays yours: Localix Code does not read it. An agent that is to work in your Mac's apps does it by a plugin you add to it yourself, `computer-use`.
 
-On a call, switch between the chat and Wing without cutting off a spoken answer. Press Stop Speaking to skip just that answer, or mute the speaker to read the rest of the conversation instead.
-
-It works with Claude Code, Codex, Antigravity or any ACP agent, on the plan you already have. [How Wing works](https://localix.ai/code/docs/wing)
+On a call, go from the chat to the small window and back without cutting off a spoken answer. Press Stop Speaking to skip just that answer, or mute the speaker to read the rest of the conversation instead.
 
 ## Quick start
 

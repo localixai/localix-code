@@ -1,5 +1,5 @@
 /**
- * A call, and a message that is being spoken, goes with the person between Localix Code and Wing: offered as they leave, taken only by the window they are at, and
+ * A call, and a message that is being spoken, goes with the person between Localix Code and the small window: offered as they leave, taken only by the window they are at, and
  * never lost on the way. The other window is a channel of the same name, as another page of the app has.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
@@ -64,7 +64,7 @@ test('left for another app, Localix Code offers its call, and has it until it is
   expect(callNow()).toBeNull()
 })
 
-test('with Wing off the call stays where it is', async () => {
+test('with the small window off the call stays where it is', async () => {
   const wing = other()
   const { goes } = await code()
   setPreference('smallWindow', false)
@@ -91,7 +91,7 @@ test('told before it has the keys it takes the call as they come, and one never 
   expect(String(callNow()?.session)).toBe(NEW_CHAT_DRAFT)
 })
 
-test('Wing opens over the app the person went to, and takes the call once it is there', async () => {
+test('the small window opens over the app the person went to, and takes the call once it is there', async () => {
   const big = other()
   const { tell, talk, asks, due, called, tells } = begun()
   stops.push(talk.stop)
@@ -112,7 +112,7 @@ test('Wing opens over the app the person went to, and takes the call once it is 
   expect(big.heard.at(-1)).toMatchObject({ home: { chat: 's1' } })
 })
 
-/** Wing with a call whose session the person has unfolded; `running`, its agent is at work. */
+/** The small window with a call whose session the person has unfolded; `running`, its agent is at work. */
 async function unfolded(state: 'idle' | 'running', session = CALL.session) {
   const at = begun()
   stops.push(at.talk.stop)
@@ -234,7 +234,7 @@ test('where the window does not open over the next app it folds, with what was h
   voice.stop()
 })
 
-test('Wing takes the latest hold and mute, never an old offer after returning or hanging up', async () => {
+test('the small window takes the latest hold and mute, never an old offer after returning or hanging up', async () => {
   const wing = other()
   const { goes } = await code()
   beginCall(CALL.session)
@@ -315,7 +315,7 @@ test('a return before the acknowledgement leaves the answer that is being said t
   expect(wing.heard).not.toContainEqual({ quiet: 'sp-1' })
 })
 
-test('back before Wing opens: nothing comes up over the app', async () => {
+test('back before the small window opens: nothing comes up over the app', async () => {
   const big = other()
   const { talk, due, called } = begun()
   stops.push(talk.stop)

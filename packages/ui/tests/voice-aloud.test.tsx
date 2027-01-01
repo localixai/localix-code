@@ -226,7 +226,7 @@ test('the samples are read as they are written', () => {
   expect([...samplesOf('AAAAQACA')]).toEqual([0, 0.5, -1])
 })
 
-test('moving a speaking call to Wing and back keeps a single player and no second microphone', async () => {
+test('moving a speaking call to the small window and back keeps a single player and no second microphone', async () => {
   const wing = other()
   const chat = await answered()
   await chat.utters({ at: 'spoke', data: 'AAA=' })

@@ -105,7 +105,7 @@ export function useWindowSubscriptions(
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)
   }, [platform.recents, store])
-  // Localix Wing: the chat that is open here is the one it goes on with, and the person comes back with.
+  // The small window: the chat that is open here is the one it goes on with, and the person comes back with.
   useEffect(() => {
     const { wing } = platform
     if (wing === null || store === null) return undefined

@@ -1,4 +1,4 @@
-//! Localix Wing as Localix Code's own windows have it (TERM-203): the small window over other apps (`crate::anywhere`) is one more
+//! The small window over other apps (`crate::anywhere`) as Localix Code's own windows have it (TERM-203, TERM-207): it is one more
 //! window of this app, made and closed by the person's switch. Here is what the chat's windows ask of it, who is told that the
 //! chat comes home, and which app is in front. The way between
 //! Localix Code's own window and the other apps is `front`. The one of an earlier release, which was a program of its own, is
@@ -70,7 +70,7 @@ pub(super) fn of_window(window: &Window, event: &WindowEvent) {
                 if let Err(why) = app.run_on_main_thread(move || {
                     localix_steady::steady(|| shell.state::<Anywhere>().closed(&shell));
                 }) {
-                    eprintln!("Localix Wing: the app is ending: {why}");
+                    eprintln!("the small window: the app is ending: {why}");
                 }
             });
         }
@@ -93,7 +93,7 @@ pub(super) fn home(app: &AppHandle, home: Home, front: bool) {
         front::comes(app, &window);
     }
     if let Err(why) = app.emit_to(window.label(), HOME, home) {
-        eprintln!("Localix Wing: the page was not told of its chat: {why}");
+        eprintln!("the small window: the page was not told of its chat: {why}");
     }
 }
 
@@ -101,7 +101,7 @@ pub(super) fn home(app: &AppHandle, home: Home, front: bool) {
 pub(super) fn folds(app: &AppHandle) {
     let told = window(app).map(|window| app.emit_to(window.label(), FOLDS, ()));
     if let Some(Err(why)) = told {
-        eprintln!("Localix Wing: the page was not told of the shortcut: {why}");
+        eprintln!("the small window: the page was not told of the shortcut: {why}");
     }
 }
 
@@ -109,10 +109,10 @@ pub(super) fn folds(app: &AppHandle) {
 pub(super) fn voices(app: &AppHandle) {
     match tauri::Url::parse(VOICES) {
         Ok(url) => presence::opened(app, &[url]),
-        Err(why) => eprintln!("Localix Wing: {VOICES} is no address: {why}"),
+        Err(why) => eprintln!("the small window: {VOICES} is no address: {why}"),
     }
     if let Err(why) = app.emit(LINK, [VOICES]) {
-        eprintln!("Localix Wing: the page was not told of the place: {why}");
+        eprintln!("the small window: the page was not told of the place: {why}");
     }
 }
 

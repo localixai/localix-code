@@ -32,28 +32,21 @@ function control(value: unknown): Control {
     ref: str(value, 'ref'),
     role: str(value, 'role'),
     name: str(value, 'name'),
-    ...(typeof value['says'] === 'string' ? { says: value['says'] } : {}),
     ...(value['dialog'] === true ? { dialog: true } : {}),
-    ...(value['loose'] === true ? { loose: true } : {}),
-    ...(value['leads'] === true ? { leads: true } : {}),
     ...(value['away'] === true ? { away: true } : {}),
     ...(value['holds'] === true ? { holds: true } : {}),
-    ...(Array.isArray(value['parts'])
-      ? { parts: value['parts'].filter((part) => typeof part === 'string') }
-      : {}),
     ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
     ...(typeof value['to'] === 'string' ? { to: value['to'] } : {}),
   }
 }
 
 /** The `act` call's value: what a dropdown the page drew itself is, when the act was a choice in
- *  one; and what there is to say of an act that was done. */
+ *  one. */
 export function readActed(value: unknown): Acted {
   if (!isObject(value)) return {}
-  const { drawn, adds } = value
-  const told = typeof adds === 'string' ? { adds } : {}
-  if (!isObject(drawn)) return told
-  return { ...told, drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
+  const { drawn } = value
+  if (!isObject(drawn)) return {}
+  return { drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
 }
 
 /** The `scroll` call's value: where the pane stands now, in screens of it. */
@@ -83,7 +76,6 @@ export function readSnapshot(value: unknown): Snapshot {
     outline: str(value, 'outline'),
     elements: value['elements'].map(control),
     ...(isObject(value['stand']) ? { stand: readStand(value['stand']) } : {}),
-    ...(value['cut'] === true ? { cut: true } : {}),
   }
 }
 

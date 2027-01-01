@@ -58,7 +58,7 @@ test('whether its keys work over full screen is told as it is chosen', async () 
   expect(shell.of('full')).toEqual([[true], [false], [true]])
 })
 
-test('a shell with no Wing has none, however the switch stands', async () => {
+test('a shell with no small window has none, however the switch stands', async () => {
   setPreference('smallWindow', true)
   const shell = await begun(null)
   expect(wingOn()).toBe(false)

@@ -316,7 +316,7 @@
   min-height: 29rem;
 }
 
-/* A window as large as what it holds (Wing's) says one line in the rows' place. */
+/* A window as large as what it holds (the small window's) says one line in the rows' place. */
 .lx-spot-page .lx-voice-try {
   min-height: 18rem;
 }

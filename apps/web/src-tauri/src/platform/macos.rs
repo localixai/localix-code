@@ -8,7 +8,7 @@
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
-//! shortcuts that work in any app (`chords.rs`); Localix Wing, the small window over other apps, one
+//! shortcuts that work in any app (`chords.rs`); the small window over other apps, one
 //! more window of this app (`crate::anywhere`, `wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
@@ -206,7 +206,7 @@ fn begin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let updater = Arc::new(update::commands::of_this_app(app));
     update::commands::begin(app, &updater);
     app.manage(updater);
-    // Localix Wing, which the page turns on where the person has it so.
+    // The small window, which the page turns on where the person has it so.
     wing::begin(app);
     // The first window where the person left it, before it is first drawn, with its
     // vibrancy aligned to the window's theme so Light mode never flashes dark.

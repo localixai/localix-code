@@ -248,7 +248,7 @@
   box-shadow: none;
 }
 
-/* A window as large as what it holds (Wing's) takes the step's own height: a list there has a height of its own. */
+/* A window as large as what it holds (the small window's) takes the step's own height: a list there has a height of its own. */
 .lx-spot-page .lx-steps-card {
   height: auto;
 }
@@ -362,7 +362,6 @@
 }
 
 .lx-pic-faint,
-.lx-pic-text,
 .lx-pic-code,
 .lx-pic-write {
   stroke: currentColor;
@@ -372,11 +371,6 @@
 .lx-pic-faint {
   stroke-width: 1;
   opacity: 0.25;
-}
-
-.lx-pic-text {
-  stroke-width: 3;
-  opacity: 0.18;
 }
 
 .lx-pic-code {
@@ -401,27 +395,13 @@
   fill: currentColor;
 }
 
-/* Wing's own window, over the lines of the one under it. */
-.lx-pic-over {
-  fill: var(--lx-popover-solid, var(--lx-popover-bg));
-  stroke: currentColor;
-  stroke-width: 1.5;
-}
-
-.lx-pic-voice {
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
-  opacity: 0.7;
-}
-
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */
 .lx-pic-live .lx-pic-frame {
   stroke-dasharray: 1;
   animation: lx-pic-draw 900ms var(--lx-ease-soft) both;
 }
 
-.lx-pic-live :is(.lx-pic-faint, .lx-pic-text, .lx-pic-code, .lx-pic-dot, .lx-pic-tool) {
+.lx-pic-live :is(.lx-pic-faint, .lx-pic-code, .lx-pic-dot, .lx-pic-tool) {
   animation: lx-fade 400ms 600ms both;
 }
 

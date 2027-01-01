@@ -6,7 +6,7 @@ You can speak a message instead of typing it, and answer an agent aloud. It work
 
 Press the microphone where Send stands while the field is empty. The words come up as you say them. Done or Enter puts them into the message to read over and send, and Escape drops them. Hold the microphone to talk only while it is held.
 
-On a Mac, hold ⌥Space to speak to [Localix Wing](wing.md) in any app.
+On a Mac, hold ⌥Space in any app to speak to the chat you have open: it is there in its small window.
 
 ## Call your agent
 
@@ -14,9 +14,9 @@ Press the wave beside the microphone to talk with no hands. Say what you want an
 
 The agent answers aloud: the beginning of each answer is read to you while the agent writes the rest, and the whole of it stands in the session. In Settings › Voice choose a woman or a man; the button beside each plays how they sound. Both voices are one download of 399 MB, of which 70 MB stay on the disk, and your computer works them out itself. While the answer is read, say "stop" to silence it, or press the speaker to mute the answers of this call.
 
-In Localix Wing the call is a small card over the app you are in: what was heard, what your agent does, and what it answered. It comes along to the next app. A call you begin in Localix Code goes to Wing as you leave for another app, and is back in the chat as you return. A message you are speaking with the microphone goes along the same way, with what was heard so far. Press the card to see the whole session, and Fold to have the card back.
+In the small window the call is a small card over the app you are in: what was heard, what your agent does, and what it answered. It comes along to the next app. A call you begin in Localix Code goes to the small window as you leave for another app, and is back in the chat as you return. A message you are speaking with the microphone goes along the same way, with what was heard so far. Press the card to see the whole session, and Fold to have the card back.
 
-On a call in Localix Wing you can also ask in plain English for what it offers: "translate this", "make it shorter", "write a reply", "what is this about". A command of the app's own menu, said as the app calls it ("export as PDF"), is done at once without an agent, in any language the app is in. In English other words for it do too, where only one command can be meant: "new private page" opens a private window. So is any button you see, on any site: say "Subscribe" or "press Compose". It is pressed without a question, whatever it does. "New session", "show sessions", "copy that" and "open Localix Code" are done at once. Anything else you say, in any language, goes to your agent.
+A few words are the small window's own, in English: "new session", "previous session", "show sessions", "copy that" and "open Localix Code" are done at once. Anything else you say, in any language, goes to your agent.
 
 A question can be answered aloud on a call too: "yes", "no" or "always" to a permission, or an answer by its number or its words.
 

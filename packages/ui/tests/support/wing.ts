@@ -1,4 +1,4 @@
-/** A shell with Localix Wing in it (`wing-port.ts`) that keeps what it is asked, for a test. */
+/** A shell with the small window in it (`wing-port.ts`) that keeps what it is asked, for a test. */
 import type { WingPort, WingThere, WingTold } from '../../src/wing/wing-port.ts'
 
 type Called = readonly [string, ...(readonly unknown[])]

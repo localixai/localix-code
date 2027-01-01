@@ -1,5 +1,5 @@
 /**
- * A call that left for Wing and is not seen there: where Wing cannot open, or has no session for it in time, it is on hold in the
+ * A call that left for the small window and is not seen there: where it cannot open, or has no session for it in time, it is on hold in the
  * window it was in, and where the session only comes late it is taken then.
  */
 import { afterEach, expect, test } from 'bun:test'
@@ -16,7 +16,7 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop()
 })
 
-/** Wing as the app starts: it has no session yet, and the other window offers it a call in a new chat. */
+/** The small window as the app starts: it has no session yet, and the other window offers it a call in a new chat. */
 async function offered() {
   const at = machine()
   const { port, tell, called } = shell()
@@ -35,7 +35,7 @@ async function offered() {
   return { ...at, tell, talk, big, passes }
 }
 
-test('a session that comes after Wing has opened takes the call then', async () => {
+test('a session that comes after the small window has opened takes the call then', async () => {
   const { tell, answer, big, talk } = await offered()
   tell(opened(MAIL, 1, null, false))
   await told()
@@ -56,7 +56,7 @@ test('one that does not come in time is not waited for, and the other window is 
   expect(callNow()).toBeNull()
 })
 
-test('folded before its session has come, Wing takes no call', async () => {
+test('folded before its session has come, the small window takes no call', async () => {
   const { tell, answer } = await offered()
   tell(opened(MAIL, 1, null, false))
   tell({ kind: 'closed' })

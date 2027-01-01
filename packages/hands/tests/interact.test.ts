@@ -62,18 +62,6 @@ describe('runInteract', () => {
     expect(done.state).toContain('[e2]')
   })
 
-  test('a control a step before still brings is waited for as the page changes', async () => {
-    let changes = 0
-    const { page, asked } = fakePage({
-      snapshot: async () => (changes < 2 ? { ...snapshot, elements: [] } : snapshot),
-      changed: async () => void (changes += 1),
-    })
-    const done = await runInteract(page, { click: 'Create account' }, null, read('1'))
-    expect(done.missed).toBe(false)
-    expect(changes).toBe(2)
-    expect(asked).toContain('click e2')
-  })
-
   test('an act the page refuses is said by its ref', async () => {
     const { page } = fakePage({
       act: async () => {
@@ -85,14 +73,6 @@ describe('runInteract', () => {
       'Clicked e2 not done: covered: a dialog "Cookies" is on top; answer or close it first',
     )
     expect(done.missed).toBe(true)
-  })
-})
-
-describe('runInteract, a place of a picture', () => {
-  test('a press there says what it was on, where the page tells it', async () => {
-    const { page } = fakePage({ act: async () => ({ on: 'button “Save”' }) })
-    const done = await runInteract(page, { click: 'at 640,380' }, null, read('1'))
-    expect(done.report).toBe('Clicked at 640,380 (button “Save”).')
   })
 })
 

@@ -1,6 +1,5 @@
 /**
- * What is open in the window, told to the shell for Localix Wing (docs/ui.md "Localix
- * Wing"), which goes on with it: the open chat, its folder, its agent, its model and its thought level, or the
+ * What is open in the window, told to the shell for the small window (docs/ui.md "Over other apps"), which goes on with it: the open chat, its folder, its agent, its model and its thought level, or the
  * new chat's. Told once it has stood a second, since a session is made ready by it and a person passes
  * through chats, and at once as they leave the window; again as it changes and as the window comes in
  * front, of several the last one in front being the one meant. A chat still opening is told by its
@@ -102,7 +101,7 @@ export function followOpenNow(
     told = waits = ''
     again()
   }
-  /** The person goes to another app, where Wing opens with this very chat. */
+  /** The person goes to another app, where the small window opens with this very chat. */
   const left = () => {
     stopWait()
     due?.()

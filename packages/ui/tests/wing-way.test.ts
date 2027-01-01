@@ -1,5 +1,5 @@
 /**
- * The way between Localix Code's window and Localix Wing: come back, the person has the chat here that they
+ * The way between Localix Code's window and the small window: come back, the person has the chat here that they
  * were at there, its window lands on the chat's field once that is drawn, and what is half written comes along.
  */
 import { expect, test } from 'bun:test'
@@ -31,7 +31,7 @@ function way(place: () => WingPlace | null = () => AT) {
   return { ...at, ...shell, front, went, home }
 }
 
-test('the chat they were at in Wing is shown here, and its window lands on it', () => {
+test('the chat they were at in the small window is shown here, and its window lands on it', () => {
   const { home, went, of: _, called } = way()
   home('c1')
   expect(went).toEqual([['c1', '/w/shop']])
@@ -73,7 +73,7 @@ test('another chat they chose here on the way is what they came for', () => {
   expect(called).toEqual([['lands', null]])
 })
 
-test('Wing is as wide as its own window where it comes out of a wide field', () => {
+test('the small window is as wide as its own window where it comes out of a wide field', () => {
   expect(placeIn({ x: 100, y: 5, width: 800, height: 90 })).toEqual({
     x: 260,
     y: 5,
@@ -154,7 +154,7 @@ test('a new chat’s words come back to the window they were left in alone', () 
   ])
 })
 
-test('a window with nothing written in its new chat strikes out no words in Wing as it is left', () => {
+test('a window with nothing written in its new chat strikes out no words in the small window as it is left', () => {
   const page = pages()
   const [first, last] = [page('code', null), page('code', null)]
   const wing = page('wing', null)
@@ -168,7 +168,7 @@ test('a window with nothing written in its new chat strikes out no words in Wing
   wing.writes(NEW_CHAT_DRAFT, 'half a thought, and more')
   wing.leaves()
   expect(first.written(NEW_CHAT_DRAFT)).toBe('half a thought, and more')
-  // Struck out there, they are struck out in Wing too.
+  // Struck out there, they are struck out in the small window too.
   first.writes(NEW_CHAT_DRAFT, '')
   first.leaves()
   expect(wing.written(NEW_CHAT_DRAFT)).toBe('')

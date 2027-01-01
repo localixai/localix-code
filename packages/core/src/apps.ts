@@ -1,5 +1,5 @@
 /**
- * The apps sessions are asked from (Localix Wing), so that every device shows the same picture for a
+ * The apps sessions are asked from (the small window), so that every device shows the same picture for a
  * session: this page says which app the person asks one from (`_ai.localix/session/app`), the list
  * says it of each (`ai.localix/app`), and an app's picture is asked once (`_ai.localix/apps/icon`).
  */

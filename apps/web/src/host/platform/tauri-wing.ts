@@ -1,7 +1,7 @@
 /**
- * Localix Wing as Localix Code's own window has it, over the shell's commands and events
+ * The small window as Localix Code's own window has it, over the shell's commands and events
  * (`src-tauri/src/platform/macos/wing`): the person's switch, what is open
- * here, and the chat's way from one window into the other. Wing's own page is `tauri-spot.ts`. What the
+ * here, and the chat's way from one window into the other. The small window's own page is `tauri-spot.ts`. What the
  * shell tells is parsed here (S18); what cannot be read is said to the log and dropped.
  */
 import { boolean, branded, fields, orNull, sessionId, string } from '@localix-code/contracts'
@@ -32,7 +32,7 @@ export function tauriWing(shell: ShellCalls, warn: (text: string) => void): Wing
     there: async () => {
       const said = await shell.invoke('wing_there')
       const read = there(said)
-      if (read === null && said !== null) warn('how Localix Wing stands could not be read')
+      if (read === null && said !== null) warn('how the small window stands could not be read')
       return read
     },
     hear: (hearer) => {

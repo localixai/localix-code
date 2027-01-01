@@ -1,6 +1,6 @@
 /**
- * What the person speaks to, a call or a message, goes with them between Localix Code's window and Localix Wing's (docs/ui.md
- * "Localix Wing"): it is offered to Wing as they leave for another app, and taken back with the chat as they return. Wing's side is `spot/spot-call-way.ts`.
+ * What the person speaks to, a call or a message, goes with them between Localix Code's window and the small window's (docs/ui.md
+ * "Over other apps"): it is offered to the small window as they leave for another app, and taken back with the chat as they return. The small window's side is `spot/spot-call-way.ts`.
  */
 import { sessionId } from '@localix-code/contracts'
 
@@ -35,7 +35,7 @@ export function followCallWay(
     const here = () => isFront() && (chat() === atStart || chat() === session)
     takeVoice(handed, session, here, false)
   }
-  // A blur may be followed by a different session before Wing has opened over the next app.
+  // A blur may be followed by a different session before the small window has opened over the next app.
   let leaving: string | null | undefined
   const unwatch = store.subscribe(() => {
     if (leaving === undefined || leaving === chat()) return

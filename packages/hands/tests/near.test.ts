@@ -1,10 +1,8 @@
 /** A control known by a part of what it is called: what shows a thing by any of its words, what does something by its own alone. */
 import { describe, expect, test } from 'bun:test'
 
-import { byName } from '../src/acting.ts'
 import type { Control } from '../src/control.ts'
 import { named } from '../src/controls.ts'
-import type { PagePort, Snapshot } from '../src/page.ts'
 
 const one = (ref: string, role: string, name: string, more: Partial<Control> = {}): Control => ({
   ref,
@@ -15,7 +13,7 @@ const one = (ref: string, role: string, name: string, more: Partial<Control> = {
 
 const CHATS = [
   one('e1', 'searchbox', 'Search'),
-  one('e3', 'option', 'Anna Kosta Hello!', { parts: ['Anna Kosta', 'Hello!'] }),
+  one('e3', 'option', 'Anna Kosta Hello!'),
   one('e4', 'option', 'Anna Smith Hello!'),
   one('e5', 'option', '2 unread Clara Hugo I booked a table'),
   one('e6', 'option', '1 unread Victor Hugo Can you send'),
@@ -50,11 +48,11 @@ describe('a control by a part of its name', () => {
   })
 
   test('one word is a name only where it stands apart: Anna is not Anna Smith', () => {
-    const alone = [one('e1', 'row', 'Anna Smith See you', { parts: ['Anna Smith', 'See you'] })]
+    const alone = [one('e1', 'row', 'Anna Smith See you')]
     expect(named(alone, 'Anna')).toHaveProperty('why')
     expect(named(alone, 'Smith')).toHaveProperty('why')
     expect(named(alone, 'Anna Smith')).toMatchObject({ ref: 'e1' })
-    const anna = [...alone, one('e2', 'row', 'Anna Hi', { parts: ['Anna', 'Hi'] })]
+    const anna = [...alone, one('e2', 'row', 'Anna, Hi')]
     expect(named(anna, 'Anna')).toMatchObject({ ref: 'e2' })
     const express = [one('e3', 'radio', 'Express, next day')]
     expect(named(express, 'Express')).toMatchObject({ ref: 'e3' })
@@ -91,53 +89,4 @@ describe('a control by a part of its name', () => {
       ref: 'e20',
     })
   })
-
-  test('of a row and the text under it that are called the same, a press is on the row', () => {
-    const note = [one('e1', 'row', 'Groceries'), one('e2', 'textbox', '', { says: 'Groceries' })]
-    expect(named(note, 'Groceries')).toEqual({ ref: 'e1' })
-    expect(named(note, 'Groceries', 'type')).toEqual({ ref: 'e2' })
-  })
-})
-
-const seen = (elements: readonly Control[]): Snapshot => ({
-  epoch: '1',
-  title: '',
-  url: '',
-  outline: '',
-  elements,
-})
-
-test('the one that is called so is waited for a moment, before one that comes near is taken', async () => {
-  const page = (looks: readonly Snapshot[]) => {
-    let at = 0
-    return {
-      snapshot: async () => looks[Math.min(at, looks.length - 1)] ?? seen([]),
-      changed: async () => void (at += 1),
-    } as unknown as PagePort
-  }
-  const near = seen([one('e4', 'option', 'Anna Smith Hello!')])
-  const come = seen([one('e4', 'option', 'Anna Smith Hello!'), one('e9', 'button', 'Anna Smith')])
-  expect(await byName(page([near, come]), 'Anna Smith', 'click')).toEqual({ ref: 'e9', epoch: '1' })
-  expect(await byName(page([near]), 'Anna Smith', 'click')).toEqual({
-    ref: 'e4',
-    epoch: '1',
-    near: 'option “Anna Smith Hello!”',
-  })
-})
-
-test('one that comes near is looked for in all of a list that has more than is in sight', async () => {
-  const [near, further] = [
-    one('e4', 'option', 'Anna Smith Hello!'),
-    one('e9', 'option', 'Anna Smith Bye', { away: true }),
-  ]
-  const asked: unknown[] = []
-  const page = {
-    snapshot: async (wants: { readonly all?: boolean }) => {
-      asked.push(wants.all === true)
-      return { ...seen(wants.all === true ? [near, further] : [near]), cut: true }
-    },
-    changed: async () => undefined,
-  } as unknown as PagePort
-  expect(await byName(page, 'Anna Smith', 'click')).toHaveProperty('why')
-  expect(asked.slice(0, 2)).toEqual([false, true])
 })

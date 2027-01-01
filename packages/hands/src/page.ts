@@ -2,15 +2,13 @@
  * A page as the hands act in it: the port a host gives for each of its tabs, what an act asks of
  * it, and what a call answers before it is put into words.
  */
-import type { ActOp, Control, Purpose } from './control.ts'
+import type { ActOp, Control } from './control.ts'
 import type { Notice, PageText, PageView, ToolbarControl } from './reading.ts'
 
 /** The probe's snapshot of a page, as far as reading and acting need. */
 export interface Snapshot extends PageView {
   readonly epoch: string
   readonly elements: readonly Control[]
-  /** A list there has more than was gone through, and only `all` tells it. */
-  readonly cut?: boolean
 }
 
 /** What of a page a snapshot reads: the controls of the whole page and no outline, for the name
@@ -19,12 +17,6 @@ export interface Snapshot extends PageView {
 export interface SnapshotAsk {
   readonly named?: string
   readonly within?: string
-  /** What is scrolled away in its lists too. */
-  readonly all?: boolean
-  /** What is to be done with the one that is named, and other names it may have been meant by, for a
-   *  page that finds them sooner by that. */
-  readonly op?: Purpose
-  readonly also?: readonly string[]
 }
 
 /** What the probe does an act with: its op, the control's ref, the snapshot's epoch, the value (a
@@ -34,12 +26,6 @@ export interface ProbeAct {
   readonly ref: string
   readonly epoch: string
   readonly value?: string
-  /** The person was asked about this act and said yes. */
-  readonly asked?: boolean
-  /** Another field of the same form is written right after: whoever can looks at them all once, with the last. */
-  readonly more?: boolean
-  /** What a field was called as it was read, where whoever acts can tell that another one stands there now. */
-  readonly named?: string
 }
 
 /** What an act came to beyond being done. */
@@ -47,10 +33,6 @@ export interface Acted {
   /** For a choice in a dropdown the page drew itself: nothing is chosen yet, whether its options
    *  show, and whether it is typed into. */
   readonly drawn?: { readonly open: boolean; readonly typed: boolean }
-  /** What stood at a place that was named by its point, where the page tells it. */
-  readonly on?: string
-  /** What the agent is to know of it, in a sentence: that the person was asked, what a slider came to. */
-  readonly adds?: string
 }
 
 /** Where a pane stands after a scroll, in screens of it: how many are above, how many it holds; 0, a list that draws only
@@ -87,25 +69,14 @@ export interface PagePort {
   readonly snapshot: (ask?: SnapshotAsk) => Promise<Snapshot>
   /** The act, the page's settling after it, and the load it started followed. */
   readonly act: (act: ProbeAct) => Promise<Acted>
-  /** What the person is asked before the first act of this call, in the agent's words (null: nothing);
-   *  absent where nobody is asked. `all`: what that is for, where it is more than the one thing done next. */
-  readonly asks?: (words: string | null, all?: string) => void
-  /** Absent where there is none (an app's window): `back` is then a control's name as any other. */
-  readonly toolbar?: (control: ToolbarControl) => Promise<void>
+  readonly toolbar: (control: ToolbarControl) => Promise<void>
   readonly scroll: (ask: { readonly to: string } & Place) => Promise<Stand>
-  /** `soon`: so long, in ms, what was done before may still bring it. */
-  readonly seek: (ask: { readonly text: string; readonly soon?: number } & Place) => Promise<Sought>
+  readonly seek: (ask: { readonly text: string } & Place) => Promise<Sought>
   /** `text` typed where the focus is, after what is there. */
   readonly type: (text: string) => Promise<void>
   /** How many of `keys` were pressed. */
   readonly keys: (keys: readonly string[], delayMs: number) => Promise<number>
-  /** What the last text or keys came to beside, in a sentence, where the page tells it. */
-  readonly came?: () => string | null
-  /** Whether nothing has come yet of what was pressed last, where the page tells it: that may be on its way. */
-  readonly idle?: () => boolean
   readonly waitFor: (text: string, mostMs: number) => Promise<{ shown: boolean; ms: number }>
-  /** Until something in the page has changed, or for so long: false, nothing has; absent where a page does not tell. */
-  readonly changed?: (mostMs: number) => Promise<boolean | void>
   readonly read: (offset: number, limit: number) => Promise<PageText>
   /** What the page told since it was last asked. */
   readonly told: () => readonly Notice[]
@@ -135,8 +106,6 @@ export interface Done {
   readonly state: string | null
   /** What it was to do or check did not hold: steps stop on it. */
   readonly missed: boolean
-  /** The call is answered while what it began goes on: nothing is done with yet. */
-  readonly goesOn?: true
   /** A picture of the page, base64 with its type (`screenshot`). */
   readonly shot?: Picture
 }

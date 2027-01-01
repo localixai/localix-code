@@ -1,5 +1,5 @@
 /**
- * Localix Wing over the shell's commands and events: each call by the command the shell has, what it
+ * The small window over the shell's commands and events: each call by the command the shell has, what it
  * tells parsed as it comes, and what cannot be read, or a command that did not go, said and never
  * thrown at the page.
  */
@@ -94,7 +94,7 @@ test('what the shell tells is heard until stopped, and what cannot be read is sa
   expect(hearers.size).toBe(0)
 })
 
-test('an app with no Wing has none, and a command that did not go is said', async () => {
+test('an app with no small window has none, and a command that did not go is said', async () => {
   const none = shell({ wing_there: null, wing_on: { rejects: 'no window' } })
   expect(await none.wing.there()).toBeNull()
   none.wing.on(true)

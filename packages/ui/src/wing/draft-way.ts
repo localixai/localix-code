@@ -1,8 +1,8 @@
 /**
- * What is half written goes with the chat between Localix Code's windows and Localix Wing's (docs/ui.md
- * "Localix Wing"): each page has drafts of its own, and says those of the chat before the person to the others a
+ * What is half written goes with the chat between Localix Code's windows and the small window's (docs/ui.md
+ * "Over other apps"): each page has drafts of its own, and says those of the chat before the person to the others a
  * moment after a key, and at once as they leave it. A new chat's words are kept by one name in both
- * (`NEW_CHAT_DRAFT`); of Localix Code's windows only the one the person was in last takes them from Wing, since
+ * (`NEW_CHAT_DRAFT`); of Localix Code's windows only the one the person was in last takes them from the small window, since
  * each has a new chat of its own.
  */
 import { boolean, fields, string } from '@localix-code/contracts'

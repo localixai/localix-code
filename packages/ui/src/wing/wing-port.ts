@@ -1,8 +1,8 @@
 /**
- * What a host's shell gives Localix Code's own window for Localix Wing, the window over other apps
- * (docs/ui.md "Localix Wing"): the same app's second window, which goes on with the chat that is open
+ * What a host's shell gives Localix Code's own window for the small window over other apps
+ * (docs/ui.md "Over other apps"): the same app's second window, which goes on with the chat that is open
  * here. This one turns it on and off, tells it what is open, and says where in it the chat stands, so the one
- * comes out of the other and goes back into it. What Wing's own page asks of its shell is
+ * comes out of the other and goes back into it. What the small window's own page asks of its shell is
  * `spot/spot-port.ts`. A host that has no such window gives none, and nothing of it shows.
  */
 import type { SessionId } from '@localix-code/contracts'
@@ -27,11 +27,11 @@ export interface WingPlace {
   readonly height: number
 }
 
-/** What this window hears of Wing. */
+/** What this window hears of the small window. */
 export type WingTold =
-  /** The person comes back from Wing with that chat, null a new one: it is shown here, and `lands` says where. */
+  /** The person comes back from the small window with that chat, null a new one: it is shown here, and `lands` says where. */
   | { readonly kind: 'home'; readonly session: SessionId | null; readonly folder: string }
-  /** They pressed Wing's key here: the chat goes into Wing, over the app they were in before. */
+  /** They pressed its key here: the chat goes into the small window, over the app they were in before. */
   | { readonly kind: 'folds' }
 
 /** What is done about each thing that is told. */
@@ -46,7 +46,7 @@ export const hearsWing =
     (hears[told.kind] as ((told: WingTold) => void) | undefined)?.(told)
 
 export interface WingPort {
-  /** Null where this app has no Wing in it. */
+  /** Null where this app has no small window in it. */
   readonly there: () => Promise<WingThere | null>
   /** Hears what is told of it, until the returned call. */
   readonly hear: (heard: (told: WingTold) => void) => () => void
@@ -56,9 +56,9 @@ export interface WingPort {
   readonly full: (on: boolean) => void
   /** Opens it over the app the person was in before this one. */
   readonly open: () => void
-  /** The chat stands there: Wing's window comes out of that place as it is shown next. */
+  /** The chat stands there: the small window comes out of that place as it is shown next. */
   readonly from: (at: WingPlace) => void
-  /** Wing's window goes into that place, and is gone; null, it goes where it is. */
+  /** The small window goes into that place, and is gone; null, it goes where it is. */
   readonly lands: (at: WingPlace | null) => void
   /** Shows where the system lets the app hear the microphone. */
   readonly allow: () => void

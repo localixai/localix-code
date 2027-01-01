@@ -1,5 +1,5 @@
 /**
- * What waits is said once: a question Localix Wing shows, and the end of a turn it stands for, is not
+ * What waits is said once: a question the small window shows, and the end of a turn it stands for, is not
  * said by the system's notice too. The notice stays listed, `quiet`, so the Dock counts it; it is
  * said aloud after all where the window over other apps does not show it within a moment, so a
  * question is never lost to one that is closed, put away or broken. What was shown there once is not

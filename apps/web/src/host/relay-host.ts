@@ -15,7 +15,7 @@
  * this client's own over ACP), where the host gives one.
  */
 import { type HostMessage, type ViewId, viewId, type WorkspaceAsk } from '@localix-code/contracts'
-import type { Log, PageActions, PageClient, Product } from '@localix-code/runtime'
+import type { Log, PageActions, PageClient } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
@@ -163,8 +163,6 @@ export interface MachineHostDeps {
   readonly post: (message: HostMessage) => void
   readonly copy: (text: string) => Promise<void>
   readonly version: string
-  /** The product the page is, where it is not Localix Code itself (Localix Wing). */
-  readonly product?: Product
   readonly log: Log
   /**
    * A project of the machine shown as a workspace around the chat: new chats start in its
@@ -323,7 +321,7 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     ...(deps.far ? { far: true } : {}),
     onExited,
     client: { name: 'localix-web', title: 'Localix Code', version: deps.version },
-    product: deps.product ?? LOCALIX_CODE,
+    product: LOCALIX_CODE,
     view: VIEW,
     ...(work ? { folder: work.folder } : {}),
     // A refusal shown to the person is told to the page's report by its method and code alone.

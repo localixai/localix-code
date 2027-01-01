@@ -43,7 +43,7 @@ export interface FollowEventsOptions {
   /** Told what needs the page's connection while it is out of sight, and when it no longer does: a
    *  notice of the agents at work the host keeps up, and the person's answer on its way. */
   readonly holds?: (why: 'work' | 'answer', on: boolean) => void
-  /** Localix Wing of this computer: what it shows is told as quiet. */
+  /** The small window of this computer: what it shows is told as quiet. */
   readonly elsewhere?: ShownElsewhere | undefined
 }
 

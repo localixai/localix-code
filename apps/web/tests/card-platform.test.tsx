@@ -49,7 +49,7 @@ afterEach(async () => {
   put('IS_REACT_ACT_ENVIRONMENT', undefined)
 })
 
-test('a link in an answer opens in the browser, and Wing’s own leaves are known, its switch left alone', async () => {
+test('a link in an answer opens in the browser, and the small window’s own leaves are known, its switch left alone', async () => {
   const opened: string[] = []
   const asked: string[] = []
   const links: LinkActions = {

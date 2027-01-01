@@ -40,7 +40,7 @@ const button = (label: string) =>
     (each) => each.getAttribute('aria-label') === label || each.textContent === label,
   )
 
-test('an app with no Wing has no door to it', async () => {
+test('an app with no small window has no door to it', async () => {
   await drawn(null)
   expect(document.querySelector('button')).toBeNull()
 })

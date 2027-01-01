@@ -1,5 +1,5 @@
 /**
- * Localix Wing's page (`index.html?card=1`), the window over other apps: the ui's own page of it, in
+ * The small window's page (`index.html?card=1`), the window over other apps: the ui's own page of it, in
  * the person's look, over this computer's localixd and the shell's way to other apps. It is a second
  * window of Localix Code, with the same settings and the same chats. No account, no project's window
  * and no errors sent: it holds what the person has in another app, and lives as the shell shows it.

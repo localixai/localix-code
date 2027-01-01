@@ -1,8 +1,8 @@
 /**
  * The keys that work in any app: only a host that takes them from the system lists them, it is
  * told each one's chord by its id and again only as that one changes, and a chord the system
- * refuses is said to the person who chose it, never at the start. Localix
- * Wing's is there only while the person has it on.
+ * refuses is said to the person who chose it, never at the start. The
+ * small window's is there only while the person has it on.
  */
 import { afterEach, expect, test } from 'bun:test'
 
@@ -67,7 +67,7 @@ test('keys another app had are asked for again as they are chosen again', async 
   expect(told.slice(1)).toEqual(['alt+cmd+l', 'alt+cmd+l'])
 })
 
-test('the keys of Localix Wing are told while it is on, and given back as it goes off', async () => {
+test('the keys of the small window are told while it is on, and given back as it goes off', async () => {
   const told: (readonly [string, string | null])[] = []
   stop = takeAnywhereKeys((id, keys) => Promise.resolve(told.push([id, keys])))
   told.length = 0
@@ -89,7 +89,7 @@ test('the keys of Localix Wing are told while it is on, and given back as it goe
   expect(listed()).toEqual(['new-anywhere'])
 })
 
-test('with no Wing beside the app its key is none, whatever was chosen', async () => {
+test('with no small window beside the app its key is none, whatever was chosen', async () => {
   setPreference('smallWindow', true)
   const told: string[] = []
   stop = takeAnywhereKeys((id) => Promise.resolve(told.push(id)))

@@ -48,7 +48,7 @@ Localix Code 0.9.0 and earlier take 0.10.0 from its release on GitHub, the way t
 
 The Mac's window has its glass, menus made from the shortcut table, several windows (⌘N) and notices while you are in another app. It shows [web pages](browser.md) inside the window as tabs of a work session, as the [Android app](phone.md#tabs) does, and only on the Mac can an agent work in them.
 
-[Localix Wing](wing.md) is the same app as a small window over any other: press ⌥Space, and your agent works in the app you are in.
+The chat you have open has a small window over any other app: press ⌥Space, and it goes on there. Press ⌥Space again to fold it, and ⌥⇧Space for the large window with the same chat. It is there from the first start, and Settings › Small Window turns it off. It reads nothing of the app under it, and macOS is asked for no permission but the microphone.
 
 ## Build from source
 

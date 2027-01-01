@@ -29,7 +29,7 @@ export interface SessionRow {
   readonly title: string
   readonly cwd: string
   readonly harness: HarnessRef | null
-  /** The app the person asks it from (Localix Wing); absent for a session of Localix Code's own. */
+  /** The app the person asks it from (the small window); absent for a session of Localix Code's own. */
   readonly app?: AppRef
   readonly turn: TurnState
   /** Why its last turn ended (`TurnView.stopReason`); absent while one runs or when not known. */

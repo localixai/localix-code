@@ -75,7 +75,7 @@ pub mod fade;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
-    reason = "the system's notifications are posted and followed only through `unsafe` calls"
+    reason = "the system's notifications are posted only through `unsafe` calls"
 )]
 pub mod signals;
 

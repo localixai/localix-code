@@ -35,9 +35,8 @@ const countless = (name: string): string =>
 
 const lettersOf = (words: string): string => words.replaceAll(/[^\p{L}\p{N}]/gu, '')
 
-/** What stands apart in a name: by what it is made of, and by the first of the signs that part it. */
-const wholesOf = ({ name, parts = [] }: Control): readonly string[] =>
-  [...parts, name.split(/, | \(| \| |: | – /)[0] ?? name].map(plain)
+/** What stands apart in a name, by the first of the signs that part it. */
+const wholeOf = ({ name }: Control): string => plain(name.split(/, | \(| \| |: | – /)[0] ?? name)
 
 /** The control of those in reach that a part of its name tells; null, none does or several do. */
 export function nearest(all: readonly Control[], name: string, op: Purpose): Control | null {
@@ -47,13 +46,13 @@ export function nearest(all: readonly Control[], name: string, op: Purpose): Con
   // One of a few buttons is set in a form as a box is, and pressed as what it shows.
   const isTold = ({ role }: Control) =>
     (isField ? FIELDS : SHOWS).test(role) || (op === 'type' && role === 'radio')
-  const said = (one: Control) => plain(one.name === '' ? (one.says ?? '') : one.name)
+  const said = (one: Control) => plain(one.name)
   const isPressed = ({ role }: Control) => role !== 'text' && isField === FIELDS.test(role)
   // One word may be a part of somebody else's name; a field shows what was written into it.
   const isMany = isField || sought.includes(' ')
   const levels: readonly ((one: Control) => boolean)[] = [
     (one) => isPressed(one) && countless(one.name) === sought,
-    (one) => isTold(one) && wholesOf(one).includes(sought),
+    (one) => isTold(one) && wholeOf(one) === sought,
     // As a person writes it, with other signs in it or none: “Email” is E-mail.
     (one) => isField && isTold(one) && lettersOf(said(one)) === lettersOf(sought),
     (one) => isMany && isTold(one) && placeOf(sought, said(one)) === 0,

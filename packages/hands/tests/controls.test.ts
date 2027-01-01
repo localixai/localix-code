@@ -147,35 +147,20 @@ describe('named', () => {
     })
   })
 
-  test('a row is called by its first cell, and what has no name by what it holds', () => {
+  test('a row is called by its first cell', () => {
     const files = [
       { ref: 'e1', role: 'row', name: 'note.txt | Today | 4 bytes' },
-      { ref: 'e2', role: 'textbox', name: '', says: 'note.txt' },
       { ref: 'e3', role: 'row', name: 'note.txt.bak | Today | 4 bytes' },
     ]
     expect(named(files, 'note.txt')).toEqual({ ref: 'e1' })
-    expect(named(files, 'note.txt', 'type')).toEqual({ ref: 'e2' })
-    expect(named(files.slice(1), 'Note.txt')).toEqual({ ref: 'e2' })
-  })
-
-  test('a menu command that is not there is offered from the other menus', () => {
-    const menus = [
-      { ref: 'm1', role: 'menuitem', name: 'View › as List' },
-      { ref: 'm2', role: 'menuitem', name: 'File › Close' },
-    ]
-    expect(named(menus, 'Window › As List')).toMatchObject({
-      why: 'no control is named "Window › As List"; the closest: "View › as List" [m1]',
-    })
   })
 
   test('a miss says the closest names', () => {
     expect(named(elements, 'reate')).toEqual({
       why: 'no control is named "reate"; the closest: "Create account" [e2], "Create" [e3]',
-      none: true,
     })
     expect(named(elements, 'Pay')).toEqual({
       why: `no control is named "Pay"; ${FURTHER}`,
-      none: true,
     })
   })
 
@@ -183,7 +168,6 @@ describe('named', () => {
     const covered = [...elements, { ref: 'e9', role: 'button', name: 'Close', dialog: true }]
     expect(named(covered, 'Create')).toEqual({
       why: `no control is named "Create"; ${FURTHER}`,
-      none: true,
     })
     expect(named(covered, 'Close')).toEqual({ ref: 'e9' })
   })
@@ -204,18 +188,6 @@ describe('saidAct', () => {
   })
 })
 
-test('a dialog that leaves the rest in reach hides none of it', () => {
-  const loose = { dialog: true, loose: true }
-  const docked = [
-    { ref: 'e1', role: 'button', name: 'Close' },
-    { ref: 'e2', role: 'menuitem', name: 'Label as' },
-    { ref: 'e9', role: 'button', name: 'Close', ...loose },
-  ]
-  expect(named(docked, 'Label as')).toEqual({ ref: 'e2' })
-  // One it has itself is the one that is meant.
-  expect(named(docked, 'Close')).toEqual({ ref: 'e9' })
-})
-
 test('a control with no name is meant by what it is, where one alone is that', () => {
   const search = { ref: 'e8', role: 'searchbox', name: '' }
   const all = [...elements, search]
@@ -228,9 +200,9 @@ test('a control with no name is meant by what it is, where one alone is that', (
   })
   const button = { ref: 'e7', role: 'button', name: 'Search' }
   expect(named([...all, button], 'Search')).toEqual({ ref: 'e7' })
-  expect(named([...all, { ...search, ref: 'e9' }], 'Search', 'type')).toMatchObject({ none: true })
+  expect(named([...all, { ...search, ref: 'e9' }], 'Search', 'type')).toHaveProperty('why')
   // With a name of its own the outline's word is as good, to write in; a press is not guessed at.
   const slider = { ref: 'e7', role: 'slider', name: 'Volume' }
   expect(named([...elements, slider], 'slider', 'type')).toEqual({ ref: 'e7' })
-  expect(named([...elements, slider], 'slider')).toMatchObject({ none: true })
+  expect(named([...elements, slider], 'slider')).toHaveProperty('why')
 })

@@ -1,7 +1,7 @@
 /**
- * The way between this window and Localix Wing (docs/ui.md "Localix Wing"): one chat in two shapes. Coming
- * back to this window, the person has the chat here that they were at in Wing, whose window goes into its
- * place; Wing's key, pressed here, takes the chat that is open out into Wing. A chat they have chosen here on
+ * The way between this window and the small window (docs/ui.md "Over other apps"): one chat in two shapes. Coming
+ * back to this window, the person has the chat here that they were at in the small window, which goes into its
+ * place; its key, pressed here, takes the chat that is open out into it. A chat they have chosen here on
  * the way (a notice, the Dock's menu) is what they came for, and stays.
  */
 import type { SessionId } from '@localix-code/contracts'
@@ -35,7 +35,7 @@ export function followWingWay(store: PageStore, wing: WingPort, at: Goes): () =>
   const leaves = () => {
     left = now()
   }
-  /** Wing's window goes to the chat's field, and the keys are in that. */
+  /** The small window goes to the chat's field, and the keys are in that. */
   const lands = (looks: number) => {
     const field = place()
     if (field === null && looks > 0) return later(() => lands(looks - 1))

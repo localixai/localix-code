@@ -2,47 +2,38 @@
 
 ## Unreleased
 
+- Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, or Open in Small Window at the foot of the sidebar, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
+  another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
+- Working in your Mac's apps moves out of Localix Code into a plugin of its own, `computer-use`. Add it to your agent if you want it to read the screen, press, type and ask your apps for things. What the small window did with a text or a page by itself (Fix,
+  Translate, Summarize, Insert, an app's own commands by name) is gone, and so are the ideas kept for a project. Localix Code no longer uses Accessibility, Screen Recording or Automation; you can take them back in System Settings › Privacy & Security.
 - On a call, what you are in the middle of saying comes with you to another window: it stands in the message there and goes with the rest. It was lost. And a short breath no longer sends half a sentence.
 - On a call you can speak over your agent: it falls silent, stops what it is doing and does what you said. Before, it heard only "stop", and only in English. An "uh-huh" does not stop it.
-- You say which chats may use the apps on your Mac. A button under the field turns it on for that chat alone, and off again at once; a chat you begin in Wing may from the start, and any other asks you once.
 - The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.
 - An update of Localix Code that is ready says so over the field, with Update.
 - While you were in another app, your agent could wait a minute for an answer that was there: macOS put Localix Code's window to sleep. It stays awake now.
-- Your agent works in your Mac's apps about twice as fast, and gets there in half the steps. It used to press, look and press again; now it writes all of a task down at once, and the task is done in one go. On ten everyday tasks, a
-  message, an order form, a folder of files to rename, it took 77 seconds where it had taken 144. You still say yes before anything is sent, paid, published or deleted.
-- For what your apps keep, reminders, notes, the calendar, mail, files, your agent asks the apps themselves, with no window opening over your work. A reminder is ticked in a tenth of a second. The first time, macOS asks you for each app
-  whether Localix Code may; say no, and your agent leaves that app and asks you before it goes on in its window.
-- What you are asked names all of it: everybody a letter goes to, hidden copies too, and each of the notes or files that go. Your agent never sets what apps may do on your Mac, or what begins as you log in: it opens that page of System
-  Settings and tells you what to switch.
-- A yes is of one thing you are asked about, by its name, or of a list with all it holds: whoever a message goes to, every line of a text, every field of a form. What has changed while you were thinking is not done.
-  And an app you have said no to is left alone, its window too, until you write again.
-- Your agent finds things by what you would call them: a chat by the name of the person, a file by its folder and name. It opens a file or a page straight away, and saves to the folder you name.
-- After a press your agent waits for what the page answers. An order that was placed half a second later used to look as if nothing had happened.
-- A step in your apps says which apps it is in, “Use Notes and Reminders”, and opens to what was done, line by line.
-
 - Open the app or choose a chat and write: the caret is in the message field. It used to come only by a click on the very line of words, and until then what you typed was lost and ⌘A chose the whole window. A press
   on the frame of the field gives it the caret, Send and the other buttons there no longer take it away, and a letter, ⌘V, ⌘Z or ⌘A pressed after a look through the conversation goes to your message.
 - Drop a file from the Finder and go on writing. The Finder used to stay in front and have your next keys. The layer that says where to drop is gone in half a second instead of more than one.
-- Wing takes files too: drop one on it from the app you are in. A file dropped there went nowhere.
+- The small window takes files too: drop one on it from the app you are in. A file dropped there went nowhere.
 - Chosen words are clearly seen, in the light and the dark and under Increase Contrast. In the dark they stood on 8% of white.
 
-- In chat and Wing, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
+- In the chat and the small window, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
 
-- The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call, loses a change to Hold or cuts a spoken answer short.
+- The same call follows you between the small window and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call, loses a change to Hold or cuts a spoken answer short.
 - On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
   Russian, Ukrainian, Spanish, Italian and Portuguese.
-- Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. Wing keeps the newest words in view as you speak.
+- Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. The small window keeps the newest words in view as you speak.
 - On a call you hear an answer begin while your agent is still writing the rest of it. A long one used to be silent until its last word.
 - Where an answer cannot be read aloud a line says so, and the call goes on listening. An answer you stopped is not read.
-- Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Wing puts the call on hold.
+- Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Small Window puts the call on hold.
 
-- Call your agent: press the wave beside the microphone, in any chat and in Wing, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In Wing the call is a
-  small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,
+- Call your agent: press the wave beside the microphone, in any chat and in the small window, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In the small window the call is a
+  small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to the small window as you leave for another app,
   and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
 - On a call the agent answers aloud: the beginning of each answer, by a woman or a man, in some thirty languages. Choose who by ear, before anything is
   downloaded, in Settings › Voice or as you first add a language; one download of 399 MB, of which 70 MB stay, and everything is worked out on your computer. Say "stop" or press the speaker to silence it; the
   speaker is on every call, so you always see whether the answers are heard.
-- The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, Localix Wing, and where else it runs. Settings › General shows all of them again.
+- The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, and where else it runs. Settings › General shows all of them again.
 - Choose your languages from the whole list, and what they need comes with them: the model that hears you and the voice that answers, each with who made it, its licence and its size. They are downloaded from
   their makers. Add a Language in Settings › Voice is the same steps.
 - Say your first words as you set voice up. The language comes first, a tenth of the download, and you can try it while the rest is on its way: press Speak, and your words come up as you say them. Nothing is
@@ -53,72 +44,38 @@
   does a computer that cannot hear at all.
 - The first steps stand while the computer is lost for a moment. The card was left empty, with nothing to press.
 - Go to another app while the keyboard is in the usage card or a notice, and it is there as you come back. The card shut, and the keyboard was at the top of the page again.
-- A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
-- “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
-  line goes by itself after a moment, and the session waits in the corner.
-- On a call Wing's open session goes back to the small card as you click in your app or go to another one. Fold does the same at once: it used to open the whole window anew.
-- A long answer in Wing no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
-- Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
+- A message you are speaking goes with you too: start it in Localix Code, go to another app, and the small window is there with what you have said and goes on listening. Go back, and it goes on in the chat.
+- On a call the small window's open session goes back to the small card as you click in your app or go to another one. Fold does the same at once: it used to open the whole window anew.
+- A long answer in the small window no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
+- Talk to Agents by: Voice is gone from Settings, ⌘P and the small window's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - A chat no longer freezes on a long run of tool calls. With its steps unfolded, the window drew every one of them again on each word the agent wrote: a run of thousands stood still for more than a second as it opened
   and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are. Find reads all of
   them, and once it is shut the chat is as fast as before.
-- Wing opens at once over an app that has not told of itself yet. Over Chrome, and any app built on it, the first time took 2.4 seconds with nothing to be seen, and over one that had just started a second. After 0.15 of a second
-  the window is there now by the app's name, and what you are at comes into it. An app that never answers is said not to.
-- What you had copied stays yours. Where an app shows what is chosen in it only by a copy, such as a page that is drawn, Wing made one and left it on your clipboard.
-- A message sent from Wing goes with what the app it was asked over shows, however fast you are in the next one. Opened over a third app before the message was on its way, Wing sent what stood in that one.
-- What you have half written in Wing's new session stays there while you look something up in another window of Localix Code. With two windows open, leaving the second one emptied it.
+- What you have half written in the small window's new session stays there while you look something up in another window of Localix Code. With two windows open, leaving the second one emptied it.
 - Say “Stop, delete the branch” on a call and hang up or hold it before the agent has stopped: the words stay in the message, and you send them or not. They used to go by themselves.
 - The usage card, or any card you opened with the mouse, is still open as you come back from another app. It shut by itself.
-- A link in an answer opens from Wing too: a click asks where, as in Localix Code. It did nothing there.
+- A link in an answer opens from the small window too: a click asks where, as in Localix Code. It did nothing there.
 - The chat no longer twitches as the microphone opens and shuts: the line under the field changed its height by two points. On a phone the call and the microphone stand as far apart as the other buttons, and
   no longer at the very edge.
-- Where the Mac does not let Localix Code hear the microphone you are told so at once, in the chat, in Wing, on a call and in the first steps, with Allow… that opens the right page of the settings. The field said “Listening…” for as long as
+- Where the Mac does not let Localix Code hear the microphone you are told so at once, in the chat, in the small window, on a call and in the first steps, with Allow… that opens the right page of the settings. The field said “Listening…” for as long as
   you waited, and heard nothing.
-- ⌥Space and Esc fold Wing where it only says why it could not open; ⌥Space brought the same line up again, and without leave to read other apps it stood there until you pressed its button or went to another app.
-- A question from another session that says “⌥Space to answer with the keyboard” has the keys as you press it: on a call, while an agent works, and over an app Wing does not look into, where the question used to vanish.
-- As Wing folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
+- A question from another session that says “⌥Space to answer with the keyboard” has the keys as you press it, on a call and while an agent works too.
+- As the small window folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - A double click on Send, or on the arrow that queues a message, no longer stops the agent, and one on Stop no longer turns the microphone on.
 - While the agent asks you something, no tip about writing a message stands over its question.
-- Your agent fills in a form of ten fields in two seconds instead of three. In Chrome it writes a date into an empty field, which it took for a time, and reads back the date that stands
-  there, not the one before.
-- A card in Contacts, and any list that draws its lines anew as you fill them in, is filled in right: what was meant for one field could land in the next. One field that cannot be written keeps
-  none of the others from it, and is named with why.
 - When your agent asks something long, the chat stays at its end. Its last lines went out of sight under the question, and the answer after it did too.
-- A long list in a question of the agent's keeps its lines and scrolls, with what it is about to do and the two buttons always in sight. It ran together into one block that
-  could take half the chat.
 - A question from another chat stays a small card over the chat you are in, on a phone and in a window. It showed the whole name of that chat and the whole question, and with a long one it covered over a third of
   a phone's screen. The name of a saved file is two lines at most too, and a long failure scrolls inside its card.
 - The usage card, a large picture and an answer's figures open only when you move the mouse to them. When a button went and the ring slid under a mouse at rest, its card opened by itself, on a call over the
   call's own buttons.
-- Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
+- The small window no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
   There a press opens it.
-- A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.
-- Open Wing over another app while your agent still works in the one before, and Wing stays with the app you are in. It could go back to the one before, and your next message took the text there along.
-- A call that goes along to Wing no longer begins by reading the last answer to you again.
+- A call that goes along to the small window no longer begins by reading the last answer to you again.
 - While you answer a question aloud, Return and Escape you press in a file or a terminal beside the chat, or to choose a word of a Japanese or Chinese keyboard, do there what they always do. They ended what you were saying.
-- Wing says Done as soon as the agent has finished in your app, while it is still writing its closing words.
-- Wing's first line shows the picture of the app you are in now. It kept the one before when the session went on to another app.
-- What needs your word in an app is no longer told by a list of words, which knew some languages and asked about every button in Chinese, Japanese or Arabic. Your agent
-  asks before it sends, pays, publishes or deletes, in your language and saying what will happen: “Send the letter to Anna?”. Under its words Wing shows what is
-  really pressed. How much an agent may do without asking is the mode you choose for the session, as with commands.
-- More is done at once on a call: “show sessions”, “open Localix Code”, “copy that”, and anything Wing offers, in plain words:
-  “can you translate this, please”, “make it shorter”, “what is this about”. These words are English only now; whatever else you say, in any language, goes to your agent.
-- Wing knows what each app can do from the app's own menu, in the app's language. By voice say a command as the app calls it, “export as PDF” or “new private window”,
-  and it is done at once, without your agent. In Wing's … menu type a few letters to find any of them, with its keys.
-- Find a command in Wing opens the app's own commands, with their keys and a search, and asks no agent. It used to send your agent the whole menu, your recent files and visited pages among it.
-- By voice, press anything you see by its name: “Subscribe”, “press Compose”, on any site and in any app, in the language it is written in. It is pressed at once,
-  without your agent and without asking, whatever the button does.
-- Wing has eight more things to do with a text or a page: make it longer, simpler, formal or friendly, turn it into a list, find the dates, say what to ask, and write a
-  test for code. They are in its … menu, and by voice.
-- A session you begin in Wing keeps the mode you chose. Wing used to switch it to one that asks less.
-- Your agent can work in a terminal as in any other app.
-- Wing leaves more password managers alone: NordPass, Keeper, RoboForm, MacPass, KeeWeb, Buttercup, Elpass, Padloc, Ente Auth, Yubico Authenticator and GPG Keychain.
-- Wing knows some 110 more apps and 60 more sites, so its buttons fit what you are at.
-- Typing into an app goes on to the next step sooner, and a press on a place of the picture where a button has just appeared no longer fails.
-- Wing works in your apps faster: a button on a web page is found up to ten times sooner, and one step follows another in about half the time. It no longer takes the page of
-  System Settings before for the one it has just opened, and never presses “Buy” because “Buy now” was covered.
-- Wing learns how you ask for a press in your own language. Once your agent has understood “нажми …” or “… drücken” of two buttons, those words press at once.
+- More is done at once on a call: “show sessions”, “open Localix Code”, “copy that”.
+  These words are English only now; whatever else you say, in any language, goes to your agent.
+- A session you begin in the small window keeps the mode you chose. It used to switch it to one that asks less.
 
 ## 0.23.0
 

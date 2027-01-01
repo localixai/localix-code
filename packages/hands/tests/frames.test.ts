@@ -102,7 +102,6 @@ describe('a name both the page and a frame of another site have', () => {
     const close = field({ ref: 'e2', role: 'button', name: 'Close', dialog: true })
     expect(found([close], [[field({ dialog: true })]])).toEqual({
       why: 'no control is named "Card number"; the closest: "Card number" [f15e1]',
-      none: true,
     })
   })
 })

@@ -1,6 +1,6 @@
 /**
  * What leads a session wherever one is named, on every device (its row, the crumbs, the palette, a tab,
- * Localix Wing): where it is from, by one order. The app the person asks it from, by the app's own
+ * the small window): where it is from, by one order. The app the person asks it from, by the app's own
  * picture; else its agent's mark; before one has it, the neutral glyph of a chat. How it stands
  * (at work, asking, done) is said beside it or in its corner, never in its place. The title is
  * beside it, so only an app, which is written nowhere else, has a name of its own.

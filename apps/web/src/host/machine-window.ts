@@ -9,7 +9,7 @@
  */
 import type { Intent, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
-import type { PageActions, Product } from '@localix-code/runtime'
+import type { PageActions } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type {
   Carry,
@@ -67,8 +67,6 @@ export interface WindowAt {
 export interface MachineWay {
   /** A new connection to the machine at each attempt. */
   readonly connect: Reaching
-  /** The product the window is (`MachineHostDeps`). */
-  readonly product?: Product
   /** Makes ready what the next connection starts from; none, nothing is. */
   readonly prepare?: () => Promise<void>
   /** The machine is reached through the relay, not on this computer. */
@@ -205,7 +203,6 @@ function openMachineClient(
       post: at.post,
       copy: (text) => navigator.clipboard.writeText(text),
       version: APP_VERSION,
-      ...(deps.product ? { product: deps.product } : {}),
       log: consoleLog,
       workspace: { folder: deps.at.folder, ask: at.asks.ask },
       ...(deps.walk ? { openFolder: () => at.walk.open() } : {}),
