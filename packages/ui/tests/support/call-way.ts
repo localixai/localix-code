@@ -1,5 +1,4 @@
 /** The other end of the call channel: a window that offers a call, or takes one once its microphone is ready. */
-import { afterEach } from 'bun:test'
 import { sessionId } from '@localix-code/contracts'
 
 import { pageChannel } from '../../src/lib/page-channel.ts'
@@ -16,11 +15,12 @@ export const CALL: Call = {
   small: false,
 }
 
-const afterEachWire = new Set<() => void>()
-afterEach(() => {
-  for (const close of afterEachWire) close()
-  afterEachWire.clear()
-})
+const wires = new Set<() => void>()
+/** After each test, by the file that opened them. */
+export function closeOthers(): void {
+  for (const close of wires) close()
+  wires.clear()
+}
 
 /** The app's other window; `call`: what it has when one is claimed. */
 export function other(call: Call = CALL) {
@@ -31,7 +31,7 @@ export function other(call: Call = CALL) {
     const { ready } = said as { ready?: { id: string; claim: string } }
     if (ready?.id === 'other') wire.say({ grant: ready, call })
   })
-  afterEachWire.add(wire.close)
+  wires.add(wire.close)
   const says = (said: unknown) => (wire.say(said), told())
   const away = () => (heard.at(-1) as { away: { id: string } }).away.id
   const accepts = async () => {

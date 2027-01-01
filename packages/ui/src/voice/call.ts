@@ -90,7 +90,7 @@ let offered: {
 } | null = null
 let incoming: Offer | null = null
 /** The acknowledgement and a withdrawal can cross on the way between windows. */
-let accepting: string | null = null
+let accepting: { readonly id: string; readonly granted: Call | null } | null = null
 const TRANSFER_MS = 3000
 
 /** Focus came back or what was offered ended before the other window was ready. */
@@ -137,19 +137,30 @@ function deliver(said: Said): void {
 
 function revoke(id: string): void {
   if (incoming?.id === id) incoming = null
-  if (accepting === id) {
+  if (accepting?.id === id) {
     accepting = null
     // The call goes on at its source, and so does an answer that is being said there.
     for (const hear of hearers) hear({ here: true, id })
   }
 }
 
+/** The call as it is here, with what its source did after it was `granted`. What the person has done here since is the later. */
+function settledOf(here: Call, latest: Call, granted: Call): Call {
+  const own = <K extends keyof Call>(key: K): Call[K] =>
+    (here[key] === granted[key] ? latest : here)[key]
+  const { held, since, spent } =
+    here.held === granted.held && here.since === granted.since ? latest : here
+  const sound = { silent: own('silent') === true, speech: own('speech') ?? null, last: own('last') }
+  return { ...here, held, since, spent, ...sound }
+}
+
 function settle(said: Said): void {
-  if (accepting !== null && said.settled === accepting) {
+  if (accepting !== null && said.settled === accepting.id) {
+    const { granted } = accepting
     accepting = null
     const latest = said.call
-    if (call !== null && latest && call.begun === latest.begun)
-      put({ ...latest, session: call.session, small: call.small })
+    if (call !== null && latest && granted && call.begun === latest.begun)
+      put(settledOf(call, latest, granted))
     return
   }
   for (const hear of hearers) hear(said)
@@ -302,12 +313,13 @@ export function hearHanded(way: Way, heard: (handed: Handed) => void): () => voi
     if (waiting === null || waiting.claim.claim !== said.grant?.claim || said.call === undefined)
       return
     const { claim, receive } = waiting
+    const granted = said.call
     waiting = null
     if (incoming?.id !== claim.id) return
-    receive(said.call, () => {
+    receive(granted, () => {
       if (incoming?.id !== claim.id) return false
       incoming = null
-      accepting = claim.id
+      accepting = { id: claim.id, granted }
       wire().say({ here: true, ...claim } satisfies Said)
       return true
     })

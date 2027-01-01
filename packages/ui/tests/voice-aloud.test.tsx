@@ -9,7 +9,7 @@ import { setPreference } from '../src/lib/preferences.ts'
 import { toastNow } from '../src/toast/store.ts'
 import { beginCall, callNow, hands, holdCall, silenceCall, takeCall } from '../src/voice/call.ts'
 import { samplesOf } from '../src/voice/player.ts'
-import { other, told } from './support/call-way.ts'
+import { closeOthers, other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
 const { small, composer, fell } = openSpokenChat()
@@ -50,6 +50,7 @@ globalThis.AudioContext = class extends EventTarget {
 } as unknown as typeof AudioContext
 
 afterEach(() => {
+  closeOthers()
   playing = []
   held = false
   setPreference('answersBy', 'female')

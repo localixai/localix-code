@@ -17,7 +17,7 @@ import { isSpokenTo, recordsHere, recordsOff } from '../src/voice/recording.ts'
 import { followCallWay } from '../src/wing/call-way.ts'
 import { setWing } from '../src/wing/wing-on.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
-import { CALL, other, told } from './support/call-way.ts'
+import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { openPage } from './support/page.ts'
 import { LOOK, machine, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
@@ -28,6 +28,7 @@ afterAll(() => page.close())
 const stops: (() => void)[] = []
 
 afterEach(() => {
+  closeOthers()
   endCall()
   recordsOff()
   for (const stop of stops.splice(0)) stop()
