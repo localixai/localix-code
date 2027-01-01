@@ -1,6 +1,5 @@
 /**
- * Localix Wing's section of Settings: nothing where the host has no Wing; one switch, off until
- * chosen, that says what is; while it is on the way to its shortcuts. No chord is said here: Keyboard has them.
+ * The small window's section of Settings: nothing where the host has none; one switch that says what is; while it is on the way to its shortcuts. No chord is said here: Keyboard has them.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -27,7 +26,7 @@ afterEach(async () => {
   gone()
   gone = () => {}
   document.body.innerHTML = ''
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
 })
 
 async function drawn(what = <WingSection />) {
@@ -49,7 +48,7 @@ test('a host with no way to other apps shows nothing of it', async () => {
   expect(document.body.textContent).toBe('')
 })
 
-test('one switch, off until chosen', async () => {
+test('one switch, and nothing more while it is off', async () => {
   const shell = fakeWing()
   gone = setWing(shell.port)
   const node = await drawn()
@@ -57,13 +56,13 @@ test('one switch, off until chosen', async () => {
   expect(toggle(node)?.getAttribute('aria-checked')).toBe('false')
   expect(node.querySelectorAll('button')).toHaveLength(1)
   await act(async () => toggle(node)?.click())
-  expect(preferences().wing).toBe(true)
+  expect(preferences().smallWindow).toBe(true)
   await act(async () => toggle(node)?.click())
   expect(shell.of('on')).toEqual([[false], [true], [false]])
 })
 
 test('while on it leads to its shortcuts, found there, and says no chord itself', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   const stop = takeAnywhereKeys(() => Promise.resolve())
   const node = await drawn()
@@ -74,7 +73,7 @@ test('while on it leads to its shortcuts, found there, and says no chord itself'
   const names = [...node.querySelectorAll('.lx-pref-chord')].map(
     (chip) => chip.getAttribute('aria-label')?.split(':')[0],
   )
-  expect(names).toEqual(['Open Wing', 'Open Localix Code'])
+  expect(names).toEqual(['Open in Small Window', 'Open Localix Code'])
   // Keyboard opened by its own name shows every shortcut again.
   await act(async () => root?.render(null))
   await act(async () => root?.render(<KeysSection />))

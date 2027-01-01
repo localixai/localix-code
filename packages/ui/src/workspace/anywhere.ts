@@ -1,8 +1,8 @@
 /**
  * The shortcuts that work in any app (docs/ui.md "The keyboard reaches everything"): New Session
- * from Any App brings the window in front on a new chat, and Open Wing opens Localix Wing's small
- * window over the app in front, Open Localix Code this app's own with the same chat, both while the person has
- * Wing on (`wing/wing-on.ts`). The system gives such a key to the
+ * from Any App brings the window in front on a new chat, Open in Small Window opens the small
+ * window over the app in front, and Open Localix Code this app's own with the same chat, both while the person has
+ * that on (`wing/wing-on.ts`). The system gives such a key to the
  * app's shell alone, so a host with one takes them (`takeAnywhereKeys`) and is told each chord by
  * the key's id as the person changes it, takes it off or no longer wants it; one that is not
  * wanted, or a host that takes none (a browser), has it in no list of Settings.
@@ -18,7 +18,7 @@ let taken = false
 
 /** When each is wanted; one not named here always is. */
 const WANTED: Partial<Record<AnywhereKeyId, () => boolean>> = {
-  'open-wing': wingOn,
+  'open-small': wingOn,
   'open-code': wingOn,
 }
 const wanted = (id: AnywhereKeyId): boolean => WANTED[id]?.() ?? true

@@ -38,7 +38,7 @@ use on::On;
 /// The card's window, which is none of the person's.
 pub(crate) const CARD: &str = "card";
 /// The shortcut of the page's table (`key-table.ts`) that is for this.
-pub(crate) const KEY: &str = "open-wing";
+pub(crate) const KEY: &str = "open-small";
 
 /// How the window stands there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

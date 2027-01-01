@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn a_full_screen_has_the_two_keys_and_the_app_has_them_again_after() {
         let all = [
-            ("open-wing", "alt+space"),
+            ("open-small", "alt+space"),
             ("open-code", "alt+shift+space"),
             ("new-work-session-anywhere", "ctrl+alt+cmd+n"),
         ];
@@ -225,7 +225,7 @@ mod tests {
     fn another_chord_takes_the_place_of_the_one_before() {
         let one = |keys| {
             shortcut(keys)
-                .map(|chord| ("open-wing".to_owned(), chord))
+                .map(|chord| ("open-small".to_owned(), chord))
                 .into_iter()
                 .collect::<HashMap<_, _>>()
         };

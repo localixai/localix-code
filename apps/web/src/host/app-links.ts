@@ -1,9 +1,8 @@
 /**
  * The app's own addresses that open a place in its window: the remote access link (TERM-150,
  * `APP_REMOTE_LINK`, `ai.localix.code://settings/remote`), which a browser's page on this computer
- * offers as Open Localix Code, opens Settings › This Computer; Localix Wing's own opens its section
- * of Settings (`ai.localix.code://settings/wing`); the two the menu of a phone's app
- * icon opens it by, a new session (`ai.localix.code://new`) and one of the last chats, by the
+ * offers as Open Localix Code, opens Settings › This Computer; the small window's own opens the languages that can be spoken
+ * (`ai.localix.code://settings/voice`); the two the menu of a phone's app icon opens it by, a new session (`ai.localix.code://new`) and one of the last chats, by the
  * window's own address (`appLinkOf`). The address comes in as every address the app is opened by
  * does (the platform's `returns`: the one it was started by, then each that brings it to the
  * front); a sign-in coming back by the same scheme is the account's (`app-account.ts`), never a
@@ -30,10 +29,7 @@ export const appLinkOf = (route: WindowRoute): string => `${WINDOW}${writeRoute(
 const LINKS: Readonly<Record<string, (opens: AppOpens, fragment: string) => void>> = {
   [APP_REMOTE_LINK]: ({ settings }) =>
     settings?.({ section: 'computers', machine: null, here: true }),
-  // Localix Wing's section.
-  'ai.localix.code://settings/wing': ({ settings }) =>
-    settings?.({ section: 'wing', machine: null, here: false }),
-  // Other languages, where a voice has none yet in Localix Wing.
+  // Other languages, where a voice has none yet in the small window.
   'ai.localix.code://settings/voice': ({ settings }) =>
     settings?.({ section: 'voice', machine: null, here: false }),
   // The one the launcher's own shortcut opens (`res/xml/shortcuts.xml`).

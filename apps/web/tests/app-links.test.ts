@@ -29,10 +29,7 @@ test('the remote access link opens Settings › This Computer', () => {
   expect(opened('ai.localix.code://settings/remote')).toEqual([THIS_COMPUTER])
 })
 
-test("Localix Wing's Settings… opens its section", () => {
-  expect(opened('ai.localix.code://settings/wing')).toEqual([
-    ['settings', { section: 'wing', machine: null, here: false }],
-  ])
+test('the languages that can be spoken are opened by an address', () => {
   expect(opened('ai.localix.code://settings/voice')).toEqual([
     ['settings', { section: 'voice', machine: null, here: false }],
   ])

@@ -27,7 +27,7 @@ export function SpotTools({ talk, answer, project }: ToolsProps) {
       <IconButton
         icon="eye-off"
         size="sm"
-        label="Hide Wing"
+        label="Hide Small Window"
         title="Hide until it is opened again"
         onClick={talk.hide}
       />

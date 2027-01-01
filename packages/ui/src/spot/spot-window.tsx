@@ -91,8 +91,8 @@ export function SpotWindow(props: {
 }) {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
-  const { wingCorner } = usePreferences()
-  const away = state.away || !wingCorner
+  const { smallCorner } = usePreferences()
+  const away = state.away || !smallCorner
   const gone = state.stage === 'gone'
   const works = atRest(state.works)
   const { asks, rest, fold, unfold } = useStack(works, { talk, view, state })

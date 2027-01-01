@@ -22,7 +22,7 @@ afterEach(async () => {
   root = null
   gone()
   document.body.innerHTML = ''
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
 })
 
 async function drawn(there?: null) {
@@ -47,7 +47,7 @@ test('an app with no Wing has no door to it', async () => {
 
 test('one press opens it, turned on by that', async () => {
   const shell = await drawn()
-  await act(async () => button('Open Wing')?.click())
+  await act(async () => button('Open in Small Window')?.click())
   expect(shell.of('open')).toHaveLength(1)
-  expect(preferences().wing).toBe(true)
+  expect(preferences().smallWindow).toBe(true)
 })

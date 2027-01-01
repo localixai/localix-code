@@ -123,7 +123,7 @@ test('Fold is the last button of the first line, at one place whatever the windo
   }
   expect(new Set(places).size).toBe(1)
   await page.getByRole('button', { name: 'Fold' }).click()
-  await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Small Window' })).toBeVisible()
   await expect(page.locator('.lx-spot-open')).toHaveCount(0)
 })
 
@@ -154,14 +154,14 @@ test('the picture, the field and the tools begin on one line, and nothing but wo
 
 test('folded it is one small button, with nothing else to press', async ({ page }) => {
   await opened(page, 'folded')
-  await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Small Window' })).toBeVisible()
   await expect(page.getByRole('button')).toHaveCount(1)
   const small = await page.locator('.lx-spot').boundingBox()
   expect(small?.width).toBe(small?.height)
 })
 
 test('with the button turned off nothing is left folded but what is at work', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"wingCorner":false}'))
+  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"smallCorner":false}'))
   await opened(page, 'folded')
   await expect(page.locator('.lx-spot')).toHaveCount(0)
   await opened(page, 'works')

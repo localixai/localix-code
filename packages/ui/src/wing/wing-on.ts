@@ -1,13 +1,13 @@
 /**
  * The small window as this one has it (docs/ui.md "Over other apps"): whether the host's shell has it (`setWing`), and the
- * person's switch, this device's preference. Off, nothing of it is there but the button that opens it: its shortcut is
+ * person's switch, this device's preference, on until they say otherwise. Off, nothing of it is there but the button that opens it: its shortcut is
  * not taken nor listed (`workspace/anywhere.ts`) and nothing is told of what is open (`open-now.ts`).
  */
 import { useSyncExternalStore } from 'react'
 
 import { preferences, setPreference, watchPreferences } from '../lib/preferences.ts'
 import { chatPlace } from './chat-place.ts'
-import type { WingPort } from './wing-port.ts'
+import type { WingPort, WingThere } from './wing-port.ts'
 
 const nothing = () => {}
 
@@ -27,17 +27,19 @@ function put(next: boolean | null, chosen: boolean): void {
 export function setWing(next: WingPort): () => void {
   port = next
   let stop = nothing
-  const begin = (there: unknown) => {
+  const begin = (there: WingThere | null) => {
     if (there === null || port !== next) return
-    let { wing: on, wingFull: full } = preferences()
-    next.on(on)
+    // Nobody has chosen, as far as is known: who had it here once and has it no more had turned it off.
+    if (preferences().smallWindow === null) switchWing(!there.before)
+    let { smallWindow: on, smallFull: full } = preferences()
+    next.on(on === true)
     next.full(full)
-    put(on, false)
+    put(on === true, false)
     stop = watchPreferences(() => {
-      const { wing: wanted, wingFull } = preferences()
-      if (wingFull !== full) next.full((full = wingFull))
-      if (wanted !== on) next.on((on = wanted))
-      put(on, true)
+      const { smallWindow: wanted, smallFull } = preferences()
+      if (smallFull !== full) next.full((full = smallFull))
+      if (wanted !== on) next.on((on = wanted) === true)
+      put(on === true, true)
     })
   }
   // A shell that cannot say has none, and nothing of it shows.
@@ -51,7 +53,7 @@ export function setWing(next: WingPort): () => void {
 }
 
 /** The person's switch. */
-export const switchWing = (on: boolean): void => setPreference('wing', on)
+export const switchWing = (on: boolean): void => setPreference('smallWindow', on)
 
 /** Its window comes out of the chat's field as it is shown next. */
 export function comesFrom(): void {

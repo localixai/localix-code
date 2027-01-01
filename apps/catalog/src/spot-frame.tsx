@@ -21,7 +21,7 @@ const MOMENT_MS = 10_000
 
 /** Settings' section of it. */
 function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
-  setPreference('wing', on)
+  setPreference('smallWindow', on)
   setWing({
     there: () => Promise.resolve({ before: false }),
     hear: () => none,

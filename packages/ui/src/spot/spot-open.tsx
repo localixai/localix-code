@@ -116,9 +116,9 @@ function Under(props: {
     },
     heard: talk.voice.heard,
     fell: talk.voice.fell,
-    ready: readyWords(keyWords('open-wing')),
+    ready: readyWords(keyWords('open-small')),
     settings: port.voices,
-    speak: speakTitle(keyWords('open-wing')),
+    speak: speakTitle(keyWords('open-small')),
     row: state.fell === null ? null : <SpotEnded why={state.fell} allow={port.allow} />,
     tools: (restore) => (
       <SpotTools

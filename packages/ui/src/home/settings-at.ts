@@ -102,12 +102,12 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     group: 'App',
     words: 'shortcuts keys',
   },
-  wing: {
-    label: 'Localix Wing',
-    icon: 'wing',
-    lead: 'Your agent, in any Mac app.',
+  'small-window': {
+    label: 'Small Window',
+    icon: 'small-window',
+    lead: 'Your chat, over whichever app you are in.',
     group: 'App',
-    words: 'other apps window anywhere fix translate reply shortcut ideas model access screen',
+    words: 'other apps wing mini floating over anywhere shortcut corner full screen',
   },
   about: {
     label: 'About',

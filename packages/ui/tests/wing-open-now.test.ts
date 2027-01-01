@@ -94,7 +94,7 @@ let gone = () => {}
 afterEach(() => {
   gone()
   gone = () => {}
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
 })
 
 const CHAT = { route: { kind: 'session', session: S1 } } as const
@@ -113,7 +113,7 @@ const LIVE = {
 }
 
 test('the open chat’s own folder, agent, model and thought level, once they stand', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   await turns()
   const at = page(viewOf('opening'))
@@ -142,7 +142,7 @@ test('the open chat’s own folder, agent, model and thought level, once they st
 })
 
 test('a new chat is told by its draft', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   await turns()
   const view = viewOf('live')
@@ -156,7 +156,7 @@ test('a new chat is told by its draft', async () => {
 })
 
 test('told again as the window comes in front', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   await turns()
   const at = page(viewOf('live'))
@@ -171,7 +171,7 @@ test('told again as the window comes in front', async () => {
 })
 
 test('told at once as the window is left, for the app the person goes to', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   await turns()
   const at = page(viewOf('live'))
@@ -189,7 +189,7 @@ test('told at once as the window is left, for the app the person goes to', async
 })
 
 test('a project of another computer is none here', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   gone = setWing(fakeWing().port)
   await turns()
   const at = page(viewOf('live'))
@@ -209,12 +209,12 @@ test('nothing is told while it is off, and all of it as it goes on', async () =>
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later })
   at.pass()
   expect(at.armed()).toBe(0)
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   at.pass()
   expect(told).toHaveLength(1)
   // Turned off before its second was over, it is not told.
   at.show(CHAT)
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
   at.pass()
   expect(told).toHaveLength(1)
   stop()

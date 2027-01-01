@@ -230,9 +230,9 @@ export function SpotFolded(
     <div className="lx-spot-folded" data-lines={(lines && all.length > 0) || undefined}>
       <SpotStack {...props} />
       <IconButton
-        icon="wing"
-        label="Open Wing"
-        title={withKeys('Open Wing', 'open-wing')}
+        icon="small-window"
+        label="Open Small Window"
+        title={withKeys('Open Small Window', 'open-small')}
         onClick={() => port.open(null, true)}
       />
     </div>
@@ -331,7 +331,7 @@ export function StackAsk({
       </div>
       {card}
       {keyed ? null : (
-        <p className="lx-spot-keys">{keyWords('open-wing')} to answer with the keyboard</p>
+        <p className="lx-spot-keys">{keyWords('open-small')} to answer with the keyboard</p>
       )}
     </section>
   )

@@ -6,16 +6,16 @@ import { IconButton } from '../controls/button.tsx'
 import { withKeys } from '../workspace/keys.ts'
 import { openWing, useWing } from './wing-on.ts'
 
-const OPEN = 'Open Wing'
+const OPEN = 'Open in Small Window'
 
 export function WingButton() {
   const on = useWing()
   if (on === null) return null
   return (
     <IconButton
-      icon="wing"
+      icon="small-window"
       label={OPEN}
-      title={on ? withKeys(OPEN, 'open-wing') : OPEN}
+      title={on ? withKeys(OPEN, 'open-small') : OPEN}
       onClick={openWing}
     />
   )

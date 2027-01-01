@@ -74,13 +74,13 @@ export interface Preferences {
    * localixd), offered as `browser: "chrome"`; off until chosen, and never without `agentAccess`.
    */
   readonly agentChrome: boolean
-  /** Whether Localix Wing, the window over other apps, is there
-   *  (`wing/wing-on.ts`), where the host has one; off until chosen. */
-  readonly wing: boolean
+  /** Whether the small window over other apps is there, where the host has one; null, nobody has chosen, and it is
+   *  (`wing/wing-on.ts`). */
+  readonly smallWindow: boolean | null
   /** Folded, it leaves its button in the corner of the screen; else only what is at work shows there. */
-  readonly wingCorner: boolean
+  readonly smallCorner: boolean
   /** Its shortcuts work over an app in full screen too; else that app has them (a game). */
-  readonly wingFull: boolean
+  readonly smallFull: boolean
   /** Who answers aloud on a call (`voice/aloud.ts`): silence is the call's own, by its button there. */
   readonly answersBy: VoiceSpeaker
 }
@@ -96,9 +96,9 @@ export const DEFAULTS: Preferences = {
   haptics: true,
   agentAccess: true,
   agentChrome: false,
-  wing: false,
-  wingCorner: true,
-  wingFull: true,
+  smallWindow: null,
+  smallCorner: true,
+  smallFull: true,
   answersBy: 'female',
 }
 
@@ -173,6 +173,14 @@ function objectOf(raw: string | null): Readonly<Record<string, unknown>> {
   }
 }
 
+/** The small window's switch. Until 0.24 it was off until chosen, and its "off" was kept whoever had chosen it: that says
+ *  nothing by itself. */
+function smallWindowIn(kept: Readonly<Record<string, unknown>>): boolean | null {
+  const chosen = kept['smallWindow']
+  if (typeof chosen === 'boolean') return chosen
+  return kept['wing'] === true ? true : null
+}
+
 /** The preferences kept as one JSON object; what is missing or unknown takes its default. */
 function decodePreferences(raw: string | null): Preferences {
   const kept = objectOf(raw)
@@ -189,9 +197,9 @@ function decodePreferences(raw: string | null): Preferences {
       typeof kept['agentAccess'] === 'boolean' ? kept['agentAccess'] : DEFAULTS.agentAccess,
     agentChrome:
       typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
-    wing: kept['wing'] === true,
-    wingCorner: kept['wingCorner'] !== false,
-    wingFull: kept['wingFull'] !== false,
+    smallWindow: smallWindowIn(kept),
+    smallCorner: (kept['smallCorner'] ?? kept['wingCorner']) !== false,
+    smallFull: (kept['smallFull'] ?? kept['wingFull']) !== false,
     answersBy: known(kept['answersBy'], VOICE_SPEAKERS, DEFAULTS.answersBy),
   }
 }

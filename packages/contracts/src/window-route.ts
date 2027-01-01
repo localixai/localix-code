@@ -26,7 +26,7 @@ export const SETTINGS_SECTIONS = [
   'voice',
   'terminal',
   'keyboard',
-  'wing',
+  'small-window',
   'about',
 ] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]

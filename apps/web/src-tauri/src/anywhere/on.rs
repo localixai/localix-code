@@ -66,7 +66,7 @@ impl On {
         let kept = kept.join("corner.json");
         let page = WebviewUrl::App("index.html?card=1".into());
         let window = WebviewWindowBuilder::new(app, CARD, page)
-            .title("Localix Wing")
+            .title("Localix Code")
             .visible(false)
             .focused(false)
             .decorations(false)

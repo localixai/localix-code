@@ -32,13 +32,13 @@ afterEach(() => {
   endCall()
   recordsOff()
   for (const stop of stops.splice(0)) stop()
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
 })
 
 async function code(isFront = true) {
   const at = machine()
   const front = new EventTarget()
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   stops.push(setWing(fakeWing().port))
   await told()
   let has = isFront
@@ -67,7 +67,7 @@ test('left for another app, Localix Code offers its call, and has it until it is
 test('with Wing off the call stays where it is', async () => {
   const wing = other()
   const { goes } = await code()
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
   beginCall(CALL.session)
   await goes('blur')
   expect(wing.heard).toEqual([{ here: true }])

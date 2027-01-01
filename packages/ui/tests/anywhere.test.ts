@@ -25,7 +25,7 @@ afterEach(() => {
   stop()
   gone()
   stop = gone = () => {}
-  setPreference('wing', false)
+  setPreference('smallWindow', false)
   resetKeys()
   dismissToast(toastNow()?.id ?? -1)
 })
@@ -75,22 +75,22 @@ test('the keys of Localix Wing are told while it is on, and given back as it goe
   await turns()
   expect(told).toEqual([])
   expect(listed()).toEqual(['new-anywhere'])
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   expect(told).toEqual([
-    ['open-wing', 'alt+space'],
+    ['open-small', 'alt+space'],
     ['open-code', 'alt+shift+space'],
   ])
-  expect(listed()).toEqual(['new-anywhere', 'open-wing', 'open-code'])
-  setPreference('wing', false)
+  expect(listed()).toEqual(['new-anywhere', 'open-small', 'open-code'])
+  setPreference('smallWindow', false)
   expect(told.slice(2)).toEqual([
-    ['open-wing', null],
+    ['open-small', null],
     ['open-code', null],
   ])
   expect(listed()).toEqual(['new-anywhere'])
 })
 
 test('with no Wing beside the app its key is none, whatever was chosen', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   const told: string[] = []
   stop = takeAnywhereKeys((id) => Promise.resolve(told.push(id)))
   gone = setWing(fakeWing(null).port)
@@ -99,7 +99,7 @@ test('with no Wing beside the app its key is none, whatever was chosen', async (
 })
 
 test('a chord another app holds is said once chosen, and not as the app starts', async () => {
-  setPreference('wing', true)
+  setPreference('smallWindow', true)
   stop = takeAnywhereKeys(() => Promise.reject(new Error('taken')))
   gone = setWing(fakeWing().port)
   await turns()
