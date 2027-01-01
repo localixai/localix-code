@@ -8,21 +8,21 @@ import { expect, test } from 'bun:test'
 import type { SessionView } from '@localix-code/contracts'
 
 import { askIn, chatsShown, othersAsking } from '../src/spot/spot-asked.ts'
-import { MAIL, NOW, opened } from './support/spot.ts'
+import { NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 
 const waits = { id: 'far', turn: 'waiting', cwd: '/w/atlas' } as const
 const asksOf = (id: string) => ({ asks: [{ id }] }) as unknown as Partial<SessionView>
 
-test('a chat that waits asks here too, but for one that stands here or in the stack already', async () => {
+test('a chat that waits asks here too, but for the one that stands here', async () => {
   const { store, talk, lists, asks, tell } = begun()
   const asking = () => othersAsking(store.snapshot().view, talk.state()).map(({ id }) => String(id))
-  await asks(MAIL, 1, 's1', false)
+  await asks(1, 's1', false)
   lists([waits, { id: 'quiet' }, { id: 'busy', turn: 'running' }, { id: 's1', turn: 'waiting' }])
-  expect(asking()).toEqual(['far'])
-  tell(opened(MAIL, 2, null))
+  expect(asking()).toEqual(['far', 's1'])
+  tell(opened(2))
   talk.pick('far')
-  expect(asking()).toEqual([])
+  expect(asking()).toEqual(['s1'])
 })
 
 test('put away, or with notices off, nothing comes unasked', () => {
@@ -53,8 +53,8 @@ test('one that is to be written to opens over the app in front, with the keys an
   tells('far', { ...turn('running'), ...asksOf('4') })
   tell({ kind: 'now', now: NOW })
   talk.pick('far')
-  expect(called.at(-1)).toBe('open null')
-  tell(opened(MAIL, 3))
+  expect(called.at(-1)).toBe('open')
+  tell(opened(3))
   expect([String(talk.state().session), talk.state().now?.folder]).toEqual(['far', '/w/atlas'])
 })
 

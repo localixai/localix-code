@@ -4,32 +4,29 @@ use serde::Serialize;
 use tauri::Manager as _;
 
 use super::super::now::Told;
-use super::super::{Anywhere, Theirs, tell};
+use super::super::{Anywhere, tell};
 use super::{Leaves, On};
 
-/// What it is open over, for the page.
+/// How it is open, for the page.
 #[derive(Clone, Serialize)]
 struct Opened {
     opening: u64,
-    /// The chat it is opened with; none, whichever goes on.
-    from: Option<String>,
     /// The person asked for it.
     asked: bool,
-    app: Theirs,
     now: Told,
 }
 
 impl On {
-    /// Opens over the app in front, with the chat `from`. Not `asked`, it leaves an open window as it is. Over Localix Code itself
+    /// Opens over the app in front. Not `asked`, it leaves an open window as it is. Over Localix Code itself
     /// it never does.
-    pub(in crate::anywhere) fn open(&mut self, from: Option<String>, asked: bool) {
+    pub(in crate::anywhere) fn open(&mut self, asked: bool) {
         let may = if asked {
             self.sight.asked()
         } else {
             self.sight.unasked() && !self.turns.is_open()
         };
         let front = may.then(self.system.front).flatten();
-        let Some((app, place)) = front else {
+        let Some(place) = front else {
             // A call may have been on its way into it.
             return tell(&self.app, "anywhere://unopened", ());
         };
@@ -45,9 +42,7 @@ impl On {
         let now = self.app.state::<Anywhere>().open_now().told(&self.folder);
         let opened = Opened {
             opening,
-            from,
             asked,
-            app,
             now,
         };
         tell(&self.app, "anywhere://opened", opened);

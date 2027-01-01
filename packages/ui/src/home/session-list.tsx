@@ -5,7 +5,7 @@
  * ones are drawn and "Show more" draws the next; search narrows the shown set. An empty workspace
  * offers to start its first chat.
  */
-import type { AppPictures, HarnessView, Listing, SessionRow as Row } from '@localix-code/contracts'
+import type { HarnessView, Listing, SessionRow as Row } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useMemo, useState } from 'react'
 
@@ -36,7 +36,6 @@ export interface SessionListProps {
   readonly rows: readonly Row[]
   readonly listing: Listing
   readonly harnesses: readonly HarnessView[]
-  readonly apps?: AppPictures | undefined
   readonly folders: readonly string[]
   readonly open: (row: Row) => void
   /** Starts a chat in the workspace; null when the device may not. */
@@ -214,7 +213,7 @@ const isEmpty = (query: string, found: number, listing: Listing, draft: DraftCha
   !query && found === 0 && listing !== 'loading' && draft === null
 
 export function SessionList(props: SessionListProps) {
-  const { rows, listing, harnesses, apps, folders, open, start } = props
+  const { rows, listing, harnesses, folders, open, start } = props
   const { query, setQuery, ownField } = useQuery(props.query)
   const [limit, setLimit] = useState(PAGE)
   const now = useClock(false)
@@ -231,7 +230,6 @@ export function SessionList(props: SessionListProps) {
   const showFolder = scope.all || folders.length > 1
   const shared = {
     harnesses,
-    apps,
     now,
     open,
     showFolder,

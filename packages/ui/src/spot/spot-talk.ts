@@ -1,14 +1,12 @@
 /**
  * The window over other apps while it is open: where the person is, and what was asked in it. Its talk is a
  * chat of Localix Code's, the one that is open there (`spot-here.ts`), and goes on in whichever app the window is
- * opened over next, an agent at work going on meanwhile, in the stack (`Work`); an answer that comes then unfolds
- * it. Come back to Localix Code, the person has it there. What it draws is `spot-window.tsx`.
+ * opened over next, an agent at work going on meanwhile, at the edge of the screen (`spot-shelf.tsx`). Come back to Localix Code, the person has it there. What it draws is `spot-window.tsx`.
  */
 import type { Intent, SessionId } from '@localix-code/contracts'
 
 import { setPreference } from '../lib/preferences.ts'
 import type { PageStore } from '../page/store.ts'
-import { SpotApps } from './spot-apps.ts'
 import { SpotCallWay } from './spot-call-way.ts'
 import { SpotComing } from './spot-coming.ts'
 import { isWritten, SpotFresh } from './spot-fresh.ts'
@@ -16,7 +14,7 @@ import { SpotHere } from './spot-here.ts'
 import { mineOf, type Mine } from './spot-mine.ts'
 import type { SpotHears, SpotNow, SpotOpened, SpotPort, SpotTold } from './spot-port.ts'
 import { later, SpotSessions, type Later } from './spot-session.ts'
-import { NOTHING, overIn, without, type SpotState, type Work } from './spot-state.ts'
+import { NOTHING, type SpotState } from './spot-state.ts'
 import { SpotTouches } from './spot-touches.ts'
 import { SpotUnread } from './spot-unread.ts'
 import { SpotTurns } from './spot-turns.ts'
@@ -24,12 +22,9 @@ import { shrinks, SpotVoice } from './spot-voice.ts'
 
 export class SpotTalk {
   private now = NOTHING
-  /** The chat the person has taken back to Localix Code since the window was opened: they read it there. */
-  private taken: string | null = null
   private readonly here = new SpotHere()
   private readonly fresh: SpotFresh
   private readonly unread = new SpotUnread()
-  readonly apps = new SpotApps()
   readonly coming: SpotComing
   readonly voice: SpotVoice
   private readonly turns: SpotTurns
@@ -55,7 +50,7 @@ export class SpotTalk {
     this.fresh = new SpotFresh(store.host)
     this.coming = new SpotComing(port, wait, window)
     this.voice = new SpotVoice(wait, window.set)
-    this.turns = new SpotTurns(store, port, wait, {
+    this.turns = new SpotTurns(store, wait, {
       ...window,
       used: () => {
         // The words of a new chat went with it; those that wait for one stay as another is asked.
@@ -64,16 +59,11 @@ export class SpotTalk {
         this.here.goes({ session: this.now.session })
       },
       follow: () => this.follow(),
-      apps: this.apps,
     })
     const { speaks } = this.voice
     this.touches = new SpotTouches(this.turns, this.coming, { ...window, speaks })
     this.sessions = new SpotSessions(store, () => {
-      this.apps.only(this.sessions.has)
-      this.set({
-        session: this.sessions.current(),
-        works: this.now.works.filter(({ session }) => this.sessions.has(session)),
-      })
+      this.set({ session: this.sessions.current() })
       if (this.now.stage === 'open') this.call.came(this.now.session)
     })
     this.mine = mineOf({
@@ -106,7 +96,6 @@ export class SpotTalk {
 
   private folds(): void {
     this.voice.keep()
-    const works = this.stow()
     // Before it is drawn folded, which the shell shows only once the window is left.
     this.port.leave(this.now.opening, 'folds')
     const { current } = this.now
@@ -116,20 +105,8 @@ export class SpotTalk {
       came: null,
       current,
       turn: this.now.turn + 1,
-      works: without(works, this.taken),
     })
     this.sessions.leave()
-  }
-
-  /** The stack with the talk the window is at in it. What was said until now is a message that was begun here: its
-   *  voice is kept first. */
-  private stow(): readonly Work[] {
-    const { session, works } = this.now
-    const app = session === null ? null : this.apps.of(session)
-    // One nothing was asked in here is of no app, and stands in Localix Code's list alone.
-    if (session === null || app === null) return works
-    const ended = !this.turns.isBusy(session)
-    return [...works, { session, app, ended, seen: ended }]
   }
 
   /** The next message begins a chat of its own, of the agent and the model there are. */
@@ -149,7 +126,7 @@ export class SpotTalk {
     const placed = this.sessions.placed(session)
     if (now !== null) return this.turnsTo({ ...now, ...placed })
     this.here.goes(placed)
-    this.port.open(null, true)
+    this.port.open(true)
   }
 
   /** They go back to the chat they wrote in before this one. */
@@ -160,12 +137,12 @@ export class SpotTalk {
 
   /** Another chat stands in the window; none, a new one. */
   private turnsTo(now: SpotNow): void {
-    const { opening, app, stage, by } = this.now
+    const { opening, stage, by } = this.now
+    // What was said until now is a message that was begun here.
     this.voice.keep()
-    const works = this.stow()
     this.here.goes(now)
     this.sessions.leave()
-    this.stands(now, works, { opening, app, stage, by })
+    this.stands(now, { opening, stage, by })
   }
 
   /** The talk goes on in Localix Code's window, which comes in front with it. */
@@ -176,13 +153,11 @@ export class SpotTalk {
     const { stage, session, now } = this.now
     const open = stage === 'open' ? session : null
     const goes = this.here.home({ ...this.sessions.leaves(open), asked: front })
-    this.taken = goes?.session ?? null
     this.call.home(goes)
     if (goes !== null) this.port.home(goes.session, this.sessions.homeOf(goes.session, now), front)
     this.unread.readsAll()
     this.set(this.unread.now)
-    if (stage === 'gone') this.set({ works: without(this.now.works, this.taken) })
-    else if (goes === null) this.folds()
+    if (stage === 'open' && goes === null) this.folds()
   }
 
   /** The window is out of sight, its folded button too, until it is opened again. */
@@ -193,9 +168,6 @@ export class SpotTalk {
     this.port.leave(null, 'goes')
   }
 
-  /** The app a talk of the stack was asked in comes in front, with it. */
-  readonly bring = ({ app, session }: Work): void => this.port.bring(app, session)
-
   /** The chat they are at, to say its words by; null, a new one, or none. */
   readonly chatNow = (): string | null => this.sessions.talked()
 
@@ -205,35 +177,28 @@ export class SpotTalk {
     this.sessions.stop()
   }
 
-  /** The machine told something: a talk of the stack may be done. */
+  /** The machine told something. */
   private follow(): void {
     this.turns.heard()
     if (this.unread.hears(this.store.snapshot().view.sessions, this.now.session))
       this.set(this.unread.now)
-    const works = overIn(this.now.works, this.turns.isBusy)
-    if (works !== null) this.set({ works })
   }
 
   /** The window opens over an app, and goes on with the talk that is the person's now. */
-  private open({ opening, from, asked, app, now: told }: SpotOpened): void {
-    const there = this.here.now(told)
-    const stays = this.call.stays(this.now, there.session)
+  private open({ opening, asked, now: told }: SpotOpened): void {
+    const now = this.here.now(told)
+    const stays = this.call.stays(this.now, now.session)
     // One that still stood was over another app.
     if (stays === null) this.voice.keep()
-    const works = this.stow()
-    this.taken = null
     this.sessions.leave()
-    const stood = works.find(({ session }) => session === from)
-    const now = stood === undefined ? there : { ...there, ...this.sessions.placed(stood.session) }
-    if (stood !== undefined) this.here.goes(now)
     const by = this.coming.opened(asked)
     const { held } = this.now
-    this.stands(now, works, { stage: 'open', by, opening, app, held, ...stays })
+    this.stands(now, { stage: 'open', by, opening, held, ...stays })
     this.call.opened(this.now.session)
   }
 
   /** The window as it stands with that chat, or a new one. */
-  private stands(now: SpotNow, works: readonly Work[], next: Partial<SpotState>): void {
+  private stands(now: SpotNow, next: Partial<SpotState>): void {
     this.sessions.open(now, now.session as SessionId | null)
     const session = this.sessions.current()
     const turn = this.now.turn + 1
@@ -249,7 +214,6 @@ export class SpotTalk {
       now,
       starting: session !== null && this.turns.isStarting(session),
       session,
-      works: without(works, session),
     })
   }
 

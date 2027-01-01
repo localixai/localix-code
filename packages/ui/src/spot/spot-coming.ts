@@ -56,7 +56,7 @@ export class SpotComing {
   /** The person has just gone to another app: it opens there, once that is in front. */
   goesAlong(stillGoing: () => boolean = () => true): void {
     this.wait(() => {
-      if (this.window.state().stage === 'gone' && stillGoing()) this.port.open(null, false)
+      if (this.window.state().stage === 'gone' && stillGoing()) this.port.open(false)
     }, CLICKED_MS)
   }
 
@@ -66,7 +66,7 @@ export class SpotComing {
     const isOnWay = () => this.window.state().turn === turn
     this.port.leave(opening, 'stays')
     this.wait(() => {
-      if (isOnWay()) this.port.open(null, false)
+      if (isOnWay()) this.port.open(false)
     }, CLICKED_MS)
     // It may not open there: nobody would see that they are still heard.
     this.wait(() => {

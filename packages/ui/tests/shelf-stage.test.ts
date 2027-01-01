@@ -87,7 +87,7 @@ const item = (id: string, is: Standing): ShelfItem => ({
   name: id,
   is,
   says: '',
-  led: { of: undefined, svg: null, picture: null },
+  led: { of: undefined, svg: null },
 })
 
 test('with too many for it those that wait for the person stay, each in its place', () => {

@@ -1,6 +1,5 @@
 /**
- * The questions that come to the window over other apps from chats that are in none: any chat of this
- * computer that waits for the person asks here too, while Localix Code's own window is not in front (then
+ * The questions that come to the window over other apps: any chat of this computer that waits for the person asks here too, while Localix Code's own window is not in front (then
  * there is no small window). Notices that are turned off, and a window that was put away, keep them out of
  * here. What the person has folded away waits behind its picture (`SpotLater`), and is not put again.
  */
@@ -20,28 +19,26 @@ export function askIn({ open }: Pick<ViewState, 'open'>, id: string): unknown {
   return first === undefined ? null : `${id} ${first.id}`
 }
 
-/** The chats that wait for the person, but for the window's own and those of the stack. */
+/** The chats that wait for the person, but for the window's own. */
 export function othersAsking(
   { sessions, settings }: Pick<ViewState, 'sessions' | 'settings'>,
-  { works, session, away }: Pick<SpotState, 'works' | 'session' | 'away'>,
+  { session, away }: Pick<SpotState, 'session' | 'away'>,
 ): readonly SessionRow[] {
   if (away || settings.notifications === 'off') return []
-  const here = new Set<string | null>([session, ...works.map((work) => work.session)])
-  return sessions.filter(({ id, turn }) => !here.has(id) && WAITS[turn])
+  return sessions.filter(({ id, turn }) => id !== session && WAITS[turn])
 }
 
 /** The chats this window has before the person: what one of them asks or ends with is said here. */
 export function chatsShown(
   view: Pick<ViewState, 'sessions' | 'settings' | 'open'>,
-  state: Pick<SpotState, 'works' | 'session' | 'away' | 'stage' | 'unread'>,
+  state: Pick<SpotState, 'session' | 'away' | 'stage' | 'unread'>,
 ): readonly string[] {
   if (state.away) return []
   const own = state.stage === 'open' && state.session !== null ? [state.session] : []
   const asking = othersAsking(view, state).filter(({ id }) => askIn(view, id) !== null)
-  const works = state.works.map(({ session }) => session)
   // Folded, each answer looks out at the screen's edge, and stays there until it is read.
   const unread = view.settings.notifications === 'off' ? [] : state.unread
-  return [...new Set([...own, ...works, ...asking.map(({ id }) => id), ...unread])]
+  return [...new Set([...own, ...asking.map(({ id }) => id), ...unread])]
 }
 
 /** Has each of them here with its question, asked for once for as long as it waits. */

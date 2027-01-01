@@ -1,13 +1,11 @@
 //! What the window's page asks of the shell.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use tauri::{AppHandle, Manager as _, State};
 
 use super::edge::Folded;
 use super::on::Leaves;
 use super::place::{Rect, Size};
-use super::{Anywhere, Home, Theirs};
+use super::{Anywhere, Home};
 
 /// The window's page is there and hears: it begins with nothing, and what was open before it did is told again.
 #[tauri::command]
@@ -25,24 +23,17 @@ pub(crate) fn anywhere_look(state: State<'_, Anywhere>, light: bool, follows: bo
     state.system.over.look((!follows).then_some(light));
 }
 
-/// The picture of an app, as an address a page can show.
-#[tauri::command]
-pub(crate) fn anywhere_icon(state: State<'_, Anywhere>, app: Theirs) -> Result<String, String> {
-    let png = (state.system.icon)(&app).ok_or("the app has no picture")?;
-    Ok(format!("data:image/png;base64,{}", STANDARD.encode(png)))
-}
-
 /// The window is left, as it was opened by that `opening`; `how` says what becomes of it.
 #[tauri::command]
 pub(crate) fn anywhere_leave(state: State<'_, Anywhere>, opening: Option<u64>, how: Leaves) {
     state.with(|on| on.leave(opening, how));
 }
 
-/// It opens over the app in front, with the chat `from`: `asked`, the person pressed the folded window. Else it takes no
+/// It opens over the app in front: `asked`, the person pressed the folded window. Else it takes no
 /// keys, and nothing comes of it where it is open already or Localix Code is in front.
 #[tauri::command]
-pub(crate) fn anywhere_open(state: State<'_, Anywhere>, from: Option<String>, asked: bool) {
-    state.with(|on| on.open(from, asked));
+pub(crate) fn anywhere_open(state: State<'_, Anywhere>, asked: bool) {
+    state.with(|on| on.open(asked));
 }
 
 /// Where the page has drawn the folded window: the rest of it is clear, and the app's under it.
@@ -63,12 +54,6 @@ pub(crate) fn anywhere_drag(state: State<'_, Anywhere>) {
 pub(crate) fn anywhere_home(app: AppHandle, session: Option<String>, cwd: String, front: bool) {
     let home = app.state::<Anywhere>().system.home;
     home(&app, Home { session, cwd }, front);
-}
-
-/// The person goes back to an app a chat was asked in, with that chat.
-#[tauri::command]
-pub(crate) fn anywhere_bring(shell: AppHandle, app: Theirs, from: String) {
-    shell.state::<Anywhere>().bring(&shell, &app, from);
 }
 
 /// The window as large as its page drew it; `keys`, it has them; `folded`, it is a shelf at an edge of the screen, and `quiet`, there is

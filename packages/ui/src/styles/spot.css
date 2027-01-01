@@ -295,8 +295,8 @@ html:not([data-card]) .lx-spot::after {
   flex: 1;
 }
 
-/* An app by its picture, and how its talk stands in the corner of that. */
-.lx-app-icon {
+/* A session by what leads it, and how it stands in the corner of that. */
+.lx-spot-icon {
   position: relative;
   display: grid;
   flex: none;
@@ -305,12 +305,7 @@ html:not([data-card]) .lx-spot::after {
   place-items: center;
 }
 
-.lx-app-icon > :is(.lx-app-picture, .lx-app-letter) {
-  width: 100%;
-  height: 100%;
-}
-
-.lx-app-mark {
+.lx-spot-mark {
   /* Its own size in a finger's list too, where a row's glyphs are larger. */
   --lx-glyph: calc(var(--lx-space-3) + var(--lx-space-0));
 
@@ -326,26 +321,26 @@ html:not([data-card]) .lx-spot::after {
   place-items: center;
 }
 
-.lx-app-mark > .lx-spinner {
+.lx-spot-mark > .lx-spinner {
   width: calc(var(--lx-space-2) + var(--lx-space-0));
   height: calc(var(--lx-space-2) + var(--lx-space-0));
   border-top-color: var(--lx-fg);
 }
 
-.lx-app-mark[data-mark='warn'] {
+.lx-spot-mark[data-mark='warn'] {
   color: var(--lx-warning);
 }
 
-/* In the list of sessions the app's picture has a mark on its corner, which the words stand clear of. */
-.lx-in-page:has(.lx-list-lead > .lx-app-icon) {
+/* In the list of sessions each has a mark on its corner, which the words stand clear of. */
+.lx-in-page:has(.lx-list-lead > .lx-spot-icon) {
   --lx-list-lead: calc(var(--lx-glyph-lg) + var(--lx-space-2));
 }
 
-.lx-in-page .lx-list-lead:has(> .lx-app-icon) {
+.lx-in-page .lx-list-lead:has(> .lx-spot-icon) {
   justify-items: start;
 }
 
-/* The way from one session to another: their apps, what this one is about, and an arrow down. */
+/* The way from one session to another: their marks, what this one is about, and an arrow down. */
 .lx-spot-switch {
   display: flex;
   align-items: center;
@@ -394,8 +389,8 @@ html:not([data-card]) .lx-spot::after {
   padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
 }
 
-/* The other apps' talks: their pictures in a row. */
-.lx-spot-stack {
+/* The sessions that ask and wait: their marks in a row. */
+.lx-spot-others {
   display: flex;
   flex: none;
   align-items: center;
@@ -459,7 +454,7 @@ button.lx-spot-switch:active,
   background: var(--lx-veil-3);
 }
 
-/* A question from another app: its line, and what is asked under it. */
+/* A question from another session: its line, and what is asked under it. */
 .lx-spot-ask {
   width: calc(var(--lx-pop-width) + var(--lx-well-sm) / 2);
   padding: var(--lx-space-1) var(--lx-space-2);

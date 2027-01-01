@@ -344,9 +344,6 @@ export interface GitView {
 export type PageFlags = Readonly<Record<string, true>>
 
 /** The person's settings, kept by localixd for every client of it (`prefs.ts`). */
-/** Each app's picture by the app's id, a PNG in base64; null while it is asked for, or where localixd has none. */
-export type AppPictures = Readonly<Record<string, string | null>>
-
 /** Values picked, by harness and the option's id. */
 export type RecentOptions = Readonly<Record<string, Readonly<Record<string, string | boolean>>>>
 
@@ -490,8 +487,6 @@ export interface ViewState {
    * of it shows one list (`_ai.localix/models/favorites`).
    */
   readonly favourites: readonly string[]
-  /** The pictures of the apps sessions are asked from. */
-  readonly apps: AppPictures
   /**
    * The projects the person opened on this machine, as localixd keeps them for every client
    * (`_ai.localix/projects/list`): the pinned first, then the last opened first.

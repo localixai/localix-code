@@ -4,22 +4,20 @@
  */
 import { expect, test } from 'bun:test'
 
-import { MAIL, NOW, opened, says, turns } from './support/spot.ts'
-import { begun, named, turn } from './support/spot-begun.ts'
+import { NOW, opened, says } from './support/spot.ts'
+import { begun, turn } from './support/spot-begun.ts'
 
-test('one talk goes on from app to app, and is of the one it was asked in last', async () => {
-  const { tell, talk, now, asks } = begun()
-  await asks(MAIL, 1, 's1', true)
-  tell(opened(named('Slack'), 2))
-  expect([now(), talk.apps.of('s1')?.name]).toEqual(['s1', 'Mail'])
-  await says(talk)
-  expect(talk.apps.of('s1')?.name).toBe('Slack')
+test('one talk goes on from app to app', async () => {
+  const { tell, now, asks } = begun()
+  await asks(1, 's1', true)
+  tell(opened(2))
+  expect(now()).toBe('s1')
 })
 
 test('a new chat opened in another project of Localix Code is a new one here, of that project', async () => {
   const { tell, talk, now, asks, answer } = begun()
-  await asks(MAIL, 1, 's1', true)
-  tell({ ...opened(named('Slack'), 2), now: { ...NOW, project: '/w/blog', folder: '/w/blog' } })
+  await asks(1, 's1', true)
+  tell({ ...opened(2), now: { ...NOW, project: '/w/blog', folder: '/w/blog' } })
   answer()
   expect([now(), talk.state().now?.folder]).toEqual(['s3', '/w/blog'])
 })
@@ -30,43 +28,39 @@ test('words that were not sent wait, wherever it is opened next', () => {
   answer()
   writes('s1', 'say that')
   talk.leave()
-  tell(opened(named('Slack'), 2))
+  tell(opened(2))
   expect([now(), written('s1')]).toEqual(['s1', 'say that'])
   // Of another project by then, they stand in the new one made for that.
-  tell({ ...opened(MAIL, 3), now: { ...NOW, folder: '/w/blog' } })
+  tell({ ...opened(3), now: { ...NOW, folder: '/w/blog' } })
   answer()
   expect([now(), written('s2')]).toEqual(['s2', 'say that'])
 })
 
-test('left at work it goes on in the stack, and says it is done until they come to it', async () => {
+test('left at work it goes on, and its answer is unread until they come to it', async () => {
   const { tell, talk, asks, tells, lists, called, now } = begun()
-  await asks(MAIL, 1, 's1', false)
-  const [work] = talk.state().works
+  await asks(1, 's1', false)
   expect(talk.state().stage).toBe('gone')
-  expect(work).toMatchObject({ session: 's1', app: { name: 'Mail' }, ended: false })
   // Its place is drawn anew at once, so nothing blinks.
   expect(called).toEqual(['folds'])
   lists([{ id: 's1', turn: 'running' }])
   tells('s1', turn('idle'))
   lists([{ id: 's1', turn: 'idle' }])
-  expect(talk.state().works).toMatchObject([{ ended: true, seen: false }])
   expect([...talk.state().unread].map(String)).toEqual(['s1'])
-  tell(opened(MAIL, 2, 's1'))
+  tell(opened(2))
   expect(now()).toBe('s1')
   talk.leave()
   // Read, it goes on where the window is opened next.
   expect([called.at(-1), talk.state().unread.size]).toEqual(['folds', 0])
-  tell(opened(named('Slack'), 3))
-  expect([talk.state().works, now()]).toEqual([[], 's1'])
+  tell(opened(3))
+  expect(now()).toBe('s1')
 })
 
 test('a click in the app where the agent is at work folds the window, and does not stop it', async () => {
   const { tell, talk, asks, of } = begun()
-  await asks(MAIL, 1, 's1', false)
-  tell(opened(MAIL, 2))
+  await asks(1, 's1', false)
+  tell(opened(2))
   tell({ kind: 'touched', opening: 2 })
   expect(talk.state().stage).toBe('gone')
-  expect(talk.state().works).toMatchObject([{ session: 's1', ended: false }])
   expect(of('cancel')).toEqual([])
 })
 
@@ -76,7 +70,7 @@ test('a click in the app folds the window, but for one in which something is hal
     tell({ kind: 'touched', opening })
     return talk.state().stage
   }
-  tell(opened(MAIL, 1))
+  tell(opened(1))
   answer()
   // One told of an opening before is no more than late.
   expect(clicks(0)).toBe('open')
@@ -102,59 +96,24 @@ test('one just asked is at work before its agent has said so', async () => {
   answer()
   await says(talk)
   expect(talk.state().starting).toBe(true)
-  talk.leave()
-  expect(talk.state().works).toMatchObject([{ ended: false }])
-})
-
-test('a press on it in the corner brings its app in front, and it opens there', async () => {
-  const { tell, talk, now, asks, called } = begun()
-  await asks(MAIL, 1, 's1', false)
-  const [work] = talk.state().works
-  if (work === undefined) throw new Error('nothing is at work')
-  // Another chat is begun meanwhile, and would go on.
-  tell(opened(named('Slack'), 2))
-  talk.anew()
-  await turns()
-  talk.leave()
-  talk.bring(work)
-  expect(called.at(-1)).toBe('bring Mail s1')
-  tell(opened(MAIL, 3, 's1'))
-  expect([now(), talk.state().works]).toEqual(['s1', []])
-  talk.leave()
-  expect(talk.state().works).toMatchObject([{ session: 's1', app: { name: 'Mail' } }])
-})
-
-test('two agents work at once, each by the app it was asked in', async () => {
-  const { tell, tells, talk, asks, answer } = begun()
-  await asks(MAIL, 1, 's1', false)
-  tell(opened(named('Slack'), 2))
-  talk.anew()
-  answer()
-  await says(talk)
-  tells('s2', turn('running'))
-  talk.leave()
-  expect(talk.state().works.map(({ session, app }) => [String(session), app.name])).toEqual([
-    ['s1', 'Mail'],
-    ['s2', 'Slack'],
-  ])
 })
 
 test('only New Session begins anew, and those before are gone back to', async () => {
   const { tell, talk, now, asks, answer, of } = begun()
-  await asks(MAIL, 1, 's1', true)
-  tell(opened(MAIL, 2))
+  await asks(1, 's1', true)
+  tell(opened(2))
   talk.anew()
   if (talk.state().session === null) answer()
   expect(now()).toBe('s2')
   // Nothing was asked in it yet, and it is the one that goes on all the same.
   talk.leave()
-  tell(opened(named('Slack'), 3))
+  tell(opened(3))
   expect(now()).toBe('s2')
   await says(talk)
   expect(of('session.delete')).toEqual([])
   talk.pick('s1')
   expect([now(), talk.state().opening]).toEqual(['s1', 3])
   talk.leave()
-  tell(opened(MAIL, 4))
+  tell(opened(4))
   expect(now()).toBe('s1')
 })

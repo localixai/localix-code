@@ -4,11 +4,11 @@
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
 
-import { marksOf, picturesOf } from '../controls/session-mark.tsx'
+import { svgOf } from '../controls/session-mark.tsx'
 import { CallCard } from '../voice/call-card.tsx'
 import type { Call } from '../voice/call.ts'
 import { shrinkCall, useCallOf } from '../voice/call.ts'
-import { SessionIcon } from './app-icon.tsx'
+import { SessionIcon } from './spot-icon.tsx'
 import type { Face } from './spot-face.ts'
 import { repliedIn, saysOf } from './spot-face.ts'
 import { shownSession } from './spot-shown.ts'
@@ -42,7 +42,7 @@ export function SpotCall(props: {
   return (
     <CallCard
       call={call}
-      lead={<SessionIcon of={of} {...picturesOf(of, marksOf(view))} mark={null} />}
+      lead={<SessionIcon of={of} svg={svgOf(of, view.connection.harnesses)} mark={null} />}
       busy={busy}
       says={says(session, call, busy)}
       dictation={talk.voice.now()?.dictation ?? null}

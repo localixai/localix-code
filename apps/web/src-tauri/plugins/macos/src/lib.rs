@@ -4,8 +4,7 @@
 //! trackpad (`trackpad`), the menu of its icon in the Dock (`dock`), the app's registered defaults (`defaults`), and the in-app browser's
 //! pages, each a WebKit view of its own over the window's page (`pages`), the card over other apps (`card`), and a window that fades in as
 //! it comes in front (`fade`).
-//! What the programs of this Mac say to each other is `signals`, which apps run and which is in front `apps`, each by its picture
-//! (`icons`), and whether the microphone may be heard `microphone`. Elsewhere nothing.
+//! What the programs of this Mac say to each other is `signals`, which apps run and which is in front `apps`, and whether the microphone may be heard `microphone`. Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -85,13 +84,6 @@ pub mod signals;
     reason = "following which app is in front requires unsafe AppKit calls"
 )]
 pub mod apps;
-
-#[cfg(target_os = "macos")]
-#[allow(
-    unsafe_code,
-    reason = "a picture is drawn into a bitmap, whose pixels AppKit takes by a raw pointer"
-)]
-pub mod icons;
 
 #[cfg(target_os = "macos")]
 #[allow(

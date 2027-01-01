@@ -49,7 +49,6 @@ const OP_KNOWN: { readonly [Name in ViewOp['op']]: true } = {
   settings: true,
   flags: true,
   favourites: true,
-  app: true,
   projects: true,
   machine: true,
   system: true,
@@ -111,8 +110,6 @@ export type ViewOp =
   | { readonly op: 'flags'; readonly flags: PageFlags }
   /** The starred models, as localixd keeps them. */
   | { readonly op: 'favourites'; readonly favourites: readonly string[] }
-  /** An app's picture (`ViewState.apps`). */
-  | { readonly op: 'app'; readonly id: string; readonly picture: string | null }
   /** The projects, as localixd keeps them. */
   | { readonly op: 'projects'; readonly projects: readonly ProjectRow[] }
   /** What localixd says of itself, as it answered (null: not yet, or no longer linked). */

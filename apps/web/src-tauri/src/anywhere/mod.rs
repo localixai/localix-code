@@ -1,6 +1,6 @@
 //! The small window over any other app (TERM-190, TERM-207): the chat that is open in Localix Code, in a corner of the screen,
 //! a shortcut away. The agent and its session are the page's, which is an ordinary client of localixd; here is what a page cannot do
-//! itself: stand over the app in front, and say which one that is. What that app shows is read by nobody, so the system asks the
+//! itself: stand over the app in front. Which one that is, and what it shows, is read by nobody, so the system asks the
 //! person for no leave.
 //!
 //! What another system needs of its own is behind a trait, a window that stands over other apps ([`Over`]), and a few calls
@@ -110,26 +110,14 @@ pub(crate) struct Home {
     cwd: String,
 }
 
-/// An app of the person's, as the system's workspace has it: nothing of what it shows is known.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub(crate) struct Theirs {
-    /// The system's id of it, or its name where it has none.
-    pub(crate) id: String,
-    pub(crate) name: String,
-}
-
 /// What a system gives. Each is called on the main thread.
 #[derive(Clone, Copy)]
 pub(crate) struct System {
     pub(crate) over: &'static dyn Over,
     /// Whether Localix Code is the app in front.
     pub(crate) is_front: fn() -> bool,
-    /// The app in front, and where its window stands.
-    pub(crate) front: fn() -> Option<(Theirs, Option<Rect>)>,
-    /// Has that app come in front, and calls back once it is there; at once, where it does not run.
-    pub(crate) bring: fn(&Theirs, Box<dyn FnOnce()>),
-    /// That app's picture, a PNG.
-    pub(crate) icon: fn(&Theirs) -> Option<Vec<u8>>,
+    /// Where the window of the app in front stands, if it has one; none, Localix Code is in front.
+    pub(crate) front: fn() -> Option<Option<Rect>>,
     /// Tells Localix Code's window in front, or the one that was last, that this chat is to be shown there; with the flag it is
     /// brought in front first.
     pub(crate) home: fn(&AppHandle, Home, bool),
@@ -202,23 +190,6 @@ impl Anywhere {
     /// Opens it over the app that has just come in front of Localix Code, once the page is there.
     pub(crate) fn open(&self) {
         self.with(On::call);
-    }
-
-    /// That app comes in front, and the window opens over it with the chat `from`; or, where the app runs no more, over what is in
-    /// front: a talk outlives the app it was asked in.
-    pub(crate) fn bring(&self, app: &AppHandle, theirs: &Theirs, from: String) {
-        let app = app.clone();
-        // Outside the lock: it may be called back at once.
-        (self.system.bring)(
-            theirs,
-            Box::new(move || {
-                app.state::<Self>().with(|on| {
-                    // The system may tell of it only after this.
-                    on.other();
-                    on.open(Some(from), true);
-                });
-            }),
-        );
     }
 
     /// Localix Code has come in front, or, not `code`, another app.

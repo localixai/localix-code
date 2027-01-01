@@ -10,7 +10,7 @@ import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 
 import { usePageSelector } from './snapshot.ts'
-import { picturesOf } from '../controls/session-mark.tsx'
+import { svgOf } from '../controls/session-mark.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { PaletteCommand, PaletteSources } from '../palette/palette-entries.ts'
 import type { Scope } from '../palette/palette.tsx'
@@ -99,10 +99,9 @@ function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   const { find, store, folder, openFile, openProject } = props
-  const { sessions, harnesses, apps, projects } = usePageSelector(store, (snap) => ({
+  const { sessions, harnesses, projects } = usePageSelector(store, (snap) => ({
     sessions: snap.view.sessions,
     harnesses: snap.view.connection.harnesses,
-    apps: snap.view.apps,
     projects: snap.view.projects,
   }))
   const sources: PaletteSources = {
@@ -111,7 +110,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       id: row.id,
       title: row.title,
       updatedAt: row.updatedAt,
-      mark: { of: row, ...picturesOf(row, { harnesses, apps }) },
+      mark: { of: row, svg: svgOf(row, harnesses) },
     })),
     projects,
     commands: commandsOf(props),

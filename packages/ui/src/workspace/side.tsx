@@ -126,7 +126,7 @@ function Sessions(props: {
   readonly openProject: ((path: string) => void) | undefined
 }) {
   const { store, folder, openProject } = props
-  const { route, sessions, projects, listing, harnesses, apps, terminals } = usePageSelector(
+  const { route, sessions, projects, listing, harnesses, terminals } = usePageSelector(
     store,
     (snap) => ({
       route: snap.route,
@@ -134,7 +134,6 @@ function Sessions(props: {
       projects: snap.view.projects,
       listing: snap.view.listing,
       harnesses: snap.view.connection.harnesses,
-      apps: snap.view.apps,
       terminals: snap.view.terminals.list,
     }),
   )
@@ -155,7 +154,6 @@ function Sessions(props: {
         rows={mine}
         listing={listing}
         harnesses={harnesses}
-        apps={apps}
         folders={folders}
         open={(row) => store.host.navigate({ kind: 'session', session: row.id })}
         start={null}

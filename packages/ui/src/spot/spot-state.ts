@@ -2,34 +2,9 @@
 import type { SessionId } from '@localix-code/contracts'
 
 import type { Fell } from '../voice/voice-ends.ts'
-import type { SpotApp, SpotNow } from './spot-port.ts'
+import type { SpotNow } from './spot-port.ts'
 import type { Unread } from './spot-unread.ts'
 import { ALL_READ } from './spot-unread.ts'
-
-/** A talk that was left: one of the stack in the corner of the screen, by the app it was asked in. */
-export interface Work {
-  readonly session: SessionId
-  readonly app: SpotApp
-  /** The agent is done. */
-  readonly ended: boolean
-  /** The person was at the talk when it was, or has come to it since. */
-  readonly seen: boolean
-}
-
-/** The stack but for that chat. */
-export const without = (works: readonly Work[], session: string | null): readonly Work[] =>
-  works.filter((work) => work.session !== session)
-
-/** The stack once the agents that are not at work any more are done; null, nothing of it changed. */
-export function overIn(
-  works: readonly Work[],
-  isBusy: (id: SessionId) => boolean,
-): readonly Work[] | null {
-  const isDone = ({ ended, session }: Work): boolean => !ended && !isBusy(session)
-  return works.some(isDone)
-    ? works.map((work) => (isDone(work) ? { ...work, ended: true } : work))
-    : null
-}
 
 export interface SpotState extends Unread {
   readonly stage: 'gone' | 'open'
@@ -41,8 +16,6 @@ export interface SpotState extends Unread {
   readonly drawn: number
   /** Which opening this is, by the shell's count; null, it is under none. */
   readonly opening: number | null
-  /** The app it stands over. */
-  readonly app: SpotApp | null
   readonly now: SpotNow | null
   /** Asked, and the agent has not begun yet: it may have to be started first. */
   readonly starting: boolean
@@ -53,8 +26,6 @@ export interface SpotState extends Unread {
   readonly held: boolean
   /** Why a voice ended by itself; null, none did just now. */
   readonly fell: Fell | null
-  /** The stack: the talks that were left. */
-  readonly works: readonly Work[]
   /** The chat that is open in Localix Code, or that they went to here: the folded window has it too. */
   readonly current: string | null
   /** The person put the folded window away, until the next time they open it. */
@@ -67,14 +38,12 @@ export const NOTHING: SpotState = {
   turn: 0,
   drawn: 0,
   opening: null,
-  app: null,
   now: null,
   starting: false,
   session: null,
   speaks: false,
   held: false,
   fell: null,
-  works: [],
   current: null,
   ...ALL_READ,
   away: false,

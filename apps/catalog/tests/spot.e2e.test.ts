@@ -1,8 +1,8 @@
 /**
  * The window over other apps as a person uses it, in a browser that draws it: an answer is asked for
  * where the field was, under the line that has Stop; at work it is one line, which a press unfolds and
- * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another app comes out of the
- * stack and folds back into it; the sessions before are a press away; folded it is a shelf at the edge of the screen; a picture opened large goes
+ * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another session stands over the
+ * chat and folds back to its mark; the sessions before are a press away; folded it is a shelf at the edge of the screen; a picture opened large goes
  * back to the talk.
  */
 import type { Page } from '@playwright/test'
@@ -96,17 +96,17 @@ test('another project is chosen in the window, and the next question is of it', 
   await expect(page.locator('.lx-composer-input')).toBeVisible()
 })
 
-test('a question from another app comes out of the stack, and folds back into it', async ({
+test('a question from another session stands over the chat, and folds back to its mark', async ({
   page,
 }) => {
   await opened(page, 'works-open-asks')
-  const ask = page.getByRole('region', { name: 'Safari asks you' })
+  const ask = page.getByRole('region', { name: 'Why does the total differ? asks you' })
   await expect(ask).toBeVisible()
   // The window under it is as it was, with its field.
   await expect(page.locator('.lx-composer-input')).toBeVisible()
   await ask.getByRole('button', { name: 'Fold' }).click()
   await expect(ask).toHaveCount(0)
-  await page.getByRole('button', { name: 'Safari: Asks you' }).click()
+  await page.getByRole('button', { name: 'Why does the total differ?: Asks you' }).click()
   await expect(ask).toBeVisible()
 })
 
@@ -137,7 +137,7 @@ test('the picture, the field and the tools begin on one line, and nothing but wo
       const range = document.createRange()
       range.selectNodeContents(document.querySelector('.lx-composer-input .cm-line') ?? document)
       const begins = [
-        document.querySelector('.lx-spot-head .lx-app-icon')?.getBoundingClientRect(),
+        document.querySelector('.lx-spot-head .lx-spot-icon')?.getBoundingClientRect(),
         range.getBoundingClientRect(),
         document.querySelector('.lx-foot-icon .lx-icon')?.getBoundingClientRect(),
       ]
@@ -148,7 +148,7 @@ test('the picture, the field and the tools begin on one line, and nothing but wo
       Math.max(...starts) - Math.min(...starts),
       `${state}: ${starts.join()}`,
     ).toBeLessThanOrEqual(1)
-    await expect(page.locator('.lx-dock').locator('.lx-app-icon, .lx-spot-note')).toHaveCount(0)
+    await expect(page.locator('.lx-dock').locator('.lx-spot-icon, .lx-spot-note')).toHaveCount(0)
   }
 })
 

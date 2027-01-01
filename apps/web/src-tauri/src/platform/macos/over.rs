@@ -1,37 +1,26 @@
 //! The card over other apps on the Mac (`crate::anywhere`): a panel of the system's own that has the keys while the app
 //! under it stays in front (`localix_macos::card`).
 
-use localix_macos::apps::{self, Named};
+use localix_macos::apps;
 use localix_macos::card::{self, Frame, Keys, Told};
 use tauri::WebviewWindow;
 
 use super::wing;
-use crate::anywhere::{Heard, Manner, Over, Rect, System, Theirs};
+use crate::anywhere::{Heard, Manner, Over, Rect, System};
 
 /// What the Mac gives for a window over any app.
 pub(super) const SYSTEM: System = System {
     over: &Panel,
     is_front: apps::is_front,
     front,
-    bring,
-    icon,
     home: wing::home,
     folds: wing::folds,
     voices: wing::voices,
 };
 
-/// The app in front, and where its window stands.
-fn front() -> Option<(Theirs, Option<Rect>)> {
-    let (Named { id, name }, at) = apps::front()?;
-    Some((Theirs { id, name }, at.map(rect)))
-}
-
-fn bring(app: &Theirs, then: Box<dyn FnOnce()>) {
-    apps::bring(&app.id, then);
-}
-
-fn icon(app: &Theirs) -> Option<Vec<u8>> {
-    localix_macos::icons::of(&app.id)
+/// Where the window of the app in front stands.
+fn front() -> Option<Option<Rect>> {
+    apps::front().map(|at| at.map(rect))
 }
 
 struct Panel;

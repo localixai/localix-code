@@ -6,7 +6,7 @@
 import type { Ask, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
 import { useCallback, useMemo, useRef } from 'react'
 
-import { marksOf, picturesOf } from '../controls/session-mark.tsx'
+import { svgOf } from '../controls/session-mark.tsx'
 import { useHost } from '../host.tsx'
 import type { UiHost } from '../host.tsx'
 import { askWords } from '../lib/ask-words.ts'
@@ -82,7 +82,7 @@ function itemOf(
     name: sessionTitle(row),
     is,
     says: last ?? folderName(row.cwd),
-    led: { of: row, ...picturesOf(row, marksOf(view)) },
+    led: { of: row, svg: svgOf(row, view.connection.harnesses) },
   }
   if (is === 'works') return { ...item, stop: () => host.post({ type: 'cancel', session: row.id }) }
   return is === 'asks' && session !== undefined && ask !== undefined
@@ -125,7 +125,7 @@ export function SpotShelf(props: {
         items={items}
         edge={smallEdge}
         pick={talk.pick}
-        open={() => port.open(null, true)}
+        open={() => port.open(true)}
         call={useOnCall()}
         news={view.settings.notifications === 'off' ? null : state.came}
       />

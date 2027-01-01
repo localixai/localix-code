@@ -80,14 +80,14 @@ test('called to a question over an agent at work, the question has the keys', as
   expect(document.activeElement === question()).toBe(true)
 })
 
-test('while the open chat asks, another chat’s question waits behind its picture until it is pressed', async () => {
+test('while the open chat asks, another chat’s question waits by its mark until it is pressed', async () => {
   const { calls, asks, asksHere } = await drawn('running')
   await calls(1)
   await asksHere()
   await asks()
   expect(question()).toBeNull()
-  const picture = document.querySelector<HTMLElement>('.lx-spot-stack .lx-spot-small')
-  expect(picture?.getAttribute('aria-label')).toBe('Dogs: Asks you')
-  await act(async () => picture?.click())
+  const waits = document.querySelector<HTMLElement>('.lx-spot-others .lx-spot-small')
+  expect(waits?.getAttribute('aria-label')).toBe('Dogs: Asks you')
+  await act(async () => waits?.click())
   expect(question()).not.toBeNull()
 })

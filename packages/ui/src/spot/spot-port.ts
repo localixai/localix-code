@@ -1,19 +1,11 @@
 /**
- * What a host's shell gives the small window over other apps (docs/ui.md "Over other apps"): which app is
- * in front, and the window itself, shown, moved and put away; the agent and the session are the
+ * What a host's shell gives the small window over other apps (docs/ui.md "Over other apps"): the window itself, shown, moved and put away; the agent and the session are the
  * page's own (`machine-window.ts`). What the shell tells is parsed where it comes in
  * (`apps/web` `tauri-spot.ts`).
  */
 
 import type { Edge } from '../shelf/shelf-item.ts'
 import type { Part } from '../shelf/shelf-room.ts'
-
-/** An app of the person's, as the system's workspace knows it: nothing of what it shows is known. */
-export interface SpotApp {
-  /** The system's id of it, or its name where it has none. */
-  readonly id: string
-  readonly name: string
-}
 
 /** What is open in Localix Code: the chat, its own folder, and what a new one starts with to be of the
  *  same agent. `folder` is always there: the shell has one for no project. */
@@ -31,12 +23,8 @@ export type SpotTold =
       readonly kind: 'opened'
       /** Which opening this is, by the shell's count: what is told of an earlier one is over. */
       readonly opening: number
-      /** The chat it is opened with (`bring`, `open`); null, whichever goes on. */
-      readonly from: string | null
       /** The person asked for it, and it has the keys. */
       readonly asked: boolean
-      /** The app it stands over. */
-      readonly app: SpotApp
       readonly now: SpotNow
     }
   /** The person clicked in the app under the open window. */
@@ -82,17 +70,12 @@ type SpotLeaves = 'folds' | 'stays' | 'goes'
 export interface SpotPort {
   /** Hears what the shell tells, until the returned call. */
   readonly hear: (heard: (told: SpotTold) => void) => () => void
-  /** The picture of an app, as an address a page can show. */
-  readonly icon: (app: SpotApp) => Promise<string>
   /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
   readonly size: (size: SpotSize) => void
   /** Where the folded window is drawn, in the page: it takes the pointer there alone, and the rest is the app's under it. */
   readonly parts: (drawn: readonly Part[]) => void
-  /** Opens the window over the app in front, with the chat `from`. `asked`: as the shortcut does; else it
-   *  takes no keys. */
-  readonly open: (from: string | null, asked: boolean) => void
-  /** Brings that app in front, where it still runs, and opens this window over it with the chat. */
-  readonly bring: (app: SpotApp, from: string) => void
+  /** Opens the window over the app in front. `asked`: as the shortcut does; else it takes no keys. */
+  readonly open: (asked: boolean) => void
   /** The pointer is down on ground of the window's own: it goes with it until it is let go. */
   readonly drag: () => void
   /** The keys are the app's again. `opening`: the one it was; a later one stays. */

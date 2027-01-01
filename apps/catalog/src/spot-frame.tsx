@@ -1,9 +1,9 @@
 /**
  * The window over other apps, alone (`?spot=<state>`): the ui's own page of it over a stand-in for
- * the shell and for the machine, told what each would tell for the state: which app it is over, what
+ * the shell and for the machine, told what each would tell for the state: what
  * the person asks, and what the agent has answered by then. Settings' section of it is here too.
  */
-import type { SpotApp, SpotPort, SpotTold } from '@localix-code/ui'
+import type { SpotPort, SpotTold } from '@localix-code/ui'
 import { mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
 import { beginCall, setPreference, shrinkCall, WingSection } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
@@ -46,20 +46,6 @@ function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
   void button(root, '[role="switch"]').then(() => localStorage.removeItem('lx-preferences'))
 }
 
-/** A page of text, a letter and a table. */
-const PICTURES = [
-  ['#e08a2c', 'M12 13h16M12 18h16M12 23h16M12 28h9'],
-  ['#2f7cf6', 'M10 13h20v14H10zM10 14l10 8 10-8'],
-  ['#3aa76d', 'M11 12h18v16H11zM11 18h18M11 23h18M18 12v16'],
-] as const
-
-/** An app's picture, as a Mac's are: a rounded square of a colour of its own, with what the app is for. */
-const appPicture = ({ name }: SpotApp): string => {
-  const [colour, glyph] = PICTURES[name.length % PICTURES.length] ?? PICTURES[0]
-  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><path d="${glyph}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-  return `data:image/svg+xml,${encodeURIComponent(icon)}`
-}
-
 const button = (root: HTMLElement, selector: string) =>
   comes(() => root.querySelector<HTMLElement>(selector) ?? undefined)
 
@@ -100,23 +86,23 @@ async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promi
   for (const each of presses) (await button(root, each))?.click()
 }
 
-/** The window is left for another app, and maybe opened in a third. */
+/** The window is left, and another session begun in it and left, and maybe it is opened again. */
 async function leaves(
-  { leaves: other, next }: SpotFrame,
+  { leaves: isLeft, next }: SpotFrame,
   talk: SpotTalk,
   tell: (told: SpotTold) => void,
 ): Promise<void> {
-  if (other !== undefined) {
+  if (isLeft) {
     talk.leave()
-    tell(opened(other, 2))
+    tell(opened(2))
     await begins(talk)
     await says(talk, 'Draft a reply to the invoice')
   }
-  if (other !== undefined || next !== undefined) talk.leave()
-  if (next !== undefined) tell(opened(next, 3))
+  if (isLeft || next) talk.leave()
+  if (next) tell(opened(3))
 }
 
-/** What the first app's agent asks, or the picture it took opened large. */
+/** What the first session's agent asks, or the picture it took opened large. */
 async function stands(
   root: HTMLElement,
   { asks, enlarges }: SpotFrame,
@@ -150,7 +136,6 @@ export function drawSpot(root: HTMLElement, name: string): void {
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
   const port: SpotPort = {
-    icon: (app) => Promise.resolve(appPicture(app)),
     hear: (heard) => {
       tell = heard
       if (frame.told !== null) queueMicrotask(() => heard(frame.told as SpotTold))
@@ -159,7 +144,6 @@ export function drawSpot(root: HTMLElement, name: string): void {
     size: none,
     open: none,
     leave: none,
-    bring: none,
     parts: none,
     drag: none,
     home: none,

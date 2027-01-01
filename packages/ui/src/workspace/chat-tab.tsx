@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
-import { marksOf, picturesOf, SessionMark } from '../controls/session-mark.tsx'
+import { svgOf, SessionMark } from '../controls/session-mark.tsx'
 import type { PageStore } from '../page/store.ts'
 import { usePageSelector } from './snapshot.ts'
 import { chatOf } from './route.ts'
@@ -18,12 +18,12 @@ export interface ChatTab {
 
 /** The mark of the session that is open; of a new one, a chat's. */
 export function ChatMark({ store }: { readonly store: PageStore }) {
-  const { row, ...pictures } = usePageSelector(store, ({ view, route }) => {
+  const { row, svg } = usePageSelector(store, ({ view, route }) => {
     const id = chatOf(route)
     const found = view.sessions.find((each) => each.id === id)
-    return { row: found, ...picturesOf(found, marksOf(view)) }
+    return { row: found, svg: svgOf(found, view.connection.harnesses) }
   })
-  return <SessionMark of={row} {...pictures} size={13} />
+  return <SessionMark of={row} svg={svg} size={13} />
 }
 
 export function ChatTabButton({ tab }: { readonly tab: ChatTab }) {

@@ -37,7 +37,7 @@ function itemsOf(many: boolean): readonly ShelfItem[] {
       name: many ? `${title}, ${title}` : title,
       is,
       says,
-      led: { of: row, svg, picture: null },
+      led: { of: row, svg },
     }
   })
 }

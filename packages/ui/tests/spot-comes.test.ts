@@ -4,8 +4,8 @@
  */
 import { expect, test } from 'bun:test'
 
-import { MAIL, NOW, opened } from './support/spot.ts'
-import { begun, named } from './support/spot-begun.ts'
+import { NOW, opened } from './support/spot.ts'
+import { begun } from './support/spot-begun.ts'
 
 const ids = (of: Iterable<string>) => Array.from(of, String)
 const at = (turn: 'idle' | 'running' | 'waiting', id = 'far') => [{ id, turn }]
@@ -18,7 +18,7 @@ test('an answer that comes while it is folded opens nothing, and is unread until
   expect([ids(unread), String(came?.id), called]).toEqual([['far'], 'far', []])
   tell({ kind: 'now', now: NOW })
   talk.pick('far')
-  tell(opened(MAIL, 1))
+  tell(opened(1))
   expect([String(talk.state().current), talk.state().unread.size]).toEqual(['far', 0])
 })
 
@@ -46,7 +46,7 @@ test('what they have open before them is read as it comes', () => {
   opens('far')
   lists(at('running'))
   talk.pick('far')
-  tell(opened(MAIL, 1))
+  tell(opened(1))
   lists(at('idle'))
   expect(talk.state().unread.size).toBe(0)
 })
@@ -55,7 +55,7 @@ test('folded with what had come before, it does not look out with that again', (
   const { tell, talk, lists } = begun()
   lists(at('running'))
   lists(at('idle'))
-  tell(opened(named('Slack'), 1))
+  tell(opened(1))
   talk.leave()
   expect([ids(talk.state().unread), talk.state().came]).toEqual([['far'], null])
 })
@@ -70,7 +70,7 @@ test('back in Localix Code all of it is read', () => {
 
 test('opened with nobody asking it is theirs as soon as they do something in it', () => {
   const { tell, talk } = begun()
-  tell(opened(MAIL, 1, null, false))
+  tell(opened(1, false))
   expect(talk.state().by).toBe('itself')
   talk.coming.stay()
   expect(talk.state().by).toBe('person')

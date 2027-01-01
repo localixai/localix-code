@@ -1,14 +1,14 @@
 /**
- * The states the catalogue draws the window over other apps in (`spot-frame.tsx`): which app it is over,
- * what the person asks, what the agent answers, and what stands in the stack by then.
+ * The states the catalogue draws the window over other apps in (`spot-frame.tsx`): what the
+ * person asks, what the agent answers, and what other sessions are at by then.
  */
 import type { VOICES } from '@localix-code/fixtures'
-import type { SpotApp, SpotTold } from '@localix-code/ui'
+import type { SpotTold } from '@localix-code/ui'
 
 import { askStates } from './spot-asks.ts'
 import { callStates } from './spot-calls.ts'
 import { doneStates } from './spot-done.ts'
-import { MAIL, SAFARI, SAYS, SLACK } from './spot-looks.ts'
+import { SAYS } from './spot-looks.ts'
 import type { Other } from './spot-others.ts'
 import { OTHERS } from './spot-others.ts'
 import { SETTINGS } from './spot-settings.ts'
@@ -21,10 +21,10 @@ export interface SpotFrame {
   readonly types?: string
   /** What it asks: leave to run a command. */
   readonly asks?: 'run'
-  /** Left while its agent works, then another app, left before its agent is done. */
-  readonly leaves?: SpotApp
-  /** Opened in this app after that. */
-  readonly next?: SpotApp
+  /** Left while its agent works; another session is begun then, and left before its agent is done. */
+  readonly leaves?: true
+  /** Opened after that. */
+  readonly next?: true
   /** Words of the person's own, asked at once. */
   readonly own?: string
   /** Then a session is begun anew, and these are the words asked in it. */
@@ -61,12 +61,10 @@ const NOW = {
   harness: null,
   options: [],
 }
-export const opened = (app: SpotApp, opening = 1): SpotTold => ({
+export const opened = (opening = 1): SpotTold => ({
   kind: 'opened',
   opening,
-  from: null,
   asked: true,
-  app,
   now: NOW,
 })
 
@@ -88,15 +86,15 @@ const WORKING = {
   busy: true,
 } as const
 
-/** Two apps left while their agents work: the first one's goes on, the second one's is done since. */
+/** Two sessions left while their agents work: the first one's goes on, the second one's is done since. */
 const LEFT = {
-  told: opened(SAFARI),
+  told: opened(),
   own: WHY,
   answer: 'The receipt rounds once more.',
-  leaves: MAIL,
+  leaves: true,
 } as const
 
-const AT = opened(MAIL)
+const AT = opened()
 
 export const STATES: Readonly<Record<string, SpotFrame>> = {
   ...doneStates(AT, TALKED),
@@ -189,7 +187,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     told: AT,
     own: WHY,
     answer: SAYS,
-    next: SLACK,
+    next: true,
   },
   sessions: {
     label: 'The sessions before',
@@ -214,11 +212,10 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     ...LEFT,
     asks: 'run',
   },
-  'works-open': { label: 'Open, with the stack', ...LEFT, next: SLACK },
   'works-open-asks': {
-    label: 'Open, and another app asks',
+    label: 'Open, and another session asks',
     ...LEFT,
-    next: SLACK,
+    next: true,
     asks: 'run',
   },
   'other-questions': { ...OTHERS.questions, told: AT },

@@ -7,8 +7,8 @@ import { expect, test } from 'bun:test'
 
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { MAIL, machine, NOW, opened, says, shell } from './support/spot.ts'
-import { named, turn } from './support/spot-begun.ts'
+import { machine, NOW, opened, says, shell } from './support/spot.ts'
+import { turn } from './support/spot-begun.ts'
 
 const CHATS = [
   { id: 'c1', cwd: '/w/shop' },
@@ -21,8 +21,8 @@ function window() {
   const talk = new SpotTalk(at.store, sh.port)
   at.lists(CHATS)
   /** Opened, as `session` is open in Localix Code. */
-  const over = (session: string | null, app = MAIL, opening = 1) =>
-    sh.tell({ ...opened(app, opening), now: { ...NOW, session } })
+  const over = (session: string | null, opening = 1) =>
+    sh.tell({ ...opened(opening), now: { ...NOW, session } })
   const now = () => talk.state().session
   return { ...at, ...sh, talk, over, now: () => String(now()) }
 }
@@ -53,12 +53,12 @@ test('another chat picked here stays the one, until something else is opened the
   talk.pick('c2')
   expect([now(), talk.state().now?.folder]).toEqual(['c2', '/w/atlas'])
   talk.leave()
-  over('c1', named('Slack'), 2)
+  over('c1', 2)
   expect(now()).toBe('c2')
   talk.leave()
-  over('c2', MAIL, 3)
+  over('c2', 3)
   talk.leave()
-  over('c1', MAIL, 4)
+  over('c1', 4)
   expect(now()).toBe('c1')
 })
 
@@ -85,27 +85,6 @@ test('back in Localix Code, it shows the chat they were at, and the window goes 
   // The shell shuts it once it is there.
   tell({ kind: 'closed' })
   expect(talk.state().stage).toBe('gone')
-})
-
-test('a chat taken back to Localix Code at work is no more of the stack here: it is read there', async () => {
-  const { over, talk, tell, tells, opens } = window()
-  over('c1')
-  opens('c1')
-  await says(talk)
-  tells('c1', turn('running'))
-  tell({ kind: 'home' })
-  tell({ kind: 'closed' })
-  expect(talk.state().works).toEqual([])
-  tells('c1', turn('idle'))
-  // Folded with an agent at work, it is one of the stack, until the person has it there.
-  over('c2')
-  opens('c2')
-  await says(talk)
-  tells('c2', turn('running'))
-  talk.leave()
-  expect(talk.state().works.map(({ session }) => String(session))).toEqual(['c2'])
-  tell({ kind: 'home' })
-  expect(talk.state().works).toEqual([])
 })
 
 test('by its own menu it has Localix Code come in front', () => {
@@ -168,7 +147,7 @@ test('one made for the project before goes, and one of this project comes', () =
   const { over, now, tell, of, answer } = window()
   over(null)
   tell({ kind: 'closed' })
-  tell({ ...opened(MAIL, 2), now: ELSEWHERE })
+  tell({ ...opened(2), now: ELSEWHERE })
   // The one on its way is still of the project before.
   answer()
   expect(now()).toBe('null')

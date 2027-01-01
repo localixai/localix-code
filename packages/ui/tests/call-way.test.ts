@@ -19,7 +19,7 @@ import { setWing } from '../src/wing/wing-on.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { openPage } from './support/page.ts'
-import { MAIL, machine, opened } from './support/spot.ts'
+import { machine, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 import { fakeWing } from './support/wing.ts'
 
@@ -95,14 +95,14 @@ test('the small window opens over the app the person went to, and takes the call
   const big = other()
   const { tell, talk, asks, due, called, tells } = begun()
   stops.push(talk.stop)
-  await asks(MAIL, 1, 's1', false)
+  await asks(1, 's1', false)
   tells('s1', turn('idle'))
   called.length = 0
   await big.says({ away: { id: 'other', call: CALL, chat: 's1' } })
   expect([called, callNow()]).toEqual([[], null])
   for (const each of due.splice(0)) each()
-  expect(called).toContain('open null unasked')
-  tell(opened(MAIL, 2, null, false))
+  expect(called).toContain('open unasked')
+  tell(opened(2, false))
   await told()
   expect(callNow()).toMatchObject({ session: 's1', small: true, spent: 5000 })
   expect(big.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
@@ -116,8 +116,8 @@ test('the small window opens over the app the person went to, and takes the call
 async function unfolded(state: 'idle' | 'running', session = CALL.session) {
   const at = begun()
   stops.push(at.talk.stop)
-  await at.asks(MAIL, 1, 's1', state === 'idle')
-  at.tell(opened(MAIL, 2, null))
+  await at.asks(1, 's1', state === 'idle')
+  at.tell(opened(2))
   beginCall(session)
   shrinkCall(false)
   at.called.length = 0
@@ -151,7 +151,7 @@ test('on to another app the call goes as its card', async () => {
   const { tell, talk, due } = await unfolded('idle')
   tell({ kind: 'closed' })
   due.shift()?.()
-  tell(opened(MAIL, 3, null, false))
+  tell(opened(3, false))
   expect([talk.state().opening, callNow()?.small]).toEqual([3, true])
 })
 
@@ -188,8 +188,8 @@ test('a message that is being spoken goes with the person over the apps, and hom
   const big = other()
   const { tell, talk, asks, due, called } = begun()
   stops.push(talk.stop)
-  await asks(MAIL, 1, 's1', true)
-  tell(opened(MAIL, 2, null))
+  await asks(1, 's1', true)
+  tell(opened(2))
   const voice = records()
   let kept = 0
   const heard = { keep: () => void (kept += 1), waits: () => false }
@@ -201,8 +201,8 @@ test('a message that is being spoken goes with the person over the apps, and hom
   // It stays in sight and open on the way, and the voice in it never stops.
   expect([talk.state().stage, called]).toEqual(['open', ['stays']])
   due.shift()?.()
-  expect(called).toContain('open null unasked')
-  tell(opened(MAIL, 3, null, false))
+  expect(called).toContain('open unasked')
+  tell(opened(3, false))
   await told()
   expect(talk.state()).toMatchObject({ stage: 'open', opening: 3, drawn, speaks: true })
   for (const each of due.splice(0)) each()
@@ -214,15 +214,15 @@ test('a message that is being spoken goes with the person over the apps, and hom
   called.length = 0
   tell({ kind: 'closed' })
   for (const each of due.splice(0)) each()
-  expect(called).not.toContain('open null unasked')
+  expect(called).not.toContain('open unasked')
   voice.stop()
 })
 
 test('where the window does not open over the next app it folds, with what was heard kept', async () => {
   const { tell, talk, asks, due } = begun()
   stops.push(talk.stop)
-  await asks(MAIL, 1, 's1', true)
-  tell(opened(MAIL, 2, null))
+  await asks(1, 's1', true)
+  tell(opened(2))
   due.length = 0
   const voice = records()
   let kept = 0
@@ -275,7 +275,7 @@ test('a switch between other apps cannot restart a call ended on the way', async
   tell({ kind: 'closed' })
   due.shift()?.()
   endCall()
-  tell(opened(MAIL, 3, null, false))
+  tell(opened(3, false))
   expect(callNow()).toBeNull()
 })
 
@@ -322,5 +322,5 @@ test('back before the small window opens: nothing comes up over the app', async 
   await big.says({ away: { id: 'other', call: CALL, chat: 's1' } })
   await big.says({ withdrawn: 'other' })
   for (const each of due.splice(0)) each()
-  expect(called).not.toContain('open null unasked')
+  expect(called).not.toContain('open unasked')
 })

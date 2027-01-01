@@ -13,7 +13,7 @@ globalThis.cancelAnimationFrame = (at) => page.cancelAnimationFrame(at as never)
 afterAll(() => page.close())
 
 const did: string[] = []
-const led = { of: undefined, svg: null, picture: null }
+const led = { of: undefined, svg: null }
 const ITEMS: readonly ShelfItem[] = [
   { id: 'a', name: 'Build', is: 'works', says: 'Testing', led, stop: () => void did.push('stop') },
   {

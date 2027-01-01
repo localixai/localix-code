@@ -1,6 +1,6 @@
 /**
  * The window's one line while its agent works or waits for a word: the sessions, what the agent is at in
- * its own words, the other apps' pictures, Stop and Fold, always at the same end. A press on the words
+ * its own words, what others ask, Stop and Fold, always at the same end. A press on the words
  * unfolds the talk, to read along or to say more.
  */
 import type { SessionId } from '@localix-code/contracts'
@@ -10,16 +10,14 @@ import { IconButton } from '../controls/button.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { holdCall } from '../voice/call.ts'
 import { useHeardNow } from '../voice/stop-ear.ts'
-import type { Mark } from './app-icon.tsx'
+import type { Mark } from './spot-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
-import type { SpotPort } from './spot-port.ts'
 import type { Session } from './spot-sessions.tsx'
 import { SpotSessions } from './spot-sessions.tsx'
 import type { SpotTalk } from './spot-talk.ts'
 
 export function SpotLine(props: {
   readonly sessions: readonly Session[]
-  readonly port: SpotPort
   readonly mark: Mark
   readonly says: string
   readonly others: ReactNode
@@ -29,11 +27,11 @@ export function SpotLine(props: {
   readonly session: SessionId
   readonly ask: MenuAsk | null
 }) {
-  const { sessions, port, mark, says, others, talk, unfold, stop, session, ask } = props
+  const { sessions, mark, says, others, talk, unfold, stop, session, ask } = props
   const heard = useHeardNow(session)
   return (
     <div className="lx-spot-line" role="group" aria-label="The agent is at work">
-      <SpotSessions all={sessions} pick={talk.pick} port={port} mark={mark} ask={ask} />
+      <SpotSessions all={sessions} pick={talk.pick} mark={mark} ask={ask} />
       <button
         type="button"
         className="lx-spot-line-open"

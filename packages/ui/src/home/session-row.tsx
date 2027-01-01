@@ -65,9 +65,8 @@ const STATE: { readonly [S in TurnState]: (row: Row) => string | null } = {
 export interface SessionRowProps {
   readonly row: Row
   readonly now: number
-  /** Its agent's mark and its app's picture (`picturesOf`). */
+  /** Its agent's mark (`svgOf`). */
   readonly svg: string | null
-  readonly picture: string | null
   readonly open: (row: Row) => void
   /** The folder's name is said only where chats of several folders mix. */
   readonly showFolder: boolean
@@ -103,7 +102,7 @@ function Meta(props: {
 function RowButton(
   props: SessionRowProps & { readonly rename: () => void; readonly menu: boolean },
 ) {
-  const { row, now, svg, picture, open, showFolder, manage, work, menu } = props
+  const { row, now, svg, open, showFolder, manage, work, menu } = props
   const host = useOptionalHost()
   const face = useRef<HTMLButtonElement>(null)
   const hold = useHold(() =>
@@ -136,7 +135,7 @@ function RowButton(
       {...drag}
     >
       <span className="lx-row-lead">
-        <SessionMark of={row} svg={svg} picture={picture} />
+        <SessionMark of={row} svg={svg} />
       </span>
       <span className="lx-row-body">
         <span className="lx-row-main">
@@ -180,7 +179,7 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
         row={row}
         lead={
           <span className="lx-row-lead">
-            <SessionMark of={row} svg={props.svg} picture={props.picture} />
+            <SessionMark of={row} svg={props.svg} />
           </span>
         }
         meta={<Meta row={row} folder={folder} work={work !== undefined} />}

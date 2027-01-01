@@ -10,7 +10,7 @@ export interface ShelfItem {
   readonly is: Standing
   /** What it asks, or said last; until it has, what it is at. */
   readonly says: string
-  readonly led: Pick<SessionMarkProps, 'of' | 'svg' | 'picture'>
+  readonly led: Pick<SessionMarkProps, 'of' | 'svg'>
   /** A question that a yes or a no answers, here, over whatever they are at; absent, it is answered in its chat. */
   readonly answers?: { readonly yes: string; readonly say: (is: boolean) => void }
   /** Ends its work. */

@@ -139,7 +139,7 @@ impl On {
         self.leave(self.turns.front(), Leaves::Goes);
         self.hears = true;
         if std::mem::take(&mut self.called) {
-            self.open(None, true);
+            self.open(true);
         }
     }
 
@@ -149,7 +149,7 @@ impl On {
         self.sight.other();
         self.called = !self.hears;
         if self.hears {
-            self.open(None, true);
+            self.open(true);
         }
     }
 
@@ -170,7 +170,7 @@ impl On {
         let folds = self.seen && self.keys.load(Ordering::Relaxed);
         let press = self.hold.down(folds);
         if !folds {
-            self.open(None, true);
+            self.open(true);
         }
         self.lasts(press);
     }

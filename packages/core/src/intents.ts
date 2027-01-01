@@ -46,7 +46,6 @@ import { onQueueNow, onQueueRemove, onQueueResume } from './queue-ask.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
-import { onAppIntent } from './apps.ts'
 import { onFavouriteIntent } from './favourites.ts'
 import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onAccountIntent } from './localix-account.ts'
@@ -146,7 +145,6 @@ const INTENTS: Intents = {
   'code.file': hosts,
   'code.terminal': hosts,
   pick: hosts,
-  'session.app': (tx, _view, intent) => onAppIntent(tx, intent),
   'model.favorite': (tx, _view, intent) => onFavouriteIntent(tx, intent),
   'project.pin': (tx, _view, intent) => onPinIntent(tx, intent),
   'project.forget': (tx, _view, intent) => onForgetIntent(tx, intent),

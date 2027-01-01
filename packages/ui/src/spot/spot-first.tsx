@@ -13,15 +13,13 @@ import type { Face } from './spot-face.ts'
 import { SpotSays } from './spot-foot.tsx'
 import { SpotHead } from './spot-head.tsx'
 import { SpotLine } from './spot-line.tsx'
-import type { SpotPort } from './spot-port.ts'
 import type { Session } from './spot-sessions.tsx'
 import { titleOf } from './spot-shown.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
 interface RoundProps {
   readonly talk: SpotTalk
-  readonly port: SpotPort
-  /** What goes on in other sessions, while it is small. */
+  /** What other sessions ask, while it is small. */
   readonly others: ReactNode
 }
 
@@ -38,13 +36,12 @@ export function First(props: {
   readonly ask: MenuAsk | null
 }) {
   const { open, session, answer, read, face, sessions, ask } = props
-  const { talk, port, others } = open
+  const { talk, others } = open
   const host = useHost()
   if (face === 'works' || face === 'asks')
     return (
       <SpotLine
         sessions={sessions}
-        port={port}
         mark={face === 'asks' ? 'warn' : 'spinner'}
         says={answer.says}
         others={others}
@@ -58,7 +55,6 @@ export function First(props: {
   return (
     <SpotHead
       talk={talk}
-      port={port}
       busy={answer.busy}
       // A question the agent did not take is in none of its turns, and still waits over the field.
       asked={session.items.length === 0 && face === 'fresh' ? null : titleOf(session)}

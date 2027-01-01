@@ -146,7 +146,6 @@ export function intentHandlers(
     'history.older': toCore,
     'usage.refresh': toCore,
     'model.favorite': toCore,
-    'session.app': toCore,
     'project.pin': toCore,
     'project.forget': toCore,
     setting: toCore,

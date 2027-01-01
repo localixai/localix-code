@@ -9,12 +9,11 @@
 import type { Listing, SessionRow, TurnState } from '@localix-code/contracts'
 import { TURN_STATES } from '@localix-code/contracts'
 
-import { askPictures } from './apps.ts'
 import { askedOf, harnessViews, deniedOf, roleless } from './daemon.ts'
 import { closeLocal, openSession } from './open.ts'
 import { harnessesChanged } from './draft.ts'
 import { rowTurn } from './fold-turn.ts'
-import { appOf, harnessOf } from './session-meta.ts'
+import { harnessOf } from './session-meta.ts'
 import { resetTasks } from './tasks/index.ts'
 import { UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
@@ -47,14 +46,12 @@ function rowOf(entry: Obj | null): SessionRow | null {
   if (!id || !madeHere(entry)) return null
   const turn = metaOf('SessionInfo', entry, 'ai.localix/turn')
   const state = within<TurnState>(TURN_STATES, turn?.state ?? null, 'idle')
-  const app = appOf(entry)
   const stopReason = UNDER_WAY[state] ? null : (turn?.stopReason ?? null)
   return {
     id,
     title: str(entry, 'title') ?? '',
     cwd: str(entry, 'cwd') ?? '',
     harness: harnessOf('SessionInfo', entry),
-    ...(app === null ? {} : { app }),
     turn: state,
     ...(stopReason === null ? {} : { stopReason }),
     ...momentsOf(entry, turn ?? null),
@@ -109,7 +106,6 @@ export function onList(tx: Tx, page: number, result: unknown): void {
   const partial = metaOf('ListSessionsResponse', answer, 'ai.localix/list')?.partial === true
   const listing: Listing = partial ? 'partial' : 'complete'
   emit(tx, { op: 'sessions', rows: staged, listing })
-  askPictures(tx, staged, true)
   // A chat opened before the list came may show a turn whose page did not hold its beginning.
   for (const row of staged) if (tx.state.live[row.id]?.turnUnsaid) rowTurn(tx, row.id, row.turn)
   endRecovery(tx)
@@ -129,7 +125,6 @@ const upsert: Change = (tx, change) => {
   if (!row) return log(tx, 'debug', 'a session change without its session')
   stage(tx, (rows) => withRow(rows, row))
   emit(tx, { op: 'row', row })
-  askPictures(tx, [row], false)
   if (tx.state.view.open[row.id]) {
     meta(tx, row.id, { title: row.title, harness: row.harness })
     rowTurn(tx, row.id, row.turn)

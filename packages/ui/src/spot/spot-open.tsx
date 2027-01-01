@@ -198,7 +198,7 @@ export function SpotOpen(props: OpenProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [opens])
   const shown = useShown(view, session)
-  const sessions = useSessions(state, talk, view)
+  const sessions = useSessions(state, view)
   useFocus(`${id} ${turn}`, session !== undefined && (face === 'fresh' || face === 'answer'))
   const box = usePictured<HTMLDivElement>()
   return (

@@ -1,5 +1,5 @@
 /**
- * The small window over the shell's commands and events: the app it stands over is parsed as it is told, and what cannot be
+ * The small window over the shell's commands and events: what it tells is parsed as it is told, and what cannot be
  * read is said and never drawn.
  */
 import { expect, test } from 'bun:test'
@@ -9,9 +9,8 @@ import type { SpotTold } from '@localix-code/ui'
 import type { ShellCalls } from '../src/host/platform/port.ts'
 import { tauriSpot } from '../src/host/platform/tauri-spot.ts'
 
-const APP = { id: 'com.apple.Safari', name: 'Safari' }
 const NOW = { session: null, project: '/w/shop', folder: '/w/shop', harness: null, options: [] }
-const OPENED = { app: APP, now: NOW, opening: 1, from: 's1', asked: true }
+const OPENED = { now: NOW, opening: 1, asked: true }
 
 function shell(answer: (command: string) => Promise<unknown> = () => Promise.resolve(null)) {
   const asked: (readonly [string, unknown])[] = []
@@ -64,7 +63,7 @@ test('what cannot be read is said and never told to the page', async () => {
   const heard: SpotTold[] = []
   spot.hear((told) => heard.push(told))
   await turns()
-  tell('opened', { ...OPENED, app: { id: 1 } })
+  tell('opened', { ...OPENED, now: { session: 1 } })
   tell('touched', {})
   tell('edge', { edge: 'middle' })
   expect(heard).toEqual([])
@@ -73,11 +72,4 @@ test('what cannot be read is said and never told to the page', async () => {
     'anywhere://touched could not be read',
     'anywhere://edge could not be read',
   ])
-})
-
-test('the picture of an app is an address, and one that is not there fails', async () => {
-  const there = shell(() => Promise.resolve('data:image/png;base64,aGk='))
-  expect(await there.spot.icon(APP)).toBe('data:image/png;base64,aGk=')
-  expect(there.asked).toEqual([['anywhere_icon', { app: APP }]])
-  expect(await shell().spot.icon(APP).catch(String)).toBe('Error: the picture could not be read')
 })

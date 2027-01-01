@@ -9,14 +9,12 @@ import type { MenuAsk } from '../controls/menu.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel, withKeys } from '../workspace/keys.ts'
 import { SpotFold } from './spot-fold.tsx'
-import type { SpotPort } from './spot-port.ts'
 import type { Session } from './spot-sessions.tsx'
 import { NEW_SESSION, SpotSessions } from './spot-sessions.tsx'
 import type { SpotTalk } from './spot-talk.ts'
 
 export function SpotHead(props: {
   readonly talk: SpotTalk
-  readonly port: SpotPort
   readonly busy: boolean
   /** What was asked in it last; null, nothing yet. */
   readonly asked: string | null
@@ -24,13 +22,12 @@ export function SpotHead(props: {
   readonly others: ReactNode
   readonly ask: MenuAsk | null
 }) {
-  const { talk, port, busy, asked, sessions, others, ask } = props
+  const { talk, busy, asked, sessions, others, ask } = props
   return (
     <div className="lx-spot-head">
       <SpotSessions
         all={sessions}
         pick={talk.pick}
-        port={port}
         mark={busy ? 'spinner' : null}
         title={asked || NEW_SESSION}
         ask={ask}

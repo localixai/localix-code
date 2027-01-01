@@ -327,24 +327,6 @@ img.lx-file-icon {
   object-fit: contain;
 }
 
-/* ─── The app a session is from: its picture, or the first letter of its name ─── */
-.lx-app-picture {
-  flex: none;
-  object-fit: contain;
-}
-
-.lx-app-letter {
-  display: grid;
-  flex: none;
-  border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-3);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
-  font-weight: 600;
-  line-height: 1;
-  place-items: center;
-}
-
 /* ─── A session row: where it is from in front, how it stands at the end, title and meta beside it ─── */
 .lx-row-lead {
   display: inline-flex;

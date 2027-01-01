@@ -19,7 +19,7 @@ import type {
   LinkHit,
   Suggestion,
 } from './context.ts'
-import type { AppRef, FieldValue } from './session.ts'
+import type { FieldValue } from './session.ts'
 import type { PromptPart } from './transcript.ts'
 import type { VoiceSaid } from './voice.ts'
 import type { WorkIntent } from './work-intents.ts'
@@ -201,7 +201,6 @@ export const INTENTS = [
   'code.terminal',
   'pick',
   'model.favorite',
-  'session.app',
   'project.pin',
   'project.forget',
   'setting',
@@ -396,13 +395,6 @@ export type Intent =
   | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */
   | { readonly type: 'model.favorite'; readonly value: string; readonly on: boolean }
-  /** The person asks a session from that app; `picture`: its PNG in base64, null where there is none. */
-  | {
-      readonly type: 'session.app'
-      readonly session: SessionId
-      readonly app: AppRef
-      readonly picture: string | null
-    }
   /** Pin a project to the top of the list, or put it back among the rest (localixd keeps it). */
   | { readonly type: 'project.pin'; readonly path: string; readonly pinned: boolean }
   /** Take a project off the list (its folder stays as it is). */

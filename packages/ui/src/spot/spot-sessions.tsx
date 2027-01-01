@@ -5,25 +5,22 @@
  * it. One that is picked goes on there and then. With one alone there is nothing to press.
  */
 import type { TurnState, ViewState } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { SessionMarkProps } from '../controls/session-mark.tsx'
-import { marksOf, picturesOf } from '../controls/session-mark.tsx'
+import { svgOf } from '../controls/session-mark.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { basename } from '../lib/paths.ts'
 import { timeLabel } from '../lib/time.ts'
 import { keyLabel } from '../workspace/keys.ts'
 import { onMac } from '../workspace/key-table.ts'
-import type { Mark } from './app-icon.tsx'
-import { AppIcon, SessionIcon } from './app-icon.tsx'
-import type { SpotApp, SpotPort } from './spot-port.ts'
+import type { Mark } from './spot-icon.tsx'
+import { SessionIcon } from './spot-icon.tsx'
 import { titleOf } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
-import type { SpotTalk } from './spot-talk.ts'
 
 /** The keys that list them, as they search the sessions of Localix Code. */
 export const SESSIONS_KEYS = 'cmd+shift+a'
@@ -34,9 +31,6 @@ export const NEW_SESSION = 'New Session'
 /** One of them. */
 export interface Session {
   readonly id: string
-  /** The app it was asked in here; null, in none, and for the window's own. */
-  readonly app: SpotApp | null
-  /** What leads it where it is in none. */
   readonly led: SessionMarkProps
   /** What it is called; empty, nothing was said yet. */
   readonly title: string
@@ -57,18 +51,15 @@ const MARKS: { readonly [S in TurnState]: Mark | null } = {
 }
 
 /** All there are, the window's own first, then as Localix Code lists them. */
-export function useSessions(state: SpotState, talk: SpotTalk, view: ViewState): readonly Session[] {
+export function useSessions(state: SpotState, view: ViewState): readonly Session[] {
   return useMemo(() => {
-    const { session: own, now, works } = state
-    const doneIn = (id: string): boolean =>
-      works.some(({ session, ended, seen }) => session === id && ended && !seen)
+    const { session: own, now, unread } = state
     const mine = Object.values(view.open).find(({ id }) => id === own)
     const row = view.sessions.find(({ id }) => id === own)
-    const marks = marksOf(view)
+    const { harnesses } = view.connection
     const first: Session = {
       id: own ?? '',
-      led: { of: row ?? mine, ...picturesOf(row ?? mine, marks) },
-      app: null,
+      led: { of: row ?? mine, svg: svgOf(row ?? mine, harnesses) },
       title: row?.title || titleOf(mine),
       project: null,
       last: null,
@@ -80,28 +71,18 @@ export function useSessions(state: SpotState, talk: SpotTalk, view: ViewState): 
       .slice(0, LISTED_MOST)
       .map((other): Session => ({
         id: other.id,
-        led: { of: other, ...picturesOf(other, marks) },
-        app: talk.apps.of(other.id),
+        led: { of: other, svg: svgOf(other, harnesses) },
         title: other.title,
         project: other.cwd === now?.folder ? null : basename(other.cwd),
         last: other.updatedAt,
-        mark: doneIn(other.id) ? 'check' : MARKS[other.turn],
+        mark: unread.has(other.id) ? 'check' : MARKS[other.turn],
       }))
     return [first, ...others]
-  }, [state, talk, view])
+  }, [state, view])
 }
-
-/** How one stands in the list: by the app it was asked in, else as Localix Code's list has it. */
-const leadOf = ({ app, led, mark }: Session, port: SpotPort): ReactNode =>
-  app === null ? (
-    <SessionIcon {...led} mark={mark} />
-  ) : (
-    <AppIcon app={app} port={port} mark={mark} />
-  )
 
 interface SwitchProps {
   readonly all: readonly Session[]
-  readonly port: SpotPort
   readonly mark?: Mark | null
   readonly pick: (session: string) => void
   /** What the window's session is about; none, the line it stands in says something else. */
@@ -115,12 +96,12 @@ const detailOf = ({ project, last }: Session, now: number): string =>
   [project, last === null ? null : timeLabel(last, now)].filter((each) => each !== null).join(' · ')
 
 export function SpotSessions(props: SwitchProps) {
-  const { all, port, pick, mark = null, title, ask = null } = props
+  const { all, pick, mark = null, title, ask = null } = props
   const host = useHost()
   const now = Date.now()
   const words = title === undefined ? null : <span className="lx-spot-note">{title}</span>
   const [own] = all
-  const lead = own === undefined ? null : leadOf({ ...own, mark }, port)
+  const lead = own === undefined ? null : <SessionIcon {...own.led} mark={mark} />
   if (all.length < 2)
     return (
       <span className="lx-spot-switch" title={title}>
@@ -137,7 +118,7 @@ export function SpotSessions(props: SwitchProps) {
       entries={all.map((session, at) => ({
         id: session.id,
         label: session.title === '' ? NEW_SESSION : session.title,
-        lead: leadOf(session, port),
+        lead: <SessionIcon {...session.led} mark={session.mark} />,
         checked: at === 0,
         detail: detailOf(session, now),
       }))}

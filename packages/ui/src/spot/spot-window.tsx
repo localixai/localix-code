@@ -16,16 +16,16 @@ import type { VoiceAsks } from '../voice/voice-answer.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { useFolded } from './spot-leaves.ts'
 import { SpotOpen } from './spot-open.tsx'
+import type { Asker } from './spot-others.tsx'
+import { OtherAsk, OthersAsk, useOthers } from './spot-others.tsx'
 import type { SpotPort } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
-import type { Stood } from './spot-stack.tsx'
 import { onEdge, SpotShelf } from './spot-shelf.tsx'
-import { SpotStack, StackAsk, useStack } from './spot-stack.tsx'
 
 /** Whether the window has the keys. A call's card leaves them to the app under it, but for a question that stood there as the
  *  person called the window: that is what they came for. One that comes later takes none, for they may be typing. */
-function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Stood | undefined): boolean {
+function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Asker | undefined): boolean {
   const isCard = useCallOf(session)?.small === true
   const [called, setCalled] = useState<{ turn: number; to: string | undefined }>({
     turn,
@@ -103,7 +103,7 @@ export function SpotWindow(props: {
   const { smallCorner } = usePreferences()
   const away = state.away || !smallCorner
   const gone = state.stage === 'gone'
-  const { asks, rest, fold, unfold } = useStack(state.works, { talk, view, state })
+  const { asks, rest, fold, unfold } = useOthers(talk, view, state)
   const [over, setOver] = useState<VoiceAsks | null>(null)
   const edge = onEdge(view, state)
   const quiet = edge.every(({ is }) => is === 'rests')
@@ -118,7 +118,6 @@ export function SpotWindow(props: {
         {isFolded ? <SpotShelf state={state} talk={talk} port={port} view={view} /> : null}
       </div>
     )
-  const stack = { all: rest, talk, port, unfold }
   return (
     <div ref={room} className="lx-spot-room">
       <div
@@ -129,7 +128,7 @@ export function SpotWindow(props: {
       >
         {asks === undefined ? null : (
           <VoiceAnswerProvider value={setOver}>
-            <StackAsk stood={asks} fold={fold} talk={talk} port={port} />
+            <OtherAsk asker={asks} fold={fold} talk={talk} />
           </VoiceAnswerProvider>
         )}
         <SpotOpen
@@ -139,7 +138,7 @@ export function SpotWindow(props: {
           port={port}
           view={view}
           over={over}
-          others={<SpotStack {...stack} />}
+          others={<OthersAsk all={rest} unfold={unfold} />}
         />
       </div>
     </div>

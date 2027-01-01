@@ -1,5 +1,5 @@
 /**
- * What the tests of the window over other apps stand on: an app, a machine that makes the
+ * What the tests of the window over other apps stand on: a machine that makes the
  * sessions it is asked for, and a shell that writes down what it is told.
  */
 import type { Intent, SessionRow, SessionView } from '@localix-code/contracts'
@@ -9,7 +9,7 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
 import type { SpotTalk } from '../../src/spot/spot-talk.ts'
-import type { SpotApp, SpotNow, SpotPort, SpotTold } from '../../src/spot/spot-port.ts'
+import type { SpotNow, SpotPort, SpotTold } from '../../src/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
   session: null,
@@ -27,20 +27,11 @@ const MODEL = {
   value: 'codex/large',
   choices: { groups: [] },
 }
-export const MAIL: SpotApp = { id: 'com.apple.mail', name: 'Mail' }
-
 /** The window opened over an app, by the shortcut where nothing else is said. */
-export const opened = (
-  app: SpotApp = MAIL,
-  opening = 1,
-  from: string | null = null,
-  asked = true,
-): Extract<SpotTold, { kind: 'opened' }> => ({
+export const opened = (opening = 1, asked = true): Extract<SpotTold, { kind: 'opened' }> => ({
   kind: 'opened',
   opening,
-  from,
   asked,
-  app,
   now: NOW,
 })
 
@@ -136,10 +127,8 @@ export function shell() {
       heard = hears
       return () => undefined
     },
-    icon: () => Promise.resolve('data:image/png;base64,aGk='),
     size: () => undefined,
-    open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
-    bring: (app, from) => void called.push(`bring ${app.name} ${from}`),
+    open: (asked) => void called.push(asked ? 'open' : 'open unasked'),
     parts: () => undefined,
     drag: () => void called.push('drag'),
     leave: (_opening, how) => void called.push(how),

@@ -11,7 +11,7 @@ import { createPageStore } from '../../src/page/store.ts'
 import { mountSpot } from '../../src/spot/spot-page.tsx'
 import type { SpotPort } from '../../src/spot/spot-port.ts'
 import { SpotTalk } from '../../src/spot/spot-talk.ts'
-import { MAIL, NOW, opened, shell } from './spot.ts'
+import { NOW, opened, shell } from './spot.ts'
 
 export const known = (of: string) => {
   const id = sessionId(of)
@@ -106,7 +106,7 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
     tells,
     /** The person calls it over an app, with the chat. */
     calls: (opening: number) =>
-      tells({ ...opened(MAIL, opening), now: { ...NOW, session: known('s1') } }),
+      tells({ ...opened(opening), now: { ...NOW, session: known('s1') } }),
     /** The window has the keys, as the shell was asked last. */
     keys: () => sizes.at(-1)?.keys,
     /** The open chat has one of its own. */

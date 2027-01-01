@@ -1,6 +1,5 @@
 /**
- * The window over other apps as it is used: a chat made ahead, a message that goes as it was written, and the
- * app a session was begun over.
+ * The window over other apps as it is used: a chat made ahead, and a message that goes as it was written.
  */
 import { expect, test } from 'bun:test'
 
@@ -88,27 +87,4 @@ test('an agent that is done by the time the page hears of it is not waited for',
   expect(talk.state().starting).toBe(true)
   at.tells('s1', { items: [asked, { markdown: 'the cat' }] as never })
   expect(talk.state().starting).toBe(false)
-})
-
-test('a session begun over an app is that app’s, and goes along; one of Localix Code’s own is not', async () => {
-  const at = machine()
-  const { port, tell } = shell()
-  const talk = new SpotTalk(at.store, port)
-  tell(opened())
-  at.answer()
-  await says(talk)
-  const app = { id: 'com.apple.mail', name: 'Mail' }
-  const from = { type: 'session.app', session: 's1', app, picture: 'aGk=' } as const
-  expect(at.of('session.app')).toMatchObject([from])
-  // Said once while it stays there.
-  at.lists([{ id: 's1', app }])
-  at.tells('s1', { items: [{}] as never })
-  await says(talk)
-  expect(at.of('session.app')).toHaveLength(1)
-  at.lists([{ id: 's1', app: { id: 'com.apple.Notes', name: 'Notes' } }])
-  await says(talk)
-  expect(at.of('session.app')).toHaveLength(2)
-  at.lists([{ id: 's1' }])
-  await says(talk)
-  expect(at.of('session.app')).toHaveLength(2)
 })

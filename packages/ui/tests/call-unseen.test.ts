@@ -7,7 +7,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { beginCall, callNow, endCall, hands } from '../src/voice/call.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
-import { MAIL, machine, opened, shell } from './support/spot.ts'
+import { machine, opened, shell } from './support/spot.ts'
 
 const stops: (() => void)[] = []
 afterEach(() => {
@@ -31,13 +31,13 @@ async function offered() {
     return told()
   }
   await passes()
-  expect(called).toContain('open null unasked')
+  expect(called).toContain('open unasked')
   return { ...at, tell, talk, big, passes }
 }
 
 test('a session that comes after the small window has opened takes the call then', async () => {
   const { tell, answer, big, talk } = await offered()
-  tell(opened(MAIL, 1, null, false))
+  tell(opened(1, false))
   await told()
   expect([talk.state().session, callNow()]).toEqual([null, null])
   answer()
@@ -48,7 +48,7 @@ test('a session that comes after the small window has opened takes the call then
 
 test('one that does not come in time is not waited for, and the other window is told', async () => {
   const { tell, answer, big, passes } = await offered()
-  tell(opened(MAIL, 1, null, false))
+  tell(opened(1, false))
   await passes()
   expect(big.heard.at(-1)).toEqual({ cannot: 'other' })
   answer()
@@ -58,7 +58,7 @@ test('one that does not come in time is not waited for, and the other window is 
 
 test('folded before its session has come, the small window takes no call', async () => {
   const { tell, answer } = await offered()
-  tell(opened(MAIL, 1, null, false))
+  tell(opened(1, false))
   tell({ kind: 'closed' })
   answer()
   await told()
