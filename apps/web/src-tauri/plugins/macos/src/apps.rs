@@ -25,6 +25,8 @@ type Then = (Instant, Box<dyn FnOnce()>);
 thread_local! {
     /// The last app in front that is not this one.
     static LAST: RefCell<Option<Retained<NSRunningApplication>>> = const { RefCell::new(None) };
+    /// Whether this app is the one in front, as the system told last; none, it has told of none yet.
+    static OWN: Cell<Option<bool>> = const { Cell::new(None) };
     /// What waits for it to be in front again.
     static THEN: Cell<Option<Then>> = const { Cell::new(None) };
 }
@@ -35,17 +37,25 @@ const COMES: Duration = Duration::from_secs(2);
 /// Whether this app is the one in front. A card of its that has the keys makes it none.
 #[must_use]
 pub fn is_front() -> bool {
-    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
     let own = NSRunningApplication::currentApplication().processIdentifier();
-    front.is_some_and(|front| front.processIdentifier() == own)
+    in_front().is_some_and(|front| front.processIdentifier() == own)
+}
+
+/// The app in front. As the system tells that another one has come there, it still gives the one before it to who asks: so what it
+/// told last goes before what it answers.
+pub(crate) fn in_front() -> Option<Retained<NSRunningApplication>> {
+    match OWN.get() {
+        Some(true) => Some(NSRunningApplication::currentApplication()),
+        Some(false) => LAST.with_borrow(Clone::clone),
+        None => NSWorkspace::sharedWorkspace().frontmostApplication(),
+    }
 }
 
 /// Where the window of the app the person is in stands, where it has one; none, this app is in front. While the system
 /// asks them something that is the one they were in.
 #[must_use]
 pub fn front() -> Option<Option<Frame>> {
-    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
-    let front = front.filter(|front| !only_asks(front));
+    let front = in_front().filter(|front| !only_asks(front));
     let app = front.or_else(|| LAST.with_borrow(Clone::clone))?;
     let id = app.processIdentifier();
     let own = NSRunningApplication::currentApplication().processIdentifier();
@@ -93,6 +103,7 @@ pub fn follow_front(heard: Box<dyn Fn(bool)>) {
             return;
         }
         let is_own = app.processIdentifier() == own;
+        OWN.set(Some(is_own));
         if !is_own {
             LAST.set(Some(app));
             // First: what was asked for is there as the rest hears of the app.
@@ -170,4 +181,25 @@ fn follow(
         center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block)
     };
     std::mem::forget(token);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_system_told_last_goes_before_what_it_answers() {
+        let own = NSRunningApplication::currentApplication().processIdentifier();
+        // Another app has just come in front, and the system may still give this one.
+        let other = behind(own);
+        LAST.set(other.clone());
+        OWN.set(Some(false));
+        assert!(!is_front());
+        assert_eq!(
+            in_front().map(|app| app.processIdentifier()),
+            other.map(|app| app.processIdentifier())
+        );
+        OWN.set(Some(true));
+        assert!(is_front() && front().is_none());
+    }
 }

@@ -9,6 +9,7 @@
 - Working in your Mac's apps moves out of Localix Code into a plugin of its own, `computer-use`. Add it to your agent if you want it to read the screen, press, type and ask your apps for things. What the small window did with a text or a page by itself (Fix,
   Translate, Summarize, Insert, an app's own commands by name) is gone, and so are the ideas kept for a project. Localix Code no longer uses Accessibility, Screen Recording or Automation; you can take them back in System Settings › Privacy & Security.
 - A session is shown by its agent's mark everywhere, also one you began over another app. Localix Code no longer keeps which app that was, nor shows it on your other devices.
+- ⌥Space pressed in Localix Code always takes the chat out over the app you were in. Often you were left in that app with no window.
 - On a call, what you are in the middle of saying comes with you to another window: it stands in the message there and goes with the rest. It was lost. And a short breath no longer sends half a sentence.
 - On a call you can speak over your agent: it falls silent, stops what it is doing and does what you said. Before, it heard only "stop", and only in English. An "uh-huh" does not stop it.
 - The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.

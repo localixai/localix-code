@@ -22,7 +22,7 @@ thread_local! {
 
 /// The process of the app in front; 0, there is none.
 pub(super) fn in_front() -> i32 {
-    (NSWorkspace::sharedWorkspace().frontmostApplication()).map_or(0, |app| app.processIdentifier())
+    crate::apps::in_front().map_or(0, |app| app.processIdentifier())
 }
 
 /// The system has a question in front, which is no app: it may be the card's page that it asks for.
