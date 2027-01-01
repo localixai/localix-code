@@ -126,6 +126,24 @@ test('a choice among radio buttons is a field by the words of their group', asyn
   expect(at.values.get('e1')).toBe('2027-02-01')
 })
 
+test('each field of a form but the last of those that are there says that another follows, and is not waited for alone', async () => {
+  const at = windowOf(
+    [field('Full name', 'e1'), field('City', 'e2'), { r: 'checkbox', n: 'Gift', e: 'e3' }],
+    () => (at.values.has('e3') ? [field('Words for the card', 'e4')] : []),
+  )
+  const { run } = programsOver({ X: at.app })
+  await run("fill({ 'Full name': 'Ada', City: 'Patras', 'Words for the card': 'Hi', Gift: true })")
+  expect(at.acts.map(({ ref, more }) => [ref, more === true])).toEqual([
+    ['e1', true],
+    ['e2', true],
+    ['e3', false],
+    ['e4', false],
+  ])
+  at.acts.length = 0
+  await run("fill('City', 'Paphos')")
+  expect(at.acts.map(({ more }) => more)).toEqual([undefined])
+})
+
 test('a field that the others bring is filled in after them', async () => {
   const at = windowOf([{ r: 'checkbox', n: 'Gift', e: 'e1' }], () =>
     at.values.has('e1') ? [field('Words for the card', 'e2')] : [],

@@ -106,9 +106,13 @@ extension Front {
             if ask.place == .system { return try Self.written(Done(adds: try await overAll(ask, seen, quiet))) }
             let node = ask.ref.flatMap { try? refs.node($0, ask.epoch) }
             let pressed = ActAsk.presses.contains(ask.op) ? await pressed(node) : nil
-            let adds = try await worked(seen, quiet, until: ask.until, shows: pressed) { hand throws(Words) in
-                try await self.act(ask, hand, seen)
+            let (form, whole) = formed(ask)
+            var adds = try await worked(seen, quiet, until: form == nil ? ask.until : .written, shows: pressed) { hand throws(Words) in
+                var hand = hand
+                hand.form = form
+                return try await self.act(ask, hand, seen)
             }
+            if let whole, let said = try await hand(seen, quiet: quiet).looks(at: whole) { adds = [adds, said].compactMap(\.self).joined(separator: " ") }
             last = node
             if ActAsk.presses.contains(ask.op) { ear(of: id).leads(inPage: pressed?.inPage ?? true) }
             return try Self.written(await done(seen, adds: adds, wasChosen: pressed?.isChosen == true))
@@ -233,6 +237,13 @@ extension Front {
         let came = try await work(hand)
         await ear.settled(until, shows: shows)
         return came
+    }
+
+    /// The form that an act writes a field of; or, where it is the last of one, that whole form, which is then looked at.
+    private func formed(_ ask: ActAsk) -> (writes: Form?, whole: Form?) {
+        let open = form?.isOver == false ? form : nil
+        form = ask.more == true ? open ?? Form() : nil
+        return form == nil ? (nil, open) : (form, nil)
     }
 
     private func act(_ ask: ActAsk, _ hand: Hand, _ seen: Seen) async throws(Words) -> String? {

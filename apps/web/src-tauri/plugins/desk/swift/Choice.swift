@@ -52,9 +52,9 @@ extension Hand {
 
     private func fromMenu(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {
         let app = app
-        // A list that is replaced while its menu is open goes on showing what it had.
+        // A list that is replaced while its menu is open goes on showing what it had. In a form that is seen at its end.
         let left = await MainActor.run { Self.since[app].map { ContinuousClock.now.duration(to: $0 + Self.brought) } } ?? .zero
-        if left > .zero { try? await Task.sleep(for: left) }
+        if left > .zero, form == nil { try? await Task.sleep(for: left) }
         do throws(Words) { try await picked(wanted, of: node, asked: asked, hasCommands: hasCommands) } catch {
             // It may take longer to come, or there is none.
             guard error.said.hasPrefix(Self.none) else { throw error }
@@ -62,6 +62,7 @@ extension Hand {
             try await picked(wanted, of: node, asked: asked, hasCommands: hasCommands)
         }
         await MainActor.run { Self.since[app] = .now }
+        await form?.wrote(wanted, into: node, isPicked: true)
     }
 
     private func picked(_ wanted: String, of node: Node, asked: Bool, hasCommands: Bool) async throws(Words) {

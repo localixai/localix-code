@@ -80,10 +80,14 @@ extension Hand {
         var said: String? { if case let .written(shown) = self { "It shows \"\(shown.shown.first(80))\"." } else { nil } }
     }
 
-    /// The field has the text, and has it still a moment later: a page may put its own back.
+    /// The field has the text, and has it still a moment later: a page may put its own back. In a form that is looked at once all of it is written.
     private func shows(_ text: String, _ node: Node) async -> Showing {
         let now: @Sendable () async -> Showing = { await off { Showing(node.string(kAXValueAttribute) ?? "", of: text) } }
         guard await Paste.until(within: Self.soon, { await now().isTaken }) else { return await now() }
+        if let form {
+            await form.wrote(text, into: node)
+            return .it
+        }
         try? await Task.sleep(for: .milliseconds(80))
         return await now()
     }

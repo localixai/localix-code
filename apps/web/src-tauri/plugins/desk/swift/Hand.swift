@@ -13,6 +13,8 @@ struct ActAsk: Decodable, Sendable {
     var place: Where?
     /// The person was asked about this very act, and said yes.
     var asked: Bool?
+    /// Another field of the same form is written right after (`Form.swift`).
+    var more: Bool?
 
     /// What may bring another page. A text that is written brings none.
     static let presses: Set = ["click", "double"]
@@ -82,6 +84,8 @@ struct Hand: Sendable {
     let front: @MainActor @Sendable () async throws(Words) -> Void
     /// Has it come in front, whoever has the keys: the wheel turns what is under the pointer.
     let inSight: @MainActor @Sendable () async throws(Words) -> Void
+    /// The form it writes a field of with others to come, which are all looked at with the last; none, each thing is seen to by itself.
+    var form: Form?
 
     static let soon = Duration.milliseconds(500)
     /// A form may keep a button off until its server has said yes.

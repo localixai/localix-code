@@ -21,6 +21,8 @@ final class Quiet {
         case taken
         /// It came to something: what follows finds its control anew.
         case begun
+        /// Nothing of it: the next field of a form is written, and all of them are looked at with the last.
+        case written
     }
 
     /// The system's own name for one who listens, which any thread may use.
@@ -119,6 +121,7 @@ final class Quiet {
         case .still: hush.isStill(.now, done: done)
         case .taken: hush.isStill(.now, done: done, writes: true)
         case .begun: hush.hasBegun(.now, done: done)
+        case .written: true
         }
     }
 

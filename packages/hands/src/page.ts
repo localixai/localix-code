@@ -37,6 +37,8 @@ export interface ProbeAct {
   readonly value?: string
   /** The person was asked about this act and said yes. */
   readonly asked?: boolean
+  /** Another field of the same form is written right after: whoever can looks at them all once, with the last. */
+  readonly more?: boolean
 }
 
 /** What an act came to beyond being done. */

@@ -28,6 +28,8 @@ final class Front {
     var last: Node?
     /// A page that takes long to say its words (`Pressed`).
     var slow: Node?
+    /// The form that is being written; none, what was done last was by itself, or the last of one.
+    var form: Form?
     /// The last of the questions, one after another.
     var asking: Task<Void, Never>?
     /// A read that is still under way.

@@ -62,11 +62,11 @@ export async function filledIn(
       ? undefined
       : all.map(([words, value]) => `${quoted(words)}: ${quoted(value)}`).join(', ')
   let isAsked = asks === null
-  const put = async ({ field: [words, given], to, value }: Put): Promise<void> => {
+  const put = async ({ field: [words, given], to, value }: Put, more = false): Promise<void> => {
     const isFirst = !isAsked
     isAsked = true
     const act = async ({ page }: Acting) => {
-      const { adds } = await actOn(page, 'type', to, value)
+      const { adds } = await actOn(page, 'type', to, { value, more })
       if (adds !== undefined) work.watch.adds(adds)
       return to.ref
     }
@@ -74,7 +74,7 @@ export async function filledIn(
     await work.doing(said, isFirst ? asks : null, act, isFirst ? about : undefined)
   }
   const { seen, left, none } = await sorted(work, all)
-  for (const one of seen) await put(one)
+  for (const [at, one] of seen.entries()) await put(one, at < seen.length - 1)
   let isLate = false
   for (const field of left) {
     // The first of them was waited for, and nothing has come.

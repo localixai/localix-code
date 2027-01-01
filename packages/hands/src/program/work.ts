@@ -137,7 +137,7 @@ export class Work {
       const to = more.to === undefined ? undefined : (await this.meant(more.to, op)).ref
       // It may have been ended while the thing was looked for.
       this.watch.goesOn()
-      const { adds } = await actOn(page, op, at, to ?? more.value)
+      const { adds } = await actOn(page, op, at, { value: to ?? more.value })
       if (adds !== undefined) this.watch.adds(adds)
       return at.ref
     })

@@ -78,14 +78,26 @@ export async function find({ page, known }: Acting, at: string, op: Purpose): Pr
 /** A control that was found. */
 export type Target = Extract<Found, { readonly ref: string }>
 
+/** What goes with an act: what is written or picked, and whether another field of the same form is written right after. */
+interface Given {
+  readonly value?: string | undefined
+  readonly more?: boolean
+}
+
 /** One act on a control that was found, and what the page told of it. */
 export async function actOn(
   page: PagePort,
   op: ControlAct['op'],
   { ref, epoch }: Target,
-  value?: string,
+  { value, more = false }: Given = {},
 ): Promise<Acted> {
-  const probe: ProbeAct = { op, ref, epoch, ...(value === undefined ? {} : { value }) }
+  const probe: ProbeAct = {
+    op,
+    ref,
+    epoch,
+    ...(value === undefined ? {} : { value }),
+    ...(more ? { more } : {}),
+  }
   const told = await page.act(probe)
   if (told.drawn !== undefined) await pick(page, probe, told.drawn)
   return told
@@ -109,7 +121,7 @@ export async function acted(call: Acting, act: ControlAct): Promise<string> {
     value = over.ref
   }
   try {
-    const { on, adds } = await actOn(page, act.op, from, value)
+    const { on, adds } = await actOn(page, act.op, from, { value })
     const at = near ?? on
     return saidAct(act, ref, {
       ...(at === undefined ? {} : { on: at }),
