@@ -128,6 +128,47 @@ fn more_numbers_than_a_net_has_are_not_asked_for() {
     }
     let pads = wholes(&[0, 0, i64::MAX, i64::MAX]);
     assert!(done("Pad", &[], &[one(), pads]).is_err());
+    // Nor is a list made of as many times nothing, or a number for each of as many places that hold none.
+    let none = || reals(&[0]);
+    let nothing = done("Tile", &[], &[none(), wholes(&[1 << 26])]).unwrap();
+    assert_eq!((nothing.dims, nothing.data.len()), (vec![0], 0));
+    let wide = Tensor::real(vec![0, 1 << 34], Vec::new());
+    assert!(done("ReduceSum", &[], &[wide, wholes(&[0])]).is_err());
+    let shape = wholes(&[0, much, much]);
+    assert!(done("ConstantOfShape", &[], &[shape]).is_err());
+    assert!(done("ConstantOfShape", &[], &[wholes(&[1; 100])]).is_err());
+}
+
+/// Each step may give no more than a net has, and so may a hundred of them: what they hold together is counted too.
+#[test]
+fn many_steps_hold_no_more_together_than_a_net_does() {
+    let step = |takes: &[&str], does: &str, gives: &str| Step {
+        takes: takes.iter().map(ToString::to_string).collect(),
+        gives: vec![gives.to_owned()],
+        ..step(does, &[], 0)
+    };
+    let steps = vec![
+        step(&["shape"], "ConstantOfShape", "a"),
+        step(&["shape"], "ConstantOfShape", "b"),
+        step(&["a"], "Exp", "c"),
+        step(&["b", "c"], "Add", "out"),
+    ];
+    // `a` is let go of once `c` is made of it.
+    let done = vec![
+        vec![],
+        vec!["shape".to_owned()],
+        vec!["a".to_owned()],
+        Vec::new(),
+    ];
+    let net = Net {
+        steps,
+        taught: HashMap::new(),
+        out: "out".to_owned(),
+        done,
+    };
+    let of = |most| net.within(most, [("shape", wholes(&[10, 10]))]);
+    assert_eq!(of(300).unwrap().dims, [10, 10]);
+    assert!(of(299).is_err());
 }
 
 /// The second table lies as it is unless the step says that it is turned.

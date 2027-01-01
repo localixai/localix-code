@@ -23,6 +23,23 @@ pub enum Reals {
     Part(Arc<Mmap>, Range<usize>),
 }
 
+impl Data {
+    /// How many there are.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Real(all) => all.len(),
+            Self::Whole(all) => all.len(),
+        }
+    }
+
+    /// Whether there are none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 impl From<Vec<f32>> for Reals {
     fn from(all: Vec<f32>) -> Self {
         Self::Own(Arc::new(all))
@@ -111,17 +128,21 @@ impl Tensor {
 
 /// More numbers than any step of a net gives: the longest sentence takes a tenth of it.
 const MOST: usize = 1 << 26;
+/// And more sides than they have.
+const SIDES: usize = 16;
 
 /// How many numbers a shape has.
 ///
 /// # Errors
 /// When there are more than any net has: what asks for that is no net, and its memory is not asked for (S6).
 pub(crate) fn counted(dims: &[usize]) -> Result<usize, Unspoken> {
-    let whole = |all: usize, side: &usize| all.checked_mul(*side);
+    // Where one side has nothing the others are bounded too: what is worked out of a few of them is a number for each.
+    let whole = |all: usize, side: &usize| all.checked_mul((*side).max(1));
     let count = dims.iter().try_fold(1, whole);
-    count
-        .filter(|count| *count <= MOST)
-        .ok_or_else(|| "too many numbers".into())
+    if dims.len() > SIDES || count.is_none_or(|count| count > MOST) {
+        return Err("too many numbers".into());
+    }
+    Ok(dims.iter().product())
 }
 
 /// How far apart neighbours of each side lie.

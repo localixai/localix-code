@@ -104,6 +104,15 @@ pub(crate) fn wide(a: &Tensor, dims: Vec<usize>) -> Tensor {
     Tensor { dims, data }
 }
 
+/// Each `part` of them so many times, one after another.
+fn repeated<T: Copy>(all: &[T], part: usize, times: usize) -> Vec<T> {
+    let mut out = Vec::with_capacity(all.len() * times);
+    for part in all.chunks_exact(part.max(1)) {
+        (0..times).for_each(|_| out.extend_from_slice(part));
+    }
+    out
+}
+
 /// The whole of it, several times over along each side.
 pub(crate) fn tiled(a: &Tensor, times: &[i64]) -> Made {
     if times.len() != a.dims.len() {
@@ -113,10 +122,12 @@ pub(crate) fn tiled(a: &Tensor, times: &[i64]) -> Made {
     for (side, &times) in times.iter().enumerate() {
         let count = usize::try_from(times).map_err(|_negative| "a negative number of times")?;
         if count != 1 {
+            let part: usize = out.dims[side..].iter().product();
             let mut dims = out.dims.clone();
             dims[side] = dims[side].saturating_mul(count);
             counted(&dims)?;
-            out = joined(&vec![&out; count], side)?;
+            let data = of_either!(&out.data, all => repeated(all, part, count));
+            out = Tensor { dims, data };
         }
     }
     Ok(out)
@@ -178,7 +189,10 @@ pub(crate) fn taken(a: &Tensor, places: &Tensor, side: usize) -> Made {
     let mut dims = a.dims[..side].to_vec();
     dims.extend(&places.dims);
     dims.extend(&a.dims[side + 1..]);
-    counted(&dims)?;
+    if counted(&dims)? == 0 {
+        let data = of_either!(&a.data, none => none[..0].to_vec());
+        return Ok(Tensor { dims, data });
+    }
     let begins = (0..before).flat_map(|row| at.iter().map(move |at| (row * count + at) * part));
     let data = of_either!(&a.data, all => begins.flat_map(|from| all[from..from + part].iter().copied()).collect());
     Ok(Tensor { dims, data })
@@ -288,7 +302,7 @@ pub(crate) fn sums(a: &Tensor, sides: &[i64]) -> Made {
     let kept: Vec<usize> = (a.dims.iter().enumerate())
         .map(|(at, &side)| if sides.contains(&at) { 1 } else { side })
         .collect();
-    let mut out = vec![0.0; kept.iter().product()];
+    let mut out = vec![0.0; counted(&kept)?];
     let all = a.reals()?;
     let far = [strides(&a.dims), spread(&kept, &a.dims)];
     let long = a.dims.last().copied().unwrap_or(1);

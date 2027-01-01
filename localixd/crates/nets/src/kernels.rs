@@ -140,6 +140,16 @@ pub fn alone(sound: &[f32], weights: &[f32], long: usize, apart: usize) -> Vec<f
 /// is one product.
 #[must_use]
 pub fn all(sound: &[f32], weights: &[f32], long: usize, few: usize, apart: usize) -> Vec<f32> {
+    all_within(LAID, sound, weights, (long, few, apart))
+}
+
+/// The same, where so many numbers are laid out at most.
+fn all_within(
+    most: usize,
+    sound: &[f32],
+    weights: &[f32],
+    (long, few, apart): (usize, usize, usize),
+) -> Vec<f32> {
     let channels = sound.len() / long.max(1);
     let left = long - (few - 1) * apart;
     let goes = weights.len() / (channels * few).max(1);
@@ -148,14 +158,35 @@ pub fn all(sound: &[f32], weights: &[f32], long: usize, few: usize, apart: usize
         product(weights, sound, &mut out, (channels, long));
         return out;
     }
-    let mut laid = Vec::with_capacity(channels * few * left);
-    for sound in sound.chunks_exact(long) {
-        for at in 0..few {
-            laid.extend_from_slice(&sound[at * apart..at * apart + left]);
+    let most = columns(channels * few, left, most);
+    for from in (0..left).step_by(most) {
+        let wide = most.min(left - from);
+        let mut laid = Vec::with_capacity(channels * few * wide);
+        for sound in sound.chunks_exact(long) {
+            for at in 0..few {
+                let from = at * apart + from;
+                laid.extend_from_slice(&sound[from..from + wide]);
+            }
+        }
+        if wide == left {
+            product(weights, &laid, &mut out, (channels * few, left));
+            break;
+        }
+        let mut part = vec![0.0; goes * wide];
+        product(weights, &laid, &mut part, (channels * few, wide));
+        for (out, part) in out.chunks_exact_mut(left).zip(part.chunks_exact(wide)) {
+            out[from..from + wide].copy_from_slice(part);
         }
     }
-    product(weights, &laid, &mut out, (channels * few, left));
     out
+}
+
+/// So many numbers are laid out for a product at most (S6): more than the longest sentence asks for.
+const LAID: usize = 1 << 25;
+
+/// How many columns of `high` are laid out at once where there are `left` of them: as many as come to `most`, and one at the least.
+fn columns(high: usize, left: usize, most: usize) -> usize {
+    (most / high.max(1)).clamp(1, left.max(1))
 }
 
 /// Columns next to each other of a wider table: `wide` of them from `from` on, of rows of `row`.
@@ -215,6 +246,26 @@ pub fn gathered(shares: &[f32], from: Columns<'_>, out: &mut [f32], (row, at): (
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sound of 262144 samples and one weight for each of half of them come to 64 GB laid out at once.
+    #[test]
+    fn what_is_laid_out_is_bounded_and_makes_no_difference() {
+        let (few, left) = (131_072, 131_073);
+        assert!(columns(few, left, LAID) * few <= LAID);
+        assert_eq!(columns(7 * 512, 5_168, LAID), 5_168, "a minute at once");
+        let count = |many: usize| (0..many).map(|at| crate::numbers::count(at % 17));
+        let (sound, weights): (Vec<f32>, Vec<f32>) =
+            (count(3 * 50).collect(), count(4 * 3 * 5).collect());
+        let whole = all(&sound, &weights, 50, 5, 2);
+        assert_eq!(whole.len(), 4 * 42);
+        for most in [1, 15, 100, 15 * 41] {
+            assert_eq!(
+                all_within(most, &sound, &weights, (50, 5, 2)),
+                whole,
+                "{most}"
+            );
+        }
+    }
 
     /// As on a system whose threads multiply each by itself, whatever this one is.
     enum Threads {}

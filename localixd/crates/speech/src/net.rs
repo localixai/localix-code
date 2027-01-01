@@ -21,6 +21,9 @@ use steps::{make, split};
 
 type Made = Result<Tensor, Unspoken>;
 
+/// More numbers than the steps of a net hold at once (S6): a minute of speech takes a sixth of it.
+const HELD: usize = 1 << 27;
+
 /// A net that is ready to compute.
 #[derive(Debug)]
 pub struct Net {
@@ -128,7 +131,13 @@ impl Net {
     /// # Errors
     /// When an input is missing or of a wrong shape, or a step is not known here.
     pub fn run(&self, given: impl IntoIterator<Item = (&'static str, Tensor)>) -> Made {
+        self.within(HELD, given)
+    }
+
+    /// The same, where what its steps hold at once is `most` numbers.
+    fn within(&self, most: usize, given: impl IntoIterator<Item = (&'static str, Tensor)>) -> Made {
         let mut made: HashMap<&str, Tensor> = given.into_iter().collect();
+        let mut held: usize = made.values().map(|one| one.data.len()).sum();
         for (step, done) in self.steps.iter().zip(&self.done) {
             let takes = step
                 .takes
@@ -137,15 +146,21 @@ impl Net {
                 .collect();
             let now = Now { step, takes };
             let why = |why: Unspoken| why.of(&format!("{} {:?}", step.does, step.gives));
-            if step.does == "Split" {
-                let parts = split(&now).map_err(why)?;
-                made.extend(step.gives.iter().map(String::as_str).zip(parts));
-            } else if let Some(name) = step.gives.first() {
-                let one = make(&now).map_err(why)?;
-                made.insert(name, one);
+            let new = if step.does == "Split" {
+                split(&now).map_err(why)?
+            } else {
+                vec![make(&now).map_err(why)?]
+            };
+            let long = |one: Option<Tensor>| one.map_or(0, |one| one.data.len());
+            for (name, one) in step.gives.iter().zip(new) {
+                held += one.data.len();
+                held -= long(made.insert(name, one));
+            }
+            if held > most {
+                return Err(why("more numbers at once than a net has".into()));
             }
             for name in done {
-                made.remove(name.as_str());
+                held -= long(made.remove(name.as_str()));
             }
         }
         made.remove(self.out.as_str())
