@@ -111,7 +111,18 @@ async function stands(
   if (asks === 'run' && asking !== undefined) {
     const turn = { ...asking.turn, state: 'waiting' } as const
     const waits = { ...asking, asks: asksToRun(), turn }
-    store.receive({ type: 'ops', ops: [{ op: 'session.open', session: waits }] })
+    const rows = store
+      .snapshot()
+      .view.sessions.map((row) =>
+        row.id === asking.id ? { ...row, turn: 'waiting' as const } : row,
+      )
+    store.receive({
+      type: 'ops',
+      ops: [
+        { op: 'sessions', rows, listing: 'complete' },
+        { op: 'session.open', session: waits },
+      ],
+    })
   }
   if (!enlarges) return
   // Its step is opened first, as a person would.
