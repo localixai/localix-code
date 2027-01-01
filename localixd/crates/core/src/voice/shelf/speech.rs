@@ -38,7 +38,7 @@ impl Shelf {
         let Some(speech) = &mut self.speech else {
             return Vec::new();
         };
-        if on == speech.at.wanted() {
+        if on && speech.at.wanted() {
             return Vec::new();
         }
         if on {

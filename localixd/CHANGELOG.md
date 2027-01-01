@@ -38,7 +38,8 @@ Every change a person who runs localixd would notice. The format is
   a tenth of a second is heard, whether you stop at once after it or wait.
 - Whether you have finished is told of all your words. It could be told while the last of them were still to come,
   and a client that sends what is finished sent it without them.
-- A pack or voice given up while it was made small could leave tens of megabytes in localixd's folder until the next start.
+- A pack or voice given up while it was made small could leave tens of megabytes in localixd's folder until the next start,
+  and one that could not be put in its place, or whose install the daemon's end cut short, left them for good.
 - Removing a language while somebody speaks no longer ends what they are saying.
 - A download that failed no longer leaves the signed address it was sent on to in the log.
 

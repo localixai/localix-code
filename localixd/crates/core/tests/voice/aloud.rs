@@ -3,7 +3,7 @@
 
 use localixd_contracts::access::{ACCESS_REFUSED, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::speech::VoiceSpeaker;
-use localixd_contracts::ext::voice::{VoiceEnd, VoiceSound};
+use localixd_contracts::ext::voice::{VoiceEnd, VoiceFault, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Spoke};
 use localixd_core::voice::KEPT_MS;
 use localixd_core::{
@@ -82,6 +82,26 @@ fn what_it_speaks_with_is_brought_told_as_it_comes_and_deleted() {
         VoiceCall::Drop(VoiceItem::Speech),
     ];
     assert_eq!(rig.asked, gone);
+}
+
+/// What could not be brought may have left something, and is no more on the list once it is not wanted.
+#[test]
+fn what_it_could_not_bring_is_deleted_when_it_is_switched_off() {
+    let (mut rig, here) = with(false);
+    rig.done(here, "speech", json!({ "on": true })).unwrap();
+    let Some(VoiceCall::Bring { job, .. }) = rig.asked.pop() else {
+        panic!("it is brought")
+    };
+    let why = VoiceFault::Space;
+    rig.shell(VoiceEvent::NotBrought { job, why });
+    rig.asked.clear();
+    let state = rig.done(here, "speech", json!({ "on": false })).unwrap();
+    assert_eq!(state["speech"]["state"], json!({ "at": "absent" }));
+    assert_eq!(rig.asked, [VoiceCall::Drop(VoiceItem::Speech)]);
+    // And once alone.
+    rig.asked.clear();
+    rig.done(here, "speech", json!({ "on": false })).unwrap();
+    assert_eq!(rig.asked, []);
 }
 
 #[test]
