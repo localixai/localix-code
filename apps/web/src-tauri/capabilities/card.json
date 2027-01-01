@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "card",
-  "description": "The small window over other apps (`src/anywhere`): its page hears what the shell tells it and asks the shell's own commands (its line to localixd, the app under it), and opens a web or mail link the person chose in their own browser or mail app; nothing else.",
+  "description": "The small window over other apps (`src/anywhere`): its page hears what the shell tells it and asks the shell's own commands (its line to localixd, its own place on the screen), and opens a web or mail link the person chose in their own browser or mail app; nothing else.",
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["card"],
   "permissions": [
