@@ -8,6 +8,7 @@
  * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`);
  * `?device=<state>` a device with a screen as one (`device-frame.tsx`);
  * `?spot=<state>` the window over other apps and its settings (`spot-frame.tsx`);
+ * `?shelf=<stage>&edge=<edge>` that window folded to an edge of the screen (`shelf-frame.tsx`);
  * `?voice=<state>` speaking a message (`voice-frame.tsx`);
  * `?toast=<state>` the one toast over a chat (`toast-frame.tsx`);
  * `?editor=<state>` the code editor or a difference in one state (`editor-frame.tsx`);
@@ -25,6 +26,7 @@ import './tailwind.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import './catalog.css'
 
+import { drawShelf } from './shelf-frame.tsx'
 import { drawSpot } from './spot-frame.tsx'
 import { drawControl } from './control-frame.tsx'
 import { drawFoundation } from './foundation-frame.tsx'
@@ -55,6 +57,7 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['page', drawPage],
   ['device', drawDevice],
   ['spot', drawSpot],
+  ['shelf', (at, name) => drawShelf(at, name, query)],
   ['editor', drawEditor],
   ['window', (at, name) => drawWindow(at, name, query)],
   ['voice', (at, name) => drawVoice(at, name, query)],
