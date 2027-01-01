@@ -16,7 +16,7 @@ use localixd_nets::files::Files;
 use localixd_nets::guard::guarded;
 
 use crate::fault::Unspoken;
-use crate::speaker::{RATE, Speaker};
+use crate::speaker::{Manner, RATE, Speaker};
 use crate::text::{PARTS, sentences};
 
 /// The languages the nets were taught; in any other they read the letters as they would in none.
@@ -37,7 +37,38 @@ const WAITING: usize = 16;
 type Tell = Arc<dyn Fn(Spoke) + Send + Sync>;
 type Trouble = Arc<dyn Fn(String) + Send + Sync>;
 /// The nets' place: empty until they are read, then they or why they could not be.
-type Place = Arc<OnceLock<Result<Speaker, Unspoken>>>;
+type Place = Arc<OnceLock<Result<Kept, Unspoken>>>;
+
+/// What is read once for all texts.
+#[derive(Debug)]
+struct Kept {
+    speaker: Speaker,
+    /// Who speaks: a woman and a man, each once a text was said so.
+    manners: [OnceLock<Manner>; 2],
+}
+
+impl Kept {
+    fn open(files: &dyn Files) -> Result<Self, Unspoken> {
+        Ok(Self {
+            speaker: Speaker::open(files)?,
+            manners: Default::default(),
+        })
+    }
+
+    fn manner(&self, files: &dyn Files, who: VoiceSpeaker) -> Result<&Manner, Unspoken> {
+        let [female, male] = &self.manners;
+        let (place, name) = match who {
+            VoiceSpeaker::Female => (female, "F1"),
+            VoiceSpeaker::Male => (male, "M1"),
+        };
+        if let Some(manner) = place.get() {
+            return Ok(manner);
+        }
+        // One that could not be read is tried again by the next text.
+        let manner = Speaker::manner(files, name)?;
+        Ok(place.get_or_init(|| manner))
+    }
+}
 
 /// A thread that says one text after another.
 struct Line {
@@ -226,19 +257,15 @@ impl One {
         let code = self.text.language.as_str();
         let language = if TAUGHT.contains(&code) { code } else { "na" };
         let on = || self.on();
-        let speaker = self.place.get_or_init(|| Speaker::open(&*self.files));
-        let speaker = speaker.as_ref().map_err(Clone::clone)?;
+        let kept = self.place.get_or_init(|| Kept::open(&*self.files));
+        let kept = kept.as_ref().map_err(Clone::clone)?;
         // The nets took a moment to read, and another text may have been asked for since.
         if !on() {
             return Ok(());
         }
-        let name = match self.text.speaker {
-            VoiceSpeaker::Female => "F1",
-            VoiceSpeaker::Male => "M1",
-        };
-        let manner = Speaker::manner(&*self.files, name)?;
+        let manner = kept.manner(&*self.files, self.text.speaker)?;
         for sentence in sentences(&self.text.words) {
-            let Some(mut sound) = speaker.say(&sentence, language, &manner, on)? else {
+            let Some(mut sound) = kept.speaker.say(&sentence, language, manner, on)? else {
                 return Ok(());
             };
             let breath = if sentence.ends_with(PARTS) {

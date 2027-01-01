@@ -160,7 +160,8 @@ fn the_last_of_many_quick_texts_is_said() {
     assert!(sound > 0);
 }
 
-/// The nets are read once for all texts and again after they were let go: a text finds them though their files are gone.
+/// The nets, and who speaks, are read once for all texts and again after they were let go: a text finds them though their files are
+/// gone.
 #[test]
 fn the_nets_stay_until_they_are_let_go() {
     let Some(files) = files() else { return };
@@ -172,7 +173,7 @@ fn the_nets_stay_until_they_are_let_go() {
     let (mut speeches, told) = speeches(&folder, 1000);
     speeches.order(say(1, "Yes.")).unwrap();
     assert_eq!(over(&told, 1), [(1, None)]);
-    for name in FILES {
+    for name in FILES.iter().chain(&["F1.json"]) {
         std::fs::remove_file(folder.join(name)).unwrap();
     }
     speeches.order(say(2, "No.")).unwrap();
