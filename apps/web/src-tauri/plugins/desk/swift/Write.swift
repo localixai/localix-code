@@ -8,13 +8,16 @@ extension Hand {
     func type(_ text: String, into facts: Facts) async throws(Words) -> String? {
         let node = facts.node
         if facts.isSecret { throw Words("it holds a secret: the person types that themself") }
+        // A page goes by its own names, which change as one writes.
+        if let named, !named.isEmpty, facts.label != named, await off({ !node.upwards().contains { $0.string(kAXRoleAttribute) == "AXWebArea" } }) {
+            throw Words("stale: another field stands there now")
+        }
         if facts.isToggle {
             try await toggle(facts, text)
             return nil
         }
         if facts.role == kAXPopUpButtonRole { return try await select(text, in: facts, asked: false) }
         let was = await off { Was(node) }
-        if let named, !named.isEmpty, !was.inPage, facts.label != named { throw Words("stale: another field stands there now") }
         if was.isNumber { return try await number(text, in: node, inPage: was.inPage) }
         if was.isDate { return try await date(text, in: node, inPage: was.inPage) }
         if !facts.isText, facts.subrole == kAXSearchFieldSubrole { return try await type(text, into: try await unfold(facts)) }
