@@ -97,7 +97,7 @@ export const WORKSPACE_KEYS = [
     keys: 'ctrl+alt+cmd+n',
     anywhere: true,
   },
-  // The small window over any other app, while the person has that on (`wing/wing-on.ts`).
+  // The small window over any other app, while the person has that on (`small-window/switch.ts`).
   {
     id: 'open-small',
     title: 'Open in Small Window',

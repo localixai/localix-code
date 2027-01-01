@@ -96,19 +96,27 @@ export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
 export { keyLabel } from './workspace/keys.ts'
 // The small window over other apps, where the host's shell has one, and what is open.
-export type { WingNow, WingPlace, WingPort, WingThere, WingTold } from './wing/wing-port.ts'
-export { followOpenNow } from './wing/open-now.ts'
-export { setWing, wingOn } from './wing/wing-on.ts'
-export { followCallWay } from './wing/call-way.ts'
-export { followWingWay } from './wing/wing-way.ts'
-export { chatPlace } from './wing/chat-place.ts'
+export type {
+  SmallWindowNow,
+  SmallWindowPlace,
+  SmallWindowPort,
+  SmallWindowThere,
+  SmallWindowTold,
+} from './small-window/port.ts'
+export { followOpenNow } from './small-window/open-now.ts'
+export { setSmallWindow, smallWindowOn } from './small-window/switch.ts'
+export { followCallWay } from './small-window/call-way.ts'
+export { followSmallWindowWay } from './small-window/window-way.ts'
+export { chatPlace } from './small-window/chat-place.ts'
 export { chatOf as routeChat } from './workspace/route.ts'
 export { atPage } from './lib/at-page.ts'
 export { pageChannel } from './lib/page-channel.ts'
 export type { PageChannel } from './lib/page-channel.ts'
-export { followDraftWay } from './wing/draft-way.ts'
+export { followDraftWay } from './small-window/draft-way.ts'
 export { mountSpot } from './spot/spot-page.tsx'
-export { EDGES } from './shelf/shelf-item.ts'
+export { EDGES } from './lib/screen-edge.ts'
+export { setMicrophone } from './voice/microphone-leave.ts'
+export type { MicrophonePort } from './voice/microphone-leave.ts'
 export type { SpotNow, SpotPort, SpotTold } from './spot/spot-port.ts'
 export { chipText } from './spot/spot-turns.ts'
 export { SpotTalk } from './spot/spot-talk.ts'

@@ -35,7 +35,7 @@ export function other(call: Call = CALL) {
   const says = (said: unknown) => (wire.say(said), told())
   const away = () => (heard.at(-1) as { away: { id: string } }).away.id
   const accepts = async () => {
-    const ready = { id: away(), claim: 'wing' }
+    const ready = { id: away(), claim: 'small' }
     await says({ ready })
     await says({ here: true, ...ready })
     return ready.id

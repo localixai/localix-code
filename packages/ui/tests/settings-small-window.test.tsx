@@ -7,13 +7,13 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { KeysSection } from '../src/home/settings-keys.tsx'
-import { WingSection } from '../src/home/settings-wing.tsx'
+import { SmallWindowSection } from '../src/home/settings-small-window.tsx'
 import { preferences, setPreference } from '../src/lib/preferences.ts'
 import { takeAnywhereKeys } from '../src/workspace/anywhere.ts'
 import { routeNow } from '../src/workspace/window-router.ts'
-import { setWing } from '../src/wing/wing-on.ts'
+import { setSmallWindow } from '../src/small-window/switch.ts'
 import { openPage } from './support/page.ts'
-import { fakeWing } from './support/wing.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const page = openPage()
 afterAll(() => page.close())
@@ -29,7 +29,7 @@ afterEach(async () => {
   setPreference('smallWindow', false)
 })
 
-async function drawn(what = <WingSection />) {
+async function drawn(what = <SmallWindowSection />) {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
@@ -43,14 +43,14 @@ const button = (node: HTMLElement, words: string) =>
 
 test('a host with no way to other apps shows nothing of it', async () => {
   expect((await drawn()).textContent).toBe('')
-  gone = setWing(fakeWing(null).port)
+  gone = setSmallWindow(fakeSmallWindow(null).port)
   await act(async () => undefined)
   expect(document.body.textContent).toBe('')
 })
 
 test('one switch, and nothing more while it is off', async () => {
-  const shell = fakeWing()
-  gone = setWing(shell.port)
+  const shell = fakeSmallWindow()
+  gone = setSmallWindow(shell.port)
   const node = await drawn()
   expect(shell.of('on')).toEqual([[false]])
   expect(toggle(node)?.getAttribute('aria-checked')).toBe('false')
@@ -63,7 +63,7 @@ test('one switch, and nothing more while it is off', async () => {
 
 test('while on it leads to its shortcuts, found there, and says no chord itself', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   const stop = takeAnywhereKeys(() => Promise.resolve())
   const node = await drawn()
   expect(node.querySelector('kbd, .lx-keycap')).toBeNull()

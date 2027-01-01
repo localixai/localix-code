@@ -5,7 +5,7 @@
  */
 import { array, fields, literal, string, tagged, type Decoder } from '@localix-code/contracts'
 import type { PageChannel, ShownElsewhere } from '@localix-code/ui'
-import { pageChannel, wingOn } from '@localix-code/ui'
+import { pageChannel, smallWindowOn } from '@localix-code/ui'
 
 type Said =
   /** The chats the small window has before the person. */
@@ -39,7 +39,10 @@ function hears(wire: Wire, heard: Hears): () => void {
 }
 
 /** What the small window shows, as Localix Code's own window hears it. */
-export function wingShows(isOn: () => boolean = wingOn, wire: Wire = wireOf()): ShownElsewhere {
+export function smallWindowShows(
+  isOn: () => boolean = smallWindowOn,
+  wire: Wire = wireOf(),
+): ShownElsewhere {
   let shown: ReadonlySet<string> = new Set()
   return {
     on: isOn,

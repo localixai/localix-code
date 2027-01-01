@@ -5,7 +5,7 @@
 import type { VoiceEnd } from '@localix-code/contracts'
 
 import { showToast } from '../toast/store.ts'
-import { allowHearing, canAllow } from '../wing/wing-on.ts'
+import { allowHearing, canAllow } from './microphone-leave.ts'
 
 /** Why the person is heard no more; `unsaid`, an answer on a call could not be said aloud. */
 export type Fell = VoiceEnd | 'unsaid'

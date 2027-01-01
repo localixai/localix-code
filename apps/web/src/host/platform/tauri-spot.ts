@@ -112,7 +112,6 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     drag: () => tell('anywhere_drag'),
     leave: (opening, how) => tell('anywhere_leave', { opening, how }),
     home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),
-    allow: () => tell('microphone_settings'),
     voices: () => tell('anywhere_voices'),
     warn,
   }

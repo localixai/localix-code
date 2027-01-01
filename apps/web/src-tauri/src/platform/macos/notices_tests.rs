@@ -35,7 +35,7 @@ fn a_question_known_by_its_words_only_later_is_posted_anew() {
 }
 
 #[test]
-fn what_wing_shows_is_not_posted_until_it_turns_out_not_to() {
+fn what_the_small_window_shows_is_not_posted_until_it_turns_out_not_to() {
     let aloud = [notice("chat:a:ask")];
     let mut quiet = aloud.clone();
     quiet[0].quiet = true;

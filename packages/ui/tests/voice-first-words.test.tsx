@@ -19,8 +19,7 @@ import { VoiceSection } from '../src/voice/settings-voice.tsx'
 import { VoiceCame } from '../src/voice/voice-came.tsx'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { VoiceDialog } from '../src/voice/voice-step.tsx'
-import { setWing } from '../src/wing/wing-on.ts'
-import type { WingPort } from '../src/wing/wing-port.ts'
+import { setMicrophone } from '../src/voice/microphone-leave.ts'
 import { openPage } from './support/page.ts'
 import { PAUSE_MS } from './support/spoken-chat.tsx'
 
@@ -124,14 +123,10 @@ test('they are said as soon as a language is here, a pause ends them, and they g
 
 test('no word, and a microphone that is refused, are said in the step, with what mends them', async () => {
   const allowed: string[] = []
-  const shell = {
-    there: () => Promise.resolve({ before: false }),
-    hear: () => () => undefined,
-    on: () => undefined,
-    full: () => undefined,
+  const gone = setMicrophone({
     allow: () => void allowed.push('microphone'),
-  }
-  const gone = setWing(shell as unknown as WingPort)
+    mayHear: () => Promise.resolve(false),
+  })
   await draws(viewOf(READY), steps)
   await press('Speak')
   await press('Stop')

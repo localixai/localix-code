@@ -4,23 +4,23 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { WingPlace } from '../src/wing/wing-port.ts'
+import type { SmallWindowPlace } from '../src/small-window/port.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
-import { followDraftWay } from '../src/wing/draft-way.ts'
-import { placeIn } from '../src/wing/chat-place.ts'
-import { followWingWay } from '../src/wing/wing-way.ts'
+import { followDraftWay } from '../src/small-window/draft-way.ts'
+import { placeIn } from '../src/small-window/chat-place.ts'
+import { followSmallWindowWay } from '../src/small-window/window-way.ts'
 import { channels } from './support/channel.ts'
 import { machine } from './support/spot.ts'
-import { fakeWing } from './support/wing.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
-const AT: WingPlace = { x: 1, y: 2, width: 3, height: 4 }
+const AT: SmallWindowPlace = { x: 1, y: 2, width: 3, height: 4 }
 
-function way(place: () => WingPlace | null = () => AT) {
+function way(place: () => SmallWindowPlace | null = () => AT) {
   const at = machine()
-  const shell = fakeWing()
+  const shell = fakeSmallWindow()
   const front = new EventTarget()
   const went: unknown[] = []
-  followWingWay(at.store, shell.port, {
+  followSmallWindowWay(at.store, shell.port, {
     goes: (...to) => void went.push(to),
     front,
     place,
@@ -88,7 +88,7 @@ const later = () => () => undefined
 /** Pages of one app: what one says all the others hear. */
 function pages() {
   const channel = channels()
-  return (from: 'code' | 'wing', chat: string | null) => {
+  return (from: 'code' | 'small', chat: string | null) => {
     const at = machine()
     const front = new EventTarget()
     let before = chat
@@ -103,51 +103,51 @@ function pages() {
 test('half written words go with the chat, there and back, and are gone once sent', () => {
   const page = pages()
   const code = page('code', 'c1')
-  const wing = page('wing', 'c1')
+  const small = page('small', 'c1')
   code.writes('c1', 'half a')
   code.leaves()
-  expect(wing.written('c1')).toBe('half a')
-  wing.writes('c1', 'half a thought')
-  wing.leaves()
+  expect(small.written('c1')).toBe('half a')
+  small.writes('c1', 'half a thought')
+  small.leaves()
   expect(code.written('c1')).toBe('half a thought')
-  wing.writes('c1', '')
-  wing.leaves()
+  small.writes('c1', '')
+  small.leaves()
   expect(code.written('c1')).toBe('')
 })
 
 test('words struck out just before another chat is gone to are struck out there too', () => {
   const page = pages()
   const code = page('code', 'c1')
-  const wing = page('wing', 'c1')
+  const small = page('small', 'c1')
   code.writes('c1', 'half a')
   code.leaves()
-  wing.writes('c1', '')
-  wing.turns(null)
-  wing.leaves()
+  small.writes('c1', '')
+  small.turns(null)
+  small.leaves()
   expect(code.written('c1')).toBe('')
 })
 
 test('a window that was never in front takes a new chat’s words too, and does not strike them out', () => {
   const page = pages()
   const code = page('code', null)
-  const wing = page('wing', null)
-  wing.writes(NEW_CHAT_DRAFT, 'half a thought')
-  wing.leaves()
+  const small = page('small', null)
+  small.writes(NEW_CHAT_DRAFT, 'half a thought')
+  small.leaves()
   expect(code.written(NEW_CHAT_DRAFT)).toBe('half a thought')
   code.leaves()
-  expect(wing.written(NEW_CHAT_DRAFT)).toBe('half a thought')
+  expect(small.written(NEW_CHAT_DRAFT)).toBe('half a thought')
 })
 
 test('a new chat’s words come back to the window they were left in alone', () => {
   const page = pages()
   const [first, last] = [page('code', null), page('code', null)]
-  const wing = page('wing', null)
+  const small = page('small', null)
   first.writes(NEW_CHAT_DRAFT, 'of the first')
   first.leaves()
   last.writes(NEW_CHAT_DRAFT, 'of the last')
   last.leaves()
-  wing.writes(NEW_CHAT_DRAFT, 'of the last, and more')
-  wing.leaves()
+  small.writes(NEW_CHAT_DRAFT, 'of the last, and more')
+  small.leaves()
   expect([first, last].map((each) => each.written(NEW_CHAT_DRAFT))).toEqual([
     'of the first',
     'of the last, and more',
@@ -157,19 +157,19 @@ test('a new chat’s words come back to the window they were left in alone', () 
 test('a window with nothing written in its new chat strikes out no words in the small window as it is left', () => {
   const page = pages()
   const [first, last] = [page('code', null), page('code', null)]
-  const wing = page('wing', null)
+  const small = page('small', null)
   last.leaves()
-  wing.writes(NEW_CHAT_DRAFT, 'half a thought')
-  wing.leaves()
+  small.writes(NEW_CHAT_DRAFT, 'half a thought')
+  small.leaves()
   // They look something up in the other window, and come back.
   first.leaves()
-  expect(wing.written(NEW_CHAT_DRAFT)).toBe('half a thought')
+  expect(small.written(NEW_CHAT_DRAFT)).toBe('half a thought')
   // From then on the words are with the window they were in last.
-  wing.writes(NEW_CHAT_DRAFT, 'half a thought, and more')
-  wing.leaves()
+  small.writes(NEW_CHAT_DRAFT, 'half a thought, and more')
+  small.leaves()
   expect(first.written(NEW_CHAT_DRAFT)).toBe('half a thought, and more')
   // Struck out there, they are struck out in the small window too.
   first.writes(NEW_CHAT_DRAFT, '')
   first.leaves()
-  expect(wing.written(NEW_CHAT_DRAFT)).toBe('')
+  expect(small.written(NEW_CHAT_DRAFT)).toBe('')
 })

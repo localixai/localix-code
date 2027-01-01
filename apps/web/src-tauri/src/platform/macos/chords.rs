@@ -1,5 +1,5 @@
 //! The shortcuts that work in any app: New Session from Any App, the one that opens the small window (`crate::anywhere`), and the one
-//! that goes to Localix Code and back (`wing/front.rs`). The page
+//! that goes to Localix Code and back (`small/front.rs`). The page
 //! tells each one's chord from the one shortcut table as it starts and whenever the person changes it or takes it off, and
 //! the system gives its press to the app alone. Needs no permission of the person's: the system tells the app of these
 //! chords and of no other key. Two of them can be lent to an app in full screen: the system has them back for as long.
@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager as _, Wry};
 use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt as _, Shortcut, ShortcutState};
 
 use super::keeper::held;
-use super::wing::front;
+use super::small::front;
 use super::{dock, menu};
 
 /// The shortcuts that are lent.
@@ -170,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn the_space_bar_with_option_opens_wing_and_with_shift_too_localix_code() {
+    fn the_space_bar_with_option_opens_the_small_window_and_with_shift_too_localix_code() {
         let (alt, both) = (Modifiers::ALT, Modifiers::ALT | Modifiers::SHIFT);
         assert_eq!(
             shortcut("alt+space"),

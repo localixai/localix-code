@@ -12,10 +12,10 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { setPreference } from '../src/lib/preferences.ts'
 import { createPageStore } from '../src/page/store.ts'
 import type { PageStore } from '../src/page/store.ts'
-import { followOpenNow } from '../src/wing/open-now.ts'
-import { setWing } from '../src/wing/wing-on.ts'
-import type { WingNow } from '../src/wing/wing-port.ts'
-import { fakeWing } from './support/wing.ts'
+import { followOpenNow } from '../src/small-window/open-now.ts'
+import { setSmallWindow } from '../src/small-window/switch.ts'
+import type { SmallWindowNow } from '../src/small-window/port.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const S1 = sessionId('s1')
 if (S1 === null) throw new Error('fixture id rejected')
@@ -114,10 +114,10 @@ const LIVE = {
 
 test('the open chat’s own folder, agent, model and thought level, once they stand', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const at = page(viewOf('opening'))
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later })
   at.pass()
   expect(told).toEqual([SHOP])
@@ -143,12 +143,12 @@ test('the open chat’s own folder, agent, model and thought level, once they st
 
 test('a new chat is told by its draft', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const view = viewOf('live')
   const draft = { ...view.draft, harness: 'codex', options: view.open[S1]?.options ?? [] }
   const at = page({ ...view, draft } as ViewState)
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later })
   at.pass()
   expect(told).toEqual([{ session: null, project: '/w/shop', harness: 'codex', options: STARTS }])
@@ -157,10 +157,10 @@ test('a new chat is told by its draft', async () => {
 
 test('told again as the window comes in front', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const at = page(viewOf('live'))
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const front = new EventTarget()
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later, front })
   at.pass()
@@ -172,10 +172,10 @@ test('told again as the window comes in front', async () => {
 
 test('told at once as the window is left, for the app the person goes to', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const at = page(viewOf('live'))
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const front = new EventTarget()
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later, front })
   at.show(CHAT)
@@ -190,11 +190,11 @@ test('told at once as the window is left, for the app the person goes to', async
 
 test('a project of another computer is none here', async () => {
   setPreference('smallWindow', true)
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const at = page(viewOf('live'))
   at.show(CHAT)
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const stop = followOpenNow(at.store, false, (now) => told.push(now), { later: at.later })
   at.pass()
   expect(told).toEqual([{ session: null, project: null, harness: null, options: [] }])
@@ -202,10 +202,10 @@ test('a project of another computer is none here', async () => {
 })
 
 test('nothing is told while it is off, and all of it as it goes on', async () => {
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   const at = page(viewOf('live'))
-  const told: WingNow[] = []
+  const told: SmallWindowNow[] = []
   const stop = followOpenNow(at.store, true, (now) => told.push(now), { later: at.later })
   at.pass()
   expect(at.armed()).toBe(0)

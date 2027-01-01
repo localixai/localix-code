@@ -1,14 +1,14 @@
 /**
- * Settings, Small Window: the one switch of the window over other apps (`wing/wing-on.ts`), on until the person says otherwise and
+ * Settings, Small Window: the one switch of the window over other apps (`small-window/switch.ts`), on until the person says otherwise and
  * this device's; a section only where the host has one. While it is on: its shortcuts, which Keyboard alone shows and changes,
  * and the shelf of the sessions that it folds to. What else there is to set is the chat's own.
  */
 import { SettingsSection } from '@localix-code/ui-kit'
 
 import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
-import type { Edge } from '../shelf/shelf-item.ts'
-import { EDGES } from '../shelf/shelf-item.ts'
-import { switchWing, useWing } from '../wing/wing-on.ts'
+import type { Edge } from '../lib/screen-edge.ts'
+import { EDGES } from '../lib/screen-edge.ts'
+import { switchSmallWindow, useSmallWindow } from '../small-window/switch.ts'
 import { Row, SwitchRow } from './daemon-rows.tsx'
 import { askKeys } from './settings-at.ts'
 import { Choice } from './settings-controls.tsx'
@@ -23,13 +23,13 @@ const EDGE_WORDS: { readonly [E in Edge]: string } = {
   bottom: 'Bottom',
 }
 
-export function WingSection() {
-  const on = useWing()
+export function SmallWindowSection() {
+  const on = useSmallWindow()
   const { smallCorner, smallEdge, smallFull } = usePreferences()
   if (on === null) return null
   return (
     <SettingsSection>
-      <SwitchRow name="Small window" on={on} toggle={() => switchWing(!on)} />
+      <SwitchRow name="Small window" on={on} toggle={() => switchSmallWindow(!on)} />
       {on ? (
         <>
           <Row name="Shortcuts" open={() => askKeys(KEYS)} />

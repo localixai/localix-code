@@ -134,14 +134,13 @@ export function shell() {
     leave: (_opening, how) => void called.push(how),
     home: (session, folder, front) =>
       void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),
-    allow: () => undefined,
     voices: () => undefined,
     warn: (text) => void called.push(`warn ${text}`),
   }
   return { port, called, tell: (told: SpotTold) => heard?.(told) }
 }
 
-export const turns = async () => {
+const turns = async () => {
   for (let at = 0; at < 6; at += 1) await Promise.resolve()
 }
 

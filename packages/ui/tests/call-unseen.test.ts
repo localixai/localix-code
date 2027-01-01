@@ -73,14 +73,14 @@ test('where it does not open the other window is told', async () => {
 })
 
 test('a call nobody would see is on hold where it was; one that was taken back or hung up is let be', async () => {
-  const wing = other()
+  const small = other()
   beginCall(CALL.session)
   hands('away', 's1')
   await told()
-  const first = wing.away()
+  const first = small.away()
   hands('away', 's1')
-  await wing.says({ cannot: first })
+  await small.says({ cannot: first })
   expect(callNow()?.held).toBe(false)
-  await wing.says({ cannot: wing.away() })
+  await small.says({ cannot: small.away() })
   expect(callNow()?.held).toBe(true)
 })

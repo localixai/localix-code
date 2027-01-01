@@ -8,7 +8,7 @@ import type { ChatStart, SessionId } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
-import { startsOf } from '../wing/open-now.ts'
+import { startsOf } from '../composer/model/starts-with.ts'
 import { isWritten } from './spot-fresh.ts'
 import type { SpotNow } from './spot-port.ts'
 

@@ -9,11 +9,11 @@ import { callMoved, callNow, endCall, holdCall, takeCall } from '../src/voice/ca
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
-const { small, composer } = openSpokenChat()
+const { small: smallWindow, composer } = openSpokenChat()
 
 /** The chat in the window they come to, with what they had said in the other. */
 async function comes(said: string, state: 'idle' | 'running' = 'idle') {
-  const chat = await small(false, true)
+  const chat = await smallWindow(false, true)
   await chat.draws(state)
   await act(async () => takeCall({ ...CALL, session: chat.id, said }))
   await act(async () => Bun.sleep(200))
@@ -22,7 +22,7 @@ async function comes(said: string, state: 'idle' | 'running' = 'idle') {
 const text = (words: string) => [{ kind: 'text', text: words }] as const
 
 test('what is said so far is known of the call, by the message’s microphone and by the one at work', async () => {
-  const chat = await small(true, true)
+  const chat = await smallWindow(true, true)
   await chat.hears('rename the')
   expect(callNow()?.said).toBe('rename the')
   await chat.says('rename the file')
@@ -57,11 +57,11 @@ test('said over an agent at work, it goes with the rest too', async () => {
 })
 
 test('the window they left keeps none of it', async () => {
-  const wing = other()
-  const chat = await small(true, true)
+  const small = other()
+  const chat = await smallWindow(true, true)
   await chat.hears('rename the')
   await act(async () => {
-    await wing.says({ here: true })
+    await small.says({ here: true })
     await told()
   })
   expect([callNow(), callMoved(), composer().draft.text]).toEqual([null, true, ''])
@@ -69,7 +69,7 @@ test('the window they left keeps none of it', async () => {
 })
 
 test('a call that is held keeps it in the message, and no more', async () => {
-  const chat = await small(true, true)
+  const chat = await smallWindow(true, true)
   await chat.hears('rename the')
   await act(async () => holdCall(true))
   expect([composer().draft.text, callNow()?.said]).toEqual(['rename the', ''])

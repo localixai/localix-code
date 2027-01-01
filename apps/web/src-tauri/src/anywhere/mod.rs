@@ -6,7 +6,7 @@
 //! What another system needs of its own is behind a trait, a window that stands over other apps ([`Over`]), and a few calls
 //! ([`System`]). It is a window of Localix Code's own (TERM-203), made while the person has
 //! it on, which shows the chat that is open there: it comes out of that chat, and goes home to it as Localix Code is in front
-//! again. What Localix Code's other windows ask of it is the platform's (on the Mac `platform/macos/wing.rs`).
+//! again. What Localix Code's other windows ask of it is the platform's (on the Mac `platform/macos/small.rs`).
 //!
 //! All of it is worked on the main thread alone ([`Anywhere::with`], [`on_main`]): it asks the system about its screens, which
 //! waits for that thread, and one that waited for this meanwhile would hold up every chat.

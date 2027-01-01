@@ -3,7 +3,7 @@
  * edge of the screen, and `along` it. One transform then lays them on whichever edge it is. Every bend begins and ends gently, as those of the system's own corners
  * do, and a body too shallow for its bends has them smaller by as much, so that it can grow out of the edge with no step. Pure.
  */
-import type { Edge } from './shelf-item.ts'
+import type { Edge } from '../lib/screen-edge.ts'
 
 export interface Body {
   /** Where along the edge its middle is, and how long it is with its shoulders. */

@@ -1001,11 +1001,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   it, and Dismiss alone, since nothing there would make room. It goes when a terminal opens in
   that project again.
 - **One mark leads a session everywhere** (`controls/session-mark.tsx`): its row, the crumbs, its tab, the palette, the small window, on a computer and a
-  phone alike. The first there is of: the app the person asks it from, by the app's own picture (its first letter until that comes); the agent's
-  mark; the neutral glyph of a chat. A session begun over an app in the small window is that app's, and goes along as it is asked from another; one of Localix Code's
-  own that is only taken into the small window stays its agent's. localixd keeps the app and its picture (`ai.localix/app`), so a phone shows them too. How a session
+  phone alike. It is its agent's mark, and before it has one the neutral glyph of a chat. How a session
   stands never takes the mark's place: a spinner at work, the warning glyph as it asks, a check once done stand at the row's end, or in the small window, whose
-  pictures have no row, in the picture's corner.
+  marks have no row, in the mark's corner.
 - **What the person picks for a chat is what the next one starts with** (`packages/core/src/picks.ts`): the model of all, and by agent the mode, the thought level and
   each other option, whichever window or device it was picked on. A level the chosen model has not is kept for one that has. A chat that stands keeps
   its own, which localixd sets again whenever its agent has to be started anew or its model is changed.
@@ -1135,17 +1133,17 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
 shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
 notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start, with no step and no
-question; who had turned it off before that was so keeps it off (`wing/wing-on.ts`). Off means nothing of it is there but its button: no key taken or listed, nothing told.
+question; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there but its button: no key taken or listed, nothing told.
 
-- **Its button is at the sidebar's foot** (`wing/wing-button.tsx`), right after the account's name: Open in Small Window, an icon button like those beside it. A
+- **Its button is at the sidebar's foot** (`small-window/open-button.tsx`), right after the account's name: Open in Small Window, an icon button like those beside it. A
   press opens it over the app the person was in, and turns it on where it was off.
 - **One key for each shape, and the same key back.** ⌥Space opens the small window over the app in front, and folds it. In Localix Code it takes the chat
   out into the small window, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
   with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never the small one.
   Over a full screen both keys work, or are left to that app, by a switch in Settings.
-- **The chat goes from the one into the other** (`wing/wing-way.ts`, `glides.rs`): the small window comes out of the chat's own field and glides to its corner in
+- **The chat goes from the one into the other** (`small-window/window-way.ts`, `glides.rs`): the small window comes out of the chat's own field and glides to its corner in
   0.48 s; on the way back it glides into that field and is gone in 0.36 s, while Localix Code's window fades in under it. Under Reduce Motion only the
-  opacity changes. What is half written goes along, attachments too (`wing/draft-way.ts`), and the caret stands in the field. A new chat with words in it is
+  opacity changes. What is half written goes along, attachments too (`small-window/draft-way.ts`), and the caret stands in the field. A new chat with words in it is
   Localix Code's new chat; one with none leaves Localix Code at the chat it had. While Localix Code is in front there is
   no small window, folded or open.
 - **The chat it opens with is the one open in Localix Code** (`spot-here.ts`), until the person goes to another here or begins one, and that until
@@ -1174,7 +1172,7 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
 - **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: folded, at the shelf; over
   the open window its question unfolds by the chat's title and its project, and is answered there: a leave, or a
   question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer opens over the
-  app in front. One question stands at a time, the open chat's own first. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
+  app in front. One question stands at a time, the open chat's own first. − puts it behind its session's mark in the window's first line (`spot-others.tsx`) until that is pressed, and it does not unfold again. Answered elsewhere it is
   gone. With Notices off, or the small window put away, none comes. What the small window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
   question that has not come up in the small window within a second and a half is.
 - **It opens by itself only with a call** (`spot-coming.ts`), or a message that is being spoken, which goes with the person from app to app. It takes no keys then: they may be typing.
@@ -1210,7 +1208,7 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
   While a voice is heard the project is out of sight, Return ends it and Escape drops it, and a click in
   the app does not fold the window: the person looks at what they speak of. One that is left keeps what was heard. Why a
   voice ended stands over the tools for a moment, with Allow… where the system said no. On a Mac the app itself asks the
-  system before the page opens the microphone (`mayHear`, `wing/wing-on.ts`): where the person has said no, WebKit leaves the page's own
+  system before the page opens the microphone (`mayHear`, `small-window/switch.ts`): where the person has said no, WebKit leaves the page's own
   question without any answer, and the field would say Listening… for good. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
 - **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer, until there is something to send or to stop (the handset is only the red one that ends it). The
@@ -1219,7 +1217,7 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
   What is written in the field, or a dialog's own, has the word before the voice. A question that stands is answered aloud, once. It goes on in a new session that is begun, waits on hold
   where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
-  It goes with the person between the two windows (`wing/call-way.ts`, `spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
+  It goes with the person between the two windows (`small-window/call-way.ts`, `spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With the small window off it goes on in Localix Code, out of sight.
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into the small window's field: the voice begins there first, then the one it was in ends, and what that had heard
   comes with the draft and stands before the words that follow. On to a third app the small window stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way the small window comes out of the chat's field, as when it is opened by hand.
@@ -1279,10 +1277,8 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
   The `/` and `@` list stands in line with the field, over it, so the field
   stays where it is typed in.
 - **Going to another app folds it too**, and folding never stops an agent: only its Stop does.
-- **The other apps' talks stand in the open window's first line** (`spot-stack.tsx`), one for each app, by their pictures, each with how its talk
-  stands (at work, asks, done). A press brings that app in front with its talk, or, where it runs no more, opens the talk over what is there.
 - **A call to an app is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in the line at work, whoever brought the tool. Opened, it is what was asked, read as code.
-- **It has a section of Settings, Small Window** (`home/settings-wing.tsx`): the switch, its shortcuts, whether they work over a full screen, and the shelf: always there or not, and at which edge.
+- **It has a section of Settings, Small Window** (`home/settings-small-window.tsx`): the switch, its shortcuts, whether they work over a full screen, and the shelf: always there or not, and at which edge.
 
 ## Words
 

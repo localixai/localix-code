@@ -11,7 +11,8 @@ import {
   setClipboardReader,
   takeAnywhereKeys,
   setTouchPlayer,
-  setWing,
+  setMicrophone,
+  setSmallWindow,
   watchCues,
   watchLinks,
 } from '@localix-code/ui'
@@ -54,13 +55,14 @@ function takeDrops({ computerFiles }: Pick<Platform, 'computerFiles'>): void {
 /** The same for the page of the window over other apps, which is no window of the app: a link opens in the person's browser, a
  *  file can be dropped, and what the system has not allowed is one press from where it is. */
 export function startCardPlatform(
-  platform: Pick<Platform, 'computerFiles' | 'links' | 'wing'>,
+  platform: Pick<Platform, 'computerFiles' | 'links' | 'small' | 'microphone'>,
 ): void {
-  const { links, wing } = platform
+  const { links, small, microphone } = platform
+  if (microphone !== null) setMicrophone(microphone)
   takeDrops(platform)
   if (links !== null) watchLinks(links)
   // The person's switch is told by the app's own window, which this one is made and gone by.
-  if (wing !== null) setWing({ ...wing, on: () => undefined, full: () => undefined })
+  if (small !== null) setSmallWindow({ ...small, on: () => undefined, full: () => undefined })
 }
 
 /** Starts each capability `platform` has; the chats' cues once a store is there. */
@@ -77,7 +79,8 @@ export function startPlatform(platform: Platform): {
   resume()
   platform.menuBar?.(keeper)
   if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
-  if (platform.wing !== null) setWing(platform.wing)
+  if (platform.small !== null) setSmallWindow(platform.small)
+  if (platform.microphone !== null) setMicrophone(platform.microphone)
   platform.followTitle?.()
   takeDrops(platform)
   setFileSaver(platform.saveFile)

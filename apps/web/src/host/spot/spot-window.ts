@@ -40,7 +40,7 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
   const told = tellsShown(() => chatsShown(machine.store.snapshot().view, talk.state()))
   const follows = [machine.store.subscribe(told.shows), talk.subscribe(told.shows)]
   const words = pageChannel(DRAFTS)
-  const alone = followDraftWay(machine.store.host, words, { from: 'wing', chat: talk.chatNow })
+  const alone = followDraftWay(machine.store.host, words, { from: 'small', chat: talk.chatNow })
   const points = shell.points(new Hand(document).moves)
   const unmount = mountSpot(root, { store: machine.store, talk, port: shell })
   return () => {

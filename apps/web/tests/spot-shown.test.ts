@@ -2,13 +2,13 @@
 import { expect, test } from 'bun:test'
 
 import { channels } from '../../../packages/ui/tests/support/channel.ts'
-import { tellsShown, wingShows } from '../src/host/spot/spot-shown.ts'
+import { tellsShown, smallWindowShows } from '../src/host/spot/spot-shown.ts'
 
 test('they are heard by a window that opens before it or after, until it goes', () => {
   const channel = channels()
   const [early, card, late] = [channel(), channel(), channel()]
   let chats: readonly string[] = ['c1']
-  const before = wingShows(() => true, early)
+  const before = smallWindowShows(() => true, early)
   let changes = 0
   before.follow(() => void (changes += 1))
   const end = tellsShown(() => chats, card)
@@ -17,7 +17,7 @@ test('they are heard by a window that opens before it or after, until it goes', 
   expect(changes).toBe(1)
   chats = ['c2']
   end.shows()
-  const after = wingShows(() => true, late)
+  const after = smallWindowShows(() => true, late)
   after.follow(() => undefined)
   expect([before.has('c1'), before.has('c2'), after.has('c2')]).toEqual([false, true, true])
   end.stop()

@@ -5,8 +5,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
 import { openMicrophone, refusalOf } from '../src/voice/page-microphone.ts'
-import { setWing } from '../src/wing/wing-on.ts'
-import { fakeWing } from './support/wing.ts'
+import { setMicrophone } from '../src/voice/microphone-leave.ts'
 
 type Making = (options: { readonly sampleRate: number }) => object
 const real = { navigator: globalThis.navigator, AudioContext: globalThis.AudioContext }
@@ -97,11 +96,10 @@ test('one that may not go on is no microphone that hears nothing: it is shut, an
 test('a microphone the system keeps from the app is told at once, and the page never asks for it', async () => {
   // The engine leaves that question of the page's without an answer, so whoever waits for one listens for good.
   context('running', true)
-  const wing = fakeWing()
-  const gone = setWing(wing.port)
-  wing.hearing(false)
+  let may = false
+  const gone = setMicrophone({ allow: () => undefined, mayHear: () => Promise.resolve(may) })
   expect([await failure(), asked]).toEqual(['microphone-refused', 0])
-  wing.hearing(true)
+  may = true
   expect([await failure(), asked]).toEqual([null, 1])
   gone()
 })

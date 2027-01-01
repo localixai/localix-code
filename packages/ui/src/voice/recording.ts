@@ -1,7 +1,7 @@
 /**
  * A message that is being spoken goes with the person to another window of the app, as a call does (`call.ts`): the voice
  * begins there first, and as that listens the one here ends, its last words worked out and put into the message. What is
- * written goes by its own way (`wing/draft-way.ts`), so the words stand there before those that come.
+ * written goes by its own way (`small-window/draft-way.ts`), so the words stand there before those that come.
  */
 import type { SessionId } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'

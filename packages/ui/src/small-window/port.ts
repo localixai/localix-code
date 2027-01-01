@@ -11,16 +11,16 @@ import type { SpotNow } from '../spot/spot-port.ts'
 
 /** What is open in the window: the chat, its own folder and agent; nulls where there is none, or it is
  *  another computer's. */
-export type WingNow = Omit<SpotNow, 'folder'>
+export type SmallWindowNow = Omit<SpotNow, 'folder'>
 
 /** How it stood as the app was started. */
-export interface WingThere {
+export interface SmallWindowThere {
   /** It had been on on this computer before. */
   readonly before: boolean
 }
 
 /** A place in this window, in its own pixels. */
-export interface WingPlace {
+export interface SmallWindowPlace {
   readonly x: number
   readonly y: number
   readonly width: number
@@ -28,28 +28,28 @@ export interface WingPlace {
 }
 
 /** What this window hears of the small window. */
-export type WingTold =
+export type SmallWindowTold =
   /** The person comes back from the small window with that chat, null a new one: it is shown here, and `lands` says where. */
   | { readonly kind: 'home'; readonly session: SessionId | null; readonly folder: string }
   /** They pressed its key here: the chat goes into the small window, over the app they were in before. */
   | { readonly kind: 'folds' }
 
 /** What is done about each thing that is told. */
-export type WingHears = {
-  readonly [K in WingTold['kind']]?: (what: Extract<WingTold, { kind: K }>) => void
+export type SmallWindowHears = {
+  readonly [K in SmallWindowTold['kind']]?: (what: Extract<SmallWindowTold, { kind: K }>) => void
 }
 
 /** Hears by the kind of what is told, that of the rest being another's. */
-export const hearsWing =
-  (hears: WingHears) =>
-  (told: WingTold): void =>
-    (hears[told.kind] as ((told: WingTold) => void) | undefined)?.(told)
+export const hearsSmallWindow =
+  (hears: SmallWindowHears) =>
+  (told: SmallWindowTold): void =>
+    (hears[told.kind] as ((told: SmallWindowTold) => void) | undefined)?.(told)
 
-export interface WingPort {
+export interface SmallWindowPort {
   /** Null where this app has no small window in it. */
-  readonly there: () => Promise<WingThere | null>
+  readonly there: () => Promise<SmallWindowThere | null>
   /** Hears what is told of it, until the returned call. */
-  readonly hear: (heard: (told: WingTold) => void) => () => void
+  readonly hear: (heard: (told: SmallWindowTold) => void) => () => void
   /** The person's switch: its window is made, or gone. */
   readonly on: (on: boolean) => void
   /** Whether its shortcuts work over an app in full screen. */
@@ -57,13 +57,8 @@ export interface WingPort {
   /** Opens it over the app the person was in before this one. */
   readonly open: () => void
   /** The chat stands there: the small window comes out of that place as it is shown next. */
-  readonly from: (at: WingPlace) => void
+  readonly from: (at: SmallWindowPlace) => void
   /** The small window goes into that place, and is gone; null, it goes where it is. */
-  readonly lands: (at: WingPlace | null) => void
-  /** Shows where the system lets the app hear the microphone. */
-  readonly allow: () => void
-  /** Whether the system lets the app hear the microphone: it asks the person the first time, and this waits for their word. True
-   *  where the shell cannot say. */
-  readonly mayHear: () => Promise<boolean>
-  readonly now: (now: WingNow) => void
+  readonly lands: (at: SmallWindowPlace | null) => void
+  readonly now: (now: SmallWindowNow) => void
 }

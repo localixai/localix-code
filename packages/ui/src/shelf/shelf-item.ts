@@ -20,10 +20,6 @@ export interface ShelfItem {
 /** The call the person is on, if they are: who is heard now, or that it is on hold. */
 export type OnCall = 'listens' | 'speaks' | 'held'
 
-/** Which edge of the screen it is at. Everything else is told along that edge and inward from it. */
-export const EDGES = ['right', 'left', 'top', 'bottom'] as const
-export type Edge = (typeof EDGES)[number]
-
 /** At rest a strip; the sessions' marks, as the pointer comes to it; and the card of one, as it stays there. */
 export type Stage = 'rest' | 'marks' | 'card'
 

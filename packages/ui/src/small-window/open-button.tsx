@@ -4,19 +4,19 @@
  */
 import { IconButton } from '../controls/button.tsx'
 import { withKeys } from '../workspace/keys.ts'
-import { openWing, useWing } from './wing-on.ts'
+import { openSmallWindow, useSmallWindow } from './switch.ts'
 
 const OPEN = 'Open in Small Window'
 
-export function WingButton() {
-  const on = useWing()
+export function SmallWindowButton() {
+  const on = useSmallWindow()
   if (on === null) return null
   return (
     <IconButton
       icon="small-window"
       label={OPEN}
       title={on ? withKeys(OPEN, 'open-small') : OPEN}
-      onClick={openWing}
+      onClick={openSmallWindow}
     />
   )
 }

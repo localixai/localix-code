@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
-import type { LinkActions, WingPort } from '@localix-code/ui'
+import type { LinkActions, SmallWindowPort } from '@localix-code/ui'
 import { Window } from 'happy-dom'
 import { act } from 'react'
 
@@ -58,13 +58,13 @@ test('a link in an answer opens in the browser, and the small window’s own lea
     log: () => undefined,
     tabs: false,
   }
-  const wing = {
+  const small = {
     there: () => (asked.push('there'), Promise.resolve({ reads: true, sees: true })),
     hear: () => () => undefined,
     on: (is: boolean) => void asked.push(`on ${is}`),
     full: (is: boolean) => void asked.push(`full ${is}`),
-  } as unknown as WingPort
-  await act(async () => startCardPlatform({ computerFiles: null, links, wing }))
+  } as unknown as SmallWindowPort
+  await act(async () => startCardPlatform({ computerFiles: null, links, small, microphone: null }))
   expect(asked).toEqual(['there'])
   const link = document.body.appendChild(document.createElement('a'))
   link.href = 'https://example.dev/docs'

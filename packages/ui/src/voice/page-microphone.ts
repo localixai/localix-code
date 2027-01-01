@@ -3,7 +3,7 @@
  * and how loud each piece is. Open only while a voice is heard; closing it puts the system's own
  * sign of recording out at once.
  */
-import { mayHear } from '../wing/wing-on.ts'
+import { mayHear } from './microphone-leave.ts'
 import { NoSound, runs } from './page-sound.ts'
 
 export interface PageMicrophone {

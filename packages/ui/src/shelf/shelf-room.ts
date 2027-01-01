@@ -1,5 +1,6 @@
 /** Where everything of the shelf stands, at rest and open: one table for its outline, its marks and the card. In the shelf's own measures (`shelf-shape.ts`). Pure. */
-import type { Edge, Stage } from './shelf-item.ts'
+import type { Edge } from '../lib/screen-edge.ts'
+import type { Stage } from './shelf-item.ts'
 import { MOST } from './shelf-item.ts'
 import { cardMiddle, placed, TIP } from './shelf-shape.ts'
 

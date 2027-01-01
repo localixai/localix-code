@@ -10,7 +10,7 @@ mod old;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use localix_macos::{apps, microphone};
+use localix_macos::apps;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, State, WebviewWindow, Window, WindowEvent};
 
@@ -19,9 +19,9 @@ use super::{presence, windows};
 use crate::anywhere::{Anywhere, CARD, Home, Now, Rect, on_screen};
 
 /// What one window hears: it is to show this chat and say where that stands.
-const HOME: &str = "wing://home";
+const HOME: &str = "small://home";
 /// What the window in front hears as the shortcut is pressed there: its chat goes on over the app the person was in.
-const FOLDS: &str = "wing://folds";
+const FOLDS: &str = "small://folds";
 /// Localix Code's Settings at the languages that can be spoken, as its own links open a place there.
 const VOICES: &str = "ai.localix.code://settings/voice";
 /// How the pages hear of a link of the app's own (`tauri-returns.ts`).
@@ -35,7 +35,7 @@ pub(crate) struct There {
 
 /// What is known of it.
 #[derive(Default)]
-pub(crate) struct Wing {
+pub(crate) struct Small {
     /// It had been made on this computer before this start of the app.
     before: AtomicBool,
     /// The window that had the focus last.
@@ -45,7 +45,7 @@ pub(crate) struct Wing {
 /// From the app's start, whether the person has the window on or not: the app they were in is known then as it is turned on.
 pub(super) fn begin(app: &AppHandle) {
     old::ends(app);
-    let state = app.state::<Wing>();
+    let state = app.state::<Small>();
     (state.before).store(Anywhere::was_on(app), Ordering::Relaxed);
     front::begin(app);
     let heard = app.clone();
@@ -60,7 +60,7 @@ pub(super) fn of_window(window: &Window, event: &WindowEvent) {
     let (app, label) = (window.app_handle(), window.label());
     match event {
         WindowEvent::Focused(true) if label != CARD => {
-            *held(&app.state::<Wing>().last) = Some(label.to_owned());
+            *held(&app.state::<Small>().last) = Some(label.to_owned());
         }
         WindowEvent::Destroyed if label == CARD => {
             let app = app.clone();
@@ -80,7 +80,7 @@ pub(super) fn of_window(window: &Window, event: &WindowEvent) {
 
 /// Localix Code's window in front, else the one that was last, else its first.
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
-    let last = held(&app.state::<Wing>().last).clone();
+    let last = held(&app.state::<Small>().last).clone();
     windows::in_front(app)
         .or_else(|| app.get_webview_window(&last?))
         .or_else(|| windows::first(app))
@@ -130,7 +130,7 @@ fn place(window: &WebviewWindow, at: Rect) -> Option<Rect> {
 /// Whether there is one, and whether the person had it on here before this start: what was chosen then is kept apart by that
 /// from what nobody ever chose.
 #[tauri::command]
-pub(crate) fn wing_there(state: State<'_, Wing>) -> There {
+pub(crate) fn small_there(state: State<'_, Small>) -> There {
     There {
         before: state.before.load(Ordering::Relaxed),
     }
@@ -138,19 +138,19 @@ pub(crate) fn wing_there(state: State<'_, Wing>) -> There {
 
 /// The person's switch, told as each page starts too.
 #[tauri::command]
-pub(crate) fn wing_on(app: AppHandle, on: bool) -> Result<(), String> {
+pub(crate) fn small_on(app: AppHandle, on: bool) -> Result<(), String> {
     app.state::<Anywhere>().turn(&app, on)
 }
 
 /// The chat stands there in the page that says so: the small window's next showing begins there.
 #[tauri::command]
-pub(crate) fn wing_from(window: WebviewWindow, state: State<'_, Anywhere>, at: Rect) {
+pub(crate) fn small_from(window: WebviewWindow, state: State<'_, Anywhere>, at: Rect) {
     state.from(place(&window, at));
 }
 
 /// Opens it over the app the person was in before Localix Code, which has the front again; the windows here stay where they are.
 #[tauri::command]
-pub(crate) fn wing_open(app: AppHandle) {
+pub(crate) fn small_open(app: AppHandle) {
     if app.state::<Anywhere>().is_on() {
         apps::give_back(Box::new(move || app.state::<Anywhere>().open()));
     }
@@ -158,32 +158,12 @@ pub(crate) fn wing_open(app: AppHandle) {
 
 /// It goes to that place in the page, where its chat stands, and is gone; none, it fades where it is.
 #[tauri::command]
-pub(crate) fn wing_lands(window: WebviewWindow, state: State<'_, Anywhere>, at: Option<Rect>) {
+pub(crate) fn small_lands(window: WebviewWindow, state: State<'_, Anywhere>, at: Option<Rect>) {
     state.lands(at.and_then(|at| place(&window, at)));
-}
-
-/// Whether the system lets the app hear the microphone: it asks the person the first time, and this waits for their word.
-#[tauri::command]
-pub(crate) async fn microphone_heard() -> Result<bool, String> {
-    let (tell, told) = tokio::sync::oneshot::channel();
-    let tell = Mutex::new(Some(tell));
-    microphone::ask(Box::new(move |is| {
-        if let Some(tell) = held(&tell).take() {
-            // Nobody waits any more where the page is gone.
-            let _ = tell.send(is);
-        }
-    }));
-    told.await.map_err(|why| why.to_string())
-}
-
-/// Shows where the person lets the app hear it.
-#[tauri::command]
-pub(crate) fn microphone_settings() {
-    microphone::settings();
 }
 
 /// What is open in the window that tells it, which is the one in front, or was last.
 #[tauri::command]
-pub(crate) fn wing_now(state: State<'_, Anywhere>, now: Now) {
+pub(crate) fn small_now(state: State<'_, Anywhere>, now: Now) {
     state.opened(now);
 }

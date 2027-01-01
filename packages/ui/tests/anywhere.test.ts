@@ -11,8 +11,8 @@ import { dismissToast, toastNow } from '../src/toast/store.ts'
 import { hostKeys, takeAnywhereKeys } from '../src/workspace/anywhere.ts'
 import { keyLabel, onMac } from '../src/workspace/keys.ts'
 import { bindKey, resetKeys } from '../src/workspace/shortcuts.ts'
-import { setWing } from '../src/wing/wing-on.ts'
-import { fakeWing } from './support/wing.ts'
+import { setSmallWindow } from '../src/small-window/switch.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const listed = () => hostKeys().flatMap((key) => ('anywhere' in key ? [key.id] : []))
 const turns = async () => {
@@ -71,7 +71,7 @@ test('the keys of the small window are told while it is on, and given back as it
   const told: (readonly [string, string | null])[] = []
   stop = takeAnywhereKeys((id, keys) => Promise.resolve(told.push([id, keys])))
   told.length = 0
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   expect(told).toEqual([])
   expect(listed()).toEqual(['new-anywhere'])
@@ -93,7 +93,7 @@ test('with no small window beside the app its key is none, whatever was chosen',
   setPreference('smallWindow', true)
   const told: string[] = []
   stop = takeAnywhereKeys((id) => Promise.resolve(told.push(id)))
-  gone = setWing(fakeWing(null).port)
+  gone = setSmallWindow(fakeSmallWindow(null).port)
   await turns()
   expect(told).toEqual(['new-anywhere'])
 })
@@ -101,7 +101,7 @@ test('with no small window beside the app its key is none, whatever was chosen',
 test('a chord another app holds is said once chosen, and not as the app starts', async () => {
   setPreference('smallWindow', true)
   stop = takeAnywhereKeys(() => Promise.reject(new Error('taken')))
-  gone = setWing(fakeWing().port)
+  gone = setSmallWindow(fakeSmallWindow().port)
   await turns()
   expect(toastNow()).toBeNull()
   bindKey('new-anywhere', 'alt+cmd+l')

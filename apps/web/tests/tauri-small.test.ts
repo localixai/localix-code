@@ -6,7 +6,7 @@
 import { expect, test } from 'bun:test'
 
 import type { ShellCalls } from '../src/host/platform/port.ts'
-import { tauriWing } from '../src/host/platform/tauri-wing.ts'
+import { tauriSmallWindow } from '../src/host/platform/tauri-small.ts'
 
 /** An answer a command fails with, as the shell gives it: a word or an error. */
 const isRefused = (answer: unknown): answer is { readonly rejects: unknown } =>
@@ -27,13 +27,13 @@ function shell(answers: Readonly<Record<string, unknown>> = {}) {
       return () => void hearers.delete(event)
     },
   }
-  const wing = tauriWing(calls, (text) => warned.push(text))
+  const small = tauriSmallWindow(calls, (text) => warned.push(text))
   return {
-    wing,
+    small,
     asked,
     warned,
     hearers,
-    tell: (name: string, payload?: unknown) => hearers.get(`wing://${name}`)?.(payload),
+    tell: (name: string, payload?: unknown) => hearers.get(`small://${name}`)?.(payload),
   }
 }
 
@@ -44,7 +44,7 @@ const turns = async () => {
 const THERE = { before: true }
 
 test('each call is the shell’s command of its name', async () => {
-  const { wing, asked } = shell({ wing_there: THERE })
+  const { small, asked } = shell({ small_there: THERE })
   const at = { x: 1, y: 2, width: 3, height: 4 }
   const now = {
     session: 's1',
@@ -52,32 +52,30 @@ test('each call is the shell’s command of its name', async () => {
     harness: 'codex',
     options: [{ option: 'model', value: 'x' }],
   }
-  wing.on(true)
-  wing.open()
-  wing.now(now)
-  wing.full(false)
-  wing.from(at)
-  wing.lands(at)
-  wing.lands(null)
-  wing.allow()
-  expect(await wing.there()).toEqual(THERE)
+  small.on(true)
+  small.open()
+  small.now(now)
+  small.full(false)
+  small.from(at)
+  small.lands(at)
+  small.lands(null)
+  expect(await small.there()).toEqual(THERE)
   expect(asked).toEqual([
-    ['wing_on', { on: true }],
-    ['wing_open', null],
-    ['wing_now', { now }],
-    ['wing_full', { on: false }],
-    ['wing_from', { at }],
-    ['wing_lands', { at }],
-    ['wing_lands', { at: null }],
-    ['microphone_settings', null],
-    ['wing_there', null],
+    ['small_on', { on: true }],
+    ['small_open', null],
+    ['small_now', { now }],
+    ['small_full', { on: false }],
+    ['small_from', { at }],
+    ['small_lands', { at }],
+    ['small_lands', { at: null }],
+    ['small_there', null],
   ])
 })
 
 test('what the shell tells is heard until stopped, and what cannot be read is said', async () => {
-  const { wing, tell, warned, hearers } = shell()
+  const { small, tell, warned, hearers } = shell()
   const heard: unknown[] = []
-  const stop = wing.hear((told) => heard.push(told))
+  const stop = small.hear((told) => heard.push(told))
   await turns()
   tell('home', { session: 's1', cwd: '/w/shop' })
   tell('home', { session: null, cwd: '/w/shop' })
@@ -88,38 +86,16 @@ test('what the shell tells is heard until stopped, and what cannot be read is sa
     { kind: 'home', session: null, folder: '/w/shop' },
     { kind: 'folds' },
   ])
-  expect(warned).toEqual(['wing://home could not be read'])
+  expect(warned).toEqual(['small://home could not be read'])
   stop()
   await turns()
   expect(hearers.size).toBe(0)
 })
 
 test('an app with no small window has none, and a command that did not go is said', async () => {
-  const none = shell({ wing_there: null, wing_on: { rejects: 'no window' } })
-  expect(await none.wing.there()).toBeNull()
-  none.wing.on(true)
+  const none = shell({ small_there: null, small_on: { rejects: 'no window' } })
+  expect(await none.small.there()).toBeNull()
+  none.small.on(true)
   await turns()
-  expect(none.warned).toEqual(['wing_on: no window'])
-})
-
-/** What the page is told, asks and says where the shell answers so. */
-async function hears(answer: unknown): Promise<readonly unknown[]> {
-  const { wing, asked, warned } = shell({ microphone_heard: answer })
-  return [await wing.mayHear(), asked, warned]
-}
-
-test('whether it may hear is the shell’s to say, and a shell that cannot leaves it to the page', async () => {
-  const asks = [['microphone_heard', null]]
-  expect(await hears(false)).toEqual([false, asks, []])
-  expect(await hears(true)).toEqual([true, asks, []])
-  expect(await hears({ rejects: 'no such command' })).toEqual([
-    true,
-    asks,
-    ['whether the microphone may be heard: no such command'],
-  ])
-  expect(await hears(null)).toEqual([
-    true,
-    asks,
-    ['whether the microphone may be heard: it could not be read'],
-  ])
+  expect(none.warned).toEqual(['small_on: no window'])
 })

@@ -38,7 +38,7 @@ import { RecentProjects } from './recent-projects.tsx'
 import { LayerSide, SIDE_IN, useSideMovedOff, useSideTop } from './side-stack.tsx'
 import type { WorkspaceReaders } from './readers.ts'
 import type { SideView } from './side-views.ts'
-import { WingButton } from '../wing/wing-button.tsx'
+import { SmallWindowButton } from '../small-window/open-button.tsx'
 import { shownView, sideViews } from './side-views.ts'
 
 export interface SideProps {
@@ -95,7 +95,7 @@ function SideFoot(props: {
       {account === null ? null : <AccountFoot account={account} />}
       {terminal !== null || settings !== undefined ? (
         <div className="lx-side-foot-acts">
-          <WingButton />
+          <SmallWindowButton />
           {terminal === null ? null : (
             <IconButton
               icon="terminal"

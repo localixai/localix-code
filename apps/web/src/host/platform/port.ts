@@ -18,7 +18,8 @@ import type {
   RecentChat,
   SharedIn,
   WebPages,
-  WingPort,
+  MicrophonePort,
+  SmallWindowPort,
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 
@@ -78,7 +79,9 @@ export interface Platform {
   readonly anywhereKey: ((id: AnywhereKeyId, keys: string | null) => Promise<unknown>) | null
   /** The small window over other apps, one more window of this app (macOS); null
    *  where the shell has none. */
-  readonly wing: WingPort | null
+  readonly small: SmallWindowPort | null
+  /** The system's leave to hear the microphone (macOS); null where the browser asks for it by itself. */
+  readonly microphone: MicrophonePort | null
   /** Files dropped from the computer with their real places (macOS); null where a drop brings
    *  only the browser's files. */
   readonly computerFiles: ComputerFiles | null

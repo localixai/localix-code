@@ -37,7 +37,8 @@ import { windowKeys, windowLight } from './window-bridge.ts'
 import { followTitle, openAppWindow } from './tauri-windows.ts'
 import type { SpotShell } from './tauri-spot.ts'
 import { tauriSpot } from './tauri-spot.ts'
-import { tauriWing } from './tauri-wing.ts'
+import { tauriMicrophone } from './tauri-microphone.ts'
+import { tauriSmallWindow } from './tauri-small.ts'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 
 const warn = (text: string) => consoleLog.warn(text)
@@ -207,7 +208,8 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),
-    wing: given('wing', tauriWing(shellCalls(''), warn)),
+    small: given('small', tauriSmallWindow(shellCalls(''), warn)),
+    microphone: given('microphone', tauriMicrophone(shellCalls(''), warn)),
     computerFiles: given('computer-files', tauriComputerFiles),
     returns: given('returns', tauriReturns),
     kept: given('kept', tauriKept),

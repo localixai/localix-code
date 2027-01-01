@@ -12,7 +12,7 @@ import { samplesOf } from '../src/voice/player.ts'
 import { closeOthers, other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
-const { small, composer, fell } = openSpokenChat()
+const { small: smallWindow, composer, fell } = openSpokenChat()
 
 /** What the page plays, each ended as the test says; `held`, the browser or the system holds the sound back. */
 let playing: EventTarget[] = []
@@ -65,7 +65,7 @@ const heard = () =>
   })
 
 const WHOLE = { at: 'spoken', failed: false } as const
-const talking = () => small(true, true, false, true)
+const talking = () => smallWindow(true, true, false, true)
 
 async function answered() {
   const chat = await talking()
@@ -127,7 +127,7 @@ test('a stop, and the next message, silence what is said while the agent still w
 })
 
 test('an answer that stood before the call, or came on a muted one, is not read afterwards', async () => {
-  const chat = await small(false, true, false, true)
+  const chat = await smallWindow(false, true, false, true)
   await chat.writes('Long done.', 'idle')
   await act(async () => beginCall(chat.id))
   await chat.writes('Long done.', 'idle')
@@ -139,7 +139,7 @@ test('an answer that stood before the call, or came on a muted one, is not read 
 })
 
 test('a call begun before the chat is here reads nothing of what was said in it', async () => {
-  const chat = await small(true, true, false, 'cold')
+  const chat = await smallWindow(true, true, false, 'cold')
   await chat.writes('An old answer.', 'idle')
   expect(chat.said()).toEqual([])
   await chat.draws('running')
@@ -148,7 +148,7 @@ test('a call begun before the chat is here reads nothing of what was said in it'
 })
 
 test('an answer that stood before the call is not read as new once its agent has told the chat again by other names', async () => {
-  const chat = await small(false, true, false, true)
+  const chat = await smallWindow(false, true, false, true)
   await chat.writes('Long done.', 'idle')
   await act(async () => beginCall(chat.id))
   await chat.draws('idle')
@@ -165,10 +165,10 @@ test('what could not be said leaves nobody waiting, and the person is told once,
   await chat.utters({ at: 'spoken', failed: true })
   expect([composer().voice.waits(), open]).toEqual([true, 0])
   expect(toastNow()).toMatchObject({ text: 'The answer was not read aloud', look: 'calm' })
-  const wing = await small(true, false, false, true)
-  await wing.draws('running')
-  await wing.draws('idle')
-  await wing.utters({ at: 'spoken', failed: true })
+  const small = await smallWindow(true, false, false, true)
+  await small.draws('running')
+  await small.draws('idle')
+  await small.utters({ at: 'spoken', failed: true })
   expect(fell).toEqual(['unsaid'])
 })
 
@@ -211,7 +211,7 @@ test('"stop" silences it and is no message', async () => {
 })
 
 test('with no call, or on a muted one, nothing is said', async () => {
-  const quiet = await small(false, true, false, true)
+  const quiet = await smallWindow(false, true, false, true)
   await quiet.draws('running')
   await quiet.draws('idle')
   const muted = await talking()
@@ -227,7 +227,7 @@ test('the samples are read as they are written', () => {
 })
 
 test('moving a speaking call to the small window and back keeps a single player and no second microphone', async () => {
-  const wing = other()
+  const small = other()
   const chat = await answered()
   await chat.utters({ at: 'spoke', data: 'AAA=' })
   const call = callNow()
@@ -235,7 +235,7 @@ test('moving a speaking call to the small window and back keeps a single player 
   hands('away', call.session)
   await told()
   await act(async () => {
-    await wing.accepts()
+    await small.accepts()
   })
   expect(callNow()).toBeNull()
   expect(open).toBe(1)
@@ -257,15 +257,15 @@ test('no microphone opens for a message between work and playback', async () => 
 })
 
 test('the other window can skip just this answer, never a later one', async () => {
-  const wing = other()
+  const small = other()
   const chat = await answered()
   const quiet = callNow()?.speech
   expect(quiet).toBeTruthy()
-  await act(async () => wing.says({ quiet }))
+  await act(async () => small.says({ quiet }))
   expect([open, composer().voice.waits()]).toEqual([0, true])
   await chat.draws('running')
   await chat.draws('idle')
-  await act(async () => wing.says({ quiet }))
+  await act(async () => small.says({ quiet }))
   expect([chat.said().length, open]).toEqual([2, 1])
   await chat.utters(WHOLE)
 })

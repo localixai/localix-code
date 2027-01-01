@@ -11,8 +11,8 @@ import type { VoiceSpeaker } from '@localix-code/contracts'
 import { VOICE_SPEAKERS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
-import type { Edge } from '../shelf/shelf-item.ts'
-import { EDGES } from '../shelf/shelf-item.ts'
+import type { Edge } from './screen-edge.ts'
+import { EDGES } from './screen-edge.ts'
 
 export const THEMES = ['system', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -78,7 +78,7 @@ export interface Preferences {
    */
   readonly agentChrome: boolean
   /** Whether the small window over other apps is there, where the host has one; null, nobody has chosen, and it is
-   *  (`wing/wing-on.ts`). */
+   *  (`small-window/switch.ts`). */
   readonly smallWindow: boolean | null
   /** Folded, its shelf is at the edge of the screen all the time; else only while something goes on or waits there. */
   readonly smallCorner: boolean
@@ -184,7 +184,7 @@ function objectOf(raw: string | null): Readonly<Record<string, unknown>> {
 function smallWindowIn(kept: Readonly<Record<string, unknown>>): boolean | null {
   const chosen = kept['smallWindow']
   if (typeof chosen === 'boolean') return chosen
-  return kept['wing'] === true ? true : null
+  return kept['small'] === true ? true : null
 }
 
 /** The preferences kept as one JSON object; what is missing or unknown takes its default. */

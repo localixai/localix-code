@@ -4,8 +4,8 @@
  * the person asks, and what the agent has answered by then. Settings' section of it is here too.
  */
 import type { SpotPort, SpotTold } from '@localix-code/ui'
-import { mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
-import { beginCall, setPreference, shrinkCall, WingSection } from '@localix-code/ui/catalog'
+import { mountSpot, setSmallWindow, SpotTalk, UiScope } from '@localix-code/ui'
+import { beginCall, setPreference, shrinkCall, SmallWindowSection } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
@@ -22,7 +22,7 @@ const MOMENT_MS = 10_000
 /** Settings' section of it. */
 function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
   setPreference('smallWindow', on)
-  setWing({
+  setSmallWindow({
     there: () => Promise.resolve({ before: false }),
     hear: () => none,
     on: none,
@@ -30,15 +30,13 @@ function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
     open: none,
     from: none,
     lands: none,
-    allow: none,
-    mayHear: () => Promise.resolve(true),
     now: none,
   })
   const store = machineOf({ label: '', told: null })
   createRoot(root).render(
     <UiScope state={store.snapshot().view} host={store.host} place="editor">
       <div className="catalog-wide">
-        <WingSection />
+        <SmallWindowSection />
       </div>
     </UiScope>,
   )
@@ -147,7 +145,6 @@ export function drawSpot(root: HTMLElement, name: string): void {
     parts: none,
     drag: none,
     home: none,
-    allow: none,
     voices: none,
     warn: none,
   }

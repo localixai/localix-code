@@ -18,7 +18,7 @@ const ask = (id: string): WaitingNotice => ({
 const REPLY: WaitingNotice = { key: 'chat:s1:reply', title: 'Fix the cart', body: 'Finished' }
 const TERMINAL: WaitingNotice = { key: 'terminal:t1:said', title: 'bun dev', body: 'Needs you' }
 
-function wing(on = true) {
+function small(on = true) {
   const shown = new Set<string>()
   const due: (() => void)[] = []
   let again = 0
@@ -35,7 +35,7 @@ function wing(on = true) {
 }
 
 test('a question waits a moment for the small window, and is said aloud where it does not come there', () => {
-  const { due, isQuiet, asked } = wing()
+  const { due, isQuiet, asked } = small()
   expect(isQuiet(ask('a1'))).toEqual([true])
   expect(isQuiet(ask('a1'))).toEqual([true])
   expect(due).toHaveLength(1)
@@ -45,7 +45,7 @@ test('a question waits a moment for the small window, and is said aloud where it
 })
 
 test('one the small window shows stays quiet, also as the small window is put away; the next one is another', () => {
-  const { shown, due, isQuiet } = wing()
+  const { shown, due, isQuiet } = small()
   isQuiet(ask('a1'))
   shown.add('s1')
   expect(isQuiet(ask('a1'))).toEqual([true])
@@ -59,7 +59,7 @@ test('one the small window shows stays quiet, also as the small window is put aw
 })
 
 test('an answer is quiet where its chat is shown, and is said at once where not', () => {
-  const { shown, due, isQuiet } = wing()
+  const { shown, due, isQuiet } = small()
   expect(isQuiet(REPLY, TERMINAL)).toEqual([false, false])
   shown.add('s1')
   expect(isQuiet(REPLY, TERMINAL)).toEqual([true, false])
@@ -67,9 +67,9 @@ test('an answer is quiet where its chat is shown, and is said at once where not'
 })
 
 test('what no longer waits is waited for no more, and with the small window off all is said', () => {
-  const { due, isQuiet } = wing()
+  const { due, isQuiet } = small()
   isQuiet(ask('a1'))
   isQuiet()
   expect(due).toHaveLength(0)
-  expect(wing(false).isQuiet(ask('a1'))).toEqual([false])
+  expect(small(false).isQuiet(ask('a1'))).toEqual([false])
 })

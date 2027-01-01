@@ -9,9 +9,9 @@ import type { SessionId } from '@localix-code/contracts'
 import type { PageStore } from '../page/store.ts'
 import { chatOf } from '../workspace/route.ts'
 import { chatPlace } from './chat-place.ts'
-import { openWing } from './wing-on.ts'
-import type { WingPort } from './wing-port.ts'
-import { hearsWing } from './wing-port.ts'
+import { openSmallWindow } from './switch.ts'
+import type { SmallWindowPort } from './port.ts'
+import { hearsSmallWindow } from './port.ts'
 
 export interface Goes {
   /** Shows that chat here, in its project; null, a new one. */
@@ -26,7 +26,11 @@ const LOOKS = 24
 const FRAME_MS = 16
 
 /** Follows both ways, until the returned call. */
-export function followWingWay(store: PageStore, wing: WingPort, at: Goes): () => void {
+export function followSmallWindowWay(
+  store: PageStore,
+  small: SmallWindowPort,
+  at: Goes,
+): () => void {
   const { goes, front = globalThis, place = chatPlace } = at
   const { later = (run) => void setTimeout(() => run(), FRAME_MS) } = at
   const now = (): string | null => chatOf(store.snapshot().route)
@@ -39,18 +43,18 @@ export function followWingWay(store: PageStore, wing: WingPort, at: Goes): () =>
   const lands = (looks: number) => {
     const field = place()
     if (field === null && looks > 0) return later(() => lands(looks - 1))
-    wing.lands(field)
+    small.lands(field)
     if (field !== null) store.host.signal({ type: 'focus' })
   }
   front.addEventListener('blur', leaves)
-  const stop = wing.hear(
-    hearsWing({
-      folds: openWing,
+  const stop = small.hear(
+    hearsSmallWindow({
+      folds: openSmallWindow,
       home: ({ session, folder }) => {
         const isElsewhere = now() !== left && now() !== session
         if (!isElsewhere && now() !== session) goes(session, folder)
         left = now()
-        if (isElsewhere) wing.lands(null)
+        if (isElsewhere) small.lands(null)
         else lands(LOOKS)
       },
     }),

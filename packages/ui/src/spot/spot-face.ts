@@ -5,6 +5,7 @@
  */
 import type { Item, SessionRow } from '@localix-code/contracts'
 
+import { answerIn, isSaid, lastAsked } from '../lib/last-turn.ts'
 import { basename, dirname, isTemporary } from '../lib/paths.ts'
 import { serverTool } from '../lib/tool-words.ts'
 import { windowTitle } from '../lib/window-face.ts'
@@ -25,13 +26,6 @@ export function faceOf(at: {
   if (at.busy) return at.open ? 'answer' : 'works'
   return at.asked ? 'answer' : 'fresh'
 }
-
-export const lastAsked = (items: readonly Item[]): number =>
-  items.findLastIndex((item) => 'echo' in item)
-
-/** Said to the person: a thought is timed, and is not. */
-const isSaid = (item: Item): item is Extract<Item, { readonly markdown: string }> =>
-  'markdown' in item && !('startedAt' in item) && item.subagent === null
 
 /** A line of Markdown as plain words: a status has no room for marks. */
 const plain = (line: string): string =>
@@ -66,10 +60,6 @@ export function answeredIn(items: readonly Item[]): string {
     .join('')
     .trim()
 }
-
-/** What the agent has answered last, or writes now; null, nothing yet. */
-export const answerIn = (items: readonly Item[]) =>
-  items.slice(lastAsked(items) + 1).findLast(isSaid) ?? null
 
 /** The same from its beginning, as plain words. */
 export function repliedIn(items: readonly Item[]): string | null {

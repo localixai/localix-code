@@ -17,6 +17,7 @@ import { SessionScreen } from '../session/session-screen.tsx'
 import type { Small } from '../slots.tsx'
 import { SlotsProvider, useSlots } from '../slots.tsx'
 import type { SpokenCommand } from '../voice/spoken-words.ts'
+import { allowHearing } from '../voice/microphone-leave.ts'
 import type { VoiceAsks } from '../voice/voice-answer.ts'
 import { onMac } from '../workspace/key-table.ts'
 import { keyWords } from '../workspace/keys.ts'
@@ -119,7 +120,7 @@ function Under(props: {
     ready: readyWords(keyWords('open-small')),
     settings: port.voices,
     speak: speakTitle(keyWords('open-small')),
-    row: state.fell === null ? null : <SpotEnded why={state.fell} allow={port.allow} />,
+    row: state.fell === null ? null : <SpotEnded why={state.fell} allow={allowHearing} />,
     tools: (restore) => (
       <SpotTools
         talk={talk}

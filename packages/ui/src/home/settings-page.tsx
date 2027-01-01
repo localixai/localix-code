@@ -46,10 +46,10 @@ import { SectionBody, sectionWaits } from './settings-waiting.tsx'
 import { useReached } from './use-reached.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
 import { SearchField } from '../controls/fields.tsx'
-import { useWing } from '../wing/wing-on.ts'
+import { useSmallWindow } from '../small-window/switch.ts'
 import { VoiceSection } from '../voice/settings-voice.tsx'
 import { useVoice } from '../voice/voice-context.tsx'
-import { WingSection } from './settings-wing.tsx'
+import { SmallWindowSection } from './settings-small-window.tsx'
 
 /** The Localix Account: the window's own where the host signs in itself, else localixd's. */
 function AccountPlace({ state }: { readonly state: ViewState }) {
@@ -83,7 +83,7 @@ const BODIES: {
   voice: () => <VoiceSection />,
   terminal: () => <TerminalSection />,
   keyboard: () => <KeysSection />,
-  'small-window': () => <WingSection />,
+  'small-window': () => <SmallWindowSection />,
   about: ({ state }) => <AboutPlace state={state} />,
 }
 
@@ -92,12 +92,12 @@ const BODIES: {
 function usePlaces(): readonly SettingsPlace[] {
   const touch = useCoarse()
   const { app } = useSlots()
-  const wing = useWing()
+  const small = useSmallWindow()
   const voice = useVoice()
   return SETTINGS_PLACES.filter(
     (place) =>
       !(place === 'keyboard' && touch) &&
-      !(place === 'small-window' && wing === null) &&
+      !(place === 'small-window' && small === null) &&
       !(place === 'voice' && voice === null) &&
       !(place === 'about' && app === undefined),
   )

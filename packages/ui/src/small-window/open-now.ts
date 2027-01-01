@@ -5,14 +5,12 @@
  * front, of several the last one in front being the one meant. A chat still opening is told by its
  * row, so the project before it is never meant. Nothing is told while that is off.
  */
-import type { OptionView } from '@localix-code/contracts'
-
-import { effortOption } from '../composer/model/model-catalog.ts'
+import { startsOf } from '../composer/model/starts-with.ts'
 import type { PageStore } from '../page/store.ts'
 import { chatOf } from '../workspace/route.ts'
 import type { Later } from '../workspace/when-linked.ts'
-import type { WingNow } from './wing-port.ts'
-import { followWing, wingOn } from './wing-on.ts'
+import type { SmallWindowNow } from './port.ts'
+import { followSmallWindow, smallWindowOn } from './switch.ts'
 
 const SETTLE_MS = 1000
 
@@ -22,24 +20,12 @@ const settled: Later = (run) => {
 }
 
 const nothing = () => {}
-const NOTHING: WingNow = { session: null, project: null, harness: null, options: [] }
-
-/** A select's value as a session starts with it; none where it is not chosen. */
-const startOf = (option: OptionView | null | undefined): WingNow['options'] =>
-  option && 'choices' in option && option.value !== ''
-    ? [{ option: option.id, value: option.value }]
-    : []
-
-/** What a chat with these options starts another with. */
-export const startsOf = (options: readonly OptionView[]): WingNow['options'] => [
-  ...startOf(options.find((option) => option.category === 'model')),
-  ...startOf(effortOption(options)),
-]
+const NOTHING: SmallWindowNow = { session: null, project: null, harness: null, options: [] }
 
 type Snapshot = ReturnType<PageStore['snapshot']>
 
 /** The open chat, by its row while it is still opening; the new chat's where none is. */
-function chatNow({ view, route }: Snapshot): WingNow {
+function chatNow({ view, route }: Snapshot): SmallWindowNow {
   const id = chatOf(route)
   if (id === null) {
     const { harness, options } = view.draft
@@ -57,7 +43,7 @@ function chatNow({ view, route }: Snapshot): WingNow {
 }
 
 /** What is open, in the window's project where no chat says another. */
-function openNow(shown: Snapshot): WingNow {
+function openNow(shown: Snapshot): SmallWindowNow {
   const chat = chatNow(shown)
   return { ...chat, project: chat.project ?? shown.view.workspace.folders[0]?.path ?? null }
 }
@@ -69,7 +55,7 @@ function openNow(shown: Snapshot): WingNow {
 export function followOpenNow(
   store: PageStore,
   here: boolean,
-  tell: (now: WingNow) => void,
+  tell: (now: SmallWindowNow) => void,
   {
     later = settled,
     front = globalThis,
@@ -80,7 +66,7 @@ export function followOpenNow(
   let stopWait = nothing
   let due: (() => void) | null = null
   const again = () => {
-    const now = wingOn() ? (here ? openNow(store.snapshot()) : NOTHING) : null
+    const now = smallWindowOn() ? (here ? openNow(store.snapshot()) : NOTHING) : null
     const said = now === null ? '' : JSON.stringify(now)
     if (said === waits) return
     waits = said
@@ -109,7 +95,7 @@ export function followOpenNow(
   again()
   front.addEventListener('focus', anew)
   front.addEventListener('blur', left)
-  const stops = [store.subscribe(again), followWing(anew)]
+  const stops = [store.subscribe(again), followSmallWindow(anew)]
   return () => {
     front.removeEventListener('focus', anew)
     front.removeEventListener('blur', left)

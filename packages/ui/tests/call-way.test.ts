@@ -14,14 +14,14 @@ import {
   silenceCall,
 } from '../src/voice/call.ts'
 import { isSpokenTo, recordsHere, recordsOff } from '../src/voice/recording.ts'
-import { followCallWay } from '../src/wing/call-way.ts'
-import { setWing } from '../src/wing/wing-on.ts'
+import { followCallWay } from '../src/small-window/call-way.ts'
+import { setSmallWindow } from '../src/small-window/switch.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { openPage } from './support/page.ts'
 import { machine, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
-import { fakeWing } from './support/wing.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const page = openPage()
 afterAll(() => page.close())
@@ -39,7 +39,7 @@ async function code(isFront = true) {
   const at = machine()
   const front = new EventTarget()
   setPreference('smallWindow', true)
-  stops.push(setWing(fakeWing().port))
+  stops.push(setSmallWindow(fakeSmallWindow().port))
   await told()
   let has = isFront
   stops.push(followCallWay(at.store, { front, isFront: () => has }))
@@ -52,39 +52,39 @@ async function code(isFront = true) {
 }
 
 test('left for another app, Localix Code offers its call, and has it until it is taken', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code()
   await goes('blur')
-  expect(wing.heard).toEqual([])
+  expect(small.heard).toEqual([])
   beginCall(CALL.session)
   await goes('blur')
-  expect(wing.heard.at(-1)).toMatchObject({ away: { chat: null, call: { session: 's1' } } })
+  expect(small.heard.at(-1)).toMatchObject({ away: { chat: null, call: { session: 's1' } } })
   expect(callNow()).not.toBeNull()
-  await wing.accepts()
+  await small.accepts()
   expect(callNow()).toBeNull()
 })
 
 test('with the small window off the call stays where it is', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code()
   setPreference('smallWindow', false)
   beginCall(CALL.session)
   await goes('blur')
-  expect(wing.heard).toEqual([{ here: true }])
+  expect(small.heard).toEqual([{ here: true }])
 })
 
 test('back in Localix Code the window that has the keys takes it, with the chat it goes to', async () => {
-  const wing = other()
+  const small = other()
   await code()
-  await wing.says({ home: { id: 'other', call: CALL, chat: 'c9' } })
+  await small.says({ home: { id: 'other', call: CALL, chat: 'c9' } })
   expect(callNow()).toMatchObject({ session: 'c9', spent: 5000 })
-  expect(wing.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
+  expect(small.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
 })
 
 test('told before it has the keys it takes the call as they come, and one never in front does not', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code(false)
-  await wing.says({ home: { id: 'other', call: CALL, chat: null } })
+  await small.says({ home: { id: 'other', call: CALL, chat: null } })
   expect(callNow()).toBeNull()
   await goes('focus')
   // No chat is open there: it is a new one's.
@@ -170,18 +170,18 @@ function records() {
 }
 
 test('left for another app, a message that is being spoken is offered too, and ends as it is heard there', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code()
   const voice = records()
   await goes('blur')
-  expect(wing.heard.at(-1)).toMatchObject({ away: { call: null, chat: null } })
+  expect(small.heard.at(-1)).toMatchObject({ away: { call: null, chat: null } })
   expect(voice.ended()).toBe(0)
-  const id = await wing.accepts()
+  const id = await small.accepts()
   expect(voice.ended()).toBe(1)
   voice.stop()
   expect(isSpokenTo()).toBe(false)
   await goes('blur')
-  expect(wing.heard.at(-1)).toEqual({ settled: id })
+  expect(small.heard.at(-1)).toEqual({ settled: id })
 })
 
 test('a message that is being spoken goes with the person over the apps, and home, and is no call', async () => {
@@ -235,36 +235,36 @@ test('where the window does not open over the next app it folds, with what was h
 })
 
 test('the small window takes the latest hold and mute, never an old offer after returning or hanging up', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code()
   beginCall(CALL.session)
   await goes('blur')
-  const id = wing.away()
+  const id = small.away()
   holdCall(true)
   silenceCall(true)
-  const ready = { id, claim: 'wing' }
-  await wing.says({ ready })
-  expect(wing.heard.at(-1)).toMatchObject({ grant: ready, call: { held: true, silent: true } })
+  const ready = { id, claim: 'small' }
+  await small.says({ ready })
+  expect(small.heard.at(-1)).toMatchObject({ grant: ready, call: { held: true, silent: true } })
   await goes('focus')
-  expect(wing.heard.at(-1)).toEqual({ withdrawn: id })
-  await wing.says({ here: true, ...ready })
+  expect(small.heard.at(-1)).toEqual({ withdrawn: id })
+  await small.says({ here: true, ...ready })
   expect(callNow()?.held).toBe(true)
   await goes('blur')
-  const last = wing.away()
+  const last = small.away()
   endCall()
-  await wing.says({ ready: { id: last, claim: 'late' } })
-  expect(wing.heard.at(-1)).toEqual({ withdrawn: last })
+  await small.says({ ready: { id: last, claim: 'late' } })
+  expect(small.heard.at(-1)).toEqual({ withdrawn: last })
 })
 
 test('a window focused second never takes the same call or replaces a newer one', async () => {
-  const wing = other()
+  const small = other()
   const { goes } = await code(false)
-  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
-  await wing.says({ here: true, id: 'other', claim: 'the first window' })
+  await small.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  await small.says({ here: true, id: 'other', claim: 'the first window' })
   await goes('focus')
   expect(callNow()).toBeNull()
   await goes('blur')
-  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  await small.says({ home: { id: 'other', call: CALL, chat: 's1' } })
   beginCall(CALL.session)
   await goes('focus')
   expect(callNow()?.begun).not.toBe(CALL.begun)
@@ -280,39 +280,39 @@ test('a switch between other apps cannot restart a call ended on the way', async
 })
 
 test('changing chats after blur withdraws a dictation while the draft stays in its own chat', async () => {
-  const wing = other()
+  const small = other()
   const { goes, opens, store } = await code()
   opens('s1')
   const voice = records()
   store.host.writeDraft('s1', { text: 'First this', parts: [] })
   await goes('blur')
-  const id = wing.away()
+  const id = small.away()
   opens('s2')
-  await wing.says({ ready: { id, claim: 'late' } })
-  expect(wing.heard.at(-1)).toEqual({ withdrawn: id })
+  await small.says({ ready: { id, claim: 'late' } })
+  expect(small.heard.at(-1)).toEqual({ withdrawn: id })
   expect(voice.ended()).toBe(0)
   expect(store.host.readDraft('s1').text).toBe('First this')
 })
 
 test('a simultaneous return before acknowledgement keeps the call only at the source', async () => {
-  const wing = other()
+  const small = other()
   await code()
-  await wing.says({ home: { id: 'other', call: CALL, chat: 's1' } })
+  await small.says({ home: { id: 'other', call: CALL, chat: 's1' } })
   expect(callNow()?.begun).toBe(1)
-  await wing.says({ withdrawn: 'other' })
+  await small.says({ withdrawn: 'other' })
   expect(callNow()).toBeNull()
 })
 
 test('a return before the acknowledgement leaves the answer that is being said to the source', async () => {
   const speaks = { ...CALL, speech: 'sp-1', last: 'a1' }
-  const wing = other(speaks)
+  const small = other(speaks)
   await code()
-  await wing.says({ home: { id: 'other', call: speaks, chat: 's1' } })
+  await small.says({ home: { id: 'other', call: speaks, chat: 's1' } })
   expect(callNow()?.speech).toBe('sp-1')
-  await wing.says({ withdrawn: 'other' })
+  await small.says({ withdrawn: 'other' })
   expect(callNow()).toBeNull()
   // Its player is there, and so is the call: it goes on to its end.
-  expect(wing.heard).not.toContainEqual({ quiet: 'sp-1' })
+  expect(small.heard).not.toContainEqual({ quiet: 'sp-1' })
 })
 
 test('back before the small window opens: nothing comes up over the app', async () => {

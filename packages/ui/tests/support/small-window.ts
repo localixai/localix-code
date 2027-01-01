@@ -1,21 +1,24 @@
-/** A shell with the small window in it (`wing-port.ts`) that keeps what it is asked, for a test. */
-import type { WingPort, WingThere, WingTold } from '../../src/wing/wing-port.ts'
+/** A shell with the small window in it (`small-window/port.ts`) that keeps what it is asked, for a test. */
+import type {
+  SmallWindowPort,
+  SmallWindowThere,
+  SmallWindowTold,
+} from '../../src/small-window/port.ts'
 
 type Called = readonly [string, ...(readonly unknown[])]
 
 /** `there`: how it stood as the app was started; null, this app has none. */
-export function fakeWing(there: WingThere | null = { before: false }) {
+export function fakeSmallWindow(there: SmallWindowThere | null = { before: false }) {
   const called: Called[] = []
-  const hearers = new Set<(told: WingTold) => void>()
+  const hearers = new Set<(told: SmallWindowTold) => void>()
   const call =
     (name: string) =>
     (...given: readonly unknown[]) =>
       void called.push([name, ...given])
-  const tells = (told: WingTold) => {
+  const tells = (told: SmallWindowTold) => {
     for (const hearer of hearers) hearer(told)
   }
-  let hears = true
-  const port: WingPort = {
+  const port: SmallWindowPort = {
     there: () => Promise.resolve(there),
     hear: (hearer) => {
       hearers.add(hearer)
@@ -26,8 +29,6 @@ export function fakeWing(there: WingThere | null = { before: false }) {
     open: call('open'),
     from: call('from'),
     lands: call('lands'),
-    allow: call('allow'),
-    mayHear: () => Promise.resolve(hears),
     now: call('now'),
   }
   return {
@@ -36,7 +37,5 @@ export function fakeWing(there: WingThere | null = { before: false }) {
     tells,
     /** The calls of `name`, in order. */
     of: (name: string) => called.filter(([each]) => each === name).map(([, ...given]) => given),
-    /** Whether the system lets it hear the microphone from now on. */
-    hearing: (may: boolean) => void (hears = may),
   }
 }

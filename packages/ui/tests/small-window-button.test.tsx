@@ -7,10 +7,10 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { preferences, setPreference } from '../src/lib/preferences.ts'
-import { WingButton } from '../src/wing/wing-button.tsx'
-import { setWing } from '../src/wing/wing-on.ts'
+import { SmallWindowButton } from '../src/small-window/open-button.tsx'
+import { setSmallWindow } from '../src/small-window/switch.ts'
 import { openPage } from './support/page.ts'
-import { fakeWing } from './support/wing.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const page = openPage()
 afterAll(() => page.close())
@@ -26,12 +26,12 @@ afterEach(async () => {
 })
 
 async function drawn(there?: null) {
-  const shell = fakeWing(there)
-  gone = setWing(shell.port)
+  const shell = fakeSmallWindow(there)
+  gone = setSmallWindow(shell.port)
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
-  await act(async () => root?.render(<WingButton />))
+  await act(async () => root?.render(<SmallWindowButton />))
   return shell
 }
 

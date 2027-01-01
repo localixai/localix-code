@@ -3,27 +3,19 @@ import { afterEach, expect, test } from 'bun:test'
 
 import { dismissToast, toastNow } from '../src/toast/store.ts'
 import { sayEnd } from '../src/voice/voice-ends.ts'
-import { setWing } from '../src/wing/wing-on.ts'
-import type { WingPort } from '../src/wing/wing-port.ts'
+import { setMicrophone } from '../src/voice/microphone-leave.ts'
 
 afterEach(() => dismissToast(toastNow()?.id ?? 0))
-const none = () => undefined
 
 test('a refused microphone has the way to the system’s page where the app can open it, and words alone elsewhere', async () => {
   sayEnd('microphone-refused')
   expect(toastNow()).toMatchObject({ text: 'The microphone is not allowed', look: 'error' })
   expect(toastNow()?.action).toBeUndefined()
   const asked: string[] = []
-  const shell = {
-    there: () => Promise.resolve({ before: false }),
-    hear: () => none,
-    on: none,
-    full: none,
+  const gone = setMicrophone({
     allow: () => void asked.push('allow'),
-  }
-  const gone = setWing(shell as unknown as WingPort)
-  await Promise.resolve()
-  await Promise.resolve()
+    mayHear: () => Promise.resolve(false),
+  })
   sayEnd('microphone-refused')
   toastNow()?.action?.run()
   sayEnd('no-microphone')

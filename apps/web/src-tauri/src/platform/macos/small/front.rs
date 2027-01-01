@@ -59,7 +59,7 @@ pub(super) fn minds(app: &AppHandle) {
 
 /// Whether the two keys work over an app in full screen; told as each page starts too.
 #[tauri::command]
-pub(crate) fn wing_full(app: AppHandle, state: State<'_, Full>, on: bool) {
+pub(crate) fn small_full(app: AppHandle, state: State<'_, Full>, on: bool) {
     state.0.store(on, Ordering::Relaxed);
     minds(&app);
 }

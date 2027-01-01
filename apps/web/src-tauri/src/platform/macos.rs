@@ -9,7 +9,7 @@
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
 //! shortcuts that work in any app (`chords.rs`); the small window over other apps, one
-//! more window of this app (`crate::anywhere`, `wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
+//! more window of this app (`crate::anywhere`, `small.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -30,6 +30,7 @@ mod machine;
 mod menu;
 mod menu_off;
 mod menu_symbols;
+mod microphone;
 mod notice_answers;
 mod notices;
 mod open;
@@ -39,11 +40,11 @@ mod pick;
 mod placement;
 mod presence;
 mod quarantine;
+mod small;
 mod told;
 mod typing;
 mod update;
 mod windows;
-mod wing;
 
 use std::sync::Arc;
 
@@ -73,8 +74,8 @@ impl Platform for Macos {
             .manage(dock::Told::default())
             .manage(presence::Leaving::default())
             .manage(Anywhere::of(over::SYSTEM))
-            .manage(wing::Wing::default())
-            .manage(wing::front::Full::default())
+            .manage(small::Small::default())
+            .manage(small::front::Full::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
             .setup(|app| begin(app.handle()))
             .invoke_handler(commands::answered(tauri::generate_handler![
@@ -91,17 +92,17 @@ impl Platform for Macos {
                 menu::menu,
                 dock::recents,
                 chords::anywhere,
-                wing::wing_there,
-                wing::wing_on,
-                wing::wing_from,
-                wing::wing_open,
-                wing::wing_lands,
-                wing::wing_now,
-                wing::front::wing_full,
+                small::small_there,
+                small::small_on,
+                small::small_from,
+                small::small_open,
+                small::small_lands,
+                small::small_now,
+                small::front::small_full,
                 anywhere::anywhere_hears,
                 anywhere::anywhere_look,
-                wing::microphone_heard,
-                wing::microphone_settings,
+                microphone::microphone_heard,
+                microphone::microphone_settings,
                 anywhere::anywhere_open,
                 anywhere::anywhere_parts,
                 anywhere::anywhere_drag,
@@ -151,7 +152,7 @@ impl Platform for Macos {
             })
             .on_window_event(|window, event| {
                 // Each by itself: a place that could not be kept closes no window.
-                for part in [kept, closing, told_of, wing::of_window] {
+                for part in [kept, closing, told_of, small::of_window] {
                     steady(|| part(window, event));
                 }
             })
@@ -181,7 +182,8 @@ impl Platform for Macos {
         "notices",
         "recents",
         "anywhere-key",
-        "wing",
+        "small",
+        "microphone",
         "on-disk",
         "updates",
         "windows",
@@ -206,7 +208,7 @@ fn begin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     update::commands::begin(app, &updater);
     app.manage(updater);
     // The small window, which the page turns on where the person has it so.
-    wing::begin(app);
+    small::begin(app);
     // The first window where the person left it, before it is first drawn, with its
     // vibrancy aligned to the window's theme so Light mode never flashes dark.
     if let Some(main) = app.get_webview_window("main") {

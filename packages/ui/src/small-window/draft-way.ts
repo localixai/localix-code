@@ -14,7 +14,7 @@ import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import type { Later } from '../workspace/when-linked.ts'
 
 interface Way {
-  readonly from: 'code' | 'wing'
+  readonly from: 'code' | 'small'
   /** The chat before the person; null, a new one. */
   readonly chat: () => string | null
   readonly front?: EventTarget

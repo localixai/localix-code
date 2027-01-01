@@ -6,7 +6,7 @@
  * `from=page` records with the page's own microphone and hears nothing.
  */
 import { story, VOICES } from '@localix-code/fixtures'
-import { createPageStore, mount, setWing, UiScope } from '@localix-code/ui'
+import { createPageStore, mount, setMicrophone, UiScope } from '@localix-code/ui'
 import { beginCall, VoiceDialog, VoiceSection, WelcomeOver } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
@@ -56,20 +56,6 @@ export const VOICE_FIT = {
 } as const
 
 const none = (): void => undefined
-
-/** A Mac's own small window, by which the page asks for the microphone. */
-const WING: Parameters<typeof setWing>[0] = {
-  there: () => Promise.resolve({ before: false }),
-  hear: () => none,
-  on: none,
-  full: none,
-  open: none,
-  from: none,
-  lands: none,
-  now: none,
-  allow: none,
-  mayHear: () => Promise.resolve(true),
-}
 
 /** What a frame of its own shows, beside the composer. */
 const PAGES = {
@@ -125,7 +111,8 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
     if (query.has('repeat')) setTimeout(() => location.reload(), LAST + 3000)
     return
   }
-  if (frame.draws === 'welcome') setWing(WING)
+  if (frame.draws === 'welcome')
+    setMicrophone({ allow: none, mayHear: () => Promise.resolve(true) })
   root.className = 'lx-ground catalog-page'
   createRoot(root).render(
     <UiScope state={state} host={store.host} place="editor" slots={{ microphone: 'computer' }}>

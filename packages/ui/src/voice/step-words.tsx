@@ -13,7 +13,7 @@ import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { RollingWords } from '../motion/rolling-words.tsx'
 import { useSlots } from '../slots.tsx'
-import { allowHearing, useWing } from '../wing/wing-on.ts'
+import { allowHearing, canAllow } from './microphone-leave.ts'
 import { came, takesTelling } from './comes-later.ts'
 import { Coming } from './coming.tsx'
 import type { Dictate } from './dictation.ts'
@@ -94,7 +94,6 @@ function Voice({ dictation, phase }: Pick<Dictate, 'dictation' | 'phase'>) {
 function Acts({ setup, words }: { readonly setup: VoiceSetup; readonly words: FirstWords }) {
   const { stands, bring } = setup
   const { voice, tried, speak } = words
-  const canAllow = useWing() !== null
   if (stands.at === 'coming') return null
   if (stands.at === 'failed')
     return (
@@ -108,7 +107,7 @@ function Acts({ setup, words }: { readonly setup: VoiceSetup; readonly words: Fi
         <span>Stop</span>
       </Button>
     )
-  const isRefused = tried.is === 'fell' && tried.why === 'microphone-refused' && canAllow
+  const isRefused = tried.is === 'fell' && tried.why === 'microphone-refused' && canAllow()
   return (
     <>
       {isRefused ? (

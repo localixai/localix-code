@@ -4,7 +4,7 @@
  * (`apps/web` `tauri-spot.ts`).
  */
 
-import type { Edge } from '../shelf/shelf-item.ts'
+import type { Edge } from '../lib/screen-edge.ts'
 import type { Part } from '../shelf/shelf-room.ts'
 
 /** What is open in Localix Code: the chat, its own folder, and what a new one starts with to be of the
@@ -83,8 +83,6 @@ export interface SpotPort {
   /** Has Localix Code's window show that chat, null a new one, and this window go to its place there; `front`, that
    *  window comes in front for it. */
   readonly home: (session: string | null, folder: string, front: boolean) => void
-  /** Shows where the system lets the app hear the microphone. */
-  readonly allow: () => void
   /** Shows Localix Code's Settings at the languages that can be spoken. */
   readonly voices: () => void
   /** What went wrong and is not the person's to mend, for the log. */

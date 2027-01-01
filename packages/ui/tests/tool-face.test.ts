@@ -313,3 +313,16 @@ test('what a program in an app came to is read without the marks that are for th
     'Done: 1.\n\nNothing has changed.',
   )
 })
+
+test('the plugin that works the Mac’s apps is called as the window’s own tool was', () => {
+  for (const title of [
+    'mcp__plugin_computer-use_computer-use__app',
+    'mcp__computer-use__app',
+    'computer-use/app',
+  ]) {
+    const input = JSON.stringify({ program: "open('Notes')" })
+    expect(toolTitle(tool('p', { title, tool: 'other', input }), '')).toBe('Use Notes')
+  }
+  const other = tool('p', { title: 'mcp__shop__app', tool: 'other', input: '{}' })
+  expect(toolTitle(other, '')).not.toContain('Use')
+})

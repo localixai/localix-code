@@ -5,7 +5,7 @@ use localix_macos::apps;
 use localix_macos::card::{self, Frame, Keys, Told};
 use tauri::WebviewWindow;
 
-use super::wing;
+use super::small;
 use crate::anywhere::{Heard, Manner, Over, Rect, System};
 
 /// What the Mac gives for a window over any app.
@@ -13,9 +13,9 @@ pub(super) const SYSTEM: System = System {
     over: &Panel,
     is_front: apps::is_front,
     front,
-    home: wing::home,
-    folds: wing::folds,
-    voices: wing::voices,
+    home: small::home,
+    folds: small::folds,
+    voices: small::voices,
 };
 
 /// Where the window of the app in front stands.
