@@ -24,7 +24,7 @@ import { OwnAccount } from '../machines/own-account.tsx'
 import { useSlots } from '../slots.tsx'
 import { AccountBody } from './account-section.tsx'
 import { AgentsPanel } from './agents-panel.tsx'
-import type { SettingsPlace } from './settings-at.ts'
+import type { SettingsPlace } from '../workspace/settings-at.ts'
 import {
   askSettings,
   PLACE_WORDS,
@@ -33,7 +33,7 @@ import {
   SETTINGS_PLACES,
   useSectionOver,
   useSettingsAt,
-} from './settings-at.ts'
+} from '../workspace/settings-at.ts'
 import type { ClaimHead, PanelHead } from './panel-head.tsx'
 import { PanelHeadContext, usePanelHead } from './panel-head.tsx'
 import { SectionHead } from './section-head.tsx'

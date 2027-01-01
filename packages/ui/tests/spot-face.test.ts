@@ -15,7 +15,7 @@ import {
   repliedIn,
   saysOf,
   talkOf,
-} from '../src/spot/spot-face.ts'
+} from '../src/small-window/spot/spot-face.ts'
 
 const user = (words: string) =>
   ({ kind: 'user', echo: 'confirmed', parts: [{ kind: 'text', text: words }] }) as unknown as Item

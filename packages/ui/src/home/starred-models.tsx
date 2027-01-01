@@ -6,7 +6,7 @@ import type { ViewState } from '@localix-code/contracts'
 
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
-import { Group } from './daemon-rows.tsx'
+import { Group } from '../controls/setting-rows.tsx'
 
 /** A starred value's harness (its first part) and the model after it. */
 function split(value: string): { readonly harness: string; readonly model: string } {

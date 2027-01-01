@@ -1,5 +1,5 @@
 /**
- * What the window over other apps showed goes away with it (`spot/spot-leaves.ts`): as it folds, a picture of it stays for as long
+ * What the window over other apps showed goes away with it (`small-window/spot/spot-leaves.ts`): as it folds, a picture of it stays for as long
  * as the shell fades the window, read where it was read and out of reach, and the shelf is drawn only then. Nothing stays where
  * another window opens in its place, or where no shell fades anything.
  */
@@ -8,7 +8,7 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
-import { useFolded, usePictured } from '../src/spot/spot-leaves.ts'
+import { useFolded, usePictured } from '../src/small-window/spot/spot-leaves.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()

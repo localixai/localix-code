@@ -14,7 +14,7 @@ import type { ReactNode } from 'react'
 
 import { Button, LinkButton } from '../controls/button.tsx'
 import { accountRead, Avatar, shownName } from '../home/account-foot.tsx'
-import { Row } from '../home/daemon-rows.tsx'
+import { Row } from '../controls/setting-rows.tsx'
 import { useHost } from '../host.tsx'
 import { openPage } from '../lib/open-page.ts'
 import { usePhoneWindow } from '../lib/screen.ts'

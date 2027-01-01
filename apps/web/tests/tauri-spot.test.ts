@@ -27,7 +27,7 @@ function shell(answer: (command: string) => Promise<unknown> = () => Promise.res
     },
   }
   const spot = tauriSpot(calls, (text) => warned.push(text))
-  const tell = (name: string, payload?: unknown) => hearers.get(`anywhere://${name}`)?.(payload)
+  const tell = (name: string, payload?: unknown) => hearers.get(`spot://${name}`)?.(payload)
   return { spot, asked, warned, hearers, tell }
 }
 
@@ -40,7 +40,7 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   const heard: SpotTold[] = []
   const stop = spot.hear((told) => heard.push(told))
   await turns()
-  expect(asked).toEqual([['anywhere_hears', null]])
+  expect(asked).toEqual([['spot_hears', null]])
   tell('opened', OPENED)
   tell('touched', { opening: 1 })
   tell('unopened')
@@ -68,8 +68,8 @@ test('what cannot be read is said and never told to the page', async () => {
   tell('edge', { edge: 'middle' })
   expect(heard).toEqual([])
   expect(warned).toEqual([
-    'anywhere://opened could not be read',
-    'anywhere://touched could not be read',
-    'anywhere://edge could not be read',
+    'spot://opened could not be read',
+    'spot://touched could not be read',
+    'spot://edge could not be read',
   ])
 })

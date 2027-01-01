@@ -8,7 +8,7 @@ import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 import { useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
-import { SwitchRow } from '../home/daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { useHost } from '../host.tsx'
 import { AnswersSection } from './answers-by.tsx'
 import { forgone } from './comes-later.ts'

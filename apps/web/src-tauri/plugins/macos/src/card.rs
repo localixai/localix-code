@@ -1,4 +1,4 @@
-//! The small window that stands over other apps (`src/anywhere`): a panel of the system's own that has the keys while
+//! The small window that stands over other apps (`src/spot`): a panel of the system's own that has the keys while
 //! the app under it stays in front, on every space and over a full screen. A window cannot be made one after it was
 //! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
 //! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come

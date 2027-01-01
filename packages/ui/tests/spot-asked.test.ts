@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 
 import type { SessionView } from '@localix-code/contracts'
 
-import { askIn, chatsShown, othersAsking } from '../src/spot/spot-asked.ts'
+import { askIn, chatsShown, othersAsking } from '../src/small-window/spot/spot-asked.ts'
 import { NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 

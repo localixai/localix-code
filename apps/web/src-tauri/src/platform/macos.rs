@@ -9,7 +9,7 @@
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
 //! shortcuts that work in any app (`chords.rs`); the small window over other apps, one
-//! more window of this app (`crate::anywhere`, `small.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
+//! more window of this app (`crate::spot`, `small.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -52,7 +52,7 @@ use localix_steady::steady;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Window, WindowEvent, Wry};
 
 use super::Platform;
-use crate::anywhere::{self, Anywhere};
+use crate::spot::{self, Spot};
 use crate::{commands, loopback};
 
 /// The app on macOS.
@@ -73,7 +73,7 @@ impl Platform for Macos {
             .manage(notices::Told::default())
             .manage(dock::Told::default())
             .manage(presence::Leaving::default())
-            .manage(Anywhere::of(over::SYSTEM))
+            .manage(Spot::of(over::SYSTEM))
             .manage(small::Small::default())
             .manage(small::front::Full::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
@@ -99,17 +99,17 @@ impl Platform for Macos {
                 small::small_lands,
                 small::small_now,
                 small::front::small_full,
-                anywhere::anywhere_hears,
-                anywhere::anywhere_look,
+                spot::spot_hears,
+                spot::spot_look,
                 microphone::microphone_heard,
                 microphone::microphone_settings,
-                anywhere::anywhere_open,
-                anywhere::anywhere_parts,
-                anywhere::anywhere_drag,
-                anywhere::anywhere_home,
-                anywhere::anywhere_voices,
-                anywhere::anywhere_leave,
-                anywhere::anywhere_size,
+                spot::spot_open,
+                spot::spot_parts,
+                spot::spot_drag,
+                spot::spot_home,
+                spot::spot_voices,
+                spot::spot_leave,
+                spot::spot_size,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,

@@ -9,8 +9,8 @@ import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
 import type { Edge } from '../lib/screen-edge.ts'
 import { EDGES } from '../lib/screen-edge.ts'
 import { switchSmallWindow, useSmallWindow } from '../small-window/switch.ts'
-import { Row, SwitchRow } from './daemon-rows.tsx'
-import { askKeys } from './settings-at.ts'
+import { Row, SwitchRow } from '../controls/setting-rows.tsx'
+import { askKeys } from '../workspace/settings-at.ts'
 import { Choice } from './settings-controls.tsx'
 
 /** What Keyboard's search finds its shortcuts by: the group they stand in. */

@@ -4,8 +4,6 @@
 //! (`platform`, one strategy each), tells the page which capabilities it has, and keeps the
 //! WebView on it (`stays`).
 
-#[cfg(target_os = "macos")]
-mod anywhere;
 #[cfg(any(target_os = "macos", target_os = "android"))]
 mod commands;
 #[cfg(any(target_os = "macos", target_os = "android"))]
@@ -13,6 +11,8 @@ mod loopback;
 #[cfg(any(target_os = "macos", target_os = "android"))]
 mod pages;
 mod platform;
+#[cfg(target_os = "macos")]
+mod spot;
 mod stays;
 
 use localix_steady::{note_in, steady};

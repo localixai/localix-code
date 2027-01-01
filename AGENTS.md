@@ -125,7 +125,7 @@ build, not after the first screenshot.
 
 - **Reuse before drawing.** Look for the primitive first: the kit's tokens, the ui's controls
   (`packages/ui/src/controls/`: button, switch, dialog, menu), the settings section and its rows
-  (`SettingsSection` of `packages/ui-kit`, `home/daemon-rows.tsx`), the Event Center's row, a
+  (`SettingsSection` of `packages/ui-kit`, `controls/setting-rows.tsx`), the Event Center's row, a
   menu's row. A screen never defines its own copy of a shared control.
 - **A screen never draws a dialog, a sheet, a veil or a menu of its own.** It asks through the
   ui's one dialog and opens the ui's one menu. If the primitive lacks what the question needs,

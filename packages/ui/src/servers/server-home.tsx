@@ -9,7 +9,7 @@ import type { PhoneServer, PhoneServers } from '@localix-code/contracts'
 import { Button } from '../controls/button.tsx'
 import { FirstLook } from '../first-run/first-look.tsx'
 import { FirstHint, FirstPage } from '../first-run/first-parts.tsx'
-import { Group, Row } from '../home/daemon-rows.tsx'
+import { Group, Row } from '../controls/setting-rows.tsx'
 import { attempt } from './attempt.ts'
 import { BUSY, statusOf } from './server-words.ts'
 

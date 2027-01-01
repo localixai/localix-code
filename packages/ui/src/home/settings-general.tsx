@@ -13,7 +13,7 @@ import { goThroughAgain } from '../first-run/again.ts'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
-import { SwitchRow } from './daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { BrowserAlertsSetting, FinishedCommands, NotificationsSetting } from './settings-look.tsx'
 import { StarredModels } from './starred-models.tsx'
 

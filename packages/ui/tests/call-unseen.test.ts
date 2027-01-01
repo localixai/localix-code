@@ -5,7 +5,7 @@
 import { afterEach, expect, test } from 'bun:test'
 
 import { beginCall, callNow, endCall, hands } from '../src/voice/call.ts'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { SpotTalk } from '../src/small-window/spot/spot-talk.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { machine, opened, shell } from './support/spot.ts'
 

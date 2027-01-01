@@ -7,7 +7,7 @@
 import type { PhoneServer, PhoneServers } from '@localix-code/contracts'
 import { useState } from 'react'
 
-import { Group, Row } from '../home/daemon-rows.tsx'
+import { Group, Row } from '../controls/setting-rows.tsx'
 import { attempt } from './attempt.ts'
 import { RemoveServer, RenameServer } from './server-asks.tsx'
 import { BUSY } from './server-words.ts'

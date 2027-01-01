@@ -3,8 +3,8 @@
  */
 import { expect, test } from 'bun:test'
 
-import { SpotSessions } from '../src/spot/spot-session.ts'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { SpotSessions } from '../src/small-window/spot/spot-session.ts'
+import { SpotTalk } from '../src/small-window/spot/spot-talk.ts'
 import { machine, NOW, opened, says, shell } from './support/spot.ts'
 
 test('a session is ready before the window opens, with what is open', () => {

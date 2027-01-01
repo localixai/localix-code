@@ -26,7 +26,7 @@ import { useHost } from '../host.tsx'
 import { openPage } from '../lib/open-page.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { ROLES, SHELLS } from '../machines/device-roles.ts'
-import { FactRow, Group, Row } from './daemon-rows.tsx'
+import { FactRow, Group, Row } from '../controls/setting-rows.tsx'
 import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 

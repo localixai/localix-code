@@ -178,6 +178,19 @@ stories of `packages/fixtures`; its layout tests (`bun run test:layout`, Playwri
 story at container widths 320, 380, 720 and 1024. The details, and the checks that hold them, are
 TERM-119.
 
+### The small window
+
+One feature in three parts, each with one name on both sides of the shell ([ui.md](ui.md), Over other apps):
+
+| Name | What it is | The page | The shell |
+| --- | --- | --- | --- |
+| small window | The feature, and what Localix Code's own window has of it: the switch, the button, the chat's way there and back | `packages/ui/src/small-window/`, `tauri-small.ts` | `platform/macos/small.rs`, `small_*`, `small://` |
+| spot | The window itself: a page of its own (`index.html?card=1`) with a store of its own | `packages/ui/src/small-window/spot/`, `apps/web/src/host/spot/`, `tauri-spot.ts` | `src/spot/`, which is any system's, `spot_*`, `spot://` |
+| card | The system's panel that page stands in, behind the trait `Over` | | `platform/macos/over.rs`, `plugins/macos/src/card/` |
+
+Folded, spot draws the shelf of sessions (`packages/ui/src/shelf/`), which knows nothing of the window it stands in. The system's leave to hear the microphone is the
+voice's own (`voice/microphone-leave.ts`), since every window speaks.
+
 ## Moving the existing clients
 
 Every host runs on the stack; each new shared capability lands in the packages and reaches them

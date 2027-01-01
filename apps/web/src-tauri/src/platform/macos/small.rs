@@ -1,4 +1,4 @@
-//! The small window over other apps (`crate::anywhere`) as Localix Code's own windows have it (TERM-203, TERM-207): it is one more
+//! The small window over other apps (`crate::spot`) as Localix Code's own windows have it (TERM-203, TERM-207): it is one more
 //! window of this app, made and closed by the person's switch. Here is what the chat's windows ask of it, who is told that the
 //! chat comes home, and which app is in front. The way between
 //! Localix Code's own window and the other apps is `front`. The one of an earlier release, which was a program of its own, is
@@ -16,7 +16,7 @@ use tauri::{AppHandle, Emitter as _, Manager as _, State, WebviewWindow, Window,
 
 use super::keeper::held;
 use super::{presence, windows};
-use crate::anywhere::{Anywhere, CARD, Home, Now, Rect, on_screen};
+use crate::spot::{CARD, Home, Now, Rect, Spot, on_screen};
 
 /// What one window hears: it is to show this chat and say where that stands.
 const HOME: &str = "small://home";
@@ -46,11 +46,11 @@ pub(crate) struct Small {
 pub(super) fn begin(app: &AppHandle) {
     old::ends(app);
     let state = app.state::<Small>();
-    (state.before).store(Anywhere::was_on(app), Ordering::Relaxed);
+    (state.before).store(Spot::was_on(app), Ordering::Relaxed);
     front::begin(app);
     let heard = app.clone();
     apps::follow_front(Box::new(move |own| {
-        heard.state::<Anywhere>().fronts(own);
+        heard.state::<Spot>().fronts(own);
         front::minds(&heard);
     }));
 }
@@ -68,7 +68,7 @@ pub(super) fn of_window(window: &Window, event: &WindowEvent) {
             tauri::async_runtime::spawn(async move {
                 let shell = app.clone();
                 if let Err(why) = app.run_on_main_thread(move || {
-                    localix_steady::steady(|| shell.state::<Anywhere>().closed(&shell));
+                    localix_steady::steady(|| shell.state::<Spot>().closed(&shell));
                 }) {
                     eprintln!("the small window: the app is ending: {why}");
                 }
@@ -139,31 +139,31 @@ pub(crate) fn small_there(state: State<'_, Small>) -> There {
 /// The person's switch, told as each page starts too.
 #[tauri::command]
 pub(crate) fn small_on(app: AppHandle, on: bool) -> Result<(), String> {
-    app.state::<Anywhere>().turn(&app, on)
+    app.state::<Spot>().turn(&app, on)
 }
 
 /// The chat stands there in the page that says so: the small window's next showing begins there.
 #[tauri::command]
-pub(crate) fn small_from(window: WebviewWindow, state: State<'_, Anywhere>, at: Rect) {
+pub(crate) fn small_from(window: WebviewWindow, state: State<'_, Spot>, at: Rect) {
     state.from(place(&window, at));
 }
 
 /// Opens it over the app the person was in before Localix Code, which has the front again; the windows here stay where they are.
 #[tauri::command]
 pub(crate) fn small_open(app: AppHandle) {
-    if app.state::<Anywhere>().is_on() {
-        apps::give_back(Box::new(move || app.state::<Anywhere>().open()));
+    if app.state::<Spot>().is_on() {
+        apps::give_back(Box::new(move || app.state::<Spot>().open()));
     }
 }
 
 /// It goes to that place in the page, where its chat stands, and is gone; none, it fades where it is.
 #[tauri::command]
-pub(crate) fn small_lands(window: WebviewWindow, state: State<'_, Anywhere>, at: Option<Rect>) {
+pub(crate) fn small_lands(window: WebviewWindow, state: State<'_, Spot>, at: Option<Rect>) {
     state.lands(at.and_then(|at| place(&window, at)));
 }
 
 /// What is open in the window that tells it, which is the one in front, or was last.
 #[tauri::command]
-pub(crate) fn small_now(state: State<'_, Anywhere>, now: Now) {
+pub(crate) fn small_now(state: State<'_, Spot>, now: Now) {
     state.opened(now);
 }

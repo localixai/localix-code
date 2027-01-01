@@ -1,6 +1,6 @@
 /**
  * The small window over other apps as its own page has it, over the shell's commands and events
- * (`src-tauri/src/anywhere`): the window itself. What the shell tells is parsed here
+ * (`src-tauri/src/spot`): the window itself. What the shell tells is parsed here
  * (S18), so nothing reaches the ui in a shape it does not know; what cannot be read is said to the log and dropped.
  */
 import { array, boolean, fields, number, oneOf, orNull, string } from '@localix-code/contracts'
@@ -73,17 +73,17 @@ function hearAll(
 ): () => void {
   const stops = Object.entries(TOLD).map(([name, decode]) =>
     hearUntil<unknown>(
-      (each) => shell.listen(`anywhere://${name}`, each),
+      (each) => shell.listen(`spot://${name}`, each),
       (payload) => {
         const told = decode(payload)
-        if (told === null) log.warn(`anywhere://${name} could not be read`)
+        if (told === null) log.warn(`spot://${name} could not be read`)
         else heard(told)
       },
-      log.failed(`anywhere://${name}`),
+      log.failed(`spot://${name}`),
     ),
   )
   // What is open was told before this page was there to hear it.
-  void shell.invoke('anywhere_hears').catch(log.failed('anywhere_hears'))
+  void shell.invoke('spot_hears').catch(log.failed('spot_hears'))
   return () => {
     for (const stop of stops) stop()
   }
@@ -94,25 +94,25 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
   const tell = (command: string, args?: Readonly<Record<string, unknown>>): void =>
     void shell.invoke(command, args).catch(failed(command))
   return {
-    look: (light, follows) => tell('anywhere_look', { light, follows }),
+    look: (light, follows) => tell('spot_look', { light, follows }),
     hear: (heard) => hearAll(shell, heard, { warn, failed }),
     points: (heard) =>
       hearUntil<unknown>(
-        (each) => shell.listen('anywhere://points', each),
+        (each) => shell.listen('spot://points', each),
         (payload) => {
           const told = points(payload)
-          if (told === null) warn('anywhere://points could not be read')
+          if (told === null) warn('spot://points could not be read')
           else heard(told.at)
         },
-        failed('anywhere://points'),
+        failed('spot://points'),
       ),
-    size: (size) => tell('anywhere_size', { ...size }),
-    open: (asked) => tell('anywhere_open', { asked }),
-    parts: (drawn) => tell('anywhere_parts', { drawn }),
-    drag: () => tell('anywhere_drag'),
-    leave: (opening, how) => tell('anywhere_leave', { opening, how }),
-    home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),
-    voices: () => tell('anywhere_voices'),
+    size: (size) => tell('spot_size', { ...size }),
+    open: (asked) => tell('spot_open', { asked }),
+    parts: (drawn) => tell('spot_parts', { drawn }),
+    drag: () => tell('spot_drag'),
+    leave: (opening, how) => tell('spot_leave', { opening, how }),
+    home: (session, folder, front) => tell('spot_home', { session, cwd: folder, front }),
+    voices: () => tell('spot_voices'),
     warn,
   }
 }

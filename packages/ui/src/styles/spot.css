@@ -1,5 +1,5 @@
 /*
- * The window over another app (docs/ui.md "Over other apps", `spot/spot-window.tsx`): it is shown at
+ * The window over another app (docs/ui.md "Over other apps", `small-window/spot/spot-window.tsx`): it is shown at
  * its page's own size. The page itself is larger than it ever gets and never changes, and the
  * shell cuts the window out of it with its round corners and its line, so neither waits for the page
  * to be drawn. The document is the ground (`page.css`, `data-card`), as a menu's panel is: the window's

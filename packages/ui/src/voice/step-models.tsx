@@ -6,7 +6,7 @@ import type { VoiceModel, VoicePack, VoiceStand } from '@localix-code/contracts'
 import { SettingsRow } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
 
-import { SwitchRow } from '../home/daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { StepWords } from '../welcome/steps-frame.tsx'
 import { brought, everyLanguage, named } from './languages.ts'

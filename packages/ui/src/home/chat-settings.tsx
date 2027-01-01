@@ -14,7 +14,7 @@ import { Dialog } from '../controls/dialog.tsx'
 import { useHost } from '../host.tsx'
 import { touchFirst } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
-import { Group, Row, SwitchRow } from './daemon-rows.tsx'
+import { Group, Row, SwitchRow } from '../controls/setting-rows.tsx'
 
 type Switch = Extract<SettingField, 'enterSends' | 'showThoughts' | 'implicitContext'>
 

@@ -1,4 +1,4 @@
-//! The card over other apps on the Mac (`crate::anywhere`): a panel of the system's own that has the keys while the app
+//! The card over other apps on the Mac (`crate::spot`): a panel of the system's own that has the keys while the app
 //! under it stays in front (`localix_macos::card`).
 
 use localix_macos::apps;
@@ -6,7 +6,7 @@ use localix_macos::card::{self, Frame, Keys, Told};
 use tauri::WebviewWindow;
 
 use super::small;
-use crate::anywhere::{Heard, Manner, Over, Rect, System};
+use crate::spot::{Heard, Manner, Over, Rect, System};
 
 /// What the Mac gives for a window over any app.
 pub(super) const SYSTEM: System = System {

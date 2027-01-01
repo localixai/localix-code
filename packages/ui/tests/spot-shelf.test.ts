@@ -1,10 +1,10 @@
 /**
- * Which sessions stand at the edge of the screen (`spot/spot-shelf.tsx`): those that go on, ask, or have an answer nobody has read, the last
+ * Which sessions stand at the edge of the screen (`small-window/spot/spot-shelf.tsx`): those that go on, ask, or have an answer nobody has read, the last
  * written in first, and the chat the person is at, whatever it does.
  */
 import { expect, test } from 'bun:test'
 
-import { onEdge } from '../src/spot/spot-shelf.tsx'
+import { onEdge } from '../src/small-window/spot/spot-shelf.tsx'
 import { begun } from './support/spot-begun.ts'
 
 test('what goes on, asks or is unread stands there, and the chat they are at', () => {

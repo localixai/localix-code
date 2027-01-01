@@ -6,7 +6,7 @@
 import { expect, test } from 'bun:test'
 
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { SpotTalk } from '../src/small-window/spot/spot-talk.ts'
 import { machine, NOW, opened, says, shell } from './support/spot.ts'
 import { turn } from './support/spot-begun.ts'
 

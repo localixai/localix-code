@@ -1,5 +1,5 @@
 /**
- * A question of another chat that stands over the one on a call (`spot/spot-others.tsx`): it has the word first, for its answers
+ * A question of another chat that stands over the one on a call (`small-window/spot/spot-others.tsx`): it has the word first, for its answers
  * alone. What was begun before it came was said to the chat under it, and so is all that is none of its answers.
  */
 import { useEffect, useRef } from 'react'

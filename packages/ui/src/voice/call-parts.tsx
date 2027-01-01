@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
-import { askSettings } from '../home/settings-at.ts'
+import { askSettings } from '../workspace/settings-at.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'

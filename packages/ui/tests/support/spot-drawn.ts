@@ -1,5 +1,5 @@
 /**
- * The window over other apps drawn whole, as its page has it (`spot/spot-page.tsx`), over a shell that writes down what it is told,
+ * The window over other apps drawn whole, as its page has it (`small-window/spot/spot-page.tsx`), over a shell that writes down what it is told,
  * with a chat of the window's own and another one that is in no app.
  */
 import type { Intent, SessionView, TurnView, ViewState, VoiceView } from '@localix-code/contracts'
@@ -8,9 +8,9 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { act } from 'react'
 
 import { createPageStore } from '../../src/page/store.ts'
-import { mountSpot } from '../../src/spot/spot-page.tsx'
-import type { SpotPort } from '../../src/spot/spot-port.ts'
-import { SpotTalk } from '../../src/spot/spot-talk.ts'
+import { mountSpot } from '../../src/small-window/spot/spot-page.tsx'
+import type { SpotPort } from '../../src/small-window/spot/spot-port.ts'
+import { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
 import { NOW, opened, shell } from './spot.ts'
 
 export const known = (of: string) => {

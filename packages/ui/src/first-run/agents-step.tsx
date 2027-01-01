@@ -5,7 +5,7 @@ import { SettingsRow } from '@localix-code/ui-kit'
 import { useAgents } from '../agents-context.tsx'
 import { Button } from '../controls/button.tsx'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
-import { askSettings } from '../home/settings-at.ts'
+import { askSettings } from '../workspace/settings-at.ts'
 import { StepWords } from '../welcome/steps-frame.tsx'
 
 /** `leave`: the steps end where an agent is added. */

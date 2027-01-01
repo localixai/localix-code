@@ -48,19 +48,13 @@ fn main() -> Result<(), &'static str> {
         "where it is in the page, and once that it has left"
     );
     told.borrow_mut().clear();
-    lands();
-    assert_eq!(*told.borrow(), [card::Told::Landed], "it is home, once");
-    let class = objc2::runtime::AnyClass::get(c"LocalixCard").ok_or("the card is a panel")?;
-    let panel = (NSApplication::sharedApplication(main).windows().iter())
-        .find(|window| objc2::runtime::NSObjectProtocol::isKindOfClass(&**window, class))
-        .ok_or("it stands")?;
-    let at = panel.frame();
-    assert!(panel.alphaValue() < 0.01, "and is not seen any more");
-    assert_eq!(
-        at.origin.x + at.size.width / 2.0,
-        550.0,
-        "in the middle of the chat"
-    );
+    if sleeps() {
+        println!(
+            "the screen sleeps, and the system ends no animation then: its way home is not checked"
+        );
+    } else {
+        comes_home(main, &told)?;
+    }
     let left = window
         .contentView()
         .ok_or("the window the page was taken from still has a content view")?;
@@ -75,6 +69,38 @@ fn main() -> Result<(), &'static str> {
     );
     println!("the window behind the card keeps a content view: ok");
     Ok(())
+}
+
+/// It goes home, tells so once, and is there unseen.
+#[cfg(target_os = "macos")]
+fn comes_home(
+    main: objc2::MainThreadMarker,
+    told: &std::cell::RefCell<Vec<localix_macos::card::Told>>,
+) -> Result<(), &'static str> {
+    use localix_macos::card;
+    use objc2_app_kit::NSApplication;
+
+    lands();
+    assert_eq!(*told.borrow(), [card::Told::Landed], "it is home, once");
+    let class = objc2::runtime::AnyClass::get(c"LocalixCard").ok_or("the card is a panel")?;
+    let panel = (NSApplication::sharedApplication(main).windows().iter())
+        .find(|window| objc2::runtime::NSObjectProtocol::isKindOfClass(&**window, class))
+        .ok_or("it stands")?;
+    let at = panel.frame();
+    assert!(panel.alphaValue() < 0.01, "and is not seen any more");
+    assert_eq!(
+        at.origin.x + at.size.width / 2.0,
+        550.0,
+        "in the middle of the chat"
+    );
+    Ok(())
+}
+
+/// The screen is dark: the person is away, or the lid is shut.
+#[cfg(target_os = "macos")]
+fn sleeps() -> bool {
+    use objc2_core_graphics::{CGDisplayIsAsleep, CGMainDisplayID};
+    CGDisplayIsAsleep(CGMainDisplayID())
 }
 
 /// The card goes home, is called to another place in the chat on its way, and time goes by until it is there.

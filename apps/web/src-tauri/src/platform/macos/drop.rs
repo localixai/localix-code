@@ -21,7 +21,7 @@ use serde::Serialize;
 use tauri::{Manager as _, State, WebviewWindow};
 
 use super::keeper::held;
-use crate::anywhere::CARD;
+use crate::spot::CARD;
 
 pub(crate) use walk::Walked;
 

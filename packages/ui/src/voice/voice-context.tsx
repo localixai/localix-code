@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { createContext, useContext, useMemo } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
-import { rightsOf } from '../home/harness-acts.tsx'
+import { rightsOf } from '../lib/agent-rights.ts'
 import { useSlots } from '../slots.tsx'
 
 export interface VoiceHere {

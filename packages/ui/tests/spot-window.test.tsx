@@ -1,5 +1,5 @@
 /**
- * The keys of the window over other apps as its page asks the shell for them (`spot/spot-window.tsx`): a question from another chat
+ * The keys of the window over other apps as its page asks the shell for them (`small-window/spot/spot-window.tsx`): a question from another chat
  * has them once the person has called the window to it, whatever stands under it: a call's card or an agent at work. Nobody else
  * is given them.
  */

@@ -3,11 +3,11 @@
  * (docs/ui.md "Over other apps"): the same app's second window, which goes on with the chat that is open
  * here. This one turns it on and off, tells it what is open, and says where in it the chat stands, so the one
  * comes out of the other and goes back into it. What the small window's own page asks of its shell is
- * `spot/spot-port.ts`. A host that has no such window gives none, and nothing of it shows.
+ * `small-window/spot/spot-port.ts`. A host that has no such window gives none, and nothing of it shows.
  */
 import type { SessionId } from '@localix-code/contracts'
 
-import type { SpotNow } from '../spot/spot-port.ts'
+import type { SpotNow } from './spot/spot-port.ts'
 
 /** What is open in the window: the chat, its own folder and agent; nulls where there is none, or it is
  *  another computer's. */

@@ -6,7 +6,7 @@ import { afterAll, afterEach, expect, setSystemTime, test } from 'bun:test'
 import type { VoiceView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { chipText } from '../src/spot/spot-turns.ts'
+import { chipText } from '../src/small-window/spot/spot-turns.ts'
 import { ALOUD_ASK } from '../src/voice/aloud-ask.ts'
 import { beginCall, endCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'

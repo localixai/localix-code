@@ -1129,7 +1129,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 
 ### Over other apps
 
-**The small window** is Localix Code's chat made small, over any other app (`packages/ui/src/spot/`, the Mac; TERM-196, TERM-203, TERM-207): the one that is
+**The small window** is Localix Code's chat made small, over any other app (`packages/ui/src/small-window/spot/`, the Mac; TERM-196, TERM-203, TERM-207): the one that is
 open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
 shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
 notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start, with no step and no
@@ -1217,7 +1217,7 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
   What is written in the field, or a dialog's own, has the word before the voice. A question that stands is answered aloud, once. It goes on in a new session that is begun, waits on hold
   where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
-  It goes with the person between the two windows (`small-window/call-way.ts`, `spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
+  It goes with the person between the two windows (`small-window/call-way.ts`, `small-window/spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With the small window off it goes on in Localix Code, out of sight.
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into the small window's field: the voice begins there first, then the one it was in ends, and what that had heard
   comes with the draft and stands before the words that follow. On to a third app the small window stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way the small window comes out of the chat's field, as when it is opened by hand.
@@ -1225,7 +1225,7 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   A settled phrase can go by the silence since the last sound, not a second full wait after the words arrived. A thought left open still gets the longer pause. Which of the two it is the computer
   hears by the sound and the words, where it can for the language (`done`, `utterance.ts`), and else the last word tells: finished, it goes half a second after the voice; who is thinking is waited for.
   Held or ended in the middle of a sentence, the microphone shuts with the call, and what was heard stays in the message, unsent. Where the small window is hidden, or cannot open, the call is on hold: nobody is heard by what they cannot see. So it is on the way from Localix Code
-  too: the shell tells the page where the small window does not open (`anywhere://unopened`), the page tells the window that has the call (`Handed.cannot`), and a session still being made is waited for three seconds.
+  too: the shell tells the page where the small window does not open (`spot://unopened`), the page tells the window that has the call (`Handed.cannot`), and a session still being made is waited for three seconds.
   Its answers are heard (`voice/aloud.ts`): up to two sentences of the opening paragraph and with nothing that is for the eye alone (`aloud-words.ts`), as soon as nothing that comes can change them, so a
   long answer is heard while the agent still writes it; one that is short, as it is whole. What the agent says between its steps is an answer too, where it is as long as that. Each is said once, one after
   another, and none that stood there before the call or came while it was muted or held (`Call.last`). They are said by a woman or a man, whichever is chosen in Settings, Voice, and with the first language; both are one download. There is no third choice that is silence: a call is made

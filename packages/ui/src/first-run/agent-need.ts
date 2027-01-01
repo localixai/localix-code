@@ -8,7 +8,7 @@
 import type { HarnessId, HarnessView, ViewState } from '@localix-code/contracts'
 import { harnessRuns } from '@localix-code/contracts'
 
-import { rightsOf } from '../home/harness-acts.tsx'
+import { rightsOf } from '../lib/agent-rights.ts'
 
 /** The flag Not Now sets, kept by the computer for every client of it. */
 export const FIRST_AGENT_FLAG = 'first-agent.later'

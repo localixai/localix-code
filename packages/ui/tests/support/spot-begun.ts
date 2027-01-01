@@ -4,7 +4,7 @@
  */
 import type { SessionView } from '@localix-code/contracts'
 
-import { SpotTalk } from '../../src/spot/spot-talk.ts'
+import { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
 import { machine, opened, says, shell } from './spot.ts'
 
 export const turn = (state: 'idle' | 'running'): Pick<SessionView, 'turn'> => ({

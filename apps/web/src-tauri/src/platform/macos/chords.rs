@@ -1,4 +1,4 @@
-//! The shortcuts that work in any app: New Session from Any App, the one that opens the small window (`crate::anywhere`), and the one
+//! The shortcuts that work in any app: New Session from Any App, the one that opens the small window (`crate::spot`), and the one
 //! that goes to Localix Code and back (`small/front.rs`). The page
 //! tells each one's chord from the one shortcut table as it starts and whenever the person changes it or takes it off, and
 //! the system gives its press to the app alone. Needs no permission of the person's: the system tells the app of these
@@ -16,7 +16,7 @@ use super::small::front;
 use super::{dock, menu};
 
 /// The shortcuts that are lent.
-const LENT: [&str; 2] = [crate::anywhere::KEY, front::KEY];
+const LENT: [&str; 2] = [crate::spot::KEY, front::KEY];
 
 /// Chords, each with the id it is of.
 type Named = Vec<(String, Shortcut)>;
@@ -99,7 +99,7 @@ pub(super) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
 
 /// The shortcut `id` went `down`, or was let go, which is something for one that is held alone.
 fn does(app: &AppHandle, id: &str, down: bool) {
-    if crate::anywhere::pressed(app, id, down) || !down {
+    if crate::spot::pressed(app, id, down) || !down {
         return;
     }
     if id == front::KEY {

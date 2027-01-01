@@ -11,7 +11,7 @@ import { SettingsItemRow } from '@localix-code/ui-kit'
 import { useState } from 'react'
 
 import { SkeletonBar } from '../controls/skeleton.tsx'
-import { FactRow, Group, Row } from '../home/daemon-rows.tsx'
+import { FactRow, Group, Row } from '../controls/setting-rows.tsx'
 import { DevicePage } from './device-page.tsx'
 import type { DeviceAct } from './device-roles.ts'
 import { agoOf, isOwn, roleSaid } from './device-roles.ts'

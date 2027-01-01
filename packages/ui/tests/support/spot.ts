@@ -8,8 +8,8 @@ import { EMPTY_STATE } from '@localix-code/view'
 
 import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
-import type { SpotTalk } from '../../src/spot/spot-talk.ts'
-import type { SpotNow, SpotPort, SpotTold } from '../../src/spot/spot-port.ts'
+import type { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
+import type { SpotNow, SpotPort, SpotTold } from '../../src/small-window/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
   session: null,

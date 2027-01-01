@@ -700,7 +700,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   }
 }
 
-/* The ui's own rows (`daemon-rows.tsx`: a switch, a row that opens something, a fact) in a
+/* The ui's own rows (`setting-rows.tsx`: a switch, a row that opens something, a fact) in a
    settings section, on every page that has one (Settings, a machine's pages, a phone's server
    sheet), are the kit's row: the name over its words on the left, the value or the
    control on the right, as tall, as spaced and with the same hairlines between as `SettingsRow`.
@@ -816,7 +816,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
    the value, the switch or the chevron on the right at the line's middle; what the row does is a
    footnote under that line across the row's whole width, in the second role. One grid for the
    kit's rows (`SettingsRow` with a small control, `SettingsItemRow`) and the ui's own
-   (`daemon-rows.tsx`): the text's box steps aside (`display: contents`) so its two lines are the
+   (`setting-rows.tsx`): the text's box steps aside (`display: contents`) so its two lines are the
    grid's (an item with its mark keeps its own line). A row whose control is wide (the colour mode's pictures, a sign-in's buttons) keeps it
    under its words. The desktop's rows are not touched. */
 .lx-window[data-phone] .lx-settings-row[data-inline='true'],

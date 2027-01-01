@@ -1,6 +1,6 @@
 /**
  * The pointer over the small window while another app has the keys. The system tells a page of it only in a window that has them, so the shell says
- * where it is (`anywhere://points`, in the page's own points) and here the page is told as it would be: what it comes to and what it leaves, and the
+ * where it is (`spot://points`, in the page's own points) and here the page is told as it would be: what it comes to and what it leaves, and the
  * button it is on is marked (`data-over`), since a style for the pointer hears of the real one alone. A press is the system's own all along.
  */
 interface At {

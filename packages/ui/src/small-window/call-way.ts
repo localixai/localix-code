@@ -1,6 +1,6 @@
 /**
  * What the person speaks to, a call or a message, goes with them between Localix Code's window and the small window's (docs/ui.md
- * "Over other apps"): it is offered to the small window as they leave for another app, and taken back with the chat as they return. The small window's side is `spot/spot-call-way.ts`.
+ * "Over other apps"): it is offered to the small window as they leave for another app, and taken back with the chat as they return. The small window's side is `small-window/spot/spot-call-way.ts`.
  */
 import { sessionId } from '@localix-code/contracts'
 

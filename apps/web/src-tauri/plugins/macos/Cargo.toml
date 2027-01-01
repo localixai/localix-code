@@ -57,10 +57,13 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
   "CFString",
 ] }
 # The opening in a page the ui draws in (`src/pages/slot.rs`): a mask on the page's layer; and the windows on the
-# screen (`src/card/full.rs`).
+# screen (`src/card/full.rs`); and whether the screen sleeps (`tests/card.rs`).
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
   "std",
   "CGColor",
+  "CGDirectDisplay",
+  "CGDisplayConfiguration",
+  "libc",
   "CGGeometry",
   "CGPath",
   "CGWindow",
