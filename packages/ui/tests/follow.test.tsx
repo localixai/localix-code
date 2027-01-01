@@ -171,6 +171,17 @@ for (const start of [undefined, 'r8'])
     expect(chat.node().scrollTop).toBe(300)
   })
 
+test('the person who scrolls up as that question comes is not brought back to the end', async () => {
+  const chat = await mount()
+  await chat.scrolled()
+  chat.sizes.view = 300
+  chat.node().dispatchEvent(new page.WheelEvent('wheel', { deltaY: -120 }) as unknown as Event)
+  chat.node().scrollTop = 480
+  await chat.scrolled()
+  await chat.grow(1000)
+  expect(chat.node().scrollTop).toBe(480)
+})
+
 test('a message sent from above brings the chat to its end, which is followed again', async () => {
   const chat = await mount()
   chat.node().scrollTop = 100

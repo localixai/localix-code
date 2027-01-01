@@ -29,6 +29,10 @@ const PINNED_GAP = 48
 const PEEK = 40
 /** Beyond this the jump button shows. */
 const AWAY_GAP = 240
+/** So long after the hand turned the wheel, drew a finger or pressed a key the chat moves by it, whatever else moves it. */
+const BY_HAND_MS = 150
+/** What a hand scrolls by. */
+const HANDS = ['wheel', 'touchmove', 'keydown'] as const
 
 /** The row at the top of the view: how far it stands from the top (above it, less than 0), and how
  *  tall it was then. */
@@ -114,6 +118,8 @@ interface FollowRefs {
   readonly start: RefObject<string | null>
   /** How tall the chat and its view were when its place was read last; 0 before that. */
   readonly tall: RefObject<{ readonly chat: number; readonly view: number }>
+  /** When the person's hand may have moved it last. */
+  readonly hand: RefObject<number>
 }
 
 /** The end, or, where an answer is longer than the view, the beginning of it. */
@@ -248,9 +254,14 @@ function useBrought(
       })
     }
     node.addEventListener('focusin', focused)
+    const moved = () => {
+      refs.hand.current = performance.now()
+    }
+    for (const way of HANDS) node.addEventListener(way, moved, { passive: true })
     return () => {
       cancelAnimationFrame(frame)
       node.removeEventListener('focusin', focused)
+      for (const way of HANDS) node.removeEventListener(way, moved)
       stop()
       followed.delete(node)
     }
@@ -288,6 +299,7 @@ export function useFollow(
   const held = useRef<Held | null>(null)
   const from = useRef<string | null>(null)
   const tall = useRef({ chat: 0, view: 0 })
+  const hand = useRef(Number.NEGATIVE_INFINITY)
   const [away, setAway] = useState(false)
 
   const toEnd = useCallback(() => {
@@ -297,7 +309,7 @@ export function useFollow(
     lastTop.current = node.scrollTop
   }, [scroller])
 
-  const all = { width, pinned, fromBottom, lastTop, prevFirst, held, start: from, tall }
+  const all = { width, pinned, fromBottom, lastTop, prevFirst, held, start: from, tall, hand }
   const refs = useRef<FollowRefs>(all).current
 
   // `brought`: the ui put the chat where it stands, whatever its height did meanwhile.
@@ -309,9 +321,11 @@ export function useFollow(
       if (width.current !== 0 && node.clientWidth !== width.current) return
       const gap = node.scrollHeight - node.scrollTop - node.clientHeight
       // A scroll the layout's own change made (rows replaced on reopen, a shorter chat or a taller view
-      // clamping the scroll) is not the person moving up: only a move at unchanged heights lets go.
+      // clamping the scroll) is not the person moving up: only a move at unchanged heights lets go, or one of
+      // their own hand as the view changes.
       const { chat, view } = tall.current
-      const reflowed = chat !== 0 && (node.scrollHeight !== chat || node.clientHeight !== view)
+      const isResized = node.clientHeight !== view && performance.now() - hand.current > BY_HAND_MS
+      const reflowed = chat !== 0 && (node.scrollHeight !== chat || isResized)
       tall.current = { chat: node.scrollHeight, view: node.clientHeight }
       if (!reflowed && movedFrom(node, held.current)) held.current = null
       const lets = letsGo(node, refs, { brought, reflowed })
