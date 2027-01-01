@@ -32,9 +32,9 @@ const put = (chat: string, ask: HandsAsk | null) => {
   for (const watcher of watchers) watcher()
 }
 
-/** How long a call of an agent's tool may wait for the person: localixd gives one up after two
- *  minutes, and the agent would hear of a failure where there is only a person who is away. */
-const WAITS_MS = 90_000
+/** How long a call of an agent's tool may wait for the person: some clients give one up after a
+ *  minute, and the agent would hear of a failure where there is only a person who is away. */
+const WAITS_MS = 45_000
 
 /** The questions put, answered or not, until the agent has heard what was said. */
 const asked = new Map<string, { readonly words: string; readonly said: Promise<boolean> }>()
