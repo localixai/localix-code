@@ -24,6 +24,8 @@ export const NOT_YET =
 const nothing = () => Promise.resolve({ said: '', is: '' })
 const OTHERS =
   'stale: what is chosen there is no longer what the person was asked about: read the app again'
+const ANOTHER =
+  'stale: another thing stands there now than the person was asked about: read the app again'
 
 /** What the person said; null, nothing yet. */
 export type Asks = (words: string, yes: string) => Promise<boolean | null>
@@ -101,10 +103,18 @@ export function presses({ ask, outline, asks, changed, known, app: under }: Pres
     if (control === undefined) throw new Error(`stale: ${ref} is not known, read the app again`)
     return control
   }
+  /** An app that has drawn its lines anew while the person thought has the same control stand for another of them. One that is gone is told of by the act. */
+  const stands = async (ref: string, { name }: Read): Promise<void> => {
+    if (name === '') return
+    const seen = await outline({ within: ref }).catch(() => null)
+    const now = seen?.elements.find((each) => each.ref === ref)
+    if (now !== undefined && now.name !== name) throw new Error(ANOTHER)
+  }
   const pressed = async (one: ProbeAct): Promise<Acted> => {
     const control = readAs(one.ref, one.epoch)
     const fact = factOf(one, control, readAs)
     hasAgreed = await word({ ...fact, of: () => ofWhat(ask, known, control) })
+    if (hasAgreed) await stands(one.ref, control)
     const done = (now: ProbeAct, isNamed = false) =>
       steadily(
         { ...now, ...(hasAgreed || isNamed ? { asked: true } : {}) },

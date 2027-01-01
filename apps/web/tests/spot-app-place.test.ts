@@ -36,6 +36,8 @@ test('a place of the picture is the control under it, pressed and asked about as
   expect(at.of('outline')).toEqual([
     ['outline', { at: AT }],
     ['outline', { at: AT }],
+    // Once they have said yes it is looked at again: another may stand there by then.
+    ['outline', { within: 'e2' }],
   ])
   expect(at.of('act')).toEqual([['act', { op: 'click', ref: 'e2', epoch: '1', asked: true }]])
 })

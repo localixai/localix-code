@@ -35,6 +35,36 @@ test('a control the agent never read is not pressed, and nobody is asked about i
   expect([said, at.of('act')]).toEqual([[], []])
 })
 
+/** A press they have said yes to, where the control is called `now` by then: a list drawn anew while they think has the same one stand for another of its lines. */
+const pressing = async (now: string) => {
+  const at = shell()
+  const ask: SpotShell['ask'] = async (desk, what, args) =>
+    what === 'outline' && args?.['within'] === 'e2'
+      ? {
+          epoch: '1',
+          title: '',
+          url: '',
+          outline: '',
+          elements: [{ ref: 'e2', role: 'button', name: now }],
+        }
+      : at.port.ask(desk, what, args)
+  const app = page({ ...at.port, ask }, true)
+  await app.snapshot()
+  app.asks?.('Send it?')
+  const done = await app.act({ op: 'click', ref: 'e2', epoch: '1' }).then(
+    () => 'pressed',
+    (error: unknown) => String(error),
+  )
+  return [done, at.of('act').length]
+}
+
+test('what stands for another by the time they say yes is not pressed', async () => {
+  expect(await pressing('Send')).toEqual(['pressed', 1])
+  const [done, acts] = await pressing('Send to All')
+  expect(done).toContain('another thing stands there now')
+  expect(acts).toBe(0)
+})
+
 test('a menu’s command is found by its path', async () => {
   const at = shell()
   const app = page(at.port, false)
