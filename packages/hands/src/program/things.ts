@@ -191,6 +191,12 @@ function lineOf({ role, name, value, states, ref }: Part, text: string): string 
   )
 }
 
+/** What it says of its state. Words alone are neither on nor off: beside a switch that is on, `false` would read as the switch's. */
+const statesOf = ({ role, states }: Part): Readonly<Record<string, boolean | undefined>> => ({
+  ...Object.fromEntries(stateNames.map((name) => [name, states.includes(STATES[name])])),
+  ...(role === 'text' || role === 'heading' ? { on: undefined } : {}),
+})
+
 /** A thing as a program has it. */
 function thingOf(part: Part, epoch: string, does: Does): object {
   const text = textOf(part)
@@ -215,7 +221,7 @@ function thingOf(part: Part, epoch: string, does: Does): object {
     name: part.name,
     text,
     value: part.value,
-    ...Object.fromEntries(stateNames.map((name) => [name, part.states.includes(STATES[name])])),
+    ...statesOf(part),
     away: part.away,
     ref: part.ref,
     click: pressed(does.click),
@@ -232,7 +238,7 @@ function thingOf(part: Part, epoch: string, does: Does): object {
   }
   // What a page calls the same is read by that too, and is not told among what it has.
   const alike = {
-    checked: part.states.includes(STATES.on),
+    checked: statesOf(part)['on'],
     label: part.name,
     title: part.name,
     enabled: !part.states.includes(STATES.disabled),

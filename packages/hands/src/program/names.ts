@@ -15,7 +15,8 @@ import { outlineText } from '../reading.ts'
 import type { Does } from './things.ts'
 import { pathIn } from './menus.ts'
 import { isWanted, likeliest, placeOf, thingsOf } from './things.ts'
-import { textOf } from './tree.ts'
+import { saidOf } from './sought.ts'
+import { pressedAt, textOf } from './tree.ts'
 import { folded } from './window.ts'
 import { filledIn } from './form.ts'
 import { radioIn } from './radios.ts'
@@ -102,6 +103,25 @@ async function callIn(work: Work, acting: Acting, part: unknown): Promise<Call> 
   if (part === undefined) return callOf(acting)
   const pane = await work.meant(part, 'in')
   return callOf(acting, pane, { within: pane.ref })
+}
+
+/** A thing by a pattern or by what it is, brought into sight: of all that its window has, or a part of it. */
+async function broughtIn(
+  work: Work,
+  acting: Acting,
+  what: RegExp | object,
+  part: unknown,
+): Promise<true | Unmet> {
+  const named = what instanceof RegExp ? { name: what } : what
+  const wanted = part === undefined ? what : { ...named, in: part }
+  const isHere = await work.until(() => isThere(work, wanted), work.watch.soon())
+  const { epoch, found } = await work.parts(wanted, 'all')
+  const [first] = found
+  if (!isHere && first === undefined) return new Unmet(`there is no ${saidOf(what)}`)
+  // Words that are only read stand where what they are in does.
+  const ref = first === undefined ? null : (pressedAt(first)?.ref ?? null)
+  if (ref !== null) await scrolled(callOf(acting, { ref, epoch }), ref)
+  return true
 }
 
 /** Waits for words, for what a function says, or for so many seconds. */
@@ -211,10 +231,11 @@ const movesOf = (work: Work) => ({
           : await scrolled(callOf(acting, thing), thing.ref)
       return !said.startsWith('Nothing moved')
     }),
-  find: (text: unknown, part?: unknown) =>
-    work.doing(`find “${String(text)}”`, null, async (acting) => {
+  find: (what: unknown, part?: unknown) =>
+    work.doing(`find ${saidOf(what)}`, null, async (acting) => {
+      if (what instanceof RegExp || isWanted(what)) return broughtIn(work, acting, what, part)
       const call = await callIn(work, acting, part)
-      const { said, missed } = await sought(call, wordsOf(text, 'find'), work.watch.soon())
+      const { said, missed } = await sought(call, wordsOf(what, 'find'), work.watch.soon())
       return missed ? new Unmet(said) : true
     }),
   wait: (what: unknown, seconds: unknown = WAIT) => waited(work, what, seconds),

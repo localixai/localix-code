@@ -84,6 +84,17 @@ test('the whole text is read a part at a time, and a text looked for', async () 
   expect((await app.seek({ text: 'nowhere' })).found).toBe('none')
 })
 
+test('a control is brought into sight by the desk’s own word for it', async () => {
+  const at = shell()
+  const app = page(at.port, true)
+  await app.scroll({ to: 'here', ref: 'e3', epoch: '1' })
+  await app.scroll({ to: 'down' })
+  expect(at.of('scroll').map(([, args]) => args)).toEqual([
+    { to: 'view', ref: 'e3', epoch: '1' },
+    { to: 'down' },
+  ])
+})
+
 test('a wait is one question, which the desk answers as the words or a control come', async () => {
   const at = shell()
   expect(await page(at.port, true).waitFor('Light', 500)).toEqual({ shown: true, ms: 0 })

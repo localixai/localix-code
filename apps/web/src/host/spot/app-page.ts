@@ -100,7 +100,9 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     },
     asks: asked,
     act: acted,
-    scroll: async (to) => readStand(await ask('scroll', { ...to })),
+    // A control that is to come into sight is a browser's "here", and the desk's "view".
+    scroll: async ({ to, ...place }) =>
+      readStand(await ask('scroll', { ...place, to: to === 'here' ? 'view' : to })),
     type: async (text) => {
       pressWords().acted(desk, null)
       await word({ does: 'Type', to: textOf(text), isLong: true })

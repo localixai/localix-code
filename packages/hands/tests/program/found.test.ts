@@ -92,3 +92,22 @@ test('a form is filled in by one line, and its window is read once for all of it
     'no control is named "Nothing"',
   )
 })
+
+test('a thing is brought into sight by all that it may be named by for a press', async () => {
+  const { said } = over([
+    { r: 'button', n: 'Clock Options…', e: 'e1' },
+    { r: 'text', n: 'Display the time with seconds' },
+    { r: 'switch', n: 'Display the time with seconds', e: 'e2', s: ['checked'] },
+  ])
+  expect(
+    await said(
+      "[find(/clock options/i), find({ role: 'switch', name: /seconds/ }), find('Clock')]",
+    ),
+  ).toBe('true\ntrue\ntrue')
+  expect(await said("if (!find(/calendar/i)) 'not there'")).toBe('not there')
+  expect(await said('find(/calendar/i)')).toContain('there is no /calendar/i')
+  // Words that only stand beside a switch are neither on nor off.
+  expect(await said("all(/seconds/).map(({ role, on }) => role + ' ' + on)")).toBe(
+    'text undefined\nswitch true',
+  )
+})
