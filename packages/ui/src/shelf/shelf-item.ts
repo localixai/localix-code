@@ -1,4 +1,6 @@
 /** A session as the shelf at the screen's edge has it (`shelf.tsx`): what leads it, how it stands, and its last words. Pure. */
+import type { ReactNode } from 'react'
+
 import type { SessionMarkProps } from '../controls/session-mark.tsx'
 
 /** At work, waiting for the person, with an answer nobody has read, or none of it. */
@@ -17,8 +19,25 @@ export interface ShelfItem {
   readonly stop?: () => void
 }
 
-/** The call the person is on, if they are: who is heard now, or that it is on hold. */
-export type OnCall = 'listens' | 'speaks' | 'held'
+/** What a call is at: nobody is heard yet, the person is, the agent is, it works, or the microphone is shut. */
+export type CallPhase = 'ready' | 'listens' | 'speaks' | 'works' | 'held'
+
+/** The call the person is on, as the shelf has it. */
+export interface OnCall {
+  /** The session it is with; null, one that is none yet. */
+  readonly of: string | null
+  readonly name: string
+  readonly phase: CallPhase
+  /** How long it lasts, ticking. */
+  readonly clock: ReactNode
+  /** What is said now, by the person (`isHeard`) or the agent; empty, nothing. */
+  readonly says: string
+  readonly isHeard: boolean
+  readonly hold: () => void
+  readonly end: () => void
+  /** Hears how loud the person is, until the returned call. */
+  readonly loud?: (tell: (level: number) => void) => () => void
+}
 
 /** At rest a strip; the sessions' marks, as the pointer comes to it; and the card of one, as it stays there. */
 export type Stage = 'rest' | 'marks' | 'card'
@@ -30,10 +49,12 @@ export const WORDS: { readonly [S in Standing]: string } = {
   rests: 'Ready',
 }
 
-export const CALLS: { readonly [C in OnCall]: string } = {
-  listens: 'On a call, listening',
-  speaks: 'On a call, speaking',
-  held: 'The call is on hold',
+export const CALL_WORDS: { readonly [C in CallPhase]: string } = {
+  ready: 'On a call',
+  listens: 'Listening',
+  speaks: 'Speaking',
+  works: 'Working',
+  held: 'On hold',
 }
 
 /** As many as stand without scrolling: those that wait for the person are never the ones left out. */

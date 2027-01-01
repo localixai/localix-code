@@ -4,7 +4,7 @@
  */
 import type { SpotPort, SpotTold } from '@localix-code/ui'
 import { SpotTalk, UiScope } from '@localix-code/ui'
-import type { Edge, ShelfItem } from '@localix-code/ui/catalog'
+import type { Edge, OnCall, ShelfItem } from '@localix-code/ui/catalog'
 import { Shelf, SpotOpen } from '@localix-code/ui/catalog'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
@@ -47,13 +47,12 @@ function useTalk() {
   return made
 }
 
-export function PouringShelf({
-  items,
-  edge,
-}: {
+export function PouringShelf(props: {
   readonly items: readonly ShelfItem[]
   readonly edge: Edge
+  readonly call: OnCall | null
 }) {
+  const { items, edge, call } = props
   const { store, port, talk } = useTalk()
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
   const state = useSyncExternalStore(talk.subscribe, talk.state)
@@ -72,6 +71,7 @@ export function PouringShelf({
     <UiScope state={view} host={host} place="sidebar" slots={{ pickerOverComposer: true }}>
       <Shelf
         items={items}
+        call={call}
         edge={edge}
         room={room}
         pick={(of) => setOpen({ of, kept: true })}

@@ -16,7 +16,8 @@ import { BUSY, sessionTitle } from '../../lib/session-facts.ts'
 import { Shelf } from '../../shelf/shelf.tsx'
 import type { Part } from '../../shelf/shelf-room.ts'
 import type { OnCall, ShelfItem, Standing } from '../../shelf/shelf-item.ts'
-import { callNow, useCallNow } from '../../voice/call.ts'
+import { CallClock, phaseOf, useVoiceOf } from '../../voice/call-parts.tsx'
+import { endCall, holdCall, useCallNow } from '../../voice/call.ts'
 import { useAsked } from './spot-asked.ts'
 import { saysOf } from './spot-face.ts'
 import type { SpotPort } from './spot-port.ts'
@@ -90,10 +91,31 @@ function itemOf(
     : item
 }
 
-function useOnCall(): OnCall | null {
+/** The call as the shelf shows it; the microphone is the chat's own, which tells what is heard. */
+function useOnCall(view: ViewState, talk: SpotTalk): OnCall | null {
   const call = useCallNow()
-  if (call === null) return null
-  return call.held ? 'held' : callNow()?.speech ? 'speaks' : 'listens'
+  const session = call === null ? undefined : view.open[call.session]
+  const dictation = talk.voice.now()?.dictation ?? null
+  const voice = useVoiceOf(dictation)
+  return useMemo(() => {
+    if (call === null) return null
+    const row = view.sessions.find(({ id }) => id === call.session)
+    const busy = session !== undefined && BUSY[session.turn.state]
+    const phase = phaseOf(call, busy, voice.isListening)
+    const answer = session === undefined ? null : saysOf(shownSession(session).items)
+    const isHeard = voice.words !== '' && !call.held
+    return {
+      of: call.session,
+      name: row === undefined ? 'On a call' : sessionTitle(row),
+      phase,
+      clock: <CallClock call={call} />,
+      says: call.held ? '' : isHeard ? voice.words : phase === 'speaks' ? (answer ?? '') : '',
+      isHeard,
+      hold: () => holdCall(!call.held),
+      end: endCall,
+      ...(dictation === null ? {} : { loud: dictation.onLoud }),
+    }
+  }, [call, session, view.sessions, voice, dictation])
 }
 
 export function SpotShelf(props: {
@@ -126,7 +148,7 @@ export function SpotShelf(props: {
         edge={smallEdge}
         pick={talk.pick}
         open={() => port.open(true)}
-        call={useOnCall()}
+        call={useOnCall(view, talk)}
         news={view.settings.notifications === 'off' ? null : state.came}
       />
     </div>

@@ -1,12 +1,14 @@
-/** A mark on the shelf (`shelf.tsx`): a session by what leads it, in a ring that says how it stands, or the way to the chat; at rest, a speck. */
+/** A mark on the shelf (`shelf.tsx`): a session by what leads it, in a ring that says how it stands; a call's voice, hold and end; the way to the chat. At rest, a speck. */
 import type { MotionValue } from 'motion/react'
 import { motion, useTransform } from 'motion/react'
+import type { ReactNode } from 'react'
 
 import { SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { Edge } from '../lib/screen-edge.ts'
 import type { OnCall, ShelfItem, Standing } from './shelf-item.ts'
-import { CALLS, WORDS } from './shelf-item.ts'
+import { CALL_WORDS, WORDS } from './shelf-item.ts'
+import { CallWave } from './shelf-live.tsx'
 import type { Full } from './shelf-room.ts'
 import { markAt } from './shelf-room.ts'
 import { placed } from './shelf-shape.ts'
@@ -21,6 +23,80 @@ const Ring = ({ is }: { readonly is: Standing }) => (
     <circle cx="19" cy="19" r="17" pathLength="100" />
   </svg>
 )
+
+/** One of them: what it is called, looks like, and does as it is pressed. */
+export interface Mark {
+  readonly id: string
+  readonly name: string
+  readonly draws: ReactNode
+  /** How it is told at rest; null, not at all. */
+  readonly speck: Standing | null
+  readonly press: () => void
+}
+
+/** What a press on it does is done at once, with the shelf as it is; the others lead to a chat. */
+export const ACTS = [':hold', ':end'] as const
+/** A call's voice, and the way to the chat, which is no session. */
+export const CALL = ':call'
+export const OPEN = ':open'
+
+export const sessionMark = (item: ShelfItem, pick: (id: string) => void): Mark => ({
+  id: item.id,
+  name: `${item.name}: ${WORDS[item.is]}`,
+  draws: (
+    <>
+      <Ring is={item.is} />
+      <SessionMark {...item.led} size={17} />
+    </>
+  ),
+  speck: item.is,
+  press: () => pick(item.id),
+})
+
+export const openMark = (open: () => void, isAlone: boolean): Mark => ({
+  id: OPEN,
+  name: 'Open Chat',
+  draws: <Icon name="chat" size={17} />,
+  // With no session the sliver still says where the chat is.
+  speck: isAlone ? 'rests' : null,
+  press: open,
+})
+
+/** The call's own. */
+export function callMarks(call: OnCall, open: () => void): readonly Mark[] {
+  const isHeld = call.phase === 'held'
+  return [
+    {
+      id: CALL,
+      name: `${call.name}: ${CALL_WORDS[call.phase]}`,
+      draws: <CallWave phase={isHeld ? 'ready' : call.phase} />,
+      speck: null,
+      press: open,
+    },
+    {
+      id: ACTS[0],
+      name: isHeld ? 'Go On' : 'Hold the Call',
+      draws: (
+        <span className="lx-shelf-act">
+          <Icon name={isHeld ? 'mic' : 'pause'} size={17} />
+        </span>
+      ),
+      speck: null,
+      press: call.hold,
+    },
+    {
+      id: ACTS[1],
+      name: 'Hang Up',
+      draws: (
+        <span className="lx-shelf-act" data-ends="">
+          <Icon name="call" size={17} />
+        </span>
+      ),
+      speck: null,
+      press: call.end,
+    },
+  ]
+}
 
 interface Stands {
   readonly open: MotionValue<number>
@@ -48,60 +124,31 @@ function usePlace({ open, edge, at, full, deep }: Stands) {
   }
 }
 
-/** The way to the chat; on a call, the call: a voice's bars, moving while somebody is heard. */
-const Way = ({ call }: { readonly call: OnCall | null }) =>
-  call === null ? (
-    <Icon name="chat" size={17} />
-  ) : (
-    <span className="lx-shelf-call" data-call={call}>
-      <i />
-      <i />
-      <i />
-      <i />
-    </span>
-  )
-
 interface OneProps extends Stands {
-  readonly call: OnCall | null
-  readonly item: ShelfItem | null
+  readonly mark: Mark
   readonly isPointed: boolean
   readonly points: () => void
   readonly press: () => void
 }
 
-/** A session on the shelf; null, the way to the chat. */
-export function One({ item, call, isPointed, points, press, ...stands }: OneProps) {
-  const { at } = stands
-  const { x, y, speck, mark, scale } = usePlace(stands)
-  const way = call === null ? 'Open Chat' : `Open Chat: ${CALLS[call]}`
-  const name = item === null ? way : `${item.name}: ${WORDS[item.is]}`
+export function One({ mark, isPointed, points, press, ...stands }: OneProps) {
+  const { x, y, speck, mark: seen, scale } = usePlace(stands)
   return (
     <motion.button
       type="button"
       className="lx-shelf-one"
       data-pointed={isPointed || undefined}
       style={{ x, y }}
-      aria-label={name}
+      aria-label={mark.name}
       onPointerEnter={points}
       onFocus={() => (document.hasFocus() ? points() : undefined)}
       onClick={press}
     >
-      {at >= stands.full.specks ? null : (
-        <motion.span
-          className="lx-shelf-speck"
-          data-is={item?.is ?? (call === null ? 'rests' : 'call')}
-          style={{ opacity: speck }}
-        />
+      {mark.speck === null || stands.at >= stands.full.specks ? null : (
+        <motion.span className="lx-shelf-speck" data-is={mark.speck} style={{ opacity: speck }} />
       )}
-      <motion.span className="lx-shelf-mark" style={{ opacity: mark, scale }}>
-        {item === null ? (
-          <Way call={call} />
-        ) : (
-          <>
-            <Ring is={item.is} />
-            <SessionMark {...item.led} size={17} />
-          </>
-        )}
+      <motion.span className="lx-shelf-mark" style={{ opacity: seen, scale }}>
+        {mark.draws}
       </motion.span>
     </motion.button>
   )

@@ -1,19 +1,19 @@
 /**
  * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. Under it a
  * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come, `&on=<number>` the card of that one, which looks out by itself where the
- * frame is not held, `&call=<listens|speaks|held>` a call, and `&none` no session.
+ * frame is not held, `&call=<phase|acted>` a call (`shelf-call.tsx`), and `&none` no session.
  */
 import { listState } from '@localix-code/fixtures'
-import type { Edge, OnCall, ShelfItem, Stage } from '@localix-code/ui/catalog'
+import type { Edge, ShelfItem, Stage } from '@localix-code/ui/catalog'
 import { Shelf } from '@localix-code/ui/catalog'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { useActedCall } from './shelf-call.tsx'
 import { PouringShelf } from './shelf-chat-frame.tsx'
 
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
 const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
-const CALLS: readonly OnCall[] = ['listens', 'speaks', 'held']
 const none = () => undefined
 
 const SAYS = [
@@ -63,12 +63,12 @@ function Frame({
 }) {
   const [items] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
   const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
-  const call = CALLS.find((each) => each === query.get('call')) ?? null
+  const call = useActedCall(query.get('call'), items[2])
   const news = useNews(items, query.get('on'))
   if (query.has('pours'))
     return (
       <div className="catalog-screen" data-at={edge}>
-        <PouringShelf items={items} edge={edge} />
+        <PouringShelf items={items} edge={edge} call={call} />
       </div>
     )
   return (

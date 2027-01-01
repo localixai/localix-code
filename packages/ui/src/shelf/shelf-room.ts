@@ -13,6 +13,11 @@ const END_REST = 26
 
 const DEPTH = 62
 const DEPTH_REST = 9
+/** On a call it is a little bar at rest as well, with the voice and the clock in it. */
+const DEPTH_LIVE = 30
+const LONG_LIVE = { upright: 118, flat: 136 } as const
+/** Between the call's own marks and the sessions. */
+const APART = 18
 /** The marks stand a little nearer to the edge than to the body's own side, as their weight is seen. */
 const ACROSS = 30
 const ACROSS_REST = 4.5
@@ -20,7 +25,13 @@ const ACROSS_REST = 4.5
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share
 
 /** The card, from the edge; upright it lies beside the shelf, else under it. */
-export const CARD = { from: DEPTH + 7, wide: 300, high: 94, asks: 132 } as const
+export const CARD = { wide: 300, high: 94, asks: 132 } as const
+/** The words of a call, beside the bar it is at rest. */
+const WORDS = { wide: 276, high: 60 } as const
+/** Between the body and what stands beside it. */
+const BESIDE = 7
+/** Where that begins: by the open shelf, or by the bar a call is at rest. */
+export const FROM = { open: DEPTH + BESIDE, live: DEPTH_LIVE + BESIDE } as const
 /** Round all of it, for what a spring runs past its end and the shadow. */
 const AIR = 24
 
@@ -32,18 +43,26 @@ export const cardOf = (edge: Edge, asks = 1): { readonly deep: number; readonly 
   return isUpright(edge) ? { deep: CARD.wide, long: high } : { deep: high + TIP, long: CARD.wide }
 }
 
-const ownOf = (count: number): number => 2 * END + count * PITCH
+/** The measures of a call's words on that edge. */
+export const wordsOf = (edge: Edge): { readonly deep: number; readonly long: number } =>
+  isUpright(edge)
+    ? { deep: WORDS.wide, long: WORDS.high }
+    : { deep: WORDS.high + TIP, long: WORDS.wide }
+
+/** `first`: so many of them are the call's own, and stand apart. */
+const ownOf = (count: number, first = 0): number =>
+  2 * END + count * PITCH + (first > 0 ? APART : 0)
 
 /** How long and how deep the window is that all of it has room in, with as many marks as there can be. A window is moved a moment before or
  *  after its page is drawn, so this one never changes: not as the shelf opens, nor as a session comes. */
 export function roomOf(edge: Edge): Room {
   const { deep, long } = cardOf(edge)
-  return { deep: CARD.from + deep + AIR, long: Math.max(ownOf(MOST + 1), long) + 2 * AIR }
+  return { deep: FROM.open + deep + AIR, long: Math.max(ownOf(MOST + 4, 3), long) + 2 * AIR }
 }
 
 /** So much of the room, about its middle, is ever drawn in with that many marks: the body, and the card at its last one. */
 export const spanOf = (edge: Edge, count: number): number =>
-  Math.max(ownOf(count), (count - 1) * PITCH + cardOf(edge).long)
+  Math.max(ownOf(count, 3), (count - 1) * PITCH + cardOf(edge).long)
 
 /** The room as the page lays it out. */
 export const sizeOf = (
@@ -63,18 +82,32 @@ export interface Full {
   readonly count: number
   readonly specks: number
   readonly middle: number
+  /** So many of the first are a call's own. */
+  readonly first?: number
 }
 
-/** The body as it is `open`, 0 at rest and 1 open; a spring may take it past either. */
-export const bodyAt = (open: number, { count, specks, middle }: Full) => ({
-  middle,
-  length: mix(2 * END_REST + specks * PITCH_REST, 2 * END + count * PITCH, open),
-  depth: Math.max(0, mix(DEPTH_REST, DEPTH, open)),
-})
+/** The body as it is `open`, 0 at rest and 1 open, and as much of it a call's bar at rest as it is `live`; a spring may take it past either. */
+export const bodyAt = (
+  open: number,
+  { count, specks, middle, first }: Full,
+  { live = 0, edge = 'right' }: { readonly live?: number; readonly edge?: Edge } = {},
+) => {
+  const bar = isUpright(edge) ? LONG_LIVE.upright : LONG_LIVE.flat
+  return {
+    middle,
+    length: mix(mix(2 * END_REST + specks * PITCH_REST, bar, live), ownOf(count, first), open),
+    depth: Math.max(0, mix(mix(DEPTH_REST, DEPTH_LIVE, live), DEPTH, open)),
+  }
+}
+
+/** The middle of the bar that a call is at rest. */
+export const LIVE_ACROSS = DEPTH_LIVE / 2
 
 /** What stands beside the shelf, a card or the open chat: how deep and how long it is, its tip with it, and where its middle is. */
 export interface Pane {
   readonly middle: number
+  /** Where its tip is, inward from the edge. */
+  readonly from: number
   readonly deep: number
   readonly long: number
 }
@@ -89,9 +122,9 @@ export const chatPane = (edge: Edge, size: { readonly width: number; readonly he
     : { deep: size.height + TIP, long: size.width }
 
 /** Where that pane is in the room, without its tip. */
-export function paneBox(edge: Edge, { middle, deep, long }: Pane, room: Room): Part {
-  const near = placed[edge](CARD.from + TIP, middle - long / 2, room.deep)
-  const far = placed[edge](CARD.from + deep, middle + long / 2, room.deep)
+export function paneBox(edge: Edge, { middle, from, deep, long }: Pane, room: Room): Part {
+  const near = placed[edge](from + TIP, middle - long / 2, room.deep)
+  const far = placed[edge](from + deep, middle + long / 2, room.deep)
   return {
     x: Math.min(near.x, far.x),
     y: Math.min(near.y, far.y),
@@ -111,7 +144,11 @@ export interface Part {
 /** What is drawn of the shelf, in its room: the body, and, where a pane stands beside it, the gap a hand crosses to that, and the pane. */
 export function partsOf(
   edge: Edge,
-  { stage, pane }: { readonly stage: Stage; readonly pane: Pane | null },
+  {
+    stage,
+    pane,
+    live,
+  }: { readonly stage: Stage; readonly pane: Pane | null; readonly live: boolean },
   full: Full,
   room: Room,
 ): readonly Part[] {
@@ -127,22 +164,24 @@ export function partsOf(
       height: Math.abs(near.y - far.y),
     }
   }
-  const body = bodyAt(stage === 'rest' ? 0 : 1, full)
+  const body = bodyAt(stage === 'rest' ? 0 : 1, full, { live: live ? 1 : 0, edge })
   const own = part(0, body.depth, body.middle, body.length)
   if (pane === null) return [own]
   return [
     own,
-    part(DEPTH, CARD.from + TIP - DEPTH, pane.middle, Math.min(pane.long, CARD.asks)),
+    part(pane.from - BESIDE, BESIDE + TIP, pane.middle, Math.min(pane.long, CARD.asks)),
     paneBox(edge, pane, room),
   ]
 }
 
 /** The middle of the mark `at`, along the edge and inward from it. */
-export const markAt = (open: number, at: number, { count, specks, middle }: Full) => ({
+export const markAt = (open: number, at: number, { count, specks, middle, first = 0 }: Full) => ({
   // At rest only those with a speck are seen, and stand in the middle.
   along: mix(
     middle + (at - (specks - 1) / 2) * PITCH_REST,
-    middle + (at - (count - 1) / 2) * PITCH,
+    middle +
+      (at - (count - 1) / 2) * PITCH +
+      (first > 0 ? (at < first ? -APART / 2 : APART / 2) : 0),
     open,
   ),
   across: mix(ACROSS_REST, ACROSS, open),

@@ -1,7 +1,7 @@
 /** The shelf's outline and where things stand on it: it grows out of the edge with no step, and every mark is on the body at each moment of a spring. */
 import { expect, test } from 'bun:test'
 
-import { bodyAt, cardOf, markAt, partsOf, roomOf, sizeOf } from '../src/shelf/shelf-room.ts'
+import { bodyAt, cardOf, FROM, markAt, partsOf, roomOf, sizeOf } from '../src/shelf/shelf-room.ts'
 import { bodyPath, cardMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
@@ -59,7 +59,7 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
     const room = sizeOf(edge, roomOf(edge))
     const place = roomOf(edge)
     const full = { ...FULL, middle: place.long / 2 }
-    const [rest, none] = partsOf(edge, { stage: 'rest', pane: null }, full, place)
+    const [rest, none] = partsOf(edge, { stage: 'rest', pane: null, live: false }, full, place)
     expect(none).toBeUndefined()
     // No deeper than the sliver is, and at the edge itself.
     const { x = 0, y = 0, width = 0, height = 0 } = rest ?? {}
@@ -68,7 +68,11 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
     expect({ ...ends, bottom: y + height === room.height }[edge]).toBe(true)
     const open = partsOf(
       edge,
-      { stage: 'card', pane: { ...cardOf(edge), middle: place.long / 2 } },
+      {
+        stage: 'card',
+        pane: { ...cardOf(edge), from: FROM.open, middle: place.long / 2 },
+        live: false,
+      },
       full,
       place,
     )

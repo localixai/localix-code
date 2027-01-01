@@ -60,7 +60,7 @@ export interface Card {
   readonly long: number
 }
 
-const ROUND = 20
+const ROUNDEST = 20
 /** Its tip: how far it reaches out, and half of how wide it is at its foot. */
 export const TIP = 13
 const FOOT = 17
@@ -69,20 +69,22 @@ const FOOT = 17
 export function cardPath({ points: wanted, middle, from, deep, long }: Card): string {
   const [near, far] = [from + TIP, from + deep]
   const [top, foot] = [middle - long / 2, middle + long / 2]
-  const most = foot - ROUND - FOOT
-  const points = Math.max(Math.min(wanted, most), Math.min(top + ROUND + FOOT, most))
-  const i = ROUND * (1 - SOFT)
+  // A low one has smaller corners, so that its tip has room between them.
+  const round = Math.max(4, Math.min(ROUNDEST, long / 2 - FOOT))
+  const most = foot - round - FOOT
+  const points = Math.max(Math.min(wanted, most), Math.min(top + round + FOOT, most))
+  const i = round * (1 - SOFT)
   return [
     `M${at(from, points)}`,
     `C${at(from + TIP * 0.6, points + FOOT * 0.3)} ${at(near, points + FOOT * 0.5)} ${at(near, points + FOOT)}`,
-    `L${at(near, foot - ROUND)}`,
-    `C${at(near, foot - i)} ${at(near + i, foot)} ${at(near + ROUND, foot)}`,
-    `L${at(far - ROUND, foot)}`,
-    `C${at(far - i, foot)} ${at(far, foot - i)} ${at(far, foot - ROUND)}`,
-    `L${at(far, top + ROUND)}`,
-    `C${at(far, top + i)} ${at(far - i, top)} ${at(far - ROUND, top)}`,
-    `L${at(near + ROUND, top)}`,
-    `C${at(near + i, top)} ${at(near, top + i)} ${at(near, top + ROUND)}`,
+    `L${at(near, foot - round)}`,
+    `C${at(near, foot - i)} ${at(near + i, foot)} ${at(near + round, foot)}`,
+    `L${at(far - round, foot)}`,
+    `C${at(far - i, foot)} ${at(far, foot - i)} ${at(far, foot - round)}`,
+    `L${at(far, top + round)}`,
+    `C${at(far, top + i)} ${at(far - i, top)} ${at(far - round, top)}`,
+    `L${at(near + round, top)}`,
+    `C${at(near + i, top)} ${at(near, top + i)} ${at(near, top + round)}`,
     `L${at(near, points - FOOT)}`,
     `C${at(near, points - FOOT * 0.5)} ${at(from + TIP * 0.6, points - FOOT * 0.3)} ${at(from, points)}`,
     'Z',
@@ -93,7 +95,7 @@ export function cardPath({ points: wanted, middle, from, deep, long }: Card): st
 export const cardMiddle = (points: number, long: number, room: number): number => {
   const least = long / 2
   const within = Math.min(Math.max(points, least), Math.max(least, room - long / 2))
-  const reach = long / 2 - ROUND - FOOT
+  const reach = Math.max(0, long / 2 - ROUNDEST - FOOT)
   return Math.min(Math.max(within, points - reach), points + reach)
 }
 

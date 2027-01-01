@@ -357,65 +357,148 @@
   text-wrap: pretty;
 }
 
-/* A call: a voice's bars, which move while somebody is heard and lie still on hold. */
-.lx-shelf-call {
+/* A call at rest: a little bar with the voice, as loud as it is, and the clock. The voice runs along the edge. */
+.lx-shelf-live {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.lx-shelf-live > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-3);
+  translate: -50% -50%;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-live > span {
+  flex-direction: row;
+}
+
+.lx-shelf-clock {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-2xs, 10px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lx-shelf-wave {
+  --lx-send-glyph: var(--lx-space-6);
+
+  display: grid;
+  width: var(--lx-space-6);
+  height: var(--lx-space-6);
+  color: var(--lx-fg);
+  place-items: center;
+  transition: color var(--lx-duration-item) var(--lx-ease-standard);
+}
+
+.lx-shelf-wave .lx-voice-bars {
+  --lx-bar: 2.5px;
+}
+
+.lx-shelf-wave .lx-voice-bars > .lx-icon {
+  display: none;
+}
+
+.lx-shelf-live .lx-shelf-wave .lx-voice-bars {
+  rotate: 90deg;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-live .lx-voice-bars {
+  rotate: none;
+}
+
+.lx-shelf-wave[data-phase='listens'] {
+  color: var(--lx-ok);
+}
+
+.lx-shelf-wave:is([data-phase='held'], [data-phase='ready']) {
+  color: var(--lx-fg-soft);
+}
+
+/* Who is heard moves it: the person by how loud they are, the agent by a swell of its own; at work it breathes. */
+.lx-shelf-wave:not([data-phase='listens']) .lx-voice-bars > i {
+  --lx-loud: 0;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i {
+  animation: lx-shelf-voice 0.62s var(--lx-ease-standard) infinite alternate;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i:nth-child(2n) {
+  animation-duration: 0.47s;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i:nth-child(3) {
+  animation-duration: 0.54s;
+}
+
+.lx-shelf-wave[data-phase='works'] .lx-voice-bars > i {
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+/* Its own marks are buttons, round as the sessions' rings are. */
+.lx-shelf-act {
+  display: grid;
+  width: calc(var(--lx-row-lg) + var(--lx-space-0));
+  height: calc(var(--lx-row-lg) + var(--lx-space-0));
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+  place-items: center;
+}
+
+.lx-shelf-act[data-ends] {
+  background: var(--lx-error-solid, #e5484d);
+}
+
+.lx-shelf-act[data-ends] > .lx-icon {
+  rotate: 135deg;
+}
+
+/* What is said, beside the bar: the person's own words in white, the agent's a step softer. */
+.lx-shelf-caption {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-0);
-  height: var(--lx-space-5);
-}
-
-.lx-shelf-call > i {
-  width: var(--lx-space-0);
+  box-sizing: border-box;
   height: 100%;
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-fg);
-  animation: lx-shelf-voice 0.9s var(--lx-ease-standard) infinite alternate;
-  scale: 1 0.35;
+  margin: 0;
+  padding: 0 var(--lx-space-5);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-body);
 }
 
-.lx-shelf-call > i:nth-child(2) {
-  animation-duration: 0.7s;
-  scale: 1 0.8;
+.lx-shelf-caption > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: pretty;
 }
 
-.lx-shelf-call > i:nth-child(3) {
-  animation-duration: 1.1s;
-  scale: 1 0.55;
-}
-
-.lx-shelf-call > i:nth-child(4) {
-  animation-duration: 0.8s;
-  scale: 1 0.3;
-}
-
-.lx-shelf-call[data-call='listens'] > i {
-  background: var(--lx-ok);
-}
-
-.lx-shelf-call[data-call='held'] > i {
-  background: var(--lx-fg-faint);
-  animation: none;
-}
-
-.lx-shelf-speck[data-is='call'] {
-  height: var(--lx-space-3);
-  background: var(--lx-ok);
+.lx-shelf-caption[data-heard],
+.lx-shelf-says[data-heard] {
+  color: var(--lx-fg);
 }
 
 @keyframes lx-shelf-voice {
   from {
-    scale: 1 0.25;
+    scale: 1 1.6;
   }
 
   to {
-    scale: 1 1;
+    scale: 1 7;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lx-shelf-ring[data-is='works'] > :last-child,
-  .lx-shelf-call > i {
+  .lx-shelf-wave .lx-voice-bars > i {
     animation: none;
   }
 }

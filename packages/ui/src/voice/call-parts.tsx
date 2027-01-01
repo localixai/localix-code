@@ -3,7 +3,7 @@
  * a light from below and five lines, how long it lasts, hold and the end, the same in both.
  */
 import type { ReactNode } from 'react'
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { askSettings } from '../workspace/settings-at.ts'
@@ -28,7 +28,7 @@ const WORDS = {
 const NEVER = () => () => undefined
 const NOTHING = () => ''
 
-function phaseOf(call: Call, busy: boolean, listening: boolean): keyof typeof WORDS {
+export function phaseOf(call: Call, busy: boolean, listening: boolean): keyof typeof WORDS {
   if (call.held) return 'held'
   if (call.speech) return 'speaks'
   if (busy) return 'works'
@@ -47,7 +47,7 @@ export function clockOf(ms: number): string {
     : `${minutes}:${two(seconds % 60)}`
 }
 
-const Clock = ({ call }: { readonly call: Call }) => (
+export const CallClock = ({ call }: { readonly call: Call }) => (
   <time className="lx-call-clock">{clockOf(talked(call, useClock(!call.held)))}</time>
 )
 
@@ -86,6 +86,19 @@ export const CallEnd = () => (
   <IconButton icon="call" className="lx-call-end" label="Hang Up" onClick={endCall} />
 )
 
+/** Whether the microphone of a call is open, and what it hears just now. */
+export function useVoiceOf(dictation: Dictation | null): {
+  readonly isListening: boolean
+  readonly words: string
+} {
+  const subscribe = dictation?.subscribe ?? NEVER
+  const isListening = useSyncExternalStore(subscribe, () => dictation?.now().phase === 'listening')
+  const words = useSyncExternalStore(subscribe, () =>
+    dictation === null ? '' : textOf(dictation.now().words),
+  )
+  return useMemo(() => ({ isListening, words }), [isListening, words])
+}
+
 export function CallVoice(props: {
   readonly className: string
   readonly call: Call
@@ -102,10 +115,7 @@ export function CallVoice(props: {
 }) {
   const { className, call, busy, dictation, says, lead, open, children } = props
   const speech = call.speech
-  const listening = useSyncExternalStore(
-    dictation?.subscribe ?? NEVER,
-    () => dictation?.now().phase === 'listening',
-  )
+  const { isListening: listening } = useVoiceOf(dictation)
   const phase = phaseOf(call, busy, listening)
   const heard = useSyncExternalStore(
     open && dictation ? dictation.subscribe : NEVER,
@@ -134,7 +144,7 @@ export function CallVoice(props: {
       </span>
       <span className="lx-call-under">
         <VoiceBars />
-        <Clock call={call} />
+        <CallClock call={call} />
         {detail ? <span>{title}</span> : null}
       </span>
     </>

@@ -18,10 +18,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Edge } from '../lib/screen-edge.ts'
 import { MOTION } from '../motion/transitions.ts'
-import { Told } from './shelf-card.tsx'
-import type { ShelfItem } from './shelf-item.ts'
 import type { Pane, Room } from './shelf-room.ts'
-import { CARD, cardOf, chatPane, paneBox, SEED, sizeOf } from './shelf-room.ts'
+import { chatPane, paneBox, SEED, sizeOf } from './shelf-room.ts'
 import { cardMiddle, cardPath, LAID } from './shelf-shape.ts'
 
 /** So long a chat that has just come finds its size: until then it is level with its mark, and then its foot stays. */
@@ -30,17 +28,26 @@ const SETTLES_MS = 600
 const SEEN = { ...MOTION.fade, duration: 0.24, delay: 0.1 }
 const GONE = { ...MOTION.out, duration: 0.09 }
 
+/** A card: whose it is, how deep and how long, its tip with it, and what is in it. */
+export interface PaneCard {
+  readonly id: string
+  readonly deep: number
+  readonly long: number
+  readonly draws: ReactNode
+}
+
 interface PaneProps {
-  /** The card's; absent with an open chat, or with nothing beside the shelf. */
-  readonly item: ShelfItem | undefined
+  /** The card; null with an open chat, or with nothing beside the shelf. */
+  readonly card: PaneCard | null
   /** The open chat. */
   readonly chat: ReactNode
   /** Where along the edge the mark is that it is of. */
   readonly at: number
+  /** Where its tip is, inward from the edge. */
+  readonly from: number
   readonly edge: Edge
   readonly room: Room
   readonly enter: () => void
-  readonly press: () => void
   /** Hears where it stands as it has come to rest; null, nowhere. */
   readonly stands: (pane: Pane | null) => void
 }
@@ -66,7 +73,7 @@ function useSize(isThere: boolean) {
 
 /** Where it is to stand: level with its mark, and a chat that has settled by its foot. */
 function useTarget(
-  { item, chat, at, edge, room }: PaneProps,
+  { card, chat, at, from, edge, room }: PaneProps,
   size: ReturnType<typeof useSize>['size'],
 ) {
   const foot = useRef<{ readonly since: number; at: number } | null>(null)
@@ -76,9 +83,9 @@ function useTarget(
   if (size === null) {
     foot.current = null
     last.current = null
-    if (item === undefined) return null
-    const { deep, long } = cardOf(edge, item.answers === undefined ? 0 : 1)
-    last.current = { deep, long, middle: cardMiddle(at, long, room.long) }
+    if (card === null) return null
+    const { deep, long } = card
+    last.current = { from, deep, long, middle: cardMiddle(at, long, room.long) }
     return last.current
   }
   const { deep, long } = chatPane(edge, size)
@@ -87,19 +94,22 @@ function useTarget(
   const isSettled = Date.now() - foot.current.since > SETTLES_MS
   const middle = isSettled ? Math.max(foot.current.at - long / 2, long / 2 + AIR) : level
   foot.current.at = middle + long / 2
-  return { deep, long, middle }
+  return { from, deep, long, middle }
 }
 /** Between an open chat and the ends of the room. */
 const AIR = 12
 
-type Springs = { readonly [K in 'points' | 'middle' | 'deep' | 'long']: MotionValue<number> }
+type Springs = {
+  readonly [K in 'points' | 'middle' | 'from' | 'deep' | 'long']: MotionValue<number>
+}
 
 /** One set of springs moves all of it; what only comes begins small, at the mark it is of. */
-function useSprings(at: number, target: Pane | null): Springs {
+function useSprings(at: number, from: number, target: Pane | null): Springs {
   const still = useReducedMotion() ?? false
   const springs: Springs = {
     points: useMotionValue(at),
     middle: useMotionValue(at),
+    from: useMotionValue(from),
     deep: useMotionValue<number>(SEED.deep),
     long: useMotionValue<number>(SEED.long),
   }
@@ -112,6 +122,7 @@ function useSprings(at: number, target: Pane | null): Springs {
     if (isNew) {
       springs.points.jump(at)
       springs.middle.jump(at)
+      springs.from.jump(from)
       springs.deep.jump(SEED.deep)
       springs.long.jump(SEED.long)
     }
@@ -121,12 +132,14 @@ function useSprings(at: number, target: Pane | null): Springs {
       else void animate(value, to, by)
     }
     if (isThere) goes(springs.points, at, MOTION.glide)
+    // The body beside it is on a spring of its own, which this goes along with.
+    goes(springs.from, from, MOTION.unfold)
     // As it goes it is taken back into the shelf where it points.
     goes(springs.middle, isThere ? middle : springs.points.get())
     goes(springs.deep, deep)
     goes(springs.long, long)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, middle, deep, long, isThere, still])
+  }, [at, from, middle, deep, long, isThere, still])
   return springs
 }
 
@@ -158,21 +171,28 @@ function Lies(props: {
 }
 
 export function ShelfPane(props: PaneProps) {
-  const { item, chat, edge, room, enter, press, at, stands } = props
+  const { card, chat, edge, room, enter, at, from, stands } = props
   const isChat = chat !== null
   const { box: laid, size } = useSize(isChat)
   const target = useTarget(props, size)
-  const springs = useSprings(at, target)
-  const all = [springs.points, springs.middle, springs.deep, springs.long]
+  const springs = useSprings(at, from, target)
+  const all = [springs.points, springs.middle, springs.from, springs.deep, springs.long]
   const path = useRef<SVGPathElement>(null)
-  const outline = useTransform(all, ([points = 0, middle = 0, deep = 0, long = 0]: number[]) =>
-    cardPath({ points, middle, from: CARD.from, deep, long }),
+  const outline = useTransform(
+    all,
+    ([points = 0, middle = 0, tip = 0, deep = 0, long = 0]: number[]) =>
+      cardPath({ points, middle, from: tip, deep, long }),
   )
   useMotionValueEvent(outline, 'change', (d) => path.current?.setAttribute('d', d))
   const of = (side: 'x' | 'y' | 'width' | 'height') => () =>
     paneBox(
       edge,
-      { middle: springs.middle.get(), deep: springs.deep.get(), long: springs.long.get() },
+      {
+        middle: springs.middle.get(),
+        from: springs.from.get(),
+        deep: springs.deep.get(),
+        long: springs.long.get(),
+      },
       room,
     )[side]
   const box = {
@@ -184,9 +204,9 @@ export function ShelfPane(props: PaneProps) {
   const isThere = target !== null
   const { middle = 0, deep = 0, long = 0 } = target ?? {}
   useEffect(() => {
-    stands(isThere ? { middle, deep, long } : null)
-  }, [stands, isThere, middle, deep, long])
-  const rest = paneBox(edge, { middle, deep, long }, room)
+    stands(isThere ? { middle, from, deep, long } : null)
+  }, [stands, isThere, middle, from, deep, long])
+  const rest = paneBox(edge, { middle, from, deep, long }, room)
   const whole = sizeOf(edge, room)
   return (
     <motion.div
@@ -208,9 +228,9 @@ export function ShelfPane(props: PaneProps) {
       </svg>
       <motion.div className="lx-shelf-says-in" style={box} onPointerEnter={enter}>
         <AnimatePresence initial={false}>
-          {item === undefined || isChat ? null : (
-            <Lies key={item.id} box={box} at={rest}>
-              <Told item={item} press={press} />
+          {card === null || isChat ? null : (
+            <Lies key={card.id} box={box} at={rest}>
+              {card.draws}
             </Lies>
           )}
           {isChat ? (
