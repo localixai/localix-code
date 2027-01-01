@@ -79,7 +79,9 @@ test('a call is a bar that says what is said, opens to its own buttons, and has 
   await page.goto('/?spot=call-answers')
   await page.waitForSelector('html[data-pressed]')
   const shelf = page.getByRole('navigation', { name: 'Sessions' })
-  await expect(shelf.getByText('The cart is mended. Shall I run its tests?')).toBeVisible()
+  await expect(page.locator('.lx-shelf-caption')).toHaveText(
+    'The cart is mended. Shall I run its tests?',
+  )
   await expect(page.locator('.lx-composer')).toBeHidden()
   const { x = 0, y = 0, width = 0, height = 0 } = (await shelf.boundingBox()) ?? {}
   await page.mouse.move(x + width - 8, y + height / 2)
