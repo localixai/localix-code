@@ -89,6 +89,7 @@
   There a press opens it.
 - A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.
 - Open Wing over another app while your agent still works in the one before, and Wing stays with the app you are in. It could go back to the one before, and your next message took the text there along.
+- A call that goes along to Wing no longer begins by reading the last answer to you again.
 - While you answer a question aloud, Return and Escape you press in a file or a terminal beside the chat, or to choose a word of a Japanese or Chinese keyboard, do there what they always do. They ended what you were saying.
 - Wing says Done as soon as the agent has finished in your app, while it is still writing its closing words.
 - Wing's first line shows the picture of the app you are in now. It kept the one before when the session went on to another app.

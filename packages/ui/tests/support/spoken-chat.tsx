@@ -151,7 +151,14 @@ function talkOf() {
   let answer: readonly unknown[] = []
   let was = 'idle'
   let turns = 0
-  return (state: 'idle' | 'running', markdown?: string | null, after: readonly unknown[] = []) => {
+  let names = ''
+  const named = (items: readonly unknown[]) =>
+    items.map((item) => ({ ...(item as object), id: names + (item as { id: string }).id }))
+  const now = (
+    state: 'idle' | 'running',
+    markdown?: string | null,
+    after: readonly unknown[] = [],
+  ) => {
     if (state !== was && (was = state) === 'running') {
       before = [
         ...before,
@@ -163,8 +170,9 @@ function talkOf() {
     if (markdown === null) answer = []
     else if (markdown !== undefined)
       answer = [{ id: `a${turns}`, markdown, subagent: null }, ...after]
-    return [...before, ...answer]
+    return named([...before, ...answer])
   }
+  return { now, again: () => void (names += 'again-') }
 }
 
 /** Each test its own session: whether one was spoken to is remembered. */
@@ -204,7 +212,7 @@ async function small(calls = true, isChat = false, fresh = false, aloud: boolean
   const draws = (state: 'idle' | 'running', asks: boolean | string = '', halted = false) =>
     act(async () => {
       const turn = { state, since: 1, stopReason: halted ? 'cancelled' : null }
-      const items = talk(state)
+      const items = talk.now(state)
       const session = { id, open, turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
@@ -239,9 +247,11 @@ async function small(calls = true, isChat = false, fresh = false, aloud: boolean
       halted = false,
     ) => {
       open = 'live'
-      talk(state, markdown, after)
+      talk.now(state, markdown, after)
       await draws(state, '', halted)
     },
+    /** The chat is read anew, and its agent tells all that was said by other names. */
+    retold: () => (talk.again(), draws('idle')),
     /** The computer is there again after its connection went, and tells anew what it hears. */
     returns: async (state: 'idle' | 'running') => {
       view = { ...view }

@@ -28,6 +28,8 @@ export interface Call {
   /** The last answer that was said, or passed over, so none is said twice, nor one that was there before the call; not known until
    *  its session's composer is there. */
   readonly last?: string | null | undefined
+  /** What that answer says, in short: an agent that tells its chat again calls what was said by other names (`aloud.ts`). */
+  readonly lastSays?: string
 }
 
 /** An offer is not authority to start listening: the source supplies the current call only once the destination is ready. */
@@ -230,9 +232,10 @@ export function speaking(id: string, last: string, hush: () => void): () => void
   return stop
 }
 
-/** That answer is not to be said any more; null, there is none yet. */
-export function passOver(last: string | null): void {
-  if (call !== null && call.last !== last) put({ ...call, last })
+/** That answer is not to be said any more; null, there is none yet. `says`: what it says in short, once it is whole. */
+export function passOver(last: string | null, says = call?.lastSays ?? ''): void {
+  if (call !== null && (call.last !== last || (call.lastSays ?? '') !== says))
+    put({ ...call, last, lastSays: says })
 }
 
 function finishSpeech(id: string): void {

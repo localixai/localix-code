@@ -3,7 +3,7 @@
  * the other window can silence the very same answer, and listens for a message only once the player has finished.
  */
 import type { Item, SessionId, VoiceView } from '@localix-code/contracts'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { listenTo } from '../composer/signals.ts'
 import type { UiHost } from '../host.tsx'
@@ -92,6 +92,23 @@ export function opensAloud(session: SessionId, items: readonly Item[]): string |
     : answer.id
 }
 
+/** So much of each end of an answer is enough to know it by, with how long it is. */
+const ENDS = 200
+
+/** What an answer is known again by, whatever it is called: a window that opens the chat anew may have its agent tell it all once more. */
+const shortOf = (markdown: string): string => {
+  const said = markdown.replace(/\s+/gu, '')
+  return `${said.length} ${said.slice(0, ENDS)} ${said.slice(-ENDS)}`
+}
+
+/** The last answer is whole, and was said or passed over: it is known by what it says from now on. */
+function keepsLast(items: readonly Item[]): boolean {
+  const answer = answerIn(items)
+  if (answer === null || answer.id !== callNow()?.last) return false
+  passOver(answer.id, shortOf(answer.markdown))
+  return true
+}
+
 /** What is to be done of the last answer now. */
 type Due =
   | { readonly does: 'waits' }
@@ -99,28 +116,38 @@ type Due =
   | { readonly does: 'passes'; readonly last: string | null }
   | { readonly does: 'says'; readonly of: string; readonly text: string }
 
-function dueOf(
-  call: Call,
-  at: {
-    readonly items: readonly Item[]
-    readonly known: boolean
-    readonly busy: boolean
-    readonly isUnwanted: boolean
-    readonly isAble: boolean
-  },
-): Due {
-  const { items, known, busy, isUnwanted, isAble } = at
+interface Now {
+  readonly items: readonly Item[]
+  readonly known: boolean
+  readonly busy: boolean
+  /** The agent was seen at work here since the last of its answers. */
+  readonly hasWorked: boolean
+  readonly isUnwanted: boolean
+  readonly isAble: boolean
+}
+
+function dueOf(call: Call, now: Now): Due {
+  const { items, known, busy, hasWorked, isUnwanted } = now
   const answer = answerIn(items)
   const last = answer?.id ?? null
   // What stood there before the call was read.
-  if (call.last === undefined && !known) return { does: 'waits' }
+  if (!known) return { does: 'waits' }
   if (call.last === undefined) return { does: 'passes', last: busy ? null : last }
   if (answer === null || last === call.last) return { does: 'waits' }
-  if (isUnwanted) return { does: 'passes', last }
-  const text = busy ? opening(answer.markdown) : aloud(answer.markdown)
-  if (!isAble || text === '') return busy ? { does: 'waits' } : { does: 'passes', last }
+  const isOld = !hasWorked && shortOf(answer.markdown) === call.lastSays
+  return isOld || isUnwanted ? { does: 'passes', last } : newOf(call, answer, now)
+}
+
+/** An answer nobody has heard yet: its opening while the rest is written, or all of a short one. */
+function newOf(
+  call: Call,
+  { id, markdown }: { readonly id: string; readonly markdown: string },
+  { busy, isAble }: Now,
+): Due {
+  const text = busy ? opening(markdown) : aloud(markdown)
+  if (!isAble || text === '') return busy ? { does: 'waits' } : { does: 'passes', last: id }
   // One at a time: the next is said as this one was heard.
-  return call.speech ? { does: 'waits' } : { does: 'says', of: answer.id, text }
+  return call.speech ? { does: 'waits' } : { does: 'says', of: id, text }
 }
 
 /** Says the beginning of each answer of a call's session: as soon as it is written, while the agent writes the rest, and what is
@@ -143,14 +170,20 @@ export function useAnswersAloud(at: {
   const hush = () => {
     if (id) quiet(id)
   }
+  const worked = useRef(busy)
+  useEffect(() => {
+    if (busy) worked.current = true
+  }, [busy])
   useEffect(() => {
     if (!call || callNow() !== call) return
     const isUnwanted = taken || call.held || call.silent === true || (halted && !busy)
     if (isUnwanted || isPast(items, call.last)) hush()
-    const due = dueOf(call, { items, known, busy, isUnwanted, isAble: canSpeak(view) })
+    const hasWorked = worked.current
+    const due = dueOf(call, { items, known, busy, hasWorked, isUnwanted, isAble: canSpeak(view) })
     if (due.does === 'passes') passOver(due.last)
     else if (due.does === 'says')
       say({ host, of: due.of, text: due.text, languages: view?.languages ?? [], falls })
+    if (!busy && keepsLast(items)) worked.current = false
   })
   return { speaks: Boolean(id), hush }
 }

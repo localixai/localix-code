@@ -147,6 +147,19 @@ test('a call begun before the chat is here reads nothing of what was said in it'
   expect(chat.said().map(({ text }) => text)).toEqual(['A new answer.'])
 })
 
+test('an answer that stood before the call is not read as new once its agent has told the chat again by other names', async () => {
+  const chat = await small(false, true, false, true)
+  await chat.writes('Long done.', 'idle')
+  await act(async () => beginCall(chat.id))
+  await chat.draws('idle')
+  await chat.retold()
+  expect(chat.said()).toEqual([])
+  // The same words as an answer to another message are new.
+  await chat.draws('running')
+  await chat.writes('Long done.', 'idle')
+  expect(chat.said().map(({ text }) => text)).toEqual(['Long done.'])
+})
+
 test('what could not be said leaves nobody waiting, and the person is told once, where they are', async () => {
   const chat = await answered()
   await chat.utters({ at: 'spoken', failed: true })
