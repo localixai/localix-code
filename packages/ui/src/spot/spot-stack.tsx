@@ -78,7 +78,8 @@ const askerOf = (row: SessionRow, session: SessionView | undefined, marks: Marks
   says: folderName(row.cwd) || 'Asks you',
 })
 
-/** The stack as it is drawn: the question that stands unfolded, and the rest. */
+/** The stack as it is drawn: the question that stands unfolded, and the rest. One thing asks at a time: while the open chat has a question
+ *  of its own the others wait behind their pictures. */
 export function useStack(
   works: readonly Work[],
   { talk, view, state }: { talk: SpotTalk; view: ViewState; state: SpotState },
@@ -96,8 +97,10 @@ export function useStack(
       .map((row) => askerOf(row, view.open[row.id], marksOf(view))),
   ]
   const askOf = ({ id }: Stood): unknown => askIn(view, id)
+  const own = state.session === null ? null : askIn(view, state.session)
   const standing = all.filter((each) => each.mark === 'warn' && !folded.includes(askOf(each)))
-  const asks = standing.find((each) => askOf(each) === picked) ?? standing[0]
+  const asks =
+    standing.find((each) => askOf(each) === picked) ?? (own === null ? standing[0] : undefined)
   return {
     asks,
     rest: all.filter((each) => each !== asks),

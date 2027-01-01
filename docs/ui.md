@@ -1174,7 +1174,7 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
 - **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: folded, at the shelf; over
   the open window its question unfolds by the chat's title and its project, and is answered there: a leave, or a
   question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer opens over the
-  app in front. One question stands at a time. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
+  app in front. One question stands at a time, the open chat's own first. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
   gone. With Notices off, or the small window put away, none comes. What the small window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
   question that has not come up in the small window within a second and a half is.
 - **It opens by itself only with a call** (`spot-coming.ts`), or a message that is being spoken, which goes with the person from app to app. It takes no keys then: they may be typing.

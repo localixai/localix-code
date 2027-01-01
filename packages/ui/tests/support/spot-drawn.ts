@@ -109,6 +109,12 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
       tells({ ...opened(MAIL, opening), now: { ...NOW, session: known('s1') } }),
     /** The window has the keys, as the shell was asked last. */
     keys: () => sizes.at(-1)?.keys,
+    /** The open chat has one of its own. */
+    asksHere: () =>
+      act(async () => {
+        const session = { ...chat('waiting'), asks: LEAVE }
+        store.receive({ type: 'ops', ops: [{ op: 'session.open', session }] })
+      }),
     /** Another chat, in no app, has a question. */
     asks: () => act(async () => dogs(LEAVE)),
   }

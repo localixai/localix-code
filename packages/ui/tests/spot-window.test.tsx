@@ -79,3 +79,15 @@ test('called to a question over an agent at work, the question has the keys', as
   await comes()
   expect(document.activeElement === question()).toBe(true)
 })
+
+test('while the open chat asks, another chat’s question waits behind its picture until it is pressed', async () => {
+  const { calls, asks, asksHere } = await drawn('running')
+  await calls(1)
+  await asksHere()
+  await asks()
+  expect(question()).toBeNull()
+  const picture = document.querySelector<HTMLElement>('.lx-spot-stack .lx-spot-small')
+  expect(picture?.getAttribute('aria-label')).toBe('Dogs: Asks you')
+  await act(async () => picture?.click())
+  expect(question()).not.toBeNull()
+})
