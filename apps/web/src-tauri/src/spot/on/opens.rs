@@ -5,7 +5,7 @@ use tauri::Manager as _;
 
 use super::super::now::Told;
 use super::super::{Spot, tell};
-use super::{Leaves, On};
+use super::{Leaves, On, does};
 
 /// How it is open, for the page.
 #[derive(Clone, Serialize)]
@@ -34,8 +34,9 @@ impl On {
             self.leave(self.turns.front(), Leaves::Stays);
         }
         if !self.turns.is_open() && self.rests.is_some() {
-            // The shelf gives way while the page draws the chat that comes out of it.
-            self.fades();
+            // What was pressed on the shelf is the window's from now on, while the page draws the chat in it.
+            let over = self.system.over;
+            does(&self.app, move || over.opens());
         }
         let opening = self.turns.opens();
         self.stands_at(place, asked);

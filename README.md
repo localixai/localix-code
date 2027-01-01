@@ -56,7 +56,7 @@
 
 ## Your chat over every app
 
-Press <kbd>⌥</kbd><kbd>Space</kbd> in any app, and the chat you have open in Localix Code is there in the corner of the screen: the same session, model and files, with what you had half written. Press it again and it folds to a thin shelf at the edge of the screen. <kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd> brings the large window with the same chat.
+Press <kbd>⌥</kbd><kbd>Space</kbd> in any app, and the chat you have open in Localix Code is there at the edge of the screen: the same session, model and files, with what you had half written. Press it again and it folds to a thin shelf at the edge of the screen. <kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd> brings the large window with the same chat.
 
 The shelf has a mark for each session that works, asks or has answered. Point at it to read them, and press one to open it. When an answer or a question comes, it looks out for a moment with the words, and a short question is answered right there. Drag it to whichever edge suits you.
 

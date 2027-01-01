@@ -1,4 +1,4 @@
-//! The small window over any other app (TERM-190, TERM-207): the chat that is open in Localix Code, in a corner of the screen,
+//! The small window over any other app (TERM-190, TERM-207): the chat that is open in Localix Code, by its shelf at an edge of the screen,
 //! a shortcut away. The agent and its session are the page's, which is an ordinary client of localixd; here is what a page cannot do
 //! itself: stand over the app in front. Which one that is, and what it shows, is read by nobody, so the system asks the
 //! person for no leave.
@@ -85,8 +85,10 @@ pub(crate) enum Heard {
 pub(crate) trait Over: Send + Sync {
     /// Makes `window` one; `heard` is told what the person does while it is seen.
     fn stand(&self, window: &WebviewWindow, heard: Box<dyn Fn(Heard) + Send + Sync>) -> bool;
-    /// Shows it there, or moves it: its lower right corner is what stays. `from`: it comes out of that place.
+    /// Shows it there, or moves it: its lower right corner is what stays. `from`: it comes out of that place; none, out of what was folded.
     fn show(&self, at: Rect, manner: Manner, from: Option<Rect>);
+    /// The folded window is about to be opened: what was pressed of it stands there alone, and the open one comes out of that.
+    fn opens(&self);
     /// It fades out where it is, and another showing of it comes in its place.
     fn fades(&self);
     /// It goes to `at`, or stays, and fades out: told as it is there ([`Heard::Landed`]), if it is not shown again meanwhile.

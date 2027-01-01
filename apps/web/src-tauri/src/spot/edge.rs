@@ -1,6 +1,7 @@
-//! Where the shelf stands that the window folds to: at an edge of the screen the person works on, as far along it as they have
+//! Where the window stands: folded, a shelf at an edge of the screen the person works on, as far along it as they have
 //! dragged it. It grows out of the very edge, so it is placed by the whole screen and not by the room the Dock leaves; at the top
-//! alone it hangs from the menu bar, which is not to be covered. Pure; points from the top left of the first screen.
+//! alone it hangs from the menu bar, which is not to be covered. Open, the chat is beside the shelf it came out of, in the room the Dock
+//! leaves: the two are one thing in one place. Pure; points from the top left of the first screen.
 
 use serde::{Deserialize, Serialize};
 
@@ -46,8 +47,8 @@ pub(crate) type Point = (f64, f64);
 
 /// Less than this the pointer is to another edge, and the shelf still stays at its own: in a corner it would go to and fro.
 const STAYS: f64 = 48.0;
-/// What an open window comes out of: as deep and as long as a shelf is.
-const MOUTH: (f64, f64) = (62.0, 120.0);
+/// Between the open window and the edges of the screen's room.
+const GAP: f64 = 8.0;
 
 impl Edge {
     const ALL: [Self; 4] = [Self::Right, Self::Left, Self::Top, Self::Bottom];
@@ -111,15 +112,51 @@ impl Screen {
         self.at(of.edge, self.middle(of, along), size)
     }
 
-    /// What the open window comes out of.
-    pub(crate) fn mouth(&self, of: Folded, along: Along) -> Rect {
-        let (deep, long) = MOUTH;
-        let (width, height) = if of.edge.is_upright() {
-            (deep, long)
-        } else {
-            (long, deep)
+    /// The open window by its shelf, level with it: as much of it as the room has place for. `foot`: where its foot is already, which stays as
+    /// it grows, since that is where the person writes; none, its middle is the shelf's.
+    pub(crate) fn beside(&self, of: Folded, along: Along, size: Size, foot: Option<f64>) -> Rect {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = self.room;
+        let size = Size {
+            width: size.width.min(2.0f64.mul_add(-GAP, width)),
+            height: size.height.min(2.0f64.mul_add(-GAP, height)),
         };
-        self.at(of.edge, self.middle(of, along), Size { width, height })
+        let middle = self.middle(of, along);
+        let held = |at: f64, from: f64, long: f64, own: f64| {
+            at.clamp(from + GAP, (from + long - GAP - own).max(from + GAP))
+        };
+        let level = foot.map_or(middle - size.height / 2.0, |foot| foot - size.height);
+        let (left, top) = match of.edge {
+            Edge::Right => (x + width - GAP - size.width, level),
+            Edge::Left => (x + GAP, level),
+            Edge::Top => (middle - size.width / 2.0, y + GAP),
+            Edge::Bottom => (middle - size.width / 2.0, y + height - GAP - size.height),
+        };
+        Rect {
+            x: held(left, x, width, size.width),
+            y: held(top, y, height, size.height),
+            width: size.width,
+            height: size.height,
+        }
+    }
+
+    /// The open window where the person has dragged its lower right corner: all of it in the room.
+    pub(crate) fn dragged(&self, (right, foot): Point, Size { width, height }: Size) -> Rect {
+        let room = self.room;
+        let held = |at: f64, from: f64, long: f64, own: f64| {
+            at.clamp(from + GAP, (from + long - GAP - own).max(from + GAP))
+        };
+        let height = height.min(2.0f64.mul_add(-GAP, room.height));
+        Rect {
+            x: held(right - width, room.x, room.width, width),
+            y: held(foot - height, room.y, room.height, height),
+            width,
+            height,
+        }
     }
 
     /// The edge the pointer is at, where the shelf is at `now`.
@@ -229,10 +266,44 @@ mod tests {
     }
 
     #[test]
-    fn the_open_window_comes_out_of_the_shelf() {
-        let mouth = SCREEN.mouth(folded(Edge::Right), Along::default());
-        assert_eq!(mouth, rect(1378.0, 405.0, 62.0, 120.0));
-        let under = SCREEN.mouth(folded(Edge::Bottom), Along::default());
-        assert_eq!((under.width, under.height), (120.0, 62.0));
+    fn open_it_is_level_with_its_shelf_and_grows_up_from_its_foot() {
+        let of = folded(Edge::Right);
+        let size = |height| Size {
+            width: 444.0,
+            height,
+        };
+        let open = SCREEN.beside(of, Along::default(), size(300.0), None);
+        // The shelf's middle is at 465.
+        assert_eq!(open, rect(988.0, 315.0, 444.0, 300.0));
+        let grown = SCREEN.beside(of, Along::default(), size(400.0), Some(open.bottom()));
+        assert_eq!((grown.y, grown.bottom()), (215.0, 615.0));
+        // With no more room over it, it goes down.
+        let tall = SCREEN.beside(of, Along::default(), size(640.0), Some(open.bottom()));
+        assert_eq!((tall.y, tall.bottom()), (38.0, 678.0));
+        // A shelf near the end of its edge: the chat is as near to it as it can be, over the Dock.
+        let low = SCREEN.beside(of, Along(1.0), size(300.0), None);
+        assert_eq!(low.bottom(), 812.0);
+    }
+
+    #[test]
+    fn at_each_edge_it_is_beside_the_shelf() {
+        let at = |edge| SCREEN.beside(folded(edge), Along::default(), SIZE, None);
+        assert_eq!(at(Edge::Left).x, 8.0);
+        assert_eq!((at(Edge::Top).x, at(Edge::Top).y), (520.0, 38.0));
+        assert_eq!(at(Edge::Bottom).bottom(), 812.0);
+        assert!(
+            SCREEN
+                .beside(
+                    folded(Edge::Right),
+                    Along::default(),
+                    Size {
+                        width: 444.0,
+                        height: 2000.0
+                    },
+                    None
+                )
+                .height
+                < 790.0
+        );
     }
 }

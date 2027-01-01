@@ -9,6 +9,7 @@ mod stands;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use localix_steady::steady;
 use serde_json::json;
@@ -16,11 +17,11 @@ use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
 use super::chat::From;
-use super::edge::{Along, Folded};
+use super::edge::{Along, Edge, Folded, Point};
 use super::heard::hears;
 use super::hold::{HOLD, Hold, Let};
 use super::now::Now;
-use super::place::{Corner, Rect, Size};
+use super::place::{Rect, Size};
 use super::sight::Sight;
 use super::turns::Turns;
 use super::{CARD, System, later, tell};
@@ -49,9 +50,13 @@ pub(super) struct On {
     from: Option<From>,
     /// The room of the screen they were on last.
     area: Option<Rect>,
-    /// Where in that room its lower right corner is, and the file that is kept in.
-    corner: Corner,
-    kept: PathBuf,
+    /// The shelf as its page drew it last: the open window is beside it.
+    shelf: Folded,
+    /// Since when it is open, and where its foot is by now.
+    since: Instant,
+    foot: Option<f64>,
+    /// Where the person has dragged the open window, until it folds: its lower right corner.
+    dragged: Option<Point>,
     /// It was shown open and not hidden since: a press of the shortcut goes by what the person sees.
     seen: bool,
     /// Its size as it was drawn open last.
@@ -80,7 +85,7 @@ impl On {
         let folder = folder(app)?;
         std::fs::create_dir_all(&folder).map_err(|why| why.to_string())?;
         let config = app.path().app_config_dir().map_err(|why| why.to_string())?;
-        let (kept, along_kept) = (config.join("corner.json"), config.join("shelf.json"));
+        let along_kept = config.join("shelf.json");
         let page = WebviewUrl::App("index.html?card=1".into());
         let window = WebviewWindowBuilder::new(app, CARD, page)
             .title("Localix Code")
@@ -112,8 +117,13 @@ impl On {
             from: None,
             area: None,
             // None yet, or none that can be read: the screen's own corner.
-            corner: read(&kept),
-            kept,
+            shelf: Folded {
+                edge: Edge::Right,
+                span: 0.0,
+            },
+            since: Instant::now(),
+            foot: None,
+            dragged: None,
             seen: false,
             size: Size::default(),
             rests: None,

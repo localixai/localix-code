@@ -14,7 +14,7 @@ On a call the small window goes with you from app to app, and so does a message 
 
 Folded, the window is a thin black shelf at the edge of the screen. It has a mark for each session that is at work, asks you something or has an answer you have not read. Move the pointer to it and it opens.
 
-- Point at a mark to read the session's last words. Press it to go on with that session.
+- Point at a mark to read the session's last words. Press it, and the card grows into the chat right there.
 - Stop ends what an agent is at.
 - When an answer or a question comes, the shelf looks out with its words for a few seconds and goes back. Nothing opens over what you are at, and your keys stay where you type.
 - A question you can read whole there has Don't and Allow. Any other one opens in its chat.

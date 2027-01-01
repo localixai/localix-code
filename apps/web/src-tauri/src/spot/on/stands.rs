@@ -1,14 +1,18 @@
-//! Where the window stands and whether it has the keys: open, in the corner the person has it in.
+//! Where the window stands and whether it has the keys: open, beside its shelf.
 
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::json;
 
 use super::super::edge::Screen;
-use super::super::place::{Rect, Size, area_of, corner, corner_of};
+use super::super::place::{Rect, Size, area_of};
 use super::super::{Manner, tell};
-use super::{On, does, keep};
+use super::{On, does};
+
+/// So long as it opens its page finds its size, and it stays level with its shelf; then its foot is where it is.
+const OPENS: Duration = Duration::from_millis(700);
 
 /// What becomes of the window that is left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -61,16 +65,14 @@ impl On {
     /// Shows the window as large as its page drew it; not `keys`, those it has go back to the app. Nothing, where it was left
     /// meanwhile.
     pub(in crate::spot) fn show(&mut self, size: Size, keys: bool) {
-        let shelf = self.mouth();
         (self.size, self.rests) = (size, None);
         if !self.turns.is_open() || !self.sight.shows(self.seen) {
             return;
         }
-        let from = if self.seen {
-            None
-        } else {
-            self.begins().or(shelf)
-        };
+        let from = if self.seen { None } else { self.begins() };
+        if !self.seen {
+            self.since = Instant::now();
+        }
         self.seen = true;
         let manner = if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
             self.keys.store(true, Ordering::Relaxed);
@@ -83,25 +85,30 @@ impl On {
         self.put(size, manner, from);
     }
 
-    /// The person dragged the window to `at`: it stands and opens there from now on.
+    /// The person dragged the open window to `at`: it is there until it folds, and then at its shelf again.
     pub(in crate::spot) fn moved(&mut self, at: Rect) {
         let areas = self.rooms();
-        let Some(area) = area_of(at, &areas) else {
-            return;
-        };
-        (self.area, self.corner) = (Some(area), corner_of(area, at));
-        keep(&self.kept, &self.corner);
+        self.area = area_of(at, &areas).or(self.area);
+        self.dragged = Some((at.x + at.width, at.bottom()));
         if self.seen {
             self.show(self.size, self.keys.load(Ordering::Relaxed));
         }
     }
 
     /// On the screen it stood on last, or on the first where that is there no more.
-    fn put(&self, size: Size, manner: Manner, from: Option<Rect>) {
-        let Some(Screen { room, .. }) = self.screen() else {
+    fn put(&mut self, size: Size, manner: Manner, from: Option<Rect>) {
+        let Some(screen) = self.screen() else {
             return;
         };
-        let (over, at) = (self.system.over, corner(room, self.corner, size));
+        let at = if let Some(corner) = self.dragged {
+            screen.dragged(corner, size)
+        } else {
+            let foot = self.foot.filter(|_| self.since.elapsed() > OPENS);
+            let at = screen.beside(self.shelf, self.along, size, foot);
+            self.foot = Some(at.bottom());
+            at
+        };
+        let over = self.system.over;
         does(&self.app, move || over.show(at, manner, from));
     }
 
@@ -113,6 +120,7 @@ impl On {
         }
         self.turns.leaves();
         let was_seen = std::mem::take(&mut self.seen);
+        (self.foot, self.dragged) = (None, None);
         self.keys.store(false, Ordering::Relaxed);
         if how == Leaves::Goes {
             self.rests = None;

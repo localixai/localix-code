@@ -86,6 +86,10 @@ impl Over for Panel {
         card::show(frame(at), has, from.map(frame));
     }
 
+    fn opens(&self) {
+        card::opens();
+    }
+
     fn fades(&self) {
         card::fades();
     }

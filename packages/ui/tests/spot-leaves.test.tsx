@@ -37,11 +37,14 @@ function Open({ says }: { readonly says: string }) {
   )
 }
 
+/** The chat is still to be fetched. */
+const COMING = 'On its way'
+
 function Room({ says }: { readonly says: string | null }) {
-  const { room, isFolded } = useFolded(says === null)
+  const { room, isFolded } = useFolded(says === null, says === COMING)
   return (
     <div ref={room} className="lx-spot-room">
-      {says === null ? (
+      {says === null || isFolded ? (
         isFolded && <nav>Shelf</nav>
       ) : (
         <div className="spot">
@@ -100,4 +103,20 @@ test('where no shell fades the window the shelf is there at once', async () => {
   await show('An answer')
   expect(await show(null)).toBeNull()
   expect(shelf()).not.toBeNull()
+})
+
+test('as it opens the shelf stays until its chat has come, and for a moment at most', async () => {
+  await show(null)
+  await show(COMING)
+  expect(shelf()).not.toBeNull()
+  await show('An answer')
+  expect([shelf(), document.querySelector('.spot')?.textContent]).toEqual([null, 'An answerSend'])
+  // From one open chat to another no shelf comes between.
+  await show(COMING)
+  expect(shelf()).toBeNull()
+  await show(null)
+  await act(() => Bun.sleep(160))
+  await show(COMING)
+  await act(() => Bun.sleep(440))
+  expect(shelf()).toBeNull()
 })

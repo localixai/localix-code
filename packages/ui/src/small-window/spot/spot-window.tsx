@@ -1,6 +1,6 @@
 /**
  * The window over another app (docs/ui.md "Over other apps"), the whole page of a small window of
- * its own: the chat with its composer (`spot-open.tsx`), always in the same corner of the screen, from whose foot it grows. Folded it is a
+ * its own: the chat with its composer (`spot-open.tsx`), always by its shelf, where from its foot it grows. Folded it is a
  * shelf of the sessions at the screen's edge (`spot-shelf.tsx`). The shell shows the window at just the size it is drawn, so nothing
  * here is laid out by the window's.
  */
@@ -36,11 +36,20 @@ function useTakesKeys({ turn, by, session, stage }: SpotState, asks: Asker | und
   return stage === 'open' && (!isCard || isCalledTo)
 }
 
+/** The chat it stands with is still to be fetched, or has none of its talk yet. */
+const isComing = ({ session, now }: SpotState, { open }: ViewState): boolean => {
+  if (session === null) return (now?.session ?? null) !== null
+  const chat = open[session]
+  return now?.session === session && (chat === undefined || chat.open === 'opening')
+}
+
 interface Drawn {
   /** How many stand on the shelf; null, it is not folded. */
   readonly count: number | null
   /** Folded, and not to be seen. */
   readonly none: boolean
+  /** The chat it opens with is not here yet. */
+  readonly coming: boolean
   /** Nothing goes on there nor asks. */
   readonly quiet: boolean
   /** It has the keys. */
@@ -49,9 +58,9 @@ interface Drawn {
 
 /** Tells the shell the size the window is drawn at, each time it changes: the shell shows it by that. What fades is drawn no more, and has none. */
 function useSize(port: SpotPort, { turn, stage }: SpotState, drawn: Drawn) {
-  const { count, none, quiet, keys } = drawn
+  const { count, none, coming, quiet, keys } = drawn
   const { smallEdge: edge } = usePreferences()
-  const { room, isFolded } = useFolded(stage === 'gone')
+  const { room, isFolded } = useFolded(stage === 'gone', coming)
   const isDrawn = isFolded === (stage === 'gone')
   useLayoutEffect(() => {
     const node = room.current
@@ -103,6 +112,7 @@ export function SpotWindow(props: {
   const { smallCorner } = usePreferences()
   const away = state.away || !smallCorner
   const gone = state.stage === 'gone'
+  const coming = isComing(state, view)
   const { asks, rest, fold, unfold } = useOthers(talk, view, state)
   const [over, setOver] = useState<VoiceAsks | null>(null)
   const edge = onEdge(view, state)
@@ -110,9 +120,9 @@ export function SpotWindow(props: {
   const none = gone && ((quiet && away) || state.away)
   const keys = useTakesKeys(state, asks)
   const count = gone ? Math.min(edge.length, MOST) + 1 : null
-  const { room, isFolded } = useSize(port, state, { count, none, quiet, keys })
+  const { room, isFolded } = useSize(port, state, { count, none, coming, quiet, keys })
   if (none) return null
-  if (gone)
+  if (gone || isFolded)
     return (
       <div ref={room} className="lx-spot-room">
         {isFolded ? <SpotShelf state={state} talk={talk} port={port} view={view} /> : null}

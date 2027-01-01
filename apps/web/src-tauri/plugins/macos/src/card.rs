@@ -26,7 +26,7 @@ pub use parts::parts;
 pub use place::Frame;
 pub use pointer::drag;
 
-use ground::{dressed, ground, rounded};
+use ground::{black, dressed, ground, rounded};
 use place::{Inset as _, MARGIN, PAGE, placed};
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -115,6 +115,8 @@ thread_local! {
     static LOOKS: Cell<Option<bool>> = const { Cell::new(None) };
     /// It is put away by the app, and not left by the person.
     static HIDING: Cell<bool> = const { Cell::new(false) };
+    /// It stands where it is to be opened ([`opens`]).
+    static OPENS: Cell<bool> = const { Cell::new(false) };
     /// How it was shown last.
     static HAS: Cell<Keys> = const { Cell::new(Keys::Left) };
 }
@@ -284,19 +286,30 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         }
         let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
         let is_other = last.folded() != keys.folded();
+        // It is there already, and only grows.
+        let opens = OPENS.replace(false) && !keys.folded() && from.is_none();
         let anew = is_other || glides::is_folding() || (keys.folded() && !seen);
         let begins = match from {
+            _ if opens => None,
             Some(from) => Some(placed(glides::within(from))),
+            // The chat comes out of the very card that was pressed.
+            None if is_other && !keys.folded() => Some(parts::mouth(held).unwrap_or(to)),
             None => anew.then_some(to),
         };
         // Called back on its way home, it comes out again from where it is.
-        let far = begins.is_some() || glides::is_home();
+        let far = opens || begins.is_some() || glides::is_home();
         if let Some(begins) = begins {
             glides::stands(&held.panel, begins);
         }
         let room = held.cut.bounds().size.width;
         (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
         dressed(held, keys.folded());
+        if opens {
+            // The page draws the chat a moment after it has told its size.
+            drawn::once(&held.page, || with(|held| black(held, false)));
+        } else {
+            black(held, false);
+        }
         if !far && !glides::follows(&held.panel, to) {
             let grows = seen && !keys.folded() && moves::grows(held.panel.frame(), to);
             moves::bring(&held.panel, to, grows);
@@ -316,6 +329,24 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         full::minds(&held.panel);
         parts::minds(held);
         listen(!keys.folded());
+    });
+}
+
+/// The folded card is about to be opened. What was pressed of it gets the ground of an open one at once and stands alone, where it is, with the
+/// page under it as it was: so nothing is between the two while the page draws the chat.
+pub fn opens() {
+    with(|held| {
+        let mouth = parts::mouth(held).filter(|_| held.panel.isVisible() && HAS.get().folded());
+        let Some(mouth) = mouth else { return };
+        let (was, at) = (held.panel.frame().origin, held.page.frame().origin);
+        glides::ends(&held.panel);
+        held.panel.setFrame_display(mouth, false);
+        let moved = NSPoint::new(was.x - mouth.origin.x, was.y - mouth.origin.y);
+        held.page
+            .setFrameOrigin(NSPoint::new(at.x + moved.x, at.y + moved.y));
+        dressed(held, false);
+        black(held, true);
+        OPENS.set(true);
     });
 }
 

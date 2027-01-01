@@ -6,9 +6,10 @@
 use std::cell::RefCell;
 
 use objc2_app_kit::NSEvent;
-use objc2_foundation::NSPoint;
+use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-use super::pointer::{in_page, is_pressed};
+use super::place::{Inset as _, MARGIN};
+use super::pointer::{from_page, in_page, is_pressed};
 use super::{Frame, HAS, Held, with};
 
 thread_local! {
@@ -23,6 +24,16 @@ fn holds(part: &Frame, (x, y): (f64, f64)) -> bool {
 pub fn parts(drawn: Vec<Frame>) {
     DRAWN.set(drawn);
     with(minds);
+}
+
+/// Where the folded card was drawn last, on the screen, in a panel's frame round it: the card of a session where one stands, since that is what
+/// was pressed, else the body at the edge. None, nothing of it was drawn.
+pub(super) fn mouth(held: &Held) -> Option<NSRect> {
+    let part = DRAWN.with_borrow(|drawn| drawn.last().copied())?;
+    let (x, y) = from_page((part.x, part.y + part.height), held.cut.bounds().size);
+    let at = held.cut.convertPoint_toView(NSPoint::new(x, y), None);
+    let at = held.panel.convertPointToScreen(at);
+    Some(NSRect::new(at, NSSize::new(part.width, part.height)).inset(-MARGIN))
 }
 
 /// Goes by where the pointer is now. Not while it is pressed: what it went down on has it until it is up.

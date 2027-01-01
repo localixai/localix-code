@@ -74,10 +74,15 @@ export interface Part {
   readonly height: number
 }
 
-/** What is drawn of the shelf, in its room: the body, and, `told` of the mark `at`, the card with the gap a hand crosses to it. */
+/** What is drawn of the shelf, in its room: the body, and, where one is told of the mark `at`, the gap a hand crosses to its card, and last
+ *  the card itself, without its tip: a chat that is opened comes out of that. */
 export function partsOf(
   edge: Edge,
-  { stage, at }: { readonly stage: Stage; readonly at: number | null },
+  {
+    stage,
+    at,
+    asks,
+  }: { readonly stage: Stage; readonly at: number | null; readonly asks: boolean },
   full: Full,
 ): readonly Part[] {
   const room = roomOf(edge)
@@ -97,9 +102,10 @@ export function partsOf(
   const body = bodyAt(stage === 'rest' ? 0 : 1, full)
   const own = part(0, body.depth, body.middle, body.length)
   if (at === null) return [own]
-  const { deep, long } = cardOf(edge)
+  const { deep, long } = cardOf(edge, asks ? 1 : 0)
   const middle = cardMiddle(markAt(1, at, full).along, long, room.long)
-  return [own, part(DEPTH, CARD.from - DEPTH + deep, middle, long)]
+  const near = CARD.from + TIP
+  return [own, part(DEPTH, near - DEPTH, middle, long), part(near, deep - TIP, middle, long)]
 }
 
 /** The middle of the mark `at`, along the edge and inward from it. */

@@ -61,12 +61,9 @@ function useStage(held: Stage | undefined, news: News | null) {
       setPointed(id)
       by.stays()
     },
-    /** At rest it is too narrow to press one of them: a press opens it. */
-    goes: (act: () => void) => () => {
-      if (now === 'rest') return by.opens()
-      by.folds()
-      return act()
-    },
+    /** At rest it is too narrow to press one of them: a press opens it. Else it stays as it is: the chat comes out of the card that was
+     *  pressed, and the shelf goes with it. */
+    goes: (act: () => void) => () => (now === 'rest' ? by.opens() : act()),
   }
 }
 
@@ -124,10 +121,11 @@ export function Shelf(props: ShelfProps) {
   const told = stage !== 'card' || pointed === OPEN ? undefined : shown[at]
   const stands = { open, edge, full, deep: room.deep }
   const cardAt = told === undefined ? null : at
+  const asks = told?.answers !== undefined
   const { draws } = props
   useEffect(() => {
-    draws?.(partsOf(edge, { stage, at: cardAt }, { count, specks, long: room.long }))
-  }, [draws, edge, stage, cardAt, count, specks, room.long])
+    draws?.(partsOf(edge, { stage, at: cardAt, asks }, { count, specks, long: room.long }))
+  }, [draws, edge, stage, cardAt, asks, count, specks, room.long])
   return (
     <nav
       className="lx-shelf"

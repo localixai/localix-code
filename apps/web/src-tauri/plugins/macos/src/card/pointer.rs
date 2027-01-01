@@ -126,6 +126,11 @@ pub(super) const fn in_page(at: NSPoint, room: NSSize) -> (f64, f64) {
     (PAGE.width - room.width + at.x, PAGE.height - at.y)
 }
 
+/// The same point of the page as the card counts.
+pub(super) const fn from_page((x, y): (f64, f64), room: NSSize) -> (f64, f64) {
+    (x - PAGE.width + room.width, PAGE.height - y)
+}
+
 /// The button went down on ground of the page's own: the card goes with the pointer until it is let go, and what the pointer
 /// has gone since it went down counts. Nothing, where it is up again by now.
 pub fn drag() {
@@ -283,6 +288,7 @@ mod tests {
         // The card's own upper left, and its lower right.
         assert_eq!(in_page(NSPoint::new(0.0, 600.0), room), (240.0, 40.0));
         assert_eq!(in_page(NSPoint::new(400.0, 0.0), room), (640.0, 640.0));
+        assert_eq!(from_page((240.0, 40.0), room), (0.0, 600.0));
     }
 
     const DOWN: Press = Press {

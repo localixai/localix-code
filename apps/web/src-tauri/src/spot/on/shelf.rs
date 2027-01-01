@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use super::super::edge::{Along, Edge, Folded, Point};
-use super::super::place::{Rect, Size};
+use super::super::place::Size;
 use super::super::{Manner, tell};
 use super::{On, Rests, does, keep};
 
@@ -11,6 +11,7 @@ impl On {
     /// Shows the window folded, unless it is open, or has it so once it may be seen. `quiet`: nothing on it goes on or waits.
     pub(in crate::spot) fn folded(&mut self, size: Size, at: Folded, quiet: bool) {
         if !self.turns.is_open() {
+            self.shelf = at;
             self.rests = Some(Rests { size, at, quiet });
             self.rests();
         }
@@ -31,12 +32,6 @@ impl On {
 
     fn is_shelf(&self) -> bool {
         !self.turns.is_open() && !self.sight.holds()
-    }
-
-    /// What of the shelf the open window comes out of; none, there is no shelf to be seen.
-    pub(super) fn mouth(&self) -> Option<Rect> {
-        let Rests { at, .. } = self.rests.filter(|_| !self.sight.holds())?;
-        Some(self.screen()?.mouth(at, self.along))
     }
 
     /// The person took the shelf at `from` and has it at `to` by now: it goes along its edge with the pointer, or to the edge, and the

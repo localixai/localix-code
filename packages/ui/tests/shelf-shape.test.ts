@@ -58,15 +58,15 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
   for (const edge of ['right', 'left', 'top', 'bottom'] as const) {
     const room = sizeOf(edge, roomOf(edge))
     const full = { ...FULL, long: roomOf(edge).long }
-    const [rest, none] = partsOf(edge, { stage: 'rest', at: null }, full)
+    const [rest, none] = partsOf(edge, { stage: 'rest', at: null, asks: false }, full)
     expect(none).toBeUndefined()
     // No deeper than the sliver is, and at the edge itself.
     const { x = 0, y = 0, width = 0, height = 0 } = rest ?? {}
     expect(Math.min(width, height)).toBe(9)
     const ends = { right: x + width === room.width, left: x === 0, top: y === 0 }
     expect({ ...ends, bottom: y + height === room.height }[edge]).toBe(true)
-    const open = partsOf(edge, { stage: 'card', at: COUNT - 1 }, full)
-    expect(open).toHaveLength(2)
+    const open = partsOf(edge, { stage: 'card', at: COUNT - 1, asks: true }, full)
+    expect(open).toHaveLength(3)
     for (const part of open) {
       expect(Math.min(part.x, part.y)).toBeGreaterThanOrEqual(0)
       expect(part.x + part.width).toBeLessThanOrEqual(room.width)

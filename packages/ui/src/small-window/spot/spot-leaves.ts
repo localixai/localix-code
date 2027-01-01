@@ -57,15 +57,23 @@ export function usePictured<T extends HTMLElement>(): RefObject<T | null> {
   return box
 }
 
-/** Whether the window is folded and what it showed has gone: until then that stands in the room it returns the box of. */
-export function useFolded(isGone: boolean): {
+/** A chat is not waited for longer: the window says for itself that one is on its way. */
+const COMES_MS = 400
+
+/** Whether the window is drawn folded: as what it showed has gone, which until then stands in the room it returns the box of, and, as it opens, until
+ *  its chat has come (`isComing`): what was pressed stays as it is for that moment, and no other chat is seen first. */
+export function useFolded(
+  isGone: boolean,
+  isComing: boolean,
+): {
   readonly room: RefObject<HTMLDivElement | null>
   readonly isFolded: boolean
 } {
   const room = useRef<HTMLDivElement>(null)
   const [isFolded, setFolded] = useState(isGone)
   const leaves = isGone && !isFolded
-  if (isFolded && !isGone) setFolded(false)
+  const stays = isFolded && isComing && !isGone
+  if (isFolded && !isGone && !stays) setFolded(false)
   if (leaves && !isFaded()) setFolded(true)
   useLayoutEffect(() => {
     const at = room.current
@@ -81,5 +89,10 @@ export function useFolded(isGone: boolean): {
     const timer = setTimeout(() => setFolded(true), GOES_MS)
     return () => clearTimeout(timer)
   }, [leaves])
-  return { room, isFolded: isGone && isFolded }
+  useEffect(() => {
+    if (!stays) return undefined
+    const timer = setTimeout(() => setFolded(false), COMES_MS)
+    return () => clearTimeout(timer)
+  }, [stays])
+  return { room, isFolded: isFolded && (isGone || stays) }
 }

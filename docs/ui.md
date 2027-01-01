@@ -1141,16 +1141,17 @@ question; who had turned it off before that was so keeps it off (`small-window/s
   out into the small window, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
   with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never the small one.
   Over a full screen both keys work, or are left to that app, by a switch in Settings.
-- **The chat goes from the one into the other** (`small-window/window-way.ts`, `glides.rs`): the small window comes out of the chat's own field and glides to its corner in
+- **The chat goes from the one into the other** (`small-window/window-way.ts`, `glides.rs`): the small window comes out of the chat's own field and glides to its place by the shelf in
   0.48 s; on the way back it glides into that field and is gone in 0.36 s, while Localix Code's window fades in under it. Under Reduce Motion only the
   opacity changes. What is half written goes along, attachments too (`small-window/draft-way.ts`), and the caret stands in the field. A new chat with words in it is
   Localix Code's new chat; one with none leaves Localix Code at the chat it had. While Localix Code is in front there is
   no small window, folded or open.
 - **The chat it opens with is the one open in Localix Code** (`spot-here.ts`), until the person goes to another here or begins one, and that until
   they open something else there. Coming back they have the chat they were at. A new one is an ordinary chat of Localix Code's list, from its first message.
-- **It is always in one corner**, the screen's lower right one, whatever was pressed where. It grows up and
-  to the left, and that corner stays. It can be dragged, by any ground of its own, to any other place in the lower part
-  of a screen (near an edge it goes to it), and opens there from then on.
+- **It has one place, its shelf's** (`spot/edge.rs`, `Screen::beside`): the open window stands at the same edge of the screen, level with the shelf, in the room the Dock and the menu bar
+  leave. The card that was pressed becomes the chat: it takes the ground of an open window where it stands, black until the chat is drawn, and grows from there (`card::opens`). A chat
+  that is still to be fetched is waited for in the card for 0.4 s at most, so no other one is seen first (`useFolded`). Once it is open its foot stays, since that is where the person writes, and it
+  grows up; with no more room over it, down. Dragged by ground of its own it is there until it folds. To have both elsewhere the person drags the shelf.
 - **It folds, and never closes** (`spot-fold.tsx`): − is the last button of its first line in every face, at the
   same place; Esc, ⌘W and ⌥Space do the same. There is no ×, since nothing is lost: the session goes on.
 - **Folded it is a shelf at the edge of the screen** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver nine points deep with a speck for each session of this computer
@@ -1179,7 +1180,7 @@ question; who had turned it off before that was so keeps it off (`small-window/s
 - **It goes out of the way by itself.** The person who clicks in the app under it has gone on with their work, and it folds. It stays where something is half written, and where
   they speak: they look at what they write or speak of. Typing there is not heard, since that would take a leave of the system's. Scrolling the app never folds it.
 - **What it showed goes away with it** (`spot-leaves.ts`): as it folds, the last picture of the chat fades with the window in 0.12 s, and the shelf comes where it stands. An open
-  window comes out of the shelf, as it does out of the chat's field in Localix Code.
+  window comes out of the card that was pressed there, or of the shelf, as it does out of the chat's field in Localix Code.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
   - _fresh_, a head with the chat's mark and New Session, the field under it and the composer's tools;
   - _at work_, one line (`spot-line.tsx`): the chat's mark with the turning one, the agent's last words (till it

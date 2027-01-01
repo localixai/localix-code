@@ -56,6 +56,14 @@ pub(super) fn dressed(held: &Held, folded: bool) {
     }
 }
 
+/// What was pressed of the folded card is black, and stays so till the page has drawn what comes in its place.
+pub(super) fn black(held: &Held, is: bool) {
+    if let Some(layer) = held.cut.layer() {
+        let black = NSColor::blackColor().CGColor();
+        layer.setBackgroundColor(is.then_some(&*black));
+    }
+}
+
 /// The line round the card, in the colour the system has for one between two of its own surfaces.
 fn lined(held: &Held) {
     let line = RcBlock::new(|| {
