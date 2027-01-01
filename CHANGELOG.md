@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- You say which chats may use the apps on your Mac. A button under the field turns it on for that chat alone, and off again at once; a chat you begin in Wing may from the start, and any other asks you once.
+- The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.
+- An update of Localix Code that is ready says so over the field, with Update.
+- While you were in another app, your agent could wait a minute for an answer that was there: macOS put Localix Code's window to sleep. It stays awake now.
 - Your agent works in your Mac's apps about twice as fast, and gets there in half the steps. It used to press, look and press again; now it writes all of a task down at once, and the task is done in one go. On ten everyday tasks, a
   message, an order form, a folder of files to rename, it took 77 seconds where it had taken 144. You still say yes before anything is sent, paid, published or deleted.
 - For what your apps keep, reminders, notes, the calendar, mail, files, your agent asks the apps themselves, with no window opening over your work. A reminder is ticked in a tenth of a second. The first time, macOS asks you for each app

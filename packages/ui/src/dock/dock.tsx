@@ -1,7 +1,7 @@
 /**
  * Everything under the conversation: suggested prompts between turns, the one line over the
  * composer that says what came of the person's own act (a file not attached, `said-alert.ts`), or
- * what needs them (a sign-in the agent wants, the chat's live failure, a plan limit near:
+ * what needs them (a sign-in the agent wants, the chat's live failure, a plan limit near, an update of the app that waits:
  * `alerts.ts`), or else a tip (`tip-alert.ts`), and the workspace's Git chips, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
  * subagents and commands at work); a question waiting on the person takes the field's place. While a

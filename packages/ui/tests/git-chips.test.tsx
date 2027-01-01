@@ -55,6 +55,17 @@ function Sheet() {
   return null
 }
 
+/** The page is a phone's window, or a window on a desk. */
+function asPhone(is: boolean): void {
+  const media = {
+    matches: is,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }
+  Object.assign(globalThis, { matchMedia: () => media })
+  page.document.documentElement.dataset['look'] = 'window'
+}
+
 const GIT: GitView = {
   branch: 'main',
   head: '0123abc',
@@ -132,7 +143,7 @@ test('a host that picks branches and shows its Git gets both chips, and each ask
   const posted: Intent[] = []
   const root = await draw(space(GIT, 5), ['branch.pick', 'changes.show'], posted)
   const buttons = [...root.querySelectorAll('button')]
-  expect(buttons.map((button) => button.textContent)).toEqual(['main↑2↓1', '5+120−34'])
+  expect(buttons.map((button) => button.textContent)).toEqual(['main↑2↓1', '+120−34'])
   await act(async () => {
     for (const button of buttons) button.click()
   })
@@ -190,8 +201,12 @@ test('read as no repository, the place is given up, now and at the next load', a
   ).toBeNull()
 })
 
-test('with a sheet to open, the project pill leads, even out of a repository', async () => {
+test('on a phone, with a sheet to open, the project pill leads, even out of a repository', async () => {
   const can: readonly HostAbility[] = ['branch.pick', 'changes.show']
+  const wide = await draw(space(GIT, 5), can, [], true)
+  // A window's title says the project already.
+  expect(wide.textContent).not.toContain('shop')
+  asPhone(true)
   const root = await draw(space(GIT, 5), can, [], true)
   const pill = root.querySelector('button')
   expect(pill?.getAttribute('aria-label')).toBe('Project shop, change')
@@ -200,4 +215,5 @@ test('with a sheet to open, the project pill leads, even out of a repository', a
   expect(whereShown()).toBe(true)
   const plain = await draw(space(null, 0), can, [], true)
   expect([...plain.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['shop'])
+  asPhone(false)
 })

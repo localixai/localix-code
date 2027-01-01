@@ -5,7 +5,7 @@
  * by itself once the agent says it is signed in; a failure of an agent whose sign-in is not known
  * asks it how it stands), the page's own (a chat that did not
  * start), the chat's live failure (Retry when its message can be sent again), a plan limit near
- * (Details, and × until the figure changes). Each decides its words, its tone and its action; the
+ * (Details, and × until the figure changes), an update of the app that waits for the person (`update-alert.ts`). Each decides its words, its tone and its action; the
  * line draws them alike (`alert-line.tsx`).
  */
 import type {
@@ -29,6 +29,7 @@ import { newPromptKey } from '../lib/prompt-key.ts'
 import { useSignIn } from '../session/items/use-sign-in.ts'
 import { useSlots } from '../slots.tsx'
 import type { Alert, AlertTone } from './alert.ts'
+import { useUpdateAlert } from './update-alert.ts'
 
 /** What an agent's own change says of its sign-in: one under way. */
 const SIGNING: { readonly [A in AgentAction]: boolean } = {
@@ -171,5 +172,7 @@ export function useAlert(inputs: AlertInputs): Alert | null {
   const failure = useFailureAlert(inputs)
   const plan = usePlanAlert(inputs.limits)
   useAskOnFailure(inputs, inputs.page ?? failure)
-  return signIn ?? inputs.page ?? failure ?? plan
+  // What stops this chat is before the app's own news.
+  const update = useUpdateAlert()
+  return signIn ?? inputs.page ?? failure ?? plan ?? update
 }

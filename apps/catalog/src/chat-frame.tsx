@@ -8,16 +8,19 @@
  * the devices of that frame (`device-frame.tsx`), their view chosen in the side; with
  * `&beside=<before|after>` the shop's file and its checkout on an iPhone stand beside the chat
  * (`shop-desk.ts`), and with `&hears` the computer hears what is said, so the field has its call and
- * its microphone.
+ * its microphone; with `&mac=<on|off>` it has Wing, and the chat may use the Mac's apps or may not, and
+ * `&update=<ready|failed>` has an update of the app there.
  */
 import { CWD, SHOP_CHANGES, story, VOICES } from '@localix-code/fixtures'
-import { createWorkspaceAsks, DevicesContext } from '@localix-code/ui'
+import { createWorkspaceAsks, DevicesContext, letMac } from '@localix-code/ui'
 import { useState } from 'react'
 
 import { devicesOf } from './device-frame.tsx'
 import type { Beside } from './shop-desk.ts'
 import { DESK_CHAT, DESK_DOCS, DESK_READERS, deskDevices } from './shop-desk.ts'
 import { ProjectWindow } from './away-frame.tsx'
+import { updatingApp } from './updating-app.ts'
+import { wingIsThere } from './wing-there.ts'
 import { computersSlot, partsOf } from './window-parts.tsx'
 
 /** `changes` opens what the shop's task changed, as Open diff and Review all do. */
@@ -27,6 +30,10 @@ export function ChatWindow(props: {
   readonly devices: string | null
   readonly beside: Beside | null
   readonly hears: boolean
+  /** `on` or `off`: the computer has Wing, and the chat may use its apps or may not. */
+  readonly mac: string | null
+  /** The app's own update, as it stands: `ready`, `failed`. */
+  readonly update: string | null
 }) {
   const [{ parts, folder, asks, devices }] = useState(() => {
     const { state, route } = story(props.story, Date.now())
@@ -47,6 +54,10 @@ export function ChatWindow(props: {
         title: `${SHOP_CHANGES.length} files changed`,
       })
     const chat = 'session' in route ? route.session : null
+    if (props.mac !== null) {
+      wingIsThere()
+      letMac(chat ?? 'draft', props.mac === 'on')
+    }
     if (props.beside !== null && chat !== null) {
       made.docs.change(chat, () => DESK_DOCS)
       made.layout.change({ chat: DESK_CHAT })
@@ -68,6 +79,7 @@ export function ChatWindow(props: {
         folder={folder}
         asks={asks}
         {...(props.beside === null ? {} : { readers: DESK_READERS })}
+        {...(props.update === null ? {} : { app: updatingApp(props.update) })}
         computer={folder === CWD ? 'Studio' : 'MacBook Pro'}
       />
     </DevicesContext.Provider>

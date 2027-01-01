@@ -512,12 +512,14 @@ weight goes no further than 500 on a control and 600 on a title.
 - **The chat composer** is the pane's foot; nothing sits under it. Its frame holds the field and,
   under it, the **foot row**, 28 pt, the same in every host and width: "+" for what to add (the
   window's menu on mice, or a bottom sheet under a finger with Camera / Photos / Files tiles above
-  Add Context… `@` and Use a Command `/`), the **unified model, mode and effort chip**
+  Add Context… `@` and Use a Command `/`), where there is Wing whether this chat may use the Mac's apps
+  (`wing/mac-button.tsx`: a quiet glyph, lit with "Mac" beside it while it may), the **unified model, mode and effort chip**
   (`composer/model/model-chip.tsx`: the agent's mark, 16 pt, the model's short name, the active
   effort level, a warning mode tag in `--orange` whenever the chosen mode lets the agent act
   unasked, and one down chevron — falling back to `composer/agent-options.tsx` only when an agent
-  exposes options without a model), then the usage ring and Send at the trailing end, and nothing
-  else. Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
+  exposes options without a model), then, from half the context used, the usage ring, and at the trailing end the
+  microphone and the one thing to do now: a call, Send with words, Stop at work. Nothing else: what has nothing to
+  say is not there (owner, 2027-01-01). Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
   a bottom sheet under a finger): the model browser above
   (a provider's name a label in the list's flow, never a band of its own that rows scroll under)
   and under it the agent's options as one row of chips scrolled sideways (`AgentChips`): Mode,
@@ -1120,7 +1122,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **An offer is said over the chats, never in a bar of the window.** What the app offers (today
   Localix Code for Chrome, the first time an agent's page finds it not connected) is a tip over
   every chat's composer, before the chat's own, its button opening its page; × hides it in that
-  chat, and it goes everywhere once what it offers is done.
+  chat, and it goes everywhere once what it offers is done. The app's own update that waits for the person is said there too
+  (`dock/update-alert.ts`; owner, 2027-01-01), in every chat, with Update, or Try Again where it did not go; × puts it off until the app
+  starts again. A tip of the chat's own is for who begins: a chat under way says none.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;
@@ -1218,7 +1222,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   system before the page opens the microphone (`mayHear`, `wing/wing-on.ts`): where the person has said no, WebKit leaves the page's own
   question without any answer, and the field would say Listening… for good. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
-- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer (the handset is only the red one that ends it). The
+- **A chat uses the Mac's apps by the person's word alone** (`wing/mac-chats.ts`; owner, 2027-01-01): each chat has its own. One begun in Wing
+  may from its first message; in any other the button beside "+" lets it, or its agent's first try asks once, in the field's place: "Let this
+  chat use the apps on this Mac?", Allow and Don't. A yes lets the very call that waited go on; a no holds, with nothing asked again, until the button is pressed.
+  Pressed again, it ends that at once, a program at work too.
+- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands after the microphone in every composer, where Send comes with words and Stop at work (the handset is only the red one that ends it). The
   microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no
   setting for it. While it is on the microphone is open whenever the agent is not at work, wherever the person is: a pause sends what was said (longer after a word nobody
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.

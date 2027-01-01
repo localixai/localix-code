@@ -71,6 +71,8 @@ function Probe({ session }: { readonly session: SessionView }) {
   return alert ? <AlertLine alert={alert} /> : null
 }
 
+const BEGUN = { ...SESSION, items: [{ kind: 'user', subagent: null }] } as unknown as SessionView
+
 const CHROME: HostTip = {
   id: 'chrome',
   text: 'Agents use Chrome for web pages.',
@@ -105,6 +107,13 @@ test('with nothing offered by the host, the chat says a tip of its own', async (
 
 test('while the agent asks, its question stands in the field’s place and no tip of the field’s over it', async () => {
   const { root, send } = await drawn(ASKED)
+  expect(words(root)).toBe('')
+  await send({ type: 'tips', tips: [CHROME] })
+  expect(words(root)).toBe(CHROME.text)
+})
+
+test('once the chat has begun it says no tip of its own, and what the host offers still', async () => {
+  const { root, send } = await drawn(BEGUN)
   expect(words(root)).toBe('')
   await send({ type: 'tips', tips: [CHROME] })
   expect(words(root)).toBe(CHROME.text)
