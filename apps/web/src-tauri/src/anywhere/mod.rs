@@ -91,6 +91,8 @@ pub(crate) trait Over: Send + Sync {
     fn fades(&self);
     /// It goes to `at`, or stays, and fades out: told as it is there ([`Heard::Landed`]), if it is not shown again meanwhile.
     fn lands(&self, at: Option<Rect>);
+    /// The folded window is drawn here alone, in its page's own points, and takes the pointer nowhere else.
+    fn parts(&self, drawn: Vec<Rect>);
     /// The button is down on ground of the page's own: it goes with the pointer until that is let go.
     fn drag(&self);
     /// Out of sight: the keys are the app's in front again.
@@ -189,7 +191,7 @@ impl Anywhere {
     pub(crate) fn closed(&self, app: &AppHandle) {
         let wanted = *held(&self.wanted);
         if wanted && let Err(why) = self.turn(app, true) {
-            eprintln!("Localix Wing: the window was not made again: {why}");
+            eprintln!("Localix Code: the small window was not made again: {why}");
         }
     }
 
@@ -259,7 +261,7 @@ async fn on_main<T: Send + 'static>(
         steady(|| drop(tell.send(shell.state::<Anywhere>().with(work))));
     };
     if let Err(why) = app.run_on_main_thread(worked) {
-        eprintln!("Localix Wing: the app is ending: {why}");
+        eprintln!("Localix Code: the small window: the app is ending: {why}");
         return None;
     }
     // Nobody tells where the work failed.
@@ -294,7 +296,7 @@ pub(crate) fn pressed(app: &AppHandle, id: &str, down: bool) -> bool {
 /// Tells the card's page.
 fn tell(app: &AppHandle, event: &str, what: impl Serialize + Clone) {
     if let Err(why) = app.emit_to(CARD, event, what) {
-        eprintln!("Localix Wing: the window was not told: {why}");
+        eprintln!("Localix Code: the small window was not told: {why}");
     }
 }
 

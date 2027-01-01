@@ -82,7 +82,7 @@ export function One({ item, call, isPointed, points, press, ...stands }: OneProp
       style={{ x, y }}
       aria-label={name}
       onPointerEnter={points}
-      onFocus={points}
+      onFocus={() => (document.hasFocus() ? points() : undefined)}
       onClick={press}
     >
       {at >= stands.full.specks ? null : (

@@ -116,6 +116,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     size: (size) => tell('anywhere_size', { ...size }),
     open: (from, asked) => tell('anywhere_open', { from, asked }),
     bring: (of, from) => tell('anywhere_bring', { app: of, from }),
+    parts: (drawn) => tell('anywhere_parts', { drawn }),
     drag: () => tell('anywhere_drag'),
     leave: (opening, how) => tell('anywhere_leave', { opening, how }),
     home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),

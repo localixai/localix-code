@@ -146,6 +146,10 @@ html[data-card] body::before {
   -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
   backdrop-filter: var(--lx-popover-backdrop, none);
 }
+/* Folded, the window is what its shelf draws, and clear everywhere else. */
+html[data-card] body:has(.lx-shelf)::before {
+  content: none;
+}
 /* It stands over any app, light over dark and dark over light, so where the window is glass its ground
    lets only a tenth of that through: with a menu's tone the text greyed out over the other scheme. */
 html[data-card][data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='off']) {

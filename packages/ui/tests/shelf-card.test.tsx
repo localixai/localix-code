@@ -70,3 +70,24 @@ test('work is ended from the card, and its words lead to the chat', async () => 
   expect(did).toEqual(['stop', 'pick a', 'open'])
   await ends()
 })
+
+/** The first of them gets the focus, in a window that has the keys or has not: how far the shelf is open then. */
+const focused = async (hasKeys: boolean) => {
+  document.hasFocus = () => hasKeys
+  await act(async () => document.querySelector<HTMLElement>('.lx-shelf-one')?.focus())
+  return document.querySelector('.lx-shelf')?.getAttribute('data-stage')
+}
+
+test('a focus in a window that has no keys opens nothing, and the keys open all of it', async () => {
+  document.body.innerHTML = '<div></div>'
+  const root = createRoot(document.body.firstElementChild as Element)
+  const draws = (key: number) =>
+    act(async () =>
+      root.render(<Shelf key={key} items={ITEMS} edge="right" pick={() => {}} open={() => {}} />),
+    )
+  await draws(1)
+  expect(await focused(false)).toBe('rest')
+  await draws(2)
+  expect(await focused(true)).toBe('card')
+  await act(async () => root.unmount())
+})

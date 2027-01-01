@@ -1,7 +1,7 @@
 /** Where everything of the shelf stands, at rest and open: one table for its outline, its marks and the card. In the shelf's own measures (`shelf-shape.ts`). Pure. */
-import type { Edge } from './shelf-item.ts'
+import type { Edge, Stage } from './shelf-item.ts'
 import { MOST } from './shelf-item.ts'
-import { TIP } from './shelf-shape.ts'
+import { cardMiddle, placed, TIP } from './shelf-shape.ts'
 
 /** From one mark to the next. `count` below is of them all, the way to the chat with them. */
 const PITCH = 52
@@ -64,6 +64,42 @@ export const bodyAt = (open: number, { count, specks, long }: Full) => ({
   length: mix(2 * END_REST + specks * PITCH_REST, 2 * END + count * PITCH, open),
   depth: Math.max(0, mix(DEPTH_REST, DEPTH, open)),
 })
+
+/** A part of the page. */
+export interface Part {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/** What is drawn of the shelf, in its room: the body, and, `told` of the mark `at`, the card with the gap a hand crosses to it. */
+export function partsOf(
+  edge: Edge,
+  { stage, at }: { readonly stage: Stage; readonly at: number | null },
+  full: Full,
+): readonly Part[] {
+  const room = roomOf(edge)
+  const part = (from: number, deep: number, middle: number, long: number): Part => {
+    const begins = Math.max(0, middle - long / 2)
+    const [near, far] = [
+      placed[edge](from, begins, room.deep),
+      placed[edge](from + deep, Math.min(room.long, middle + long / 2), room.deep),
+    ]
+    return {
+      x: Math.min(near.x, far.x),
+      y: Math.min(near.y, far.y),
+      width: Math.abs(near.x - far.x),
+      height: Math.abs(near.y - far.y),
+    }
+  }
+  const body = bodyAt(stage === 'rest' ? 0 : 1, full)
+  const own = part(0, body.depth, body.middle, body.length)
+  if (at === null) return [own]
+  const { deep, long } = cardOf(edge)
+  const middle = cardMiddle(markAt(1, at, full).along, long, room.long)
+  return [own, part(DEPTH, CARD.from - DEPTH + deep, middle, long)]
+}
 
 /** The middle of the mark `at`, along the edge and inward from it. */
 export const markAt = (open: number, at: number, { count, specks, long }: Full) => ({

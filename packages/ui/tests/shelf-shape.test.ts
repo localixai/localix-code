@@ -1,7 +1,7 @@
 /** The shelf's outline and where things stand on it: it grows out of the edge with no step, and every mark is on the body at each moment of a spring. */
 import { expect, test } from 'bun:test'
 
-import { bodyAt, markAt, roomOf } from '../src/shelf/shelf-room.ts'
+import { bodyAt, markAt, partsOf, roomOf, sizeOf } from '../src/shelf/shelf-room.ts'
 import { bodyPath, cardMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
@@ -52,4 +52,25 @@ test('inward is inward from every edge', () => {
   expect(placed.left(10, 5, 100)).toEqual({ x: 10, y: 5 })
   expect(placed.top(10, 5, 100)).toEqual({ x: 5, y: 10 })
   expect(placed.bottom(10, 5, 100)).toEqual({ x: 5, y: 90 })
+})
+
+test('only what is drawn takes the pointer: the body at the edge, and the card that stands by it', () => {
+  for (const edge of ['right', 'left', 'top', 'bottom'] as const) {
+    const room = sizeOf(edge, roomOf(edge))
+    const full = { ...FULL, long: roomOf(edge).long }
+    const [rest, none] = partsOf(edge, { stage: 'rest', at: null }, full)
+    expect(none).toBeUndefined()
+    // No deeper than the sliver is, and at the edge itself.
+    const { x = 0, y = 0, width = 0, height = 0 } = rest ?? {}
+    expect(Math.min(width, height)).toBe(9)
+    const ends = { right: x + width === room.width, left: x === 0, top: y === 0 }
+    expect({ ...ends, bottom: y + height === room.height }[edge]).toBe(true)
+    const open = partsOf(edge, { stage: 'card', at: COUNT - 1 }, full)
+    expect(open).toHaveLength(2)
+    for (const part of open) {
+      expect(Math.min(part.x, part.y)).toBeGreaterThanOrEqual(0)
+      expect(part.x + part.width).toBeLessThanOrEqual(room.width)
+      expect(part.y + part.height).toBeLessThanOrEqual(room.height)
+    }
+  }
 })

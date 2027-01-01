@@ -105,6 +105,10 @@ impl Over for Panel {
         card::lands(at.map(frame));
     }
 
+    fn parts(&self, drawn: Vec<Rect>) {
+        card::parts(drawn.into_iter().map(frame).collect());
+    }
+
     fn drag(&self) {
         card::drag();
     }

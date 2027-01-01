@@ -211,7 +211,7 @@ impl Drop for On {
             over.hide();
             over.gone();
             if let Some(Err(why)) = app.get_webview_window(CARD).map(|card| card.destroy()) {
-                eprintln!("Localix Wing: the window did not close: {why}");
+                eprintln!("Localix Code: the small window did not close: {why}");
             }
         });
     }
@@ -248,6 +248,6 @@ fn does(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
     if let Err(why) = app.run_on_main_thread(|| {
         steady(work);
     }) {
-        eprintln!("Localix Wing: the window was not moved: {why}");
+        eprintln!("Localix Code: the small window was not moved: {why}");
     }
 }

@@ -6,6 +6,7 @@
  */
 
 import type { Edge } from '../shelf/shelf-item.ts'
+import type { Part } from '../shelf/shelf-room.ts'
 
 /** An app of the person's, as the system's workspace knows it: nothing of what it shows is known. */
 export interface SpotApp {
@@ -85,6 +86,8 @@ export interface SpotPort {
   readonly icon: (app: SpotApp) => Promise<string>
   /** Shows the window at the size its page is drawn; `keys`, it takes the keyboard. */
   readonly size: (size: SpotSize) => void
+  /** Where the folded window is drawn, in the page: it takes the pointer there alone, and the rest is the app's under it. */
+  readonly parts: (drawn: readonly Part[]) => void
   /** Opens the window over the app in front, with the chat `from`. `asked`: as the shortcut does; else it
    *  takes no keys. */
   readonly open: (from: string | null, asked: boolean) => void

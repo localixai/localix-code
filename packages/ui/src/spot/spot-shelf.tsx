@@ -4,15 +4,17 @@
  * card only where all of it can be read there; any other question, and one with more than a yes and a no to it, opens its chat.
  */
 import type { Ask, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 
 import { marksOf, picturesOf } from '../controls/session-mark.tsx'
 import { useHost } from '../host.tsx'
 import type { UiHost } from '../host.tsx'
 import { askWords } from '../lib/ask-words.ts'
 import { usePreferences } from '../lib/preferences.ts'
+import { folderName } from '../lib/paths.ts'
 import { BUSY, sessionTitle } from '../lib/session-facts.ts'
 import { Shelf } from '../shelf/shelf.tsx'
+import type { Part } from '../shelf/shelf-room.ts'
 import type { OnCall, ShelfItem, Standing } from '../shelf/shelf-item.ts'
 import { callNow, useCallNow } from '../voice/call.ts'
 import { useAsked } from './spot-asked.ts'
@@ -79,7 +81,7 @@ function itemOf(
     id: row.id,
     name: sessionTitle(row),
     is,
-    says: last ?? '',
+    says: last ?? folderName(row.cwd),
     led: { of: row, ...picturesOf(row, marksOf(view)) },
   }
   if (is === 'works') return { ...item, stop: () => host.post({ type: 'cancel', session: row.id }) }
@@ -108,14 +110,25 @@ export function SpotShelf(props: {
   const told = useMemo(() => rows.filter(({ is }) => is === 'asks' || is === 'said'), [rows])
   useAsked(told, view)
   const items = useMemo(() => rows.map((row) => itemOf(row, view, host)), [rows, view, host])
+  const box = useRef<HTMLDivElement>(null)
+  const draws = useCallback(
+    (parts: readonly Part[]) => {
+      const { left = 0, top = 0 } = box.current?.getBoundingClientRect() ?? {}
+      port.parts(parts.map((part) => ({ ...part, x: left + part.x, y: top + part.y })))
+    },
+    [port],
+  )
   return (
-    <Shelf
-      items={items}
-      edge={smallEdge}
-      pick={talk.pick}
-      open={() => port.open(null, true)}
-      call={useOnCall()}
-      news={view.settings.notifications === 'off' ? null : state.came}
-    />
+    <div ref={box}>
+      <Shelf
+        draws={draws}
+        items={items}
+        edge={smallEdge}
+        pick={talk.pick}
+        open={() => port.open(null, true)}
+        call={useOnCall()}
+        news={view.settings.notifications === 'off' ? null : state.came}
+      />
+    </div>
   )
 }

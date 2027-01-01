@@ -13,10 +13,14 @@ import { ShelfCard } from './shelf-card.tsx'
 import type { Edge, OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
 import { One } from './shelf-mark.tsx'
-import type { Full } from './shelf-room.ts'
-import { bodyAt, markAt, roomOf, sizeOf } from './shelf-room.ts'
+import type { Full, Part } from './shelf-room.ts'
+import { bodyAt, markAt, partsOf, roomOf, sizeOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
 import { ShelfStage } from './shelf-stage.ts'
+
+/** The keys are at it. A web view puts the focus on its first button as its window is shown, though that has no keys and nobody asked. */
+const isByKeys = ({ target }: { readonly target: Element }): boolean =>
+  document.hasFocus() && target.matches(':focus-visible')
 
 /** The last along the edge is no session, but the way to the chat. */
 const OPEN = ':open'
@@ -96,6 +100,8 @@ export interface ShelfProps {
   readonly call?: OnCall | null
   /** The session something has just come of that is for the person: it looks out with that by itself, once for each that is given. */
   readonly news?: News | null
+  /** Hears what is drawn in its room, each time that changes. */
+  readonly draws?: (parts: readonly Part[]) => void
   /** The stage it is held at, in a frame of the catalogue. */
   readonly held?: Stage
 }
@@ -116,6 +122,11 @@ export function Shelf(props: ShelfProps) {
   )
   const told = stage !== 'card' || pointed === OPEN ? undefined : shown[at]
   const stands = { open, edge, full, deep: room.deep }
+  const cardAt = told === undefined ? null : at
+  const { draws } = props
+  useEffect(() => {
+    draws?.(partsOf(edge, { stage, at: cardAt }, { count, specks, long: room.long }))
+  }, [draws, edge, stage, cardAt, count, specks, room.long])
   return (
     <nav
       className="lx-shelf"
@@ -124,7 +135,7 @@ export function Shelf(props: ShelfProps) {
       aria-label="Sessions"
       style={sizeOf(edge, room)}
       onPointerLeave={by.leaves}
-      onFocus={(event) => (event.target.matches(':focus-visible') ? by.opens() : undefined)}
+      onFocus={(event) => (isByKeys(event) ? by.opens() : undefined)}
       onBlur={(event) =>
         event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()
       }

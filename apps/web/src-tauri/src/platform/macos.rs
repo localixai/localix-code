@@ -105,6 +105,7 @@ impl Platform for Macos {
                 wing::microphone_settings,
                 anywhere::anywhere_bring,
                 anywhere::anywhere_open,
+                anywhere::anywhere_parts,
                 anywhere::anywhere_drag,
                 anywhere::anywhere_home,
                 anywhere::anywhere_voices,

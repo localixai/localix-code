@@ -14,12 +14,14 @@ mod glides;
 mod ground;
 mod keys;
 mod moves;
+mod parts;
 mod place;
 mod pointer;
 mod under;
 
 pub use full::is_full;
 pub(crate) use full::{in_order, window_of};
+pub use parts::parts;
 pub use place::Frame;
 pub use pointer::drag;
 
@@ -195,6 +197,7 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     panel.setOpaque(false);
     panel.setBackgroundColor(Some(&NSColor::clearColor()));
     panel.setHidesOnDeactivate(false);
+    panel.setAcceptsMouseMovedEvents(true);
     // It is of the app in front: Localix Code hidden, or with its last window put away, takes it along nowhere.
     panel.setCanHide(false);
     // SAFETY: it is held here until the app ends.
@@ -309,6 +312,7 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
             glides::out(&held.panel, to);
         }
         full::minds(&held.panel);
+        parts::minds(held);
         listen(!keys.folded());
     });
 }

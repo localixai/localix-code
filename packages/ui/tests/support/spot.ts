@@ -140,6 +140,7 @@ export function shell() {
     size: () => undefined,
     open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
     bring: (app, from) => void called.push(`bring ${app.name} ${from}`),
+    parts: () => undefined,
     drag: () => void called.push('drag'),
     leave: (_opening, how) => void called.push(how),
     home: (session, folder, front) =>

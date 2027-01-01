@@ -1,7 +1,7 @@
 /**
  * The questions that come to the window over other apps from chats that are in none: any chat of this
  * computer that waits for the person asks here too, while Localix Code's own window is not in front (then
- * there is no Wing). Notices that are turned off, and a window that was put away, keep them out of
+ * there is no small window). Notices that are turned off, and a window that was put away, keep them out of
  * here. What the person has folded away waits behind its picture (`SpotLater`), and is not put again.
  */
 import type { SessionRow, TurnState, ViewState } from '@localix-code/contracts'

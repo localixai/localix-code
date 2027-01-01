@@ -105,6 +105,7 @@ pub(super) fn sight(main: MainThreadMarker) -> Retained<NSView> {
 /// The pointer moved there, or, none, has left. In a window that has the keys the page hears of it by itself.
 fn over(event: Option<&NSEvent>) {
     with(|held| {
+        super::parts::minds(held);
         let event = event.filter(|_| !held.panel.isKeyWindow());
         let at = event.map(|event| {
             let room = held.cut.bounds().size;
@@ -121,7 +122,7 @@ fn over(event: Option<&NSEvent>) {
 }
 
 /// A point of the card, whose size is `room`, as its page counts: that lies in the card's lower right corner, and begins at its top.
-const fn in_page(at: NSPoint, room: NSSize) -> (f64, f64) {
+pub(super) const fn in_page(at: NSPoint, room: NSSize) -> (f64, f64) {
     (PAGE.width - room.width + at.x, PAGE.height - at.y)
 }
 
@@ -134,6 +135,11 @@ pub fn drag() {
             ..press
         }));
     }
+}
+
+/// The button is down on the card.
+pub(super) fn is_pressed() -> bool {
+    PRESS.get().is_some()
 }
 
 /// The card is out of sight: nothing of the pointer is known.

@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager as _, State};
 
 use super::edge::Folded;
 use super::on::Leaves;
-use super::place::Size;
+use super::place::{Rect, Size};
 use super::{Anywhere, Home, Theirs};
 
 /// The window's page is there and hears: it begins with nothing, and what was open before it did is told again.
@@ -43,6 +43,12 @@ pub(crate) fn anywhere_leave(state: State<'_, Anywhere>, opening: Option<u64>, h
 #[tauri::command]
 pub(crate) fn anywhere_open(state: State<'_, Anywhere>, from: Option<String>, asked: bool) {
     state.with(|on| on.open(from, asked));
+}
+
+/// Where the page has drawn the folded window: the rest of it is clear, and the app's under it.
+#[tauri::command]
+pub(crate) fn anywhere_parts(state: State<'_, Anywhere>, drawn: Vec<Rect>) {
+    state.system.over.parts(drawn);
 }
 
 /// The button is down on ground of the page's own, folded or open: the window goes with the pointer until it is let go.
