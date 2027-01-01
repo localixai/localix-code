@@ -37,12 +37,12 @@ afterAll(() => page.happyDOM.close())
 const draw = (...args: Parameters<typeof drawIn> extends [unknown, ...infer R] ? R : never) =>
   drawIn(page.document as unknown as Document, ...args)
 
-test('with nothing written the row holds +, the unified model/mode/effort control and the ring, and no Send', () => {
+test('with nothing written the row holds + and the unified model/mode/effort control, and no Send', () => {
   const { element, done } = draw(row(optionsOf('auto')))
   const names = foot(element).map((one) => one.getAttribute('aria-label') ?? '')
   expect(names[0]).toBe('Add to the message')
   expect(names[1]?.startsWith('Model: ')).toBe(true)
-  expect(names.slice(2)).toEqual(['Usage'])
+  expect(names).toHaveLength(2)
   expect(names.some((name) => /^(Mode:|Model settings|Remote Access)/.test(name))).toBe(false)
   done()
 })

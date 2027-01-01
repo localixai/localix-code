@@ -5,7 +5,7 @@
  */
 import { afterEach, expect, test } from 'bun:test'
 
-import { dropHandsAsk, followHandsAsks, handsAskNow } from '@localix-code/ui'
+import { dropHandsAsk, followHandsAsks, handsAskNow, letMac } from '@localix-code/ui'
 
 import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
 import type { AppUnder } from '../src/host/spot/app-known.ts'
@@ -313,4 +313,16 @@ test('what was read of an app is known by its new name', async () => {
   const asked = await at.refused(`click('Of Safari'); click('e1', { asks: 'Sure?' })`)
   expect(asked).toBe('Sure?\nPress “Of Safari” in Preview')
   expect(at.did).toEqual(['1 e1'])
+})
+
+test('a program at work ends as the person takes the apps from its chat', async () => {
+  const at = shell()
+  const { run } = toolOver(at.port)
+  letMac(CHAT, true)
+  const done = run(`sleep(0.2); click('Send')`)
+  letMac(CHAT, false)
+  const { text, isError } = await done
+  expect([isError, text.includes('no more')]).toEqual([true, true])
+  expect(at.of('act')).toEqual([])
+  letMac(CHAT, true)
 })

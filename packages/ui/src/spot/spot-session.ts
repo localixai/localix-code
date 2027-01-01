@@ -8,6 +8,7 @@ import type { ChatStart, SessionId } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
+import { beginsWithMac } from '../wing/mac-chats.ts'
 import { startsOf } from '../wing/open-now.ts'
 import { isWritten } from './spot-fresh.ts'
 import type { SpotNow } from './spot-port.ts'
@@ -143,6 +144,7 @@ export class SpotSessions {
   used(): boolean {
     if (this.talk !== null || this.spare === null) return false
     this.talk = this.spare
+    beginsWithMac(this.talk)
     this.wasOpen = true
     this.spare = null
     return true

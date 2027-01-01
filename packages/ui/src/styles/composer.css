@@ -279,6 +279,17 @@
   }
 }
 
+/* Whether the chat may use the Mac (`wing/mac-button.tsx`): as wide as "+" while it may not. */
+.lx-mac-chip {
+  padding: 0 var(--lx-space-1);
+}
+
+.lx-mac-chip[aria-pressed='true'] {
+  padding-right: var(--lx-space-2);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
 .lx-foot-chip-text {
   white-space: nowrap;
 }

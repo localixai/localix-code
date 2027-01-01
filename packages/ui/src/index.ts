@@ -98,6 +98,7 @@ export { keyLabel } from './workspace/keys.ts'
 // The text of other apps, where the host's shell has a way there: its small window, and what is open.
 export type { WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
 export { followOpenNow } from './wing/open-now.ts'
+export { beginsWithMac, letMac, macSaid } from './wing/mac-chats.ts'
 export { setWing, wingOn } from './wing/wing-on.ts'
 export { followCallWay } from './wing/call-way.ts'
 export { followWingWay } from './wing/wing-way.ts'

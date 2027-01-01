@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { EMPTY_DRAFT, useHost } from '../host.tsx'
 import { useNewWork } from '../workspace/new-work.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
+import { carryMac } from '../wing/mac-chats.ts'
 
 interface Launching {
   readonly key: PromptKey
@@ -73,7 +74,10 @@ export function useFirstPrompt(
         if (signal.error === null) {
           host.writeDraft(draftKey, EMPTY_DRAFT)
           // The work session it was is the chat's now: what it had open goes with it.
-          if (signal.session !== null) newWork?.launched(signal.session)
+          if (signal.session !== null) {
+            carryMac(draftKey, signal.session)
+            newWork?.launched(signal.session)
+          }
         } else setFailed({ parts: kept.parts, error: signal.signIn ? null : signal.error })
       }),
     [host, draftKey, newWork],

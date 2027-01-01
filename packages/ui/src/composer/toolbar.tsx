@@ -1,10 +1,11 @@
 /**
  * The composer's foot, the same for a session and a new chat, in every host and width (TERM-150,
- * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), the new chat's folder (when there are
+ * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), whether the chat may use the Mac's
+ * apps (`wing/mac-button.tsx`), the new chat's folder (when there are
  * several), one chip for the model, its effort and the mode (`model/model-chip.tsx`; its picker holds
  * the agent's other settings and Remote Access too), or in its place, for an agent that reports no
- * model, the control for what options it has (`agent-options.tsx`), then the usage ring (this chat
- * pointed at, every plan pressed) and the one round button that sends, queues or stops.
+ * model, the control for what options it has (`agent-options.tsx`), then the usage ring once half the
+ * context is used (this chat pointed at, every plan pressed) and the one round button that sends, queues or stops.
  * A quiet placeholder stands in while a new chat's options load. Where the row runs out of room
  * the model's name is cut at its end; nothing else gives way. The small window over another app has
  * the same foot, with what is its own before the usage ring (`slots.tsx` `Small`).
@@ -30,6 +31,7 @@ import { UsageRing } from './usage-ring.tsx'
 import type { Dictate } from '../voice/dictation.ts'
 import { useWaits } from '../voice/dictation.ts'
 import { CallButton } from '../voice/call-button.tsx'
+import { MacButton } from '../wing/mac-button.tsx'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -81,7 +83,7 @@ function useCompact(session: SessionView): (() => void) | null {
 }
 
 /**
- * Keep Call and Speak beside Send or Stop so a draft can be continued by voice.
+ * Two at most: Speak, and beside it the one thing to do now. Send with words, Stop at work, and else a call.
  * While recording, only Done stands at the end of the line.
  * Send comes as the person writes, and is pressed at once. Stop, and Speak where a button has gone, come up under the hand that has just
  * sent or stopped, and take no second press of a double click for their own.
@@ -99,7 +101,6 @@ function RoundButton(props: ToolbarProps) {
   if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      <CallButton session={session.id} />
       <VoiceButton
         voice={voice}
         title={small?.speak}
@@ -108,7 +109,9 @@ function RoundButton(props: ToolbarProps) {
       />
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={pressed} />
-      ) : null}
+      ) : (
+        <CallButton session={session.id} />
+      )}
     </>
   )
 }
@@ -134,6 +137,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
     <div className="lx-composer-foot">
       <div className="lx-foot-tools" inert={speaks}>
         <AddMenu mention={props.mention} command={props.command} />
+        <MacButton chat={session.id} isNew={small !== undefined && session.items.length === 0} />
         {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
         <div className="lx-pickers">
           {loading ? (

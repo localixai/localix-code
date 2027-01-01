@@ -78,41 +78,21 @@ async function openCard(element: { querySelector: (s: string) => unknown }) {
   return page.document.querySelector('[role="dialog"][aria-label="Usage"]')
 }
 
-test('a chat with nothing used yet has the ring, and its card says so', async () => {
-  const element = await render(<UsageRing usage={null} />)
-  expect(element.querySelector('.lx-usage-button')).not.toBeNull()
-  const card = await openCard(element)
-  expect(card?.textContent).toBe('Nothing used in this chat yet')
-})
-
-test("a chat with no context figure keeps its ring, with no plan's share on it or in it", async () => {
-  const usage: UsageView = {
+test('there is no ring where there is little to say: nothing used, no context figure, under a half', async () => {
+  const some: UsageView = {
     contextUsed: null,
     contextSize: null,
     cost: null,
-    lastTurn: {
-      total: 1500,
-      input: 1200,
-      output: 300,
-      thought: null,
-      cachedRead: null,
-      cachedWrite: null,
-    },
+    lastTurn: null,
     seen: null,
   }
-  const element = await render(<UsageRing usage={usage} />)
-  const button = element.querySelector('.lx-usage-button')
-  expect(button).not.toBeNull()
-  expect(button?.textContent).not.toContain('74%')
-  const card = await openCard(element)
-  expect(card?.textContent).toContain('Last turn')
-  expect(card?.textContent).not.toContain('Weekly')
-  expect(card?.textContent).not.toContain('Refresh')
+  for (const usage of [null, some, { ...some, contextUsed: 49_000, contextSize: 100_000 }])
+    expect((await render(<UsageRing usage={usage} />)).innerHTML).toBe('')
 })
 
 test('the ring with a context figure shows the context, and its card no plan', async () => {
   const usage: UsageView = {
-    contextUsed: 30_000,
+    contextUsed: 60_000,
     contextSize: 100_000,
     cost: null,
     lastTurn: null,
@@ -121,8 +101,8 @@ test('the ring with a context figure shows the context, and its card no plan', a
   const element = await render(<UsageRing usage={usage} />)
   const button = element.querySelector('.lx-usage-button')
   expect(button?.textContent).toBe('')
-  expect(button?.getAttribute('aria-label')).toBe('30% context used')
+  expect(button?.getAttribute('aria-label')).toBe('60% context used')
   const card = await openCard(element)
-  expect(heard(card)).toContain('30% context used')
+  expect(heard(card)).toContain('60% context used')
   expect(heard(card)).not.toContain('Weekly')
 })

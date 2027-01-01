@@ -8,7 +8,7 @@ import type { KeyedTab, ProgramPorts } from '@localix-code/hands'
 import { answered, APP_FIELDS, APP_GUIDE, Programs, Reads } from '@localix-code/hands'
 import type { ToolInfo, ToolOutput, WindowTool } from '@localix-code/runtime'
 import { describeError, UPFRONT } from '@localix-code/runtime'
-import { askHands, dropHandsAsk } from '@localix-code/ui'
+import { askHands, dropHandsAsk, macSaid } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
@@ -71,6 +71,8 @@ export interface AppTool extends WindowTool {
 
 /** The person has stopped the turn a program was begun in. */
 const ENDED = 'the person has stopped it'
+/** They have pressed the chat's Mac button meanwhile. */
+const TAKEN = 'the person lets this chat use the apps no more: say so, and do nothing else there'
 
 /** The tool in the chat `chat`, over its apps as they are at each call. */
 export function appPrograms(shell: SpotShell, chat: string, places: Places): AppTool {
@@ -120,6 +122,7 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): App
       const isEnded = places.ended?.()
       return () => {
         if (isEnded?.() === true) throw new Error(ENDED)
+        if (macSaid(chat) === false) throw new Error(TAKEN)
         // Taken back by the person meanwhile, it is worked in no more.
         if (had) tabs.now()
       }

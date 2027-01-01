@@ -23,6 +23,7 @@ import type { AppUnder } from './app-known.ts'
 import type { AppTool, Places } from './app-programs.ts'
 import { appsDone, DRAFTS } from './app-line.ts'
 import { pressNamed } from './app-named.ts'
+import { withLeave } from './app-leave.ts'
 import { appPrograms } from './app-programs.ts'
 import { turnEnds } from './turn-ends.ts'
 
@@ -98,7 +99,10 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     instead: { served: 'elsewhere', view: (at) => talk.view(at) },
   })
   const talk = new SpotTalk(machine.store, { ...shell, press: pressNamed(shell) })
-  const toolOf = toolsBy((chat) => appPrograms(minding(chat), chat, places(chat)))
+  const toolOf = toolsBy((chat) => {
+    const at = places(chat)
+    return withLeave(appPrograms(minding(chat), chat, at), chat, () => at.ended?.())
+  })
   const line = appsDone({
     tool: ({ chat, folder, seen }) => ({
       ends: talk.calls(chat, folder, seen),
