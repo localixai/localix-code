@@ -18,7 +18,7 @@ mod recall;
 use best::Best;
 pub(crate) use ends::FINISHED;
 use ends::{Ends, evened};
-use guess::{Guess, longer, put};
+use guess::{Guess, longer, paired, put};
 pub(crate) use hopes::Hopes;
 use recall::{Recall, Recalls};
 
@@ -129,6 +129,7 @@ impl Search {
             last: 0,
             said: 0,
             likely: 0.0,
+            way: 0.0,
             hope: 0,
             recall: going.recall(0, None),
             fresh: None,
@@ -228,6 +229,7 @@ impl Going<'_> {
             for (likely, (place, last)) in self.likeliest(guess, likely, lasts).0 {
                 let mut next = guess.clone();
                 next.likely += likely;
+                next.way += likely;
                 let piece = pieces[place];
                 if piece != 0 {
                     if let Some(hopes) = self.hopes {
@@ -255,7 +257,6 @@ impl Going<'_> {
         let hopes = self.hopes.map(|hopes| (hopes, hopes.lost(guess.hope)));
         // Whatever is written next gives back what was hoped for in vain; silence leaves the hope as it is.
         let lost = hopes.map_or(0.0, |(_, lost)| lost);
-        first.offer(GUESSES, likely[0], 0);
         for (place, likely) in likely.iter().enumerate().skip(1) {
             first.offer(GUESSES, likely + lost, place);
         }
@@ -272,15 +273,7 @@ impl Going<'_> {
                 );
             }
         }
-        let mut best = Best(Vec::with_capacity(GUESSES + 1));
-        for (likely, place) in first.0 {
-            // Silence always goes on.
-            let least = usize::from(place == 0);
-            for (last, lasts) in lasts.iter().enumerate().skip(least) {
-                best.offer(GUESSES, likely + lasts, (place, last));
-            }
-        }
-        best
+        paired(GUESSES, likely[0], &first.0, lasts)
     }
 
     /// The likeliest text of all that came to the end.
