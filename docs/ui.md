@@ -1151,25 +1151,37 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
 - **The chat it opens with is the one open in Localix Code** (`spot-here.ts`), until the person goes to another here or begins one, and that until
   they open something else there. Coming back they have the chat they were at. A new one is an ordinary chat of Localix Code's list, from its first message.
 - **It is always in one corner**, the screen's lower right one, whatever was pressed where. It grows up and
-  to the left, and that corner stays. Folded or open it can be dragged, by any ground of its own, to any other place in the lower part
+  to the left, and that corner stays. It can be dragged, by any ground of its own, to any other place in the lower part
   of a screen (near an edge it goes to it), and opens there from then on.
 - **It folds, and never closes** (`spot-fold.tsx`): − is the last button of its first line in every face, at the
   same place; Esc, ⌘W and ⌥Space do the same. There is no ×, since nothing is lost: the session goes on.
-- **Folded it is a small button in that corner** (`SpotFolded`), unless Settings turns the button off: a press, or the pointer that rests on it,
-  unfolds the window over the app in front. One the pointer unfolded folds again as it goes, unless something was done in it.
-  Before the button stand the sessions that are at work, ask, or have an answer nobody has read, each by the picture of the app it was asked in and with its
-  mark. Of an app that is its name and its picture, as the system's workspace has them. One the person has taken back to Localix Code is read there, and stands here no more. With the button off, or over a full screen, only those are seen; Hide Small Window, among the composer's tools, puts it away until it is opened again.
-- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front:
-  its question unfolds over the folded button, or over the open window, by the chat's title and its project, and is answered there: a leave, or a
-  question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer or a press in the field opens over the
+- **Folded it is a shelf at the edge of the screen** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver nine points deep with a speck for each session of this computer
+  that is at work, asks, or has an answer nobody has read, and for the chat the person is at. As the pointer rests on it the sliver grows out of the edge into a
+  shelf of their marks, and the card of the one that is pointed at stands beside it: its name, how it stands, its last words, and Stop for one at work. A press on a mark or
+  on its card opens that chat; the last mark opens the chat the person is at. The pointer that goes past opens nothing, and nothing of it ever takes the keys.
+  - It is as black as the frame round the screen in both themes (`--lx-shelf-bg`), and its shoulders run into the edge. One spring moves its outline, its marks and how clear they are
+    (`MOTION.unfold`), and the card is one that travels along (`MOTION.glide`), its words changed in place. A state is told by its shape as well as its colour: a ring that turns is at work, a whole
+    orange one asks, a green one has answered. Under Reduce Motion each stage is there at once.
+  - **What comes looks out by itself**, once, for five seconds: an answer, or a question with its words. No window opens over what the person is at. The mark stays until they have gone to that chat or
+    come back to Localix Code. With Notices off nothing looks out.
+  - **Don't and Allow stand in the card** only where the whole of what is asked is read there (`askedIn`): a leave of one line, with no files and nothing left out. Any other question opens its chat.
+  - On a call the last mark is the call's: bars that move while somebody is heard, and lie still on hold.
+  - **It is dragged along its edge, or to another one** of any screen, by any part of it (`anywhere/edge.rs`): it never leaves the edge. At the top it hangs from the menu bar.
+  - The window it stands in never changes its size as it opens (`roomOf`), and takes the pointer only where the shelf is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
+    Since it has no keys the page hears of the pointer from the shell (`tauri-hand.ts`), and marks the button under it (`data-over`).
+  - With Always Show the Shelf off in Settings, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
+    opened again.
+- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: folded, at the shelf; over
+  the open window its question unfolds by the chat's title and its project, and is answered there: a leave, or a
+  question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer opens over the
   app in front. One question stands at a time. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
   gone. With Notices off, or the small window put away, none comes. What the small window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
   question that has not come up in the small window within a second and a half is.
-- **An answer unfolds it by itself** (`spot-coming.ts`), over the app in front, so the person goes on from there. It takes no keys then:
-  they may be typing, and for six seconds no click in the app folds it. A question that stands unfolds alone, as before.
+- **It opens by itself only with a call** (`spot-coming.ts`), or a message that is being spoken, which goes with the person from app to app. It takes no keys then: they may be typing.
 - **It goes out of the way by itself.** The person who clicks in the app under it has gone on with their work, and it folds. It stays where something is half written, and where
   they speak: they look at what they write or speak of. Typing there is not heard, since that would take a leave of the system's. Scrolling the app never folds it.
-- **What it showed goes away with it** (`spot-leaves.ts`): as it folds, its last picture stays in its place, fades, and is cut by the window's edge; an empty window never shrinks.
+- **What it showed goes away with it** (`spot-leaves.ts`): as it folds, the last picture of the chat fades with the window in 0.12 s, and the shelf comes where it stands. An open
+  window comes out of the shelf, as it does out of the chat's field in Localix Code.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
   - _fresh_, a head with the chat's mark and New Session, the field under it and the composer's tools;
   - _at work_, one line (`spot-line.tsx`): the chat's mark with the turning one, the agent's last words (till it
@@ -1267,15 +1279,10 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
   The `/` and `@` list stands in line with the field, over it, so the field
   stays where it is typed in.
 - **Going to another app folds it too**, and folding never stops an agent: only its Stop does.
-- **The other apps' talks stand with it in the same corner** (`spot-stack.tsx`), one for each app: by their pictures
-  in the open window's first line, each with how its talk stands (at work, asks, done), and folded as said above, where only what
-  works, asks or is done and not looked at yet is shown. A line has what its agent is at and Stop or ×. A press brings that app
-  in front with its talk, or, where it runs no more, opens the talk over what is there.
-- **A question from another app unfolds in that corner** by itself and is answered there, over
-  whatever is in front; − folds it back, and a press on its app's picture unfolds it. It takes no key. One that is to be written to is
-  answered in its own window.
+- **The other apps' talks stand in the open window's first line** (`spot-stack.tsx`), one for each app, by their pictures, each with how its talk
+  stands (at work, asks, done). A press brings that app in front with its talk, or, where it runs no more, opens the talk over what is there.
 - **A call to an app is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in the line at work, whoever brought the tool. Opened, it is what was asked, read as code.
-- **It has a section of Settings, Small Window** (`home/settings-wing.tsx`): the switch, its shortcuts and whether they work over a full screen, and its button in the corner.
+- **It has a section of Settings, Small Window** (`home/settings-wing.tsx`): the switch, its shortcuts whether they work over a full screen, and the shelf: always there or not, and at which edge.
 
 ## Words
 

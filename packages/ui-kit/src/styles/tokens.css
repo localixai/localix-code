@@ -92,6 +92,9 @@
   --lx-popover-border: var(--lx-line-strong);
   --lx-shadow-color: rgb(0 0 0 / 0.45);
   --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px -8px var(--lx-shadow-color);
+  /* The shelf at the edge of a screen: as black as the frame of the screen it grows out of, in either theme. */
+  --lx-shelf-bg: #000;
+  --lx-shelf-shadow: rgb(0 0 0 / 0.28);
   /* A row pointed at or chosen in a menu: the panel's own tint. A host whose panels are glass
      also sets `--lx-popover-backdrop` (the blur) and `--lx-popover-solid` (the fill without it). */
   --lx-popover-hover: var(--lx-veil-3);

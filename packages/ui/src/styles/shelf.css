@@ -3,8 +3,6 @@
  * how each part is drawn. It is as black as the frame round the screen in either theme, so what stands on it takes the dark values.
  */
 .lx-shelf {
-  --lx-shelf-black: #000;
-
   position: relative;
   color: var(--lx-fg);
   color-scheme: dark;
@@ -20,7 +18,7 @@
 }
 
 .lx-shelf-body > path {
-  fill: var(--lx-shelf-black);
+  fill: var(--lx-shelf-bg);
   pointer-events: auto;
 }
 
@@ -176,7 +174,7 @@
   /* A little rounder than the outline over it (`ROUND`), so that the shadow begins under that. */
   border-radius: calc(2 * var(--lx-radius-4));
   /* Of the card without its tip: a filter of all of it is cut off square as the card grows. */
-  box-shadow: 0 var(--lx-space-2) var(--lx-space-5) rgb(0 0 0 / 0.28);
+  box-shadow: 0 var(--lx-space-2) var(--lx-space-5) var(--lx-shelf-shadow);
   pointer-events: auto;
 }
 
@@ -242,22 +240,36 @@
 
 .lx-shelf-answer[data-yes] {
   background: var(--lx-fg);
-  color: var(--lx-shelf-black);
+  color: var(--lx-shelf-bg);
   font-weight: var(--lx-weight-strong, 600);
 }
 
+@media (hover: hover) {
+  .lx-shelf-answer:hover {
+    background: var(--lx-veil-4);
+  }
+
+  .lx-shelf-answer[data-yes]:hover {
+    background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-bg));
+  }
+}
+
 /* The window has no keys, and the page hears of its pointer from the shell (`data-over`). */
-.lx-shelf-answer:is(:hover, [data-over]) {
+.lx-shelf-answer[data-over] {
   background: var(--lx-veil-4);
 }
 
-.lx-shelf-answer[data-yes]:is(:hover, [data-over]) {
-  background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-black));
+.lx-shelf-answer[data-yes][data-over] {
+  background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-bg));
 }
 
 .lx-shelf-stop > [data-over] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+.lx-shelf-words:active {
+  opacity: 0.7;
 }
 
 .lx-shelf-answer:active {

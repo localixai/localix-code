@@ -44,13 +44,13 @@ the page never asks which system it is on.
 One line from nothing to a chat that answers, on every host. A step is the first fact that is missing,
 read anew each time, so nothing of the line is kept and a start left in the middle is found where it was.
 
-| Fact                           | Whose    | Step                                                                          |
-| ------------------------------ | -------- | ----------------------------------------------------------------------------- |
-| Signed in, or put off          | the host | the gate (`app/account-steps.tsx`, `app/sign-in-later.tsx`)                   |
-| There is a computer            | the host | Add Your Computer; on a phone, Set Up (`src/host/phone/screen.ts`)            |
-| It runs                        | the host | the setup's steps (`packages/ui/src/servers`), the Mac's keeper               |
+| Fact | Whose | Step |
+| --- | --- | --- |
+| Signed in, or put off | the host | the gate (`app/account-steps.tsx`, `app/sign-in-later.tsx`) |
+| There is a computer | the host | Add Your Computer; on a phone, Set Up (`src/host/phone/screen.ts`) |
+| It runs | the host | the setup's steps (`packages/ui/src/servers`), the Mac's keeper |
 | An agent there takes a message | localixd | Choose an Agent (`packages/ui/src/first-run/agent-need.ts`, `agent-step.tsx`) |
-| A project is open              | localixd | the choice of one (`packages/ui/src/home/no-folder.tsx`)                      |
+| A project is open | localixd | the choice of one (`packages/ui/src/home/no-folder.tsx`) |
 
 The last two are the computer's, so they are the ui's and stand where a new chat would on every host.
 Which agents come first, by which name, is localixd's (`crates/registry/data/rank.json`).
@@ -76,9 +76,9 @@ tools, Node.js, Localix CLI), made by `scripts/android-system.sh` and published 
 `dl.localix.ai/localix-code/system/<revision>/system.tar.zst`, and localixd as its release publishes it.
 Where a server gets them is settled when the app is built (`plugins/servers/build.rs`):
 
-| Build                                       | The two files                                             | Its assets                          |
-| ------------------------------------------- | --------------------------------------------------------- | ----------------------------------- |
-| the site's APK, any build by default        | downloaded as a server is set up                          | `scripts/android-system.sh --lean`  |
+| Build | The two files | Its assets |
+| --- | --- | --- |
+| the site's APK, any build by default | downloaded as a server is set up | `scripts/android-system.sh --lean` |
 | Google Play's (`LOCALIX_CODE_CHANNEL=play`) | in the app: the store forbids an app to download programs | `scripts/android-system.sh --carry` |
 
 - A download (`src-tauri/update`, `fetch` and `patient`, the one the app's own update takes) goes into the

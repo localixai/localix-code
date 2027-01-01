@@ -4,6 +4,8 @@
 
 - Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, or Open in Small Window at the foot of the sidebar, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
   another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
+- Folded, the small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to it and it opens: read the last words of each, stop one, press one to go on with it. An
+  answer or a question looks out for a few seconds with its words and opens nothing over what you are at, and a short question has Don't and Allow right there. Drag it along the edge or to another one. It took the place of the button in the corner. Settings › Small Window has whether it is always there, and where.
 - Working in your Mac's apps moves out of Localix Code into a plugin of its own, `computer-use`. Add it to your agent if you want it to read the screen, press, type and ask your apps for things. What the small window did with a text or a page by itself (Fix,
   Translate, Summarize, Insert, an app's own commands by name) is gone, and so are the ideas kept for a project. Localix Code no longer uses Accessibility, Screen Recording or Automation; you can take them back in System Settings › Privacy & Security.
 - On a call, what you are in the middle of saying comes with you to another window: it stands in the message there and goes with the rest. It was lost. And a short breath no longer sends half a sentence.
@@ -60,7 +62,6 @@
 - Where the Mac does not let Localix Code hear the microphone you are told so at once, in the chat, in the small window, on a call and in the first steps, with Allow… that opens the right page of the settings. The field said “Listening…” for as long as
   you waited, and heard nothing.
 - A question from another session that says “⌥Space to answer with the keyboard” has the keys as you press it, on a call and while an agent works too.
-- As the small window folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
 - A double click on Send, or on the arrow that queues a message, no longer stops the agent, and one on Stop no longer turns the microphone on.
 - While the agent asks you something, no tip about writing a message stands over its question.

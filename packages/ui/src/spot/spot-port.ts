@@ -77,7 +77,7 @@ interface SpotSize {
 
 /** What becomes of the window that is left: it fades, and is drawn folded in a moment; it stays in sight as it is, on its way over another
  *  app; or it goes out of sight. */
-export type SpotLeaves = 'folds' | 'stays' | 'goes'
+type SpotLeaves = 'folds' | 'stays' | 'goes'
 
 export interface SpotPort {
   /** Hears what the shell tells, until the returned call. */

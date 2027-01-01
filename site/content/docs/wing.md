@@ -1,46 +1,34 @@
-# Localix Wing
+# Small window
 
-Localix Wing is Localix Code's small window over any app on your Mac. The agent in it is the one you already work with: the same chats, project, model and sign-in as in the large window. It can also use your apps: read what is on screen, press, type and go from one app to the next.
+On a Mac your chat also has a small window over every other app. It is the chat you have open in Localix Code, with the same session, model and files, so you can watch a video or read a page and go on working with your agent. It was called Localix Wing before.
 
-[![A note with a trip's costs, Calculator showing 130, and Localix Wing with the agent's answer](../../public/shots/wing.webp)](../../public/shots/wing.webp)
+## Open it
 
-Here the agent was asked how much a trip comes to for each of four people. It pressed the buttons in Calculator and wrote the result into the note. The presses are Wing's own; the agent's words were written for the picture.
+Press ⌥Space in any app, or Open in Small Window at the foot of the sidebar. Write there as you do in the large window, or hold ⌥Space and speak. What you had half written comes along.
 
-## Start
+⌥Space folds it again. ⌥⇧Space opens Localix Code's large window with the same chat, and takes you back when you press it once more. Both keys can be changed in Settings › Keyboard.
 
-1. Press Open Wing at the foot of the sidebar in Localix Code.
-2. Turn on Accessibility for Localix Code when macOS asks. Wing needs it to read other apps and to press in them.
-3. Press ⌥Space in any app and write what you want, or hold ⌥Space and say it.
+On a call the small window goes with you from app to app, and so does a message you are speaking.
 
-⌥Space folds Wing again. ⌥⇧Space opens Localix Code's large window with the same chat, and takes you back when you press it once more. Both keys can be changed in Settings › Keyboard.
+## The shelf
 
-## What it can do
+Folded, the window is a thin black shelf at the edge of the screen. It has a mark for each session that is at work, asks you something or has an answer you have not read. Move the pointer to it and it opens.
 
-- Fix, translate, shorten or answer the text in front of you, and put the new text in its place.
-- Fill in a form, change a setting, find a row in a long list or move a file.
-- Tick a reminder, add to a note, look through your calendar or rename a folder of files, with no window opening over your work.
-- Carry a task through several apps, such as from a web page to a note and on to Calendar.
-- Do the part that is not in any app as well: edit your project's files, run the tests, then look at the result in the browser.
+- Point at a mark to read the session's last words. Press it to go on with that session.
+- Stop ends what an agent is at.
+- When an answer or a question comes, the shelf looks out with its words for a few seconds and goes back. Nothing opens over what you are at, and your keys stay where you type.
+- A question you can read whole there has Don't and Allow. Any other one opens in its chat.
 
-While the agent works, Wing is one line that says which app it is using, with Stop.
+Drag the shelf along the edge, or to another edge of the screen.
 
-## What it asks you first
+## What it reads
 
-Before it sends, pays, publishes or deletes, your agent asks you, in your language: “Send the letter to Anna?”. Under its words Wing shows what is really done: the button that is pressed, a text with all its lines, a form with each field. How much it may do without asking is the mode you choose for the session. A letter is asked about with everybody it goes to, hidden copies too, and several things by the name of each. If it changes while you think, it is not sent. It never reads a password or types one. In a password manager it does nothing, and it never sets what apps may do on your Mac: it opens that page of System Settings and tells you what to switch.
+Nothing of the app under it. macOS asks you for the microphone when you first speak, and for nothing else.
 
-Reminders, Notes, Calendar, Mail, the Finder and many other apps take commands of their own, and there your agent asks the app itself. The first time, macOS asks whether Localix Code may control that app. If you say no, your agent leaves that app alone, its window too, until you write to it again. You can change it in System Settings › Privacy & Security › Automation.
-
-A question from any of your sessions shows in Wing while Localix Code is not in front, so you can answer without leaving the app you are in. On your phone the same question waits in the chat.
-
-## From another device
-
-Wing runs on the Mac. A chat on that Mac which you open from your phone or a browser, on any system, can use the Mac's apps too while Wing is on. On Windows and Linux there is no Wing yet.
-
-## Known limits
-
-- A very long list that Chrome draws as you scroll may not be searched to its end. Safari is fine.
-- An app that tells macOS little about its window is harder for the agent to work in.
+If you want your agent to read the screen, press and type in your Mac's apps, add the plugin `computer-use` to it. It works in any agent that takes plugins, and asks you for its own permissions.
 
 ## Turn it off
 
-Settings › Localix Wing has the switch, the button in the corner of the screen and whether the keys are left to an app in full screen.
+Settings › Small Window has the switch. There you also choose whether the shelf is always shown or only while something goes on, at which edge it is, and whether the keys are left to an app in full screen.
+
+The small window is on the Mac. On Windows and Linux there is none yet.
