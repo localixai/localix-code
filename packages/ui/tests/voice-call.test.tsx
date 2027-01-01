@@ -172,6 +172,21 @@ test('after a button of the window was pressed it listens on, and what is attach
   expect([plain.prompts(), composer().voice.waits()]).toEqual([[], true])
 })
 
+for (const [name, does] of [
+  ['something was written', () => composer().type({ text: 'my own', parts: [] }, 6)],
+  ['the call was held', () => holdCall(true)],
+  ['another call was begun', () => (endCall(), beginCall(composer().id))],
+] as const)
+  test(`what was looked for is not sent by itself once ${name}`, async () => {
+    const chat = await small()
+    await chat.says('Press later')
+    await act(async () => does())
+    await chat.findsNone()
+    expect(chat.prompts()).toEqual([])
+    // No word is lost: it stands in the message.
+    expect(composer().draft.text).toContain('Press later')
+  })
+
 test('what is called so nowhere is sent as it was said', async () => {
   const chat = await small()
   await chat.says('Press Atlantis')

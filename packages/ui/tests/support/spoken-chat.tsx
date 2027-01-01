@@ -114,9 +114,13 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
   }
 }
 
+/** What "Press later" is looked for with: a test says when it was not found. */
+let late = Promise.withResolvers<boolean>()
+
 /** The small window over other apps, as its composer takes it: what it is told is in `said`, why a voice ended in `fell`. */
 function overApps(): Small {
   fell.length = 0
+  late = Promise.withResolvers()
   const window = {
     fell: (why: string) => void fell.push(why),
     told: (command: string) => {
@@ -124,7 +128,11 @@ function overApps(): Small {
       return command !== 'insert'
     },
     presses: (text: string) =>
-      text.startsWith('Press ') ? Promise.resolve(text === 'Press Subscribe') : null,
+      text === 'Press later'
+        ? late.promise
+        : text.startsWith('Press ')
+          ? Promise.resolve(text === 'Press Subscribe')
+          : null,
     deed: (text: string) => text === 'Translate.' && said.push('translate') > 0,
     held: false,
     asks: 'Ask',
@@ -227,6 +235,8 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
       await draws(state)
     },
     ...computerOf(posted, store),
+    /** What is called "later" is nowhere in the window, as it turns out. */
+    findsNone: () => act(async () => late.resolve(false)),
     asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
     /** What a paste, a menu or an input method does to the field with no key told. */
     field: () => EditorView.findFromDOM(node),

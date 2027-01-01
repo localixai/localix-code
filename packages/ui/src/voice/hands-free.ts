@@ -176,23 +176,30 @@ function endsIt(text: string, asks: VoiceAsks, does: Does): boolean {
 }
 
 /** Whether it was for the window, which has done it, or may be the name of something to press there: that is looked for,
- *  and else sent as it was said, with all that is attached. */
-const forWindow =
-  (
-    { busy, restore }: Free,
-    small: Small | undefined,
-    acts: { readonly does: Does; readonly sends: () => void },
-  ) =>
-  (text: string, command: SpokenCommand | null): boolean => {
+ *  and else sent as it was said. What was written, sent or asked meanwhile, and a call that is held or over by then, leave
+ *  it in the message, unsent: it would go with what the person has not sent. */
+function useForWindow(
+  free: Free,
+  small: Small | undefined,
+  acts: { readonly does: Does; readonly sends: () => void },
+): (text: string, command: SpokenCommand | null) => boolean {
+  const latest = useRef(free)
+  latest.current = free
+  return (text, command) => {
     if ((command !== null && acts.does(command)) || small?.deed(text) === true) return true
-    const pressed = busy ? null : (small?.presses(text) ?? null)
+    const pressed = free.busy ? null : (small?.presses(text) ?? null)
+    const begun = callNow()?.begun
     void pressed?.then((is) => {
       if (is) return
+      const { written, covered, sent, session, restore } = latest.current
+      const call = callNow()
+      const isOn = call?.begun === begun && call?.session === session && !call.held
       restore([{ kind: 'text', text }])
-      acts.sends()
+      if (isOn && !written && !covered && sent === free.sent) acts.sends()
     })
     return pressed !== null
   }
+}
 
 /** The call goes where its session's composer goes, and ends by itself once it was forgotten. */
 function useCallHere(
@@ -243,7 +250,7 @@ export function useHandsFree(free: Free): HandsFree {
   usePause(voice, onCall && small?.held !== true)
   useByHand(voice, covered)
   useOneQuestion(voice, asks)
-  const isForWindow = forWindow(free, small, { does, sends })
+  const isForWindow = useForWindow(free, small, { does, sends })
   const takes = (text: string): 'message' | 'taken' => {
     if (text.trim() === '') return 'message'
     if (covered && asks !== null) {
