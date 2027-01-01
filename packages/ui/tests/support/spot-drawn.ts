@@ -10,7 +10,7 @@ import { act } from 'react'
 import { createPageStore } from '../../src/page/store.ts'
 import { askHands } from '../../src/spot/hands-ask.ts'
 import { mountSpot } from '../../src/spot/spot-page.tsx'
-import type { SpotPort } from '../../src/spot/spot-port.ts'
+import type { Look, SpotPort } from '../../src/spot/spot-port.ts'
 import { SpotTalk } from '../../src/spot/spot-talk.ts'
 import { LOOK, NOW, opened, shell } from './spot.ts'
 
@@ -41,8 +41,13 @@ const chat = (turn: TurnView['state']): SessionView => ({
   background: [],
 })
 
-/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says. */
-export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceView | null = null) {
+/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says; `again`: what the app tells once it is
+ *  looked at again. */
+export async function drawnSpot(
+  turn: TurnView['state'] = 'idle',
+  voice: VoiceView | null = null,
+  again: () => Look | null = () => null,
+) {
   const posted: Intent[] = []
   const store = createPageStore({
     post: (intent) => void posted.push(intent),
@@ -60,7 +65,7 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
     listing: 'complete',
   }
   store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: view }] })
-  const { port, tell, called } = shell()
+  const { port, tell, called } = shell(again)
   const sizes: Parameters<SpotPort['size']>[0][] = []
   const due: (() => void)[] = []
   const wait = (run: () => void) => (due.push(run), () => undefined)
@@ -84,8 +89,8 @@ export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceVi
     due,
     tells,
     /** The person calls it over an app, with the chat. */
-    calls: (desk: number) =>
-      tells({ ...opened(LOOK, desk), now: { ...NOW, session: known('s1') } }),
+    calls: (desk: number, look = LOOK) =>
+      tells({ ...opened(look, desk), now: { ...NOW, session: known('s1') } }),
     /** The window has the keys, as the shell was asked last. */
     keys: () => sizes.at(-1)?.keys,
     /** Another chat, in no app, has a question. */

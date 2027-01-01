@@ -11,6 +11,7 @@ import { dropHandsAsk } from '../src/spot/hands-ask.ts'
 import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
 import { drawnSpot, known } from './support/spot-drawn.ts'
+import { LOOK } from './support/spot.ts'
 
 const page = openPage()
 const query = globalThis.matchMedia
@@ -86,6 +87,18 @@ test('a command of the app is looked for in the menu of the window, unfolded fro
     'More to Do Here',
   )
   expect([talk.state().finds, callNow()?.small]).toEqual([null, false])
+})
+
+test('an app that never answers is said so under a message that is half written', async () => {
+  const late = { ...LOOK, text: '', late: true }
+  const at = await drawnSpot('idle', null, () => late)
+  ;({ stop } = at)
+  at.store.host.writeDraft(known('s1'), { text: 'What is', parts: [] })
+  await at.calls(1, late)
+  expect([
+    document.querySelector('.lx-spot-open')?.getAttribute('data-face'),
+    document.querySelector('.lx-spot-tells')?.textContent,
+  ]).toEqual(['fresh', 'Mail does not answer'])
 })
 
 test('a question stands on over that line, and is answered there', async () => {

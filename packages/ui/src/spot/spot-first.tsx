@@ -77,12 +77,14 @@ export function First(props: {
   )
 }
 
-/** What there is to say of an answer that is read. */
+/** What there is to say under the field: what has just come of something, and of an answer that is read why it ended early. */
 export function Tells(props: {
   readonly face: Face
   readonly note: string | null
   readonly session: SessionView
 }) {
-  const says = props.note ?? stopWords(props.session.turn.stopReason)
-  return props.face !== 'answer' || says === null ? null : <SpotSays says={says} />
+  const { face, note, session } = props
+  const isRead = face === 'answer'
+  const says = note ?? (isRead ? stopWords(session.turn.stopReason) : null)
+  return (!isRead && face !== 'fresh') || says === null ? null : <SpotSays says={says} />
 }
