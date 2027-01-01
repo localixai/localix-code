@@ -53,7 +53,9 @@ interface FootProps {
 function More(props: FootProps & { readonly restore: () => void }) {
   const { state, talk, offers, restore } = props
   // Those at hand are a line over it, until something is asked.
-  const deeds = offers.all.filter((id) => state.asked !== null || !offers.atHand.includes(id))
+  const deeds = offers.all.filter(
+    (id) => DEEDS[id].gives !== 'finds' && (state.asked !== null || !offers.atHand.includes(id)),
+  )
   const native = new Map<string, MenuCommand>(
     state.native.flatMap((each) => (each.on ? [[`:menu ${pathOf(each)}`, each] as const] : [])),
   )
@@ -69,6 +71,7 @@ function More(props: FootProps & { readonly restore: () => void }) {
       filter="Find"
       align="end"
       restore={restore}
+      openAsk={state.finds}
       entries={[
         ...deeds.map((id) => ({ id, label: DEEDS[id].label })),
         HIDE,

@@ -143,6 +143,21 @@ test('the shortcut folds that line at once on a call too, which goes along with 
   expect(called).toContain('open null unasked')
 })
 
+test('a command of the app is looked for in the menu of the window, unfolded from a call’s card', async () => {
+  const { talk, calls } = await drawn()
+  await calls(1)
+  await act(async () => {
+    beginCall(known('s1'))
+    shrinkCall(true)
+  })
+  expect(document.querySelector('.lx-menu-panel')).toBeNull()
+  await act(async () => talk.press('command'))
+  expect(document.querySelector('.lx-menu-panel')?.getAttribute('aria-label')).toBe(
+    'More to Do Here',
+  )
+  expect([talk.state().finds, callNow()?.small]).toEqual([null, false])
+})
+
 test('a question stands on over that line, and is answered there', async () => {
   const { tells, asks, keys } = await drawn()
   await asks()

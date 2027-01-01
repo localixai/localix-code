@@ -40,7 +40,6 @@ const READS: { readonly [S in Sight]: (port: SpotPort, desk: number) => Promise<
   window: async (port, desk) => ({ around: await port.around(desk) }),
   controls: async (port, desk) => ({ around: await port.around(desk) }),
   picture: async (port, desk) => ({ around: await port.around(desk) }),
-  commands: async (port, desk) => ({ commands: await port.commands(desk) }),
 }
 
 /** What a deed sees; an app that cannot be read further leaves what the look has. */

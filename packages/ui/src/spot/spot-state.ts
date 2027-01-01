@@ -1,6 +1,7 @@
 /** What the window over other apps is at (`spot-talk.ts` changes it, `spot-window.tsx` draws it). */
 import type { SessionId } from '@localix-code/contracts'
 
+import type { MenuAsk } from '../controls/menu.tsx'
 import type { Fell } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import type { Look, MenuCommand, SpotNow, SpotRefusal } from './spot-port.ts'
@@ -63,6 +64,8 @@ export interface SpotState {
   readonly look: Look | null
   /** The commands of the app's own menu; none until they are read. */
   readonly native: readonly MenuCommand[]
+  /** A command of that menu is to be looked for: the window's own menu opens for it once (`spot-foot.tsx`). */
+  readonly finds: MenuAsk | null
   readonly now: SpotNow | null
   readonly why: SpotRefusal | null
   /** What was asked last here; null, nothing yet. */
@@ -101,6 +104,7 @@ export const NOTHING: SpotState = {
   desk: null,
   look: null,
   native: [],
+  finds: null,
   now: null,
   why: null,
   asked: null,

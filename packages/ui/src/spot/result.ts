@@ -74,6 +74,7 @@ const text = (put: string): Result | null => (put === '' ? null : { kind: 'text'
 const READ: { readonly [G in Gives]: Read | null } = {
   says: null,
   does: null,
+  finds: null,
   keeps: null,
   mends: (answer, typed, whole) => {
     const right = mended(typed, answer, whole)

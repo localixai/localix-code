@@ -33,12 +33,8 @@ export const SAYS = {
     'says',
     'Read the page this link leads to and say what is in it.',
   ),
-  command: deed(
-    'Find a command',
-    'commands',
-    'says',
-    'Name the command of this app that does what the person wants, with its keys. Ask what they want if it is not clear.',
-  ),
+  // The app's menu holds pages that were visited and files that were open: it is looked through in the window's own.
+  command: deed('Find a command', 'spot', 'finds', ''),
   explain: deed('Explain', 'window', 'says', 'Explain it in plain words. Begin with what it is.'),
   translateRead: deed('Translate', 'spot', 'says', 'Translate it into the person’s language.'),
   summarize: deed(

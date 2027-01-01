@@ -1253,7 +1253,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   the app's own language, so there is no list of ours. A command said by its whole name ("export as PDF") is done at once with no agent, where one
   command alone has the name and it is not off. Other English words for it ("new private page", "windows" as a voice hears it: `nativeLike`) do it too, where one command
   alone may be meant and nothing in the window has the very name; in Wing's … menu they are found by typing, with their keys, and stay out of sight till then. What was done is said
-  under the field. The list is never sent to an agent: it holds visited pages and recent files.
+  under the field. The list is never sent to an agent: it holds visited pages and recent files. Find a command, or "what is the shortcut", opens that … menu
+  and asks no agent (`gives: 'finds'`).
 - **A control is pressed as its name is said** (`spot-controls.ts`, `apps/web` `app-named.ts`), a page's button on any site too: "Subscribe", or "press Subscribe". It
   is looked for in the window as it is then, and pressed at once with no agent and no question, whatever it does: the person has said it. Two of one
   name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, what stands in the window, and last a command of the menu by other words.

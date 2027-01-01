@@ -11,6 +11,7 @@ import { BUSY } from '../lib/session-facts.ts'
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
+import { shrinkCall } from '../voice/call.ts'
 import { dropHandsAsk, handsAsksNow } from './hands-ask.ts'
 import { bringsText, hasBegun } from './result.ts'
 import type { SpotHolds } from './spot-holds.ts'
@@ -152,11 +153,19 @@ export class SpotTurns {
   press(id: DeedId): void {
     const { look } = this.window.state()
     if (look === null) return
+    if (DEEDS[id].gives === 'finds') return this.finds()
     void this.send(id, [
       { kind: 'ref', ref: chipOf(look, id) },
       // The chip stands in the line as a word does.
       { kind: 'text', text: ` ${DEEDS[id].label}` },
     ])
+  }
+
+  /** The app's commands are looked through here, by no agent, and the session stands open for it. */
+  private finds(): void {
+    const { set } = this.window
+    shrinkCall(false)
+    set({ finds: { asked: () => set({ finds: null }) } })
   }
 
   async send(at: DeedId | typeof OWN, parts: readonly DraftPart[]): Promise<void> {

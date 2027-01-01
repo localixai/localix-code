@@ -4,6 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
+import { deedIn } from '../src/spot/deed-words.ts'
 import { nativeIn, nativeLike } from '../src/spot/native.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { LOOK, machine, opened, says, shell, turns } from './support/spot.ts'
@@ -80,6 +81,25 @@ test('the menu is read once for the app under the window, and a command is given
   expect(await (await says(at, talk))()).not.toContain('Private')
   tell({ kind: 'closed' })
   expect(talk.state().native).toEqual([])
+})
+
+const recent = () => Promise.resolve([command('File › Open Recent › private.pdf')])
+
+test('a shortcut asked for is looked up in the window, and no path of the menu goes to an agent', async () => {
+  const at = machine()
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, { ...port, commands: recent }, () => ['en'])
+  tell(opened())
+  at.answer()
+  const asked = deedIn('What is the shortcut?', ['command'])
+  if (asked === null) throw new Error('it is no button’s')
+  talk.press(asked)
+  await turns()
+  expect(at.of('prompt')).toEqual([])
+  const { finds } = talk.state()
+  expect(finds).not.toBeNull()
+  finds?.asked()
+  expect(talk.state().finds).toBeNull()
 })
 
 const refuses = () => Promise.reject(new Error('"Save" is off now'))

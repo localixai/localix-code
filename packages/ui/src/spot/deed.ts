@@ -14,15 +14,14 @@ const SIGHTS = [
   'controls',
   /** The window as it looks: for what has no words of its own. */
   'picture',
-  /** The app's own menu: every command it has. */
-  'commands',
 ] as const
 export type Sight = (typeof SIGHTS)[number]
 
 /** What the answer is: read in the window; the lines of the text that were wrong, put right
  *  (`mend.ts`); a text put in the place of theirs or behind it, always one; something
- *  done there; or a thought kept among the project's ideas (`idea.ts`). */
-const GIVES = ['says', 'mends', 'instead', 'after', 'does', 'keeps'] as const
+ *  done there; a thought kept among the project's ideas (`idea.ts`); or none, since the window has it
+ *  itself and no agent is asked. */
+const GIVES = ['says', 'mends', 'instead', 'after', 'does', 'keeps', 'finds'] as const
 export type Gives = (typeof GIVES)[number]
 
 export interface Deed {

@@ -8,12 +8,11 @@ import type { Deed, Gives } from './deed.ts'
 import { numbered } from './mend.ts'
 import { PUT_FENCE } from './result.ts'
 import type { Control, Spot } from './spot.ts'
-import type { Around, Look, MenuCommand } from './spot-port.ts'
+import type { Around, Look } from './spot-port.ts'
 
 /** What was read of the app beside the look, as the deed needs. */
 export interface Seen {
   readonly around?: Around
-  readonly commands?: readonly MenuCommand[]
   /** The names of the project's files. */
   readonly files?: readonly string[]
 }
@@ -43,6 +42,7 @@ const ANSWERS: { readonly [G in Gives]: string } = {
   says: 'Answer in the person’s own language, shortly: it is read at a glance.',
   does: 'Do it with the `app` tool, all of it in one program where you can, then say in one line what was done. Give `asks` in the line that sends, pays, publishes or deletes: do not ask in words.',
   keeps: 'Answer in one or two sentences.',
+  finds: '',
 }
 
 const OWN = `Answer shortly. When the answer has a text that is to stand in the app (a new version of theirs, a reply), give that text alone in a fenced block marked \`${PUT_FENCE}\`: the person puts it in with one press. Several texts for several places (a title, a body) are a block each. Say what is asked of them, if anything, last.`
@@ -87,12 +87,9 @@ const block = (title: string, text: string): string =>
 const tabsOf = (been: readonly string[]): string =>
   been.length === 0 ? '' : `Tabs of the \`app\` tool besides: ${been.join(', ')}`
 
-const commandLine = ({ path, keys, on }: MenuCommand): string =>
-  `${path.join(' › ')}${keys === '' ? '' : ` (${keys})`}${on ? '' : ' (off now)'}`
-
 export function briefOf({ look, seen, deed, into, own, again, been }: Asked): string {
   const { spot, text } = look
-  const { around, commands, files } = seen
+  const { around, files } = seen
   const typed = deed?.gives === 'mends' ? numbered(text) : text
   const title = spot.chosen.text === '' ? 'typed' : 'selected'
   const task = deed === null ? OWN : taskOf(deed)
@@ -104,7 +101,6 @@ export function briefOf({ look, seen, deed, into, own, again, been }: Asked): st
     block('before', around?.before ?? ''),
     block(title, typed),
     block('after', around?.after ?? ''),
-    block('menu', (commands ?? []).map(commandLine).join('\n')),
     block('project-files', (files ?? []).join('\n')),
     `The person’s language: ${own}. ${into === null ? '' : `Translate into ${into}.`}`.trim(),
     task,
