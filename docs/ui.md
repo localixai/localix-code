@@ -1282,7 +1282,7 @@ question; who had turned it off before that was so keeps it off (`wing/wing-on.t
 - **The other apps' talks stand in the open window's first line** (`spot-stack.tsx`), one for each app, by their pictures, each with how its talk
   stands (at work, asks, done). A press brings that app in front with its talk, or, where it runs no more, opens the talk over what is there.
 - **A call to an app is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in the line at work, whoever brought the tool. Opened, it is what was asked, read as code.
-- **It has a section of Settings, Small Window** (`home/settings-wing.tsx`): the switch, its shortcuts whether they work over a full screen, and the shelf: always there or not, and at which edge.
+- **It has a section of Settings, Small Window** (`home/settings-wing.tsx`): the switch, its shortcuts, whether they work over a full screen, and the shelf: always there or not, and at which edge.
 
 ## Words
 
