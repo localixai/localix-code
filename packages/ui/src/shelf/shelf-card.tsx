@@ -22,6 +22,8 @@ import { cardMiddle, cardPath, LAID, placed, TIP } from './shelf-shape.ts'
 
 /** How far it comes from, toward the edge. */
 const COMES = 10
+/** In so many seconds its words have given way to the next. */
+const LEAVES_S = 0.07
 
 interface ToldProps {
   readonly item: ShelfItem
@@ -33,9 +35,9 @@ const Told = ({ item, press }: ToldProps) => (
   <motion.div
     className="lx-shelf-told"
     initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    transition={MOTION.fade}
+    // The words before are gone by then: two at once are read as neither.
+    animate={{ opacity: 1, transition: { ...MOTION.fade, delay: LEAVES_S } }}
+    exit={{ opacity: 0, transition: { duration: LEAVES_S } }}
   >
     <div className="lx-shelf-top">
       <button type="button" className="lx-shelf-words" tabIndex={-1} onClick={press}>
