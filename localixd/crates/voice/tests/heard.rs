@@ -177,6 +177,58 @@ fn a_lone_word_that_was_taken_back_is_heard_once_more() {
     assert_eq!(text.trim_end_matches('.'), "Да");
 }
 
+/// English in the one pack and Russian in another, `other`, deleted once the voice is heard or before.
+fn with_another(rig: &mut Rig, voice: u32, other: &Path, before: bool) {
+    let name = other.file_name().unwrap().to_str().unwrap();
+    let Order::Start(mut start) = asked(voice, &["en", "ru"], PACK) else {
+        panic!("a voice begins")
+    };
+    name.clone_into(&mut start.languages[1].file);
+    if before {
+        std::fs::remove_file(other).unwrap();
+    }
+    rig.order(Order::Start(start));
+    rig.sound(voice, &[0; 3_200]);
+    while of(&rig.said.recv_timeout(WITHIN).unwrap()) != voice {}
+    if !before {
+        std::fs::remove_file(other).unwrap();
+    }
+}
+
+/// Who takes a language away breaks no voice that may be spoken in it: it hears with what there was as it began, and where that is
+/// not to be read, another language's word stands.
+#[test]
+fn a_pack_that_is_gone_breaks_no_voice_that_is_heard_in_another() {
+    let Some(files) = files() else { return };
+    let folder = std::env::temp_dir().join(format!("voices-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in [PACK, "silero_vad.onnx", "tinylid.bin"] {
+        std::fs::copy(files.join(name), folder.join(name)).unwrap();
+    }
+    let other = folder.join("ru.tzf");
+    let mut rig = Rig::over(&folder);
+    for (voice, name, before, heard) in [
+        (1, "yes", true, ("Yes", "en")),
+        (2, "yes", false, ("Yes", "en")),
+        (3, "da", false, ("Да", "ru")),
+    ] {
+        std::fs::copy(files.join(PACK), &other).unwrap();
+        // None of them is in memory.
+        rig.order(Order::LetGo);
+        with_another(&mut rig, voice, &other, before);
+        rig.sound(voice, &[sentence(&files, name), vec![0; 24_000]].concat());
+        rig.order(Order::Finish(voice));
+        let (text, spoken) = rig.finished(voice);
+        let text = text.trim_end_matches('.');
+        assert_eq!(
+            (text, spoken.as_deref()),
+            (heard.0, Some(heard.1)),
+            "{voice}"
+        );
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn settled_words_only_grow() {
     let Some(files) = files() else { return };

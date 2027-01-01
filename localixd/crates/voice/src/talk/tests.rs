@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use localixd_nets::files::Files as _;
+
 use super::*;
 
 /// The folder of the models; none, the test says that it is left out.
@@ -25,7 +27,7 @@ fn sound(files: &Path, name: &str) -> Vec<f32> {
 
 fn models(files: &Path) -> (Pack, Pauses) {
     let pauses = std::fs::read(files.join("silero_vad.onnx")).unwrap();
-    let pack = Pack::open(&files.join("en-ru-uk.tzf")).unwrap();
+    let pack = Pack::open(files.to_owned().open("en-ru-uk.tzf").unwrap()).unwrap();
     (pack, Pauses::read(&pauses).unwrap())
 }
 

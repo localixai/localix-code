@@ -2,11 +2,13 @@
 //! need it waiting for that one read, and shared until they are let go. The shelf has one owner and
 //! no lock: a voice is given its places on it, and what they hold lives as long as either (P2).
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use localixd_contracts::hearing::Spoken;
+use localixd_nets::files::{Files, Source};
 use localixd_nets::packed::Held;
 
 use crate::fault::Fell;
@@ -31,9 +33,9 @@ pub(crate) struct Listener {
 }
 
 /// The places of the models one voice needs.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct Models {
-    folder: PathBuf,
+    files: Arc<dyn Files>,
     listener: Place<Listener>,
     /// By their files' names.
     packs: BTreeMap<String, Place<Pack>>,
@@ -47,36 +49,88 @@ fn read<T>(place: &Place<T>, model: impl FnOnce() -> Result<T, String>) -> Resul
 }
 
 impl Models {
+    /// None of them read yet, and no pack among them.
+    pub(crate) fn new(files: Arc<dyn Files>) -> Self {
+        Self {
+            files,
+            listener: Place::default(),
+            packs: BTreeMap::new(),
+        }
+    }
+
+    /// Opens the file of each that nobody has read yet: a voice hears with what there was as it began, though its language is
+    /// taken away before it is known which that is. One that is not there is missed by whoever needs it.
+    pub(crate) fn leased(self) -> Leased {
+        let away = |empty: bool, name: &str| {
+            let file = empty.then(|| self.open(name).ok()).flatten();
+            file.map(|file| (name.to_owned(), file))
+        };
+        let listens = self.listener.get().is_none();
+        let packs = self.packs.iter();
+        let packs = packs.map(|(name, place)| (place.get().is_none(), name.as_str()));
+        let all = [(listens, PAUSES), (listens, LANGUAGES)].into_iter();
+        let open = all
+            .chain(packs)
+            .filter_map(|(empty, name)| away(empty, name));
+        let open = RefCell::new(open.collect());
+        Leased { models: self, open }
+    }
+
+    fn open(&self, name: &str) -> Result<Source, String> {
+        let plain = Path::new(name);
+        if plain.file_name() != Some(plain.as_os_str()) {
+            return Err("a model's name is a file's name alone".to_owned());
+        }
+        self.files.open(name).map_err(|error| error.to_string())
+    }
+}
+
+/// The models of a voice that is heard, and the files of those it may still have to read.
+pub(crate) struct Leased {
+    models: Models,
+    open: RefCell<BTreeMap<String, Source>>,
+}
+
+impl Leased {
+    /// What `of` makes of the file `name`; whoever keeps it is told where that is nothing.
+    fn file<T, E: ToString>(
+        &self,
+        name: &str,
+        of: impl FnOnce(Source) -> Result<T, E>,
+    ) -> Result<T, String> {
+        let open = self.open.borrow_mut().remove(name);
+        let source = open.map_or_else(|| self.models.open(name), Ok);
+        let made = source.and_then(|source| of(source).map_err(|error| error.to_string()));
+        made.map_err(|error| {
+            self.models.files.damaged(name);
+            format!("{name}: {error}")
+        })
+    }
+
     /// What tells which language is spoken, and speech from noise.
     pub(crate) fn listener(&self) -> Result<&Listener, Fell> {
-        read(&self.listener, || {
-            let bytes = |name: &str| {
-                let bytes = std::fs::read(self.folder.join(name));
-                bytes.map_err(|error| format!("{name}: {error}"))
-            };
-            let (pauses, languages) = (bytes(PAUSES)?, bytes(LANGUAGES)?);
-            let held = Held::read(&languages[..], languages.len());
-            let held = held.map_err(|error| format!("{LANGUAGES}: {error}"))?;
-            let of = |name| move |error| format!("{name}: {error}");
+        read(&self.models.listener, || {
+            let speech = self.file(PAUSES, |source| {
+                let bytes = source.whole().map_err(|error| error.to_string())?;
+                Pauses::read(&bytes).map_err(|error| error.to_string())
+            });
+            let languages = self.file(LANGUAGES, |source| {
+                let held = Held::read(source.bytes, source.long);
+                let held = held.map_err(|error| error.to_string())?;
+                Languages::read(&held).map_err(|error| error.to_string())
+            });
             Ok(Listener {
-                speech: Pauses::read(&pauses).map_err(of(PAUSES))?,
-                languages: Languages::read(&held).map_err(of(LANGUAGES))?,
+                speech: speech?,
+                languages: languages?,
             })
         })
     }
 
     /// The pack a language is heard with.
     pub(crate) fn pack(&self, spoken: &Spoken) -> Result<&Pack, Fell> {
-        let place = self.packs.get(&spoken.file);
+        let place = self.models.packs.get(&spoken.file);
         let place = place.ok_or_else(|| Fell::broken("a language with no model"))?;
-        read(place, || {
-            let name = Path::new(&spoken.file);
-            if name.file_name() != Some(name.as_os_str()) {
-                return Err("a model's name is a file's name alone".to_owned());
-            }
-            let pack = Pack::open(&self.folder.join(name));
-            pack.map_err(|why| format!("{}: {why}", spoken.file))
-        })
+        read(place, || self.file(&spoken.file, Pack::open))
     }
 }
 
@@ -91,12 +145,9 @@ fn renew<T>(place: &mut Place<T>) {
 }
 
 impl Shelf {
-    /// Over `folder`; nothing is read yet.
-    pub(crate) fn new(folder: PathBuf) -> Self {
-        Self(Models {
-            folder,
-            ..Models::default()
-        })
+    /// Over `files`; nothing is read yet.
+    pub(crate) fn new(files: Arc<dyn Files>) -> Self {
+        Self(Models::new(files))
     }
 
     /// The places of what `languages` need.
@@ -109,7 +160,7 @@ impl Shelf {
         });
         let packs = needed.collect();
         Models {
-            folder: self.0.folder.clone(),
+            files: Arc::clone(&self.0.files),
             listener: Arc::clone(&self.0.listener),
             packs,
         }
@@ -117,7 +168,6 @@ impl Shelf {
 
     /// Lets go of every model; a voice heard still keeps its own until its end.
     pub(crate) fn let_go(&mut self) {
-        let folder = std::mem::take(&mut self.0.folder);
-        *self = Self::new(folder);
+        *self = Self::new(Arc::clone(&self.0.files));
     }
 }

@@ -28,7 +28,7 @@ crates/
   fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
   http         2  the relay's machines and log, the registry, npm packages and the issuer over HTTPS
-  nets         2  what the nets of a voice are computed with: products, curves, weights of a few bits
+  nets         2  what the nets of a voice are computed with: products, curves, weights of a few bits; and the port their files come by
   speech       2  a text spoken: its nets, computed
   voice        2  a voice heard: its nets, computed, and a Mac's microphone
   os           2  the system under the adapters: private files, the person's places, their shell

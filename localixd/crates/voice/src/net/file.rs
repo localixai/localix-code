@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 use std::ops::{Range, RangeInclusive};
-use std::path::Path;
 
+use localixd_nets::files::Source;
 use localixd_nets::numbers::half;
 use localixd_nets::packed::{Held, Lie, Packed};
 
@@ -65,12 +65,9 @@ pub(crate) struct File {
 }
 
 impl File {
-    /// Reads the pack at `path`.
-    pub(crate) fn open(path: &Path) -> Result<Self, Damaged> {
-        let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
-        let long = file.metadata().map_err(|error| error.to_string())?.len();
-        let long = usize::try_from(long).map_err(|error| error.to_string())?;
-        let held = Held::read(file, long).map_err(|error| error.to_string())?;
+    /// Reads the pack in an open file.
+    pub(crate) fn open(source: Source) -> Result<Self, Damaged> {
+        let held = Held::read(source.bytes, source.long).map_err(|error| error.to_string())?;
         Self::read(held)
     }
 

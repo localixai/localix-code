@@ -32,17 +32,27 @@ fn bare(text: &str) -> String {
 
 impl<'a> Voice<'a> {
     /// The start in the language it is a word in; none, where it is a word in none.
+    ///
+    /// # Errors
+    /// It is a word in none, and there is one it could not be heard in.
     pub(crate) fn answers(
         &self,
         start: &Start,
         likeliest: &'a Spoken,
     ) -> Result<Option<Opening<'a>>, Fell> {
         let phrases = &self.asked.phrases;
-        let mut best = (stands("", phrases, true), None);
+        let (mut best, mut fell) = ((stands("", phrases, true), None), None);
         let others = self.asked.languages.iter();
         let others = others.filter(|spoken| *spoken != likeliest);
         for spoken in std::iter::once(likeliest).chain(others).take(TRIED) {
-            let mut talk = self.begin(spoken, &start.sound)?;
+            // One that cannot be heard in takes nothing from a word in another.
+            let mut talk = match self.begin(spoken, &start.sound) {
+                Ok(talk) => talk,
+                Err(why) => {
+                    fell.get_or_insert(why);
+                    continue;
+                }
+            };
             // Nothing more may come for a while: what is there already is heard to its end.
             let text = if start.finishing {
                 talk.finish()
@@ -59,7 +69,10 @@ impl<'a> Voice<'a> {
                 break;
             }
         }
-        Ok(best.1)
+        match (best.1, fell) {
+            (None, Some(why)) => Err(why),
+            (best, _) => Ok(best),
+        }
     }
 }
 

@@ -10,7 +10,7 @@ use localixd_contracts::hearing::{Asked, Said, Spoken};
 use localixd_contracts::wire::Share;
 
 use crate::fault::Fell;
-use crate::models::Models;
+use crate::models::Leased;
 use crate::start::{Answered, HELD, SECOND, Start};
 use crate::talk::Talk;
 
@@ -72,7 +72,7 @@ impl<'a> From<&'a Spoken> for Opening<'a> {
 /// A voice being heard, and everything it is heard by.
 pub(crate) struct Voice<'a> {
     pub(crate) asked: &'a Asked,
-    pub(crate) models: &'a Models,
+    pub(crate) models: &'a Leased,
     pub(crate) parts: &'a Receiver<Part>,
     pub(crate) over: &'a Over,
     pub(crate) answered: &'a Answered,
