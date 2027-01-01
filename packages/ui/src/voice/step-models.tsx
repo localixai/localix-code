@@ -17,7 +17,7 @@ import type { VoiceSetup } from './voice-setup.ts'
 /** Who made a model, on its own page, and its licence. */
 export const ModelBy = ({ model }: { readonly model: VoiceModel }) => (
   <>
-    <a href={model.page} target="_blank" rel="noreferrer">
+    <a className="lx-model-by" href={model.page} target="_blank" rel="noreferrer">
       {`${model.name} by ${model.maker}`}
     </a>
     {`, ${model.license}`}

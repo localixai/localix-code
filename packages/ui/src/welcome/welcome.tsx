@@ -1,7 +1,7 @@
 /**
  * The welcome (TERM-105, TERM-201): the first steps of Localix Code, the same in every place it is in, each step where there is
  * something to say of it: what this place does, the agents (as the steps are gone through again: a first start has just asked for
- * one), the languages a person speaks and the models they bring, remote access, and the four places. Shown once
+ * one), the small window over other apps, the languages a person speaks and the models they bring, remote access, and the four places. Shown once
  * after a place first reached localixd, and again at the person's word in Settings. An extension has it in its panel, a window
  * over itself (`WelcomeOver`).
  */
@@ -22,6 +22,9 @@ import { hereStep } from './products.ts'
 import { StepsDialog } from './steps-dialog.tsx'
 import type { FrameStep } from './steps-frame.tsx'
 import { StepsFrame, StepWords } from './steps-frame.tsx'
+
+import { SmallWindowStep } from '../small-window/small-window-step.tsx'
+import { useSmallWindow } from '../small-window/switch.ts'
 
 /** A computer that hears nothing, for a place with no voice: its steps are not shown. */
 const NO_VOICE: VoiceView = {
@@ -49,6 +52,7 @@ function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameS
   const mayBring = useMayBring()
   const setup = useVoiceSetup(voice?.view ?? NO_VOICE)
   const remote = useRemoteAccess()
+  const small = useSmallWindow()
   const all: readonly (FrameStep | null)[] = [
     {
       id: 'here',
@@ -60,6 +64,7 @@ function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameS
       ),
     },
     again === true ? { id: 'agents', view: <AgentsStep leave={done} /> } : null,
+    small === null ? null : { id: 'small-window', view: <SmallWindowStep on={small} /> },
     ...(voice === null || !mayBring ? [] : voiceSteps(setup)),
     remote && { id: 'remote', view: <RemoteStep remote={remote} /> },
     { id: 'everywhere', view: <Everywhere here={browser === true ? null : here} /> },

@@ -1,7 +1,7 @@
 /**
  * The four places drawn in one line, in one hand: the app's window (files, a terminal, the
  * chat), the editor (its bar of views, code, the chat), the browser (a page and the side panel's
- * chat) and the phone (the chat alone). In each, three rows, one per agent, appear in turn and
+ * chat) and the phone (the chat alone); and the shelf over whatever app is on the screen. In each place, three rows, one per agent, appear in turn and
  * then write by turns, as agents at work, when the picture is `live`; small ones stand still.
  * Line and theme colour only, and with Reduce Motion every one stands still in its last frame.
  * Decorative: the words beside it say it.
@@ -128,7 +128,39 @@ const MOBILE = (
   </>
 )
 
-const PICTURES: { readonly [P in Product]: ReactNode } = {
+/** A screen with somebody's app on it, and at its edge the shelf of the chats, one of which says something. */
+const SHELF = (
+  <>
+    <rect className="lx-pic-frame" x={8} y={6} width={184} height={108} rx={10} pathLength={1} />
+    <Line x1={8} x2={192} y={18} look="faint" />
+    {[36, 48, 60, 72, 84].map((y, index) => (
+      <Line key={y} x1={24} x2={[92, 76, 84, 88, 60][index] ?? 80} y={y} look="code" />
+    ))}
+    <g className="lx-pic-row" style={{ ['--row' as string]: 1 }}>
+      <path
+        className="lx-pic-mark"
+        d="M192 26c0 6-4 8-9 8h-3c-4 0-6 3-6 6v40c0 3 2 6 6 6h3c5 0 9 2 9 8z"
+      />
+      {[47, 60, 73].map((y) => (
+        <circle key={y} className="lx-pic-on" cx={183} cy={y} r={3.5} />
+      ))}
+    </g>
+    <g className="lx-pic-row" style={{ ['--row' as string]: 3 }}>
+      <path
+        className="lx-pic-mark"
+        d="M170 47l-5-4v-3a5 5 0 0 0-5-5h-44a5 5 0 0 0-5 5v20a5 5 0 0 0 5 5h44a5 5 0 0 0 5-5v-9z"
+      />
+      <line className="lx-pic-said" x1={119} x2={141} y1={44} y2={44} />
+      <line className="lx-pic-said" x1={119} x2={155} y1={54} y2={54} />
+    </g>
+  </>
+)
+
+/** What is drawn: one of the places, or the shelf over them all. */
+type Drawn = Product | 'shelf'
+
+const PICTURES: { readonly [P in Drawn]: ReactNode } = {
+  shelf: SHELF,
   desktop: DESKTOP,
   vscode: VSCODE,
   chrome: CHROME,
@@ -137,7 +169,8 @@ const PICTURES: { readonly [P in Product]: ReactNode } = {
 
 /** Each picture's box: its frame (windows 8,6 184×108; the phone 72,6 56×108) and 2 around. */
 const WINDOW_BOX = '6 4 188 112'
-const BOXES: { readonly [P in Product]: string } = {
+const BOXES: { readonly [P in Drawn]: string } = {
+  shelf: WINDOW_BOX,
   desktop: WINDOW_BOX,
   vscode: WINDOW_BOX,
   chrome: WINDOW_BOX,
@@ -152,7 +185,7 @@ export function ProductPicture({
   size,
   live = false,
 }: {
-  readonly product: Product
+  readonly product: Drawn
   readonly size: PictureSize
   readonly live?: boolean
 }) {

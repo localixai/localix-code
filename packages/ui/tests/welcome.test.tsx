@@ -16,7 +16,9 @@ import { hereStep, PRODUCTS, productFace, WELCOMED } from '../src/welcome/produc
 import type { Welcomed } from '../src/welcome/products.ts'
 import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
+import { setSmallWindow, smallWindowOn } from '../src/small-window/switch.ts'
 import { openPage } from './support/page.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
 const page = openPage()
 
@@ -85,6 +87,38 @@ test('the first step says what this place does, the second shows all four', asyn
     const card = root.querySelector(`[data-product="${product}"]`)
     expect(card?.querySelector('a')?.getAttribute('href')).toBe(productFace(product).url)
   }
+})
+
+const returns = (root: Element) =>
+  act(async () => {
+    const event = new page.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    root.querySelector('.lx-welcome')?.dispatchEvent(event as unknown as Event)
+  })
+
+test('Return is the way on, and the end at the last step', async () => {
+  const { root, done } = await drawn('chrome')
+  await returns(root)
+  expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('2')
+  await returns(root)
+  expect(done()).toBe(1)
+})
+
+test('where there is a small window a step says what it is, with its switch', async () => {
+  const { port } = fakeSmallWindow()
+  const stop = setSmallWindow(port)
+  await act(async () => Promise.resolve())
+  const { root } = await drawn('chrome')
+  await press(root, 'Next')
+  expect(root.querySelector('h1')?.textContent).toBe('Your Chats over Any App')
+  const control = root.querySelector<HTMLElement>('[role="switch"]')
+  expect(control?.getAttribute('aria-checked')).toBe('true')
+  await act(async () => control?.click())
+  expect(smallWindowOn()).toBe(false)
+  stop()
 })
 
 test('Back returns, Start and Skip finish, Escape skips', async () => {

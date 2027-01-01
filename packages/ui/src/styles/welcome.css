@@ -71,6 +71,26 @@
   text-wrap: balance;
 }
 
+/* The one setting a step has, as wide as its words. */
+.lx-welcome-switch {
+  width: 100%;
+  max-width: 20rem;
+  margin-block-start: var(--lx-space-4);
+}
+
+/* A page of somebody else's, named in a line of small words. */
+.lx-model-by {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .lx-model-by:hover {
+    color: var(--lx-fg);
+  }
+}
+
 .lx-welcome-cards {
   --lx-fade: var(--lx-space-5);
   /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
@@ -393,6 +413,20 @@
 
 .lx-pic-mark {
   fill: currentColor;
+}
+
+/* What stands on the black of the shelf and its card. */
+.lx-pic-on {
+  fill: none;
+  stroke: var(--lx-on-ink);
+  stroke-width: 1.5;
+}
+
+.lx-pic-said {
+  stroke: var(--lx-on-ink);
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.7;
 }
 
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */

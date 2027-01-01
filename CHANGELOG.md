@@ -40,6 +40,7 @@
 - On a call the agent answers aloud: the beginning of each answer, by a woman or a man, in some thirty languages. Choose who by ear, before anything is
   downloaded, in Settings › Voice or as you first add a language; one download of 399 MB, of which 70 MB stay, and everything is worked out on your computer. Say "stop" or press the speaker to silence it; the
   speaker is on every call, so you always see whether the answers are heard.
+- The first steps say what the shelf at the edge of your screen is, with a switch for who does not want it. Before your first chat there is no shelf. Return goes on to the next step.
 - The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, and where else it runs. Settings › General shows all of them again.
 - Choose your languages from the whole list, and what they need comes with them: the model that hears you and the voice that answers, each with who made it, its licence and its size. They are downloaded from
   their makers. Add a Language in Settings › Voice is the same steps.

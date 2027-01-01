@@ -77,6 +77,29 @@ function useAt(steps: readonly FrameStep[], from: number) {
   return { index, way: was.way, go }
 }
 
+const KEYS: Readonly<Record<string, Way | 'done'>> = {
+  Escape: 'done',
+  ArrowLeft: 'back',
+  ArrowRight: 'on',
+  Enter: 'on',
+}
+
+const isIn = (target: EventTarget, what: string): boolean =>
+  target instanceof Element && target.closest(what) !== null
+
+/** Whether that key is the way on. One that does something, as a download, is pressed and never run into, and a button has Return. */
+function leadsOn({ key, target }: KeyboardEvent, on: FrameStep['on'], last: boolean): boolean {
+  if (on?.act !== undefined) return false
+  return key === 'ArrowRight' ? !last : on?.quiet !== true && !isIn(target, 'button, a')
+}
+
+/** What a key does in the steps; null, it is another's: a field and a set of choices have the keys they use. */
+function actOf(event: KeyboardEvent, on: FrameStep['on'], last: boolean) {
+  const act = KEYS[event.key]
+  if (act === undefined || event.defaultPrevented || isIn(event.target, 'input')) return null
+  return act !== 'on' || leadsOn(event, on, last) ? act : null
+}
+
 export function StepsFrame(props: StepsFrameProps) {
   const { steps, done } = props
   const { go, ...at } = useAt(steps, props.from ?? 0)
@@ -94,12 +117,11 @@ export function StepsFrame(props: StepsFrameProps) {
   // The steps take the keys from the first frame, so Escape and the arrows work at once.
   useEffect(() => root.current?.focus({ preventScroll: true }), [])
   const keys = (event: KeyboardEvent): void => {
-    // A field and a set of choices have the keys they use.
-    if (event.defaultPrevented || event.target instanceof HTMLInputElement) return
-    if (event.key === 'Escape') done()
-    else if (event.key === 'ArrowRight' && !last && step?.on?.act === undefined) goOn()
-    else if (event.key === 'ArrowLeft' && at.index > 0) go(at.index - 1)
-    else return
+    const act = actOf(event, step?.on, last)
+    if (act === null) return
+    if (act === 'on') goOn()
+    else if (act === 'back') go(at.index - 1)
+    else done()
     event.preventDefault()
   }
   if (step === undefined) return null

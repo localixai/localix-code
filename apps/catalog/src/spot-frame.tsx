@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { comes, drawn } from './frame.tsx'
 import { asksToRun, machineOf } from './spot-machine.ts'
 import type { SettingsFrame } from './spot-settings.ts'
-import { SETTINGS } from './spot-settings.ts'
+import { NO_SHELL, SETTINGS } from './spot-settings.ts'
 import type { SpotFrame } from './spot-states.ts'
 import { opened, STATES } from './spot-states.ts'
 
@@ -22,14 +22,7 @@ const MOMENT_MS = 10_000
 /** Settings' section of it. */
 function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
   setPreference('smallWindow', on)
-  setSmallWindow({
-    there: () => Promise.resolve({ before: false }),
-    hear: () => none,
-    on: none,
-    full: none,
-    open: none,
-    now: none,
-  })
+  setSmallWindow(NO_SHELL)
   const store = machineOf({ label: '', told: null })
   createRoot(root).render(
     <UiScope state={store.snapshot().view} host={store.host} place="editor">
@@ -196,6 +189,8 @@ export function drawSpot(root: HTMLElement, name: string): void {
       document.execCommand('insertText', false, frame.types)
     }
     await drawn()
+    // What goes back into the shelf is gone, and only what stays is looked at.
+    await comes(() => (root.querySelectorAll('.lx-shelf-lies').length < 2 ? root : undefined))
     document.documentElement.dataset['pressed'] = ''
   })()
 }

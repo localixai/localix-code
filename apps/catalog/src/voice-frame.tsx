@@ -6,12 +6,13 @@
  * `from=page` records with the page's own microphone and hears nothing.
  */
 import { story, VOICES } from '@localix-code/fixtures'
-import { createPageStore, mount, setMicrophone, UiScope } from '@localix-code/ui'
+import { createPageStore, mount, setMicrophone, setSmallWindow, UiScope } from '@localix-code/ui'
 import { beginCall, VoiceDialog, VoiceSection, WelcomeOver } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
 import { computer, LAST } from './voice-computer.ts'
+import { NO_SHELL } from './spot-settings.ts'
 
 type View = keyof typeof VOICES
 
@@ -111,8 +112,10 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
     if (query.has('repeat')) setTimeout(() => location.reload(), LAST + 3000)
     return
   }
-  if (frame.draws === 'welcome')
+  if (frame.draws === 'welcome') {
     setMicrophone({ allow: none, mayHear: () => Promise.resolve(true) })
+    setSmallWindow(NO_SHELL)
+  }
   root.className = 'lx-ground catalog-page'
   createRoot(root).render(
     <UiScope state={state} host={store.host} place="editor" slots={{ microphone: 'computer' }}>

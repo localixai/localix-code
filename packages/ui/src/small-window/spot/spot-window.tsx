@@ -148,16 +148,17 @@ function useChat(state: SpotState, view: ViewState, leave: () => void) {
   return { isOpen, isBar, isShown: isOpen && !isBar && !isLate, shown }
 }
 
-/** What the shell is told of it; null, there is nothing to see: put away, or with nothing that goes on where the person wants none of it then. */
+/** What the shell is told of it; null, there is nothing to see: put away, or with nothing that goes on where the person wants none of it then. Who has no
+ *  chat yet sees none either: it would be black and empty, and nobody has told them of it. */
 function useDrawn(
   { by, away }: SpotState,
   items: readonly ShelfItem[],
   { isOpen, isBar, shown }: Pick<ReturnType<typeof useChat>, 'isOpen' | 'isBar' | 'shown'>,
-  writes: boolean,
+  { writes, isEmpty }: { readonly writes: boolean; readonly isEmpty: boolean },
 ): SpotDrawn | null {
   const { smallCorner, smallEdge: edge } = usePreferences()
   const quiet = items.every(({ is }) => is === 'rests')
-  if (shown === null && (away || (quiet && !smallCorner))) return null
+  if (shown === null && (away || isEmpty || (quiet && !smallCorner))) return null
   const span = spanOf(edge, Math.min(items.length, MOST) + 1)
   const keys = writes || (isOpen && by === 'person' && !isBar)
   return { edge, deep: deepOf(edge), span, open: isOpen, keys, quiet }
@@ -185,7 +186,7 @@ export function SpotWindow(props: {
   const call = useOnCall(view, talk, items)
   const { writes, presses } = useWrites(view, isShown)
   const [over, setOver] = useState<VoiceAsks | null>(null)
-  const drawn = useDrawn(state, items, at, writes)
+  const drawn = useDrawn(state, items, at, { writes, isEmpty: view.sessions.length === 0 })
   useStands(port, state.turn, drawn)
   const held = useHeld(
     shown === null ? null : (

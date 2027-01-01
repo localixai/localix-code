@@ -115,3 +115,16 @@ test('before the shell has said where, nothing is drawn', async () => {
   await at.tells({ kind: 'place', place: PLACE })
   expect(shelf() === null).toBe(false)
 })
+
+test('with no chat on this computer yet there is no shelf, and with the first one there is', async () => {
+  const { store } = await drawn()
+  const { sessions } = store.snapshot().view
+  const lists = (rows: typeof sessions) =>
+    act(async () =>
+      store.receive({ type: 'ops', ops: [{ op: 'sessions', rows, listing: 'complete' }] }),
+    )
+  await lists([])
+  expect(shelf() === null).toBe(true)
+  await lists(sessions)
+  expect(shelf() === null).toBe(false)
+})

@@ -1132,8 +1132,8 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 **The small window** is Localix Code's chat made small, over any other app (`packages/ui/src/small-window/spot/`, the Mac; TERM-196, TERM-203, TERM-207): the one that is
 open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
 shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
-notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start, with no step and no
-question; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there but its button: no key taken or listed, nothing told.
+notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start; the first steps say what it is,
+with its switch, and the shelf is seen from the first chat on, never black and empty before that; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there but its button: no key taken or listed, nothing told.
 
 - **Its button is at the sidebar's foot** (`small-window/open-button.tsx`), right after the account's name: Open in Small Window, an icon button like those beside it. A
   press opens it over the app the person was in, and turns it on where it was off.
@@ -1534,11 +1534,11 @@ wait.
   (`engine-step.tsx`), since the agents already on it are found by that and then nothing is asked; a
   browser the person's computer (`add-computer.tsx`); and a computer on which no project was ever
   opened ends on Open Your First Project, one act. How much is not known turns a quarter of the ring.
-- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the languages a person speaks, the
-  models they bring and their first words; remote access; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
+- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the small window over other apps, where there is one (`small-window/small-window-step.tsx`): what the shelf is,
+  its key and its switch; the languages a person speaks, the models they bring and their first words; remote access; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
   card that keeps its size from step to step, a phone on its whole screen (`steps-frame.tsx`, `steps-dialog.tsx`): Skip above, marks, Back and the way on at the foot, which
   names what the press does where it does something ("Download 432 MB"). They come once a computer has its agent, and all of them again from Settings, General, with the agents
-  among them, whatever was answered before (`first-run/again.ts`). A step with a primary act of its own has a quiet way on (`FrameStep.on.quiet`), so a screen has one primary.
+  among them, whatever was answered before (`first-run/again.ts`). A step with a primary act of its own has a quiet way on (`FrameStep.on.quiet`), so a screen has one primary. Return is the way on, as → is, but never where that does something: a download is pressed.
 - **A language brings its models** (`voice/voice-setup.ts`; owner, 2026-12-31): voice is asked in one way wherever that is, in the first steps, where the microphone is pressed with no language
   yet, and by Add a Language in Settings. First every language there is, those of the device on top, found by either name; then the models we advise for the ones chosen, what hears and what
   answers, each with its maker, its licence and its size, all brought by one press. They come from their makers' own pages; this product gives out no copy.
