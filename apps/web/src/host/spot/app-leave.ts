@@ -10,6 +10,8 @@ import type { AppTool } from './app-programs.ts'
 const ASKS =
   'Let this chat use the apps on this Mac?\nIt reads what they show and presses in them, until you turn Mac off under the field.'
 const YES = 'Allow'
+/** With what a program may take after it, within the minute in which clients give a call up. */
+const WAITS_MS = 15_000
 
 const REFUSED =
   'The person does not let this chat use the apps of their Mac. They turn it on with the Mac button under the field. ' +
@@ -30,7 +32,7 @@ export function withLeave(
       if (said === true) return tool.call(input)
       if (said === false) return { text: REFUSED, isError: true }
       const isEnded = ended()
-      const may = await askHands(chat, ASKS, YES)
+      const may = await askHands(chat, ASKS, YES, WAITS_MS)
       // The button under the field is an answer too.
       if (may === true || macSaid(chat) === true) {
         letMac(chat, true)

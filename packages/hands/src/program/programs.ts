@@ -59,8 +59,9 @@ type Input = Readonly<Record<string, unknown>>
 
 /** So long a program may take in all. */
 const MOST_MS = 15 * 60_000
-/** One call waits for it so long: clients of the tool give a call up after a minute, and would hear nothing of what was done. */
-const PATIENCE_MS = 45_000
+/** One call waits for it so long: clients of the tool give a call up after a minute, and would hear nothing of what was done. What the person
+ *  is asked before it (`app-leave.ts`) takes its part of that minute. */
+const PATIENCE_MS = 40_000
 /** So long a call waits for the one before it. */
 const QUEUE_MS = 12_000
 /** So long one that was stopped is waited for. */
