@@ -4,7 +4,7 @@
  * they press, and what the agent has answered by then. Settings' section of it and its first steps are here too.
  */
 import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
-import { askHands, mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
+import { mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
 import {
   beginCall,
   setPreference,
@@ -15,7 +15,6 @@ import {
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
-import { PRESSES } from './spot-asks.ts'
 import { asksToRun, machineOf } from './spot-machine.ts'
 import type { SettingsFrame } from './spot-settings.ts'
 import { SETTINGS } from './spot-settings.ts'
@@ -135,7 +134,6 @@ async function says(talk: SpotTalk, text: string): Promise<void> {
 async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promise<void> {
   if (frame.press !== undefined) await pressed(root, frame.press)
   if (frame.own !== undefined) await says(talk, frame.own)
-  if (frame.done) talk.calls(String(talk.state().session), '', false)(true)
   if (frame.anew !== undefined) {
     await begins(talk)
     await says(talk, frame.anew)
@@ -172,7 +170,6 @@ async function stands(
   first: string | null,
   store: ReturnType<typeof machineOf>,
 ): Promise<void> {
-  if (asks === 'press' || asks === 'many') void askHands(String(first), PRESSES[asks], 'Press')
   const asking = Object.values(store.snapshot().view.open).find(({ id }) => id === first)
   if (asks === 'run' && asking !== undefined) {
     const turn = { ...asking.turn, state: 'waiting' } as const
@@ -219,8 +216,6 @@ export function drawSpot(root: HTMLElement, name: string): void {
     release: none,
     silent: none,
     bring: none,
-    go: forever,
-    where: forever,
     drag: none,
     home: none,
     allow: none,

@@ -140,13 +140,9 @@ export function machine() {
   }
 }
 
-/** `again`: what the shell sees as it looks again; `goes`: where it is once an app is opened by its name. */
+/** `again`: what the shell sees as it looks again. */
 export function shell(
   again: () => Look | null = () => null,
-  goes: (app: string) => { readonly desk: number; readonly look: Look } = () => ({
-    desk: 9,
-    look: LOOK,
-  }),
   puts: () => SpotPut = () => ({ kind: 'done' }),
 ) {
   const called: string[] = []
@@ -178,14 +174,6 @@ export function shell(
     },
     size: () => undefined,
     open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
-    go: (app, quiet) => {
-      called.push(`go ${app}${quiet ? ' quiet' : ''}`)
-      return Promise.resolve(goes(app))
-    },
-    where: (desk) => {
-      called.push(`where ${desk}`)
-      return Promise.resolve(goes('').look)
-    },
     drag: () => void called.push('drag'),
     leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
     release: (desk) => void called.push(`release ${desk}`),

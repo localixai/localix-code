@@ -72,7 +72,7 @@ export function unread(input: Input): void {
 }
 
 /** One call under way: its page, what it was asked, what its agent knows of the tab, what it did. */
-export interface Call extends Acting {
+interface Call extends Acting {
   readonly input: Input
   readonly report: string[]
 }
@@ -95,7 +95,7 @@ async function controls(call: Call): Promise<boolean> {
 const WAYS = ['down', 'up', 'top', 'bottom'] as const
 
 /** The page scrolled, or a control brought into view. */
-export async function scrolled(call: Call, to: string): Promise<string> {
+async function scrolled(call: Call, to: string): Promise<string> {
   const way = WAYS.find((one) => one === to.toLowerCase())
   const pane = words(call.input['within'])
   const at = way === undefined ? to : pane
@@ -110,7 +110,7 @@ export async function scrolled(call: Call, to: string): Promise<string> {
 }
 
 /** A text brought into sight, wherever in the page it is; `soon`: so long, in ms, it may still come by itself. */
-export async function sought(
+async function sought(
   call: Call,
   text: string,
   soon = 0,
@@ -259,7 +259,7 @@ export async function runInteract(
   return answer(call, missed)
 }
 
-export async function waitFor(page: PagePort, wanted: string, most: number) {
+async function waitFor(page: PagePort, wanted: string, most: number) {
   try {
     const { shown, ms } = await page.waitFor(wanted, most)
     const text = shown

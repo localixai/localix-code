@@ -13,7 +13,7 @@ import { windowTitle } from '../lib/window-face.ts'
 export type Face = 'fresh' | 'works' | 'asks' | 'answer' | 'call'
 
 export function faceOf(at: {
-  /** The agent, or its hands, wait for the person. */
+  /** The agent waits for the person. */
   readonly asks: boolean
   readonly busy: boolean
   /** Something was asked here. */

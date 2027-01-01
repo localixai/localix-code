@@ -156,7 +156,6 @@ function acquireComputer(
         place: { name: windowName, carry },
         walk: true,
         ...probesOf(platform, located.machine.id),
-        wing: located.machine.id === THIS ? platform.wing : null,
       }),
   })
 }

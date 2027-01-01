@@ -6,7 +6,6 @@ import { afterAll, afterEach, expect, setSystemTime, test } from 'bun:test'
 import type { VoiceView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { dropHandsAsk, handsAskNow } from '../src/spot/hands-ask.ts'
 import { beginCall, endCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
 import { drawnSpot, known } from './support/spot-drawn.ts'
@@ -20,7 +19,6 @@ afterEach(async () => {
   setSystemTime()
   await act(async () => {
     stop()
-    dropHandsAsk(known('s2'))
     endCall()
   })
   document.body.innerHTML = ''
@@ -54,7 +52,7 @@ async function onCall() {
     begins: (open: string) => tells({ at: 'heard', settled: '', open, level: 0.5, done: null }),
     ends: (text: string) => tells({ at: 'finished', text }),
     prompts: () => at.posted.filter(({ type }) => type === 'prompt').length,
-    asked: () => handsAskNow(known('s2')) !== null,
+    asked: () => at.posted.every(({ type }) => type !== 'answer'),
     /** The question has stood long enough for an answer to be meant for it. */
     passes: () => setSystemTime(Date.now() + 1000),
   }

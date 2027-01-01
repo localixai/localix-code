@@ -30,7 +30,7 @@ function placeOf(sought: string, said: string): number {
 }
 
 /** A name without the count or the state after it: “Today, 3 reminders”, “Inbox (2)”. */
-export const countless = (name: string): string =>
+const countless = (name: string): string =>
   plain(name.replace(/[\s,:(–-]+\d[^\p{L}]*(?:\p{L}+\)?)?$/u, ''))
 
 const lettersOf = (words: string): string => words.replaceAll(/[^\p{L}\p{N}]/gu, '')

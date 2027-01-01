@@ -18,26 +18,19 @@ const opened = async (page: Page, state: string): Promise<void> => {
 test('a question stands in the field’s place at once, under the line that can stop the work', async ({
   page,
 }) => {
-  await opened(page, 'asks')
-  await expect(page.getByText('Send the registration to the tax office?')).toBeVisible()
+  await opened(page, 'runs')
   await expect(page.locator('.lx-composer-input')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
-})
-
-test('an agent that is done is said to be, while it still writes', async ({ page }) => {
-  await opened(page, 'done')
-  await expect(page.locator('.lx-spot-line').getByText('Done', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
 })
 
 test('over a question the talk is a press on the line away', async ({ page }) => {
-  await opened(page, 'asks')
+  await opened(page, 'runs')
   const said = page.locator('.lx-log').getByText('Everything is filled in')
   await expect(said).toHaveCount(0)
   await page.getByTitle('Show the session').click()
   await expect(said).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
 })
 
 test('at work the window is one line, and typing gives it its field back', async ({ page }) => {

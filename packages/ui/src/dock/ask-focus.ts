@@ -9,8 +9,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { typingIn } from '../lib/caret.ts'
 
-/** The questions as they are drawn: an agent's, and its hands'. */
-export const ASKED = '.lx-ask, .lx-hands-asked'
+/** The questions as they are drawn: an agent's, and one that is answered in its own chat. */
+export const ASKED = '.lx-ask, .lx-asked-there'
 
 /** Puts the keys on the question that stands in `root`; false, there is none. */
 export function focusAsked(root: ParentNode | null | undefined): boolean {

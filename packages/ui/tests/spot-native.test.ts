@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 import { deedIn } from '../src/spot/deed-words.ts'
 import { nativeIn, nativeLike } from '../src/spot/native.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, opened, says, shell, turns } from './support/spot.ts'
+import { machine, opened, says, shell, turns } from './support/spot.ts'
 
 const command = (path: string, on = true) => ({ path: path.split(' › '), keys: '', on })
 const MENU = [
@@ -112,20 +112,4 @@ test('what the app does not take is said', async () => {
   at.answer()
   await talk.native.choose(command('File › Save'))
   expect(talk.state().note).toBe('Not done: "Save" is off now')
-})
-
-test('as another app comes in front on the same hold its own menu is read, and not the one before', async () => {
-  const at = machine()
-  const { port, tell } = shell()
-  const menus = [MENU, [command('File › New Note')]]
-  const commands = () => Promise.resolve(menus.shift() ?? [])
-  const notes = { ...LOOK, spot: { ...LOOK.spot, app: { id: 'com.apple.Notes', name: 'Notes' } } }
-  const where = () => Promise.resolve(notes)
-  const talk = new SpotTalk(at.store, { ...port, commands, where }, () => ['en'])
-  tell(opened())
-  at.answer()
-  await turns()
-  await talk.places.moved('s1', 1)
-  await turns()
-  expect(talk.state().native.map(({ path }) => path.at(-1))).toEqual(['New Note'])
 })

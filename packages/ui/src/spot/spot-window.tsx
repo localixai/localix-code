@@ -105,7 +105,6 @@ function Refused(props: {
       empty: () => true,
       enter: () => offers[why]?.(),
       deed: () => undefined,
-      refuse: () => false,
       voice: () => null,
       write: null,
       anew: () => undefined,

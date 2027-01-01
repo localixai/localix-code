@@ -17,17 +17,6 @@ export const isWritten = (host: Pick<UiHost, 'readDraft'>, id: SessionId): boole
   return text.trim() !== '' || parts.length > 0
 }
 
-/** Words that went nowhere stand in their chat's field again, before what was written there since. */
-export function givesBack(
-  host: Pick<UiHost, 'readDraft' | 'writeDraft'>,
-  id: SessionId,
-  words: string,
-): void {
-  const draft = host.readDraft(id)
-  const text = [words.trim(), draft.text].filter((one) => one !== '').join('\n')
-  host.writeDraft(id, { ...draft, text })
-}
-
 export class SpotFresh {
   private at: SessionId | null = null
   /** The words as both last had them. */

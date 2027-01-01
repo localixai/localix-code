@@ -20,8 +20,6 @@ import { Icon } from '../icons/icon.tsx'
 import { AskLaterProvider } from './ask-later.ts'
 import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
-import { useHandsAsks } from '../spot/hands-ask.ts'
-import { HandsAsked } from '../spot/hands-asked.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
 import { useKeysHome } from './keys-home.ts'
@@ -99,18 +97,15 @@ function useAskDefer(
   return { deferred: next, setDeferred }
 }
 
-/** What stands in the field's place: a question, one of the agent's hands in an app first, else what the chat has there; `waits`: a question
+/** What stands in the field's place: a question, else what the chat has there; `waits`: a question
  *  that is put off. The small window has no room for both, and gives the words back after. */
 function useStanding(
-  session: string,
-  { ask: asked, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
+  { ask, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
   sent: number,
   /** The person is in the middle of a message, by the keys or aloud. */
   begun: boolean,
 ) {
   const { small } = useSlots()
-  const hands = useHandsAsks().get(session)
-  const ask = hands === undefined ? asked : <HandsAsked ask={hands} />
   const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && begun)
   const later = useCallback(() => setDeferred(true), [setDeferred])
   const isAsked = Boolean(ask) && !deferred
@@ -237,7 +232,6 @@ export function Composer(props: ComposerProps) {
     openModel: () => setModelOpen(true),
   })
   const { stands, waits, later, review } = useStanding(
-    session.id,
     { ask: props.ask, askCount, instead },
     c.sent,
     isWritten(c.draft) || (c.voice.phase !== 'idle' && !c.voice.waits()),

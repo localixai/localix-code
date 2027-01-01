@@ -8,7 +8,6 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { act } from 'react'
 
 import { createPageStore } from '../../src/page/store.ts'
-import { askHands } from '../../src/spot/hands-ask.ts'
 import { mountSpot } from '../../src/spot/spot-page.tsx'
 import type { Look, SpotPort } from '../../src/spot/spot-port.ts'
 import { SpotTalk } from '../../src/spot/spot-talk.ts'
@@ -19,6 +18,20 @@ export const known = (of: string) => {
   if (id === null) throw new Error('fixture id rejected')
   return id
 }
+
+/** What another chat asks leave for. */
+const LEAVE: SessionView['asks'] = [
+  {
+    kind: 'permission',
+    id: 'ask' as never,
+    title: 'Run the tests',
+    tool: null,
+    options: [
+      { id: 'yes', name: 'Yes', choice: 'allow_once' },
+      { id: 'no', name: 'No', choice: 'reject_once' },
+    ],
+  },
+]
 
 const chat = (turn: TurnView['state']): SessionView => ({
   id: known('s1'),
@@ -50,10 +63,18 @@ export async function drawnSpot(
 ) {
   const posted: Intent[] = []
   const store = createPageStore({
-    post: (intent) => void posted.push(intent),
+    post: (intent) => {
+      posted.push(intent)
+      if (intent.type === 'answer') dogs([])
+    },
     saved: null,
     save: () => undefined,
   })
+  /** The other chat stands with these questions. */
+  const dogs = (asks: SessionView['asks']) => {
+    const session = { ...chat('waiting'), id: known('s2'), title: 'Dogs', asks }
+    store.receive({ type: 'ops', ops: [{ op: 'session.open', session }] })
+  }
   const view: ViewState = {
     ...EMPTY_STATE,
     voice,
@@ -94,6 +115,6 @@ export async function drawnSpot(
     /** The window has the keys, as the shell was asked last. */
     keys: () => sizes.at(-1)?.keys,
     /** Another chat, in no app, has a question. */
-    asks: () => act(async () => void askHands('s2', 'Press “Send” in Mail?', 'Press')),
+    asks: () => act(async () => dogs(LEAVE)),
   }
 }

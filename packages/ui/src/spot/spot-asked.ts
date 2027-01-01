@@ -8,7 +8,6 @@ import type { SessionRow, TurnState, ViewState } from '@localix-code/contracts'
 import { useEffect, useRef } from 'react'
 
 import { useHost } from '../host.tsx'
-import { handsAskNow } from './hands-ask.ts'
 import type { SpotState } from './spot-state.ts'
 
 const WAITS: { readonly [T in TurnState]: boolean } = { idle: false, running: false, waiting: true }
@@ -18,7 +17,7 @@ const WAITS: { readonly [T in TurnState]: boolean } = { idle: false, running: fa
 export function askIn({ open }: Pick<ViewState, 'open'>, id: string): unknown {
   const chat = Object.values(open).find((each) => each.id === id)
   const first = chat?.asks?.[0]
-  return handsAskNow(id) ?? (first === undefined ? null : `${id} ${first.id}`)
+  return first === undefined ? null : `${id} ${first.id}`
 }
 
 /** The chats that wait for the person, but for the window's own and those of the stack. */
@@ -28,9 +27,7 @@ export function othersAsking(
 ): readonly SessionRow[] {
   if (away || settings.notifications === 'off') return []
   const here = new Set<string | null>([session, ...works.map((work) => work.session)])
-  return sessions.filter(
-    ({ id, turn }) => !here.has(id) && (WAITS[turn] || handsAskNow(id) !== null),
-  )
+  return sessions.filter(({ id, turn }) => !here.has(id) && WAITS[turn])
 }
 
 /** The chats this window has before the person: what one of them asks or ends with is said here. */

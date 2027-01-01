@@ -18,7 +18,6 @@ import type { Small } from '../slots.tsx'
 import { SlotsProvider, useSlots } from '../slots.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyWords } from '../workspace/keys.ts'
-import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
 import { deedIn } from './deed-words.ts'
 import { DEEDS } from './deeds.ts'
 import { nativeIn } from './native.ts'
@@ -86,11 +85,6 @@ function useKeys(
       },
       enter: () => (asked === null ? press(0) : put()),
       deed: press,
-      refuse: () => {
-        if (session === null || handsAskNow(session) === null) return false
-        dropHandsAsk(session)
-        return true
-      },
       voice: talk.voice.now,
       write,
       anew: talk.anew,
@@ -212,7 +206,6 @@ function Under(props: {
       if (native !== null) void talk.native.choose(native)
       return said !== null || native !== null
     },
-    presses: talk.controls.named,
     heard: talk.voice.heard,
     fell: talk.voice.fell,
     names: [
@@ -274,9 +267,8 @@ export function SpotOpen(props: OpenProps) {
   const answer = useAnswer(session, state, talk)
   const read = useRead(session, state, answer)
   const [ask, setAsk] = useState<MenuAsk | null>(null)
-  const hands = useHandsAsks().has(id ?? '')
   const itself = faceOf({
-    asks: hands || (session?.asks.length ?? 0) > 0,
+    asks: (session?.asks.length ?? 0) > 0,
     busy: answer.busy,
     asked: asked !== null,
     open: read.open,

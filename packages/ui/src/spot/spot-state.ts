@@ -72,8 +72,6 @@ export interface SpotState {
   readonly asked: Asked | null
   /** Asked, and the agent has not begun yet: it may have to be started first. */
   readonly starting: boolean
-  /** The chat whose agent has done what was asked, by its own word, and is only still saying so. */
-  readonly finished: SessionId | null
   /** A text is being put into the app, and the shell has the window out of sight meanwhile. */
   readonly putting: boolean
   readonly session: SessionId | null
@@ -109,7 +107,6 @@ export const NOTHING: SpotState = {
   why: null,
   asked: null,
   starting: false,
-  finished: null,
   putting: false,
   session: null,
   note: null,

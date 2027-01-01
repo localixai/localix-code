@@ -1,6 +1,6 @@
 /**
- * The window comes and goes by itself: with an answer, under the pointer that rests on the folded one, and
- * over the app its agent opens; and it never takes the keys of who types, nor comes once it is put away.
+ * The window comes and goes by itself: with an answer, and under the pointer that rests on the folded one;
+ * and it never takes the keys of who types, nor comes once it is put away.
  */
 import { afterEach, expect, setSystemTime, test } from 'bun:test'
 
@@ -76,7 +76,6 @@ test.each([
     const puts: SpotPut[] = [{ kind: 'nowhere' }, { kind: 'done' }]
     const { tell, tells, talk, asks, due, called, now } = begun(
       undefined,
-      undefined,
       () => puts.shift() ?? { kind: 'done' },
     )
     await asks(LOOK, 1, 's1', true)
@@ -99,34 +98,6 @@ test.each([
     expect(talk.state().stage).toBe('gone')
   },
 )
-
-test('its agent opens an app, and the window is there with it', async () => {
-  const { tell, talk, asks, called } = begun(undefined, () => ({ desk: 9, look: inApp('Notes') }))
-  await asks(LOOK, 1, 's1', false)
-  tell(opened(LOOK, 2, 1))
-  await talk.places.go('s1', 'Notes')
-  expect(called).toContain('go Notes')
-  expect([talk.state().desk, talk.state().look?.spot.app.name]).toEqual([9, 'Notes'])
-  expect(talk.places.under('s1').map(({ app }) => app.name)).toEqual(['Mail', 'Notes'])
-  talk.leave()
-  // They are elsewhere by now: nothing comes in front of them.
-  await talk.places.go('s1', 'Notes')
-  expect(called.at(-1)).toBe('go Notes quiet')
-})
-
-test('opened by the person while the app still starts, it goes over there with the one chat it has', async () => {
-  const { tell, talk, asks, called } = begun(undefined, () => ({ desk: 9, look: inApp('Notes') }))
-  await asks(LOOK, 1, 's1', false)
-  talk.places.sees('s1', true)
-  const comes = talk.places.go('s1', 'Notes')
-  tell(opened(LOOK, 2, 1))
-  await comes
-  expect(called.at(-1)).toBe('bring 9')
-  expect(talk.state().works).toEqual([])
-  tell(opened(inApp('Notes'), 9, 9))
-  const { session, desk, works } = talk.state()
-  expect([String(session), desk, works.length]).toEqual(['s1', 9, 0])
-})
 
 test('where it cannot open, the session that stood there waits in the stack, and the line goes by itself', async () => {
   const { tell, talk, asks, due } = begun()

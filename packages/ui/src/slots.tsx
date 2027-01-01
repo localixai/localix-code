@@ -61,8 +61,6 @@ export interface Small {
   readonly told: (command: SpokenCommand) => boolean
   /** They said the name of a thing that can be done there, and it is done; false, it is none. */
   readonly deed: (text: string) => boolean
-  /** Presses what is called so in the window under it: whether that is done, or, null, it is no name to look for. */
-  readonly presses: (text: string) => Promise<boolean> | null
   /** The question of another chat that stands over this one, which a call here answers; null, none does. */
   readonly over: VoiceAsks | null
   /** A voice is heard in the field, or, null, is over. */

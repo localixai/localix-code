@@ -76,7 +76,7 @@ export async function find({ page, known }: Acting, at: string, op: Purpose): Pr
 }
 
 /** A control that was found. */
-export type Target = Extract<Found, { readonly ref: string }>
+type Target = Extract<Found, { readonly ref: string }>
 
 /** What goes with an act: what is written or picked, and whether another field of the same form is written right after. */
 interface Given {
@@ -85,7 +85,7 @@ interface Given {
 }
 
 /** One act on a control that was found, and what the page told of it. */
-export async function actOn(
+async function actOn(
   page: PagePort,
   op: ControlAct['op'],
   { ref, epoch }: Target,

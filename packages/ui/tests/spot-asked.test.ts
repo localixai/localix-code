@@ -3,16 +3,13 @@
  * here with its question, stands over the folded window until it is answered or folded away, and what
  * is to be written goes to that very chat, opened over the app in front.
  */
-import { afterEach, expect, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import type { SessionView } from '@localix-code/contracts'
 
-import { askHands, dropHandsAsk, handsAskNow } from '../src/spot/hands-ask.ts'
 import { askIn, othersAsking } from '../src/spot/spot-asked.ts'
 import { LOOK, NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
-
-afterEach(() => dropHandsAsk('far'))
 
 const waits = { id: 'far', turn: 'waiting', cwd: '/w/atlas' } as const
 const asksOf = (id: string) => ({ asks: [{ id }] }) as unknown as Partial<SessionView>
@@ -30,28 +27,6 @@ test('a chat that waits asks here too, but for one that stands here or in the st
   tell(opened(LOOK, 2, null))
   talk.pick('far')
   expect(asking()).toEqual([])
-})
-
-test('what its agent’s hands ask counts as a question, with its turn still at work', () => {
-  const { store, talk, lists } = begun()
-  lists([{ ...waits, turn: 'running' }])
-  void askHands('far', 'Press “Send” in Mail?', 'Press')
-  const { view } = store.snapshot()
-  expect(othersAsking(view, talk.state())).toHaveLength(1)
-  expect(askIn(view, 'far')).not.toBeNull()
-})
-
-test('what the hands ask goes with its turn, though no app was opened for it', async () => {
-  const { talk, lists } = begun()
-  lists([{ ...waits, turn: 'running' }])
-  talk.calls('far', '/w/atlas', false)
-  const said = askHands('far', 'Send the letter to Anna?', 'Yes')
-  lists([{ ...waits, turn: 'running' }])
-  expect(handsAskNow('far')).not.toBeNull()
-  // The person has stopped it, and the call waits for their answer still.
-  lists([{ ...waits, turn: 'idle' }])
-  expect(handsAskNow('far')).toBeNull()
-  expect(await said).toBe(false)
 })
 
 test('put away, or with notices off, nothing comes unasked', () => {

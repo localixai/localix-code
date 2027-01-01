@@ -67,7 +67,6 @@ const SCOPE = '@localix-code/'
 module.exports = {
   [`${SCOPE}contracts`]: { dir: 'packages/contracts', layer: 0, uses: [], npm: [] },
   [`${SCOPE}patch`]: { dir: 'packages/patch', layer: 1, uses: [], npm: [] },
-  [`${SCOPE}program`]: { dir: 'packages/program', layer: 1, uses: [], npm: ['acorn'] },
   [`${SCOPE}view`]: { dir: 'packages/view', layer: 1, uses: [`${SCOPE}contracts`], npm: [] },
   [`${SCOPE}core`]: {
     dir: 'packages/core',
@@ -185,7 +184,7 @@ module.exports = {
   [`${SCOPE}hands`]: {
     dir: 'packages/hands',
     layer: 2.5,
-    uses: [`${SCOPE}program`, `${SCOPE}runtime`],
+    uses: [`${SCOPE}runtime`],
     npm: ['vite'],
   },
   // localixd on this computer for a host with Node beside it (the editor's extension, the notes

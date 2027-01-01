@@ -31,20 +31,8 @@ import { CANS, PARTS, SPOT_REFUSALS } from '@localix-code/ui'
 import type { ShellCalls } from './port.ts'
 import { hearUntil } from './tauri-hear.ts'
 
-/** The small window's port, and any question of the desk's for the agent's hands (`app-page.ts`). */
+/** The small window's port, and what its page alone asks of the shell. */
 export interface SpotShell extends SpotPort {
-  readonly ask: (
-    desk: number,
-    what: string,
-    args?: Readonly<Record<string, unknown>>,
-  ) => Promise<unknown>
-  /** A command to an app in its own words (`tell`), those words (`terms`), or whether it runs (`runs`): of no window. */
-  readonly tell: (
-    what: 'terms' | 'tell' | 'runs',
-    args: Readonly<Record<string, unknown>>,
-  ) => Promise<unknown>
-  /** The commands of the one menu `path` leads to, the closed others left unread. */
-  readonly command: (desk: number, path: readonly string[]) => Promise<readonly MenuCommand[]>
   /** The glass under the page is light or dark as the page is, or `follows` the system. */
   readonly look: (light: boolean, follows: boolean) => void
 }
@@ -81,7 +69,6 @@ const now: Decoder<SpotNow> = fields({
 })
 
 const opened = fields({ desk: number, from: orNull(number), asked: boolean, look, now })
-const gone = fields({ desk: number, look })
 const touched = fields({ desk: number })
 const pointed = fields({ is: boolean })
 const held = fields({ is: boolean })
@@ -180,12 +167,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     void shell.invoke(command, args).catch(failed(command))
   const ask = (desk: number, what: string, args: Readonly<Record<string, unknown>> = {}) =>
     shell.invoke('anywhere_ask', { desk, what, args })
-  const menu = async (desk: number, args?: Readonly<Record<string, unknown>>) =>
-    parsed('commands', commands, await ask(desk, 'commands', args)).items
   return {
-    ask,
-    tell: (what, args) => shell.invoke('anywhere_tell', { what, args }),
-    command: (desk, path) => menu(desk, { path }),
     look: (light, follows) => tell('anywhere_look', { light, follows }),
     hear: (heard) => hearAll(shell, heard, { warn, failed }),
     again: async (desk, any) => {
@@ -194,7 +176,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     },
     icon: async (desk) => parsed('icon', string, await ask(desk, 'icon')),
     around: async (desk) => parsed('around', around, await ask(desk, 'around', { most: AROUND })),
-    commands: (desk) => menu(desk),
+    commands: async (desk) => parsed('commands', commands, await ask(desk, 'commands')).items,
     choose: async (desk, path) => {
       await ask(desk, 'press-command', { path })
     },
@@ -214,9 +196,6 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
       parsed('write_put', put, await shell.invoke('write_put', { desk, text, how })),
     size: (size) => tell('write_size', { ...size }),
     open: (from, asked) => tell('anywhere_open', { from, asked }),
-    go: async (app, quiet) =>
-      parsed('anywhere_go', gone, await shell.invoke('anywhere_go', { app, quiet })),
-    where: async (desk) => parsed('where', look, await ask(desk, 'where')),
     drag: () => tell('anywhere_drag'),
     leave: (desk, stays) => tell('write_leave', { desk, stays }),
     release: (desk) => tell('anywhere_release', { desk }),

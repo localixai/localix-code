@@ -9,7 +9,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
-import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'
 import { useAnswersAloud } from './aloud.ts'
@@ -212,30 +211,10 @@ function endsIt(text: string, asks: VoiceAsks, does: Does): boolean {
   return isHalt(text) && does('stop')
 }
 
-/** Whether it was for the window, which has done it, or may be the name of something to press there: that is looked for,
- *  and else sent as it was said. What was written, sent or asked meanwhile, and a call that is held or over by then, leave
- *  it in the message, unsent: it would go with what the person has not sent. */
-function useForWindow(
-  free: Free,
-  small: Small | undefined,
-  acts: { readonly does: Does; readonly sends: () => void },
-): (text: string, command: SpokenCommand | null) => boolean {
-  const latest = useRef(free)
-  latest.current = free
-  return (text, command) => {
-    if ((command !== null && acts.does(command)) || small?.deed(text) === true) return true
-    const pressed = free.busy ? null : (small?.presses(text) ?? null)
-    const begun = callNow()?.begun
-    void pressed?.then((is) => {
-      if (is) return
-      const { written, covered, sent, session, restore } = latest.current
-      const call = callNow()
-      const isOn = call?.begun === begun && call?.session === session && !call.held
-      restore([{ kind: 'text', text }])
-      if (isOn && !written && !covered && sent === free.sent) acts.sends()
-    })
-    return pressed !== null
-  }
+/** Whether it was for the window, which has done it. */
+function useForWindow(does: Does): (text: string, command: SpokenCommand | null) => boolean {
+  const { small } = useSlots()
+  return (text, command) => (command !== null && does(command)) || small?.deed(text) === true
 }
 
 /** The call goes where its session's composer goes, and ends by itself once it was forgotten. */
@@ -316,7 +295,7 @@ export function useHandsFree(given: Free): HandsFree {
   useByHand(voice, covered, free.place)
   useOneQuestion(voice, asks)
   const over = useOverAsked(voice, onCall)
-  const isForWindow = useForWindow(free, small, { does, sends })
+  const isForWindow = useForWindow(does)
   const takes = (text: string): 'message' | 'taken' => {
     callSays('')
     if (text.trim() === '') return 'message'

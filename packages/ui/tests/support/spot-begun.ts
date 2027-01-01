@@ -23,13 +23,9 @@ export const inApp = (name: string, look: Look = LOOK): Look => ({
   spot: { ...look.spot, app: { id: name, name } },
 })
 
-export function begun(
-  again?: () => Look | null,
-  goes?: Parameters<typeof shell>[1],
-  puts?: Parameters<typeof shell>[2],
-) {
+export function begun(again?: () => Look | null, puts?: Parameters<typeof shell>[1]) {
   const at = machine()
-  const sh = shell(again, goes, puts)
+  const sh = shell(again, puts)
   const due: (() => void)[] = []
   const wait = (run: () => void) => (due.push(run), () => undefined)
   const talk = new SpotTalk(at.store, sh.port, () => ['en'], wait)

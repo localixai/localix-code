@@ -1,7 +1,6 @@
 /**
  * The composer's foot, the same for a session and a new chat, in every host and width (TERM-150,
- * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), whether the chat may use the Mac's
- * apps (`wing/mac-button.tsx`), the new chat's folder (when there are
+ * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), the new chat's folder (when there are
  * several), one chip for the model, its effort and the mode (`model/model-chip.tsx`; its picker holds
  * the agent's other settings and Remote Access too), or in its place, for an agent that reports no
  * model, the control for what options it has (`agent-options.tsx`), then the usage ring once half the
@@ -31,7 +30,6 @@ import { UsageRing } from './usage-ring.tsx'
 import type { Dictate } from '../voice/dictation.ts'
 import { useWaits } from '../voice/dictation.ts'
 import { CallButton } from '../voice/call-button.tsx'
-import { MacButton } from '../wing/mac-button.tsx'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -136,7 +134,6 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
     <div className="lx-composer-foot">
       <div className="lx-foot-tools" inert={speaks}>
         <AddMenu mention={props.mention} command={props.command} />
-        <MacButton chat={session.id} isNew={small !== undefined && session.items.length === 0} />
         {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
         <div className="lx-pickers">
           {loading ? (

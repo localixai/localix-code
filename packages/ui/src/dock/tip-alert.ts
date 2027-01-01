@@ -16,7 +16,6 @@ import type { Tip } from '../lib/tips.ts'
 import { pickTip, tipPool } from '../lib/tips.ts'
 import { COARSE_QUERY, matches, usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
-import { useHandsAsks } from '../spot/hands-ask.ts'
 import type { Alert } from './alert.ts'
 
 interface Shown {
@@ -49,7 +48,7 @@ export function useTipAlert(session: SessionView, enterSends: boolean): Alert | 
   // chat apps keep theirs. What the host offers (an action of its own) still says itself.
   const phone = usePhoneWindow()
   // A question stands where the field does, and the chat's tips are of that field.
-  const isAsked = useHandsAsks().has(session.id) || session.asks.length > 0
+  const isAsked = session.asks.length > 0
   // A window of the composer alone has no line over it to say one.
   const { small } = useSlots()
   // They are for who begins: under way, what stands over the field is the work.

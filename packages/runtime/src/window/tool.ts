@@ -32,8 +32,6 @@ export type WindowAct = (input: Input) => Promise<WindowAnswer>
 
 /** What a host gives the tool. */
 export interface WindowHost {
-  /** What the tool is called, where it is another than the window's (the apps', `app`). */
-  readonly name?: string
   readonly kinds: readonly string[]
   readonly description: string
   /** The window's state, first in a listing (`state.ts`). */
@@ -75,7 +73,7 @@ export function windowTool(host: WindowHost): WindowTool {
   return {
     info: {
       ...UPFRONT,
-      name: host.name ?? WINDOW_TOOL,
+      name: WINDOW_TOOL,
       description: host.description,
       inputSchema: windowSchema({
         actions,

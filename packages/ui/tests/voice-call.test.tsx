@@ -158,37 +158,3 @@ test('a thing that can be done there is done by its name', async () => {
   await chat.says('Translate.')
   expect([said, chat.prompts()]).toEqual([['translate'], []])
 })
-
-test('after a button of the window was pressed it listens on, and what is attached stays', async () => {
-  const chat = await small()
-  const picture = { kind: 'image', mime: 'image/png', data: 'aGk=', name: null } as const
-  await act(async () => composer().restore([picture]))
-  await act(async () => composer().voice.start())
-  await chat.says('Press Subscribe')
-  expect(chat.prompts()).toEqual([])
-  expect(composer().draft.parts).toHaveLength(1)
-  const plain = await small()
-  await plain.says('Press Subscribe')
-  expect([plain.prompts(), composer().voice.waits()]).toEqual([[], true])
-})
-
-for (const [name, does] of [
-  ['something was written', () => composer().type({ text: 'my own', parts: [] }, 6)],
-  ['the call was held', () => holdCall(true)],
-  ['another call was begun', () => (endCall(), beginCall(composer().id))],
-] as const)
-  test(`what was looked for is not sent by itself once ${name}`, async () => {
-    const chat = await small()
-    await chat.says('Press later')
-    await act(async () => does())
-    await chat.findsNone()
-    expect(chat.prompts()).toEqual([])
-    // No word is lost: it stands in the message.
-    expect(composer().draft.text).toContain('Press later')
-  })
-
-test('what is called so nowhere is sent as it was said', async () => {
-  const chat = await small()
-  await chat.says('Press Atlantis')
-  expect(chat.prompts()).toEqual([[{ kind: 'text', text: 'Press Atlantis' }]])
-})

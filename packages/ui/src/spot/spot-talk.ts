@@ -12,12 +12,9 @@ import type { Intent, SessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
-import { dropHandsAsk } from './hands-ask.ts'
-import { handsCalled } from './spot-called.ts'
 import { SpotCallWay } from './spot-call-way.ts'
 import { SpotComing } from './spot-coming.ts'
 import { isWritten, SpotFresh } from './spot-fresh.ts'
-import { SpotControls } from './spot-controls.ts'
 import { SpotHere } from './spot-here.ts'
 import { SpotLeft } from './spot-left.ts'
 import { SpotNative } from './spot-native.ts'
@@ -26,7 +23,7 @@ import type { Look, SpotHears, SpotNow, SpotOpened, SpotPort, SpotTold } from '.
 import { mineOf, type Mine } from './spot-mine.ts'
 import { SpotPlaces } from './spot-places.ts'
 import { SpotPuts } from './spot-puts.ts'
-import { SpotHolds, type Hold } from './spot-holds.ts'
+import { SpotHolds } from './spot-holds.ts'
 import { later, SpotSessions, type Later } from './spot-session.ts'
 import { NOTHING, overIn, without, workOf, type SpotState, type Work } from './spot-state.ts'
 import { OWN, SpotTurns } from './spot-turns.ts'
@@ -48,8 +45,6 @@ export class SpotTalk {
   readonly voice: SpotVoice
   readonly puts: SpotPuts
   readonly native: SpotNative
-  readonly calls: ReturnType<typeof handsCalled>
-  readonly controls: SpotControls
   private readonly turns: SpotTurns
   readonly places: SpotPlaces
   private readonly touches: SpotTouches
@@ -83,11 +78,7 @@ export class SpotTalk {
     this.voice = new SpotVoice(wait, window.set)
     this.native = new SpotNative(port, window)
     this.holds = new SpotHolds(port.release)
-    this.places = new SpotPlaces(port, this.holds, {
-      ...window,
-      isOpen: (session) => this.isOpen(session),
-      brings: (session, hold) => this.brings(session, hold),
-    })
+    this.places = new SpotPlaces(this.holds, window)
     this.turns = new SpotTurns(store, port, wait, {
       ...window,
       used: () => {
@@ -100,7 +91,6 @@ export class SpotTalk {
       holds: this.holds,
       told: () => this.touches.told(),
     })
-    this.controls = new SpotControls(store, port, { ...window, places: this.places })
     const { speaks } = this.voice
     this.touches = new SpotTouches(port, this.turns, this.coming, { ...window, speaks })
     this.sessions = new SpotSessions(store, () => {
@@ -118,7 +108,6 @@ export class SpotTalk {
       anew: (of) => this.begins(of),
       put: (text) => this.puts.put(text, 'here'),
     })
-    this.calls = handsCalled(store, this.places, this.sessions, this.turns)
     this.call = new SpotCallWay(this.here, this.sessions, this.coming, { ...window, wait })
     this.stops = [
       this.call.stop,
@@ -241,15 +230,6 @@ export class SpotTalk {
     else if (goes === null) this.folds()
   }
 
-  /** The chat stands in the window from now on, over the app its agent has opened. */
-  private brings(session: SessionId, hold: Hold): void {
-    this.here.goes(this.sessions.placed(session))
-    // The person was faster, and has opened it over what was there before.
-    if (this.isOpen(session)) return this.port.bring(hold.desk)
-    this.set({ works: [...without(this.now.works, session), workOf(session, hold, false)] })
-    this.coming.brings(hold.desk)
-  }
-
   /** The window is out of sight, its folded button too, until it is opened again. */
   readonly hide = (): void => {
     this.voice.hides()
@@ -271,26 +251,20 @@ export class SpotTalk {
   /** The chat they are at, to say its words by; null, a new one, or none. */
   readonly chatNow = (): string | null => this.sessions.talked()
 
-  /** The person is at that talk now: what its agent does may take their keys for a moment. */
-  readonly isOpen = (session: string): boolean =>
-    this.now.stage === 'open' && this.now.session === session
-
   readonly stop = (): void => {
     for (const stop of this.stops) stop()
     this.fresh.stop()
     this.sessions.stop()
   }
 
-  /** Its agent reaches nothing any more, and asks nothing. */
+  /** It is in no app any more. */
   private drop(session: SessionId): void {
-    dropHandsAsk(session)
     this.holds.drop(session, this.now.desk)
   }
 
   /** The machine told something: a talk of the stack may be done. */
   private follow(): void {
     this.turns.heard()
-    this.turns.asksNoMore()
     this.holds.settle(this.turns.isBusy)
     const works = overIn(this.now.works, this.turns.isBusy)
     if (works === null) return

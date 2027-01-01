@@ -19,7 +19,6 @@ import type {
   RoutePort,
   PageStore,
   WebPages,
-  WingPort,
   WorkspaceAsks,
 } from '@localix-code/ui'
 import {
@@ -118,8 +117,6 @@ export interface MachineWindowDeps extends MachineWay {
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
   readonly quiet?: true
-  /** Localix Wing beside the window of this computer: its chats' agents reach the person's apps. */
-  readonly wing?: WingPort | null
   /** The window is not the workspace's but the one over another app (`spot/spot-window.ts`): its chats
    *  are served by the workspace's, and its chips point at screens of its own. */
   readonly instead?: {
@@ -301,7 +298,6 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     const window = agentWindow(
       { store, docs: live.docs, files: () => readers.files, act: (intent) => intents.act(intent) },
       pages && deps.probes && deps.hands ? { pages, probes: deps.probes } : null,
-      deps.wing ?? null,
     )
     releases.push(window.release)
     return window

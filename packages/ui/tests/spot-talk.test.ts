@@ -151,10 +151,10 @@ test('an agent that is done by the time the page hears of it is not waited for',
 })
 
 /** Words of the person's own were asked, and the answer has a text for the app. */
-async function answered(puts: Parameters<typeof shell>[2]) {
+async function answered(puts: Parameters<typeof shell>[1]) {
   const at = machine()
   const page = { ...LOOK, text: '', spot: { ...LOOK.spot, path: [] } }
-  const sh = shell(() => LOOK, undefined, puts)
+  const sh = shell(() => LOOK, puts)
   const talk = new SpotTalk(at.store, sh.port, () => ['en'])
   sh.tell(opened(page))
   at.answer()

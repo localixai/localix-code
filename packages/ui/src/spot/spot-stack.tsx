@@ -25,9 +25,6 @@ import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
 import { keyWords, withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
 import { AppIcon, SessionIcon } from './app-icon.tsx'
-import type { HandsAsk } from './hands-ask.ts'
-import { useHandsAsks } from './hands-ask.ts'
-import { HandsAsked } from './hands-asked.tsx'
 import { askIn, othersAsking, useAsked } from './spot-asked.ts'
 import { saysOf } from './spot-face.ts'
 import { usePictured } from './spot-leaves.ts'
@@ -46,7 +43,6 @@ export interface Stood {
   /** What leads it where it is in none. */
   readonly led: SessionMarkProps
   readonly session: SessionView | undefined
-  readonly hands: HandsAsk | null
   readonly mark: Mark | null
   /** How it stands, in a word or two. */
   readonly is: string
@@ -58,9 +54,9 @@ export interface Stood {
 const UNLED: SessionMarkProps = { of: undefined, svg: null, picture: null }
 
 /** How a talk stands: a question first, since the agent waits for it. */
-function stoodOf(work: Work, session: SessionView | undefined, hands: HandsAsk | null): Stood {
-  const all = { id: work.session, name: work.app.name, work, led: UNLED, session, hands }
-  if (hands !== null || (session?.asks.length ?? 0) > 0)
+function stoodOf(work: Work, session: SessionView | undefined): Stood {
+  const all = { id: work.session, name: work.app.name, work, led: UNLED, session }
+  if ((session?.asks.length ?? 0) > 0)
     return { ...all, mark: 'warn', is: 'Asks you', says: 'Asks you' }
   const last = session === undefined ? null : saysOf(shownSession(session).items)
   if (work.ended) {
@@ -82,7 +78,6 @@ const askerOf = (row: SessionRow, session: SessionView | undefined, marks: Marks
   work: null,
   led: { of: row, ...picturesOf(row, marks) },
   session,
-  hands: null,
   mark: 'warn',
   is: 'Asks you',
   says: folderName(row.cwd) || 'Asks you',
@@ -93,23 +88,17 @@ export function useStack(
   works: readonly Work[],
   { talk, view, state }: { talk: SpotTalk; view: ViewState; state: SpotState },
 ) {
-  const hands = useHandsAsks()
   const { later } = talk.coming
   const folded = useSyncExternalStore(later.subscribe, later.now)
   const [picked, setPicked] = useState<unknown>(null)
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const others = useMemo(() => othersAsking(view, state), [view, state, hands])
+  const others = useMemo(() => othersAsking(view, state), [view, state])
   useAsked(others, view)
-  const handsOf = (id: string) => hands.get(id) ?? null
   const all = [
-    ...works.map((work) => stoodOf(work, view.open[work.session], handsOf(work.session))),
+    ...works.map((work) => stoodOf(work, view.open[work.session])),
     // One whose question is not here yet has nothing to say.
     ...others
       .filter(({ id }) => askIn(view, id) !== null)
-      .map((row) => ({
-        ...askerOf(row, view.open[row.id], marksOf(view)),
-        hands: handsOf(row.id),
-      })),
+      .map((row) => askerOf(row, view.open[row.id], marksOf(view))),
   ]
   const askOf = ({ id }: Stood): unknown => askIn(view, id)
   const standing = all.filter((each) => each.mark === 'warn' && !folded.includes(askOf(each)))
@@ -260,7 +249,7 @@ function Elsewhere(props: {
   useVoiceAnswer(yesOrNo(open, fold))
   const keys = useYesNoKeys<HTMLDivElement>(open, fold)
   return (
-    <div {...keys} className="lx-hands-asked">
+    <div {...keys} className="lx-asked-there">
       <span className="lx-spot-words">{says === '' ? 'A question' : says}</span>
       <Button small look="ink" hint="⏎" onClick={open}>
         Answer
@@ -298,7 +287,7 @@ export function StackAsk({
   readonly alone: boolean
   readonly fold: () => void
 }) {
-  const { name, session, hands } = stood
+  const { name, session } = stood
   const [ask] = session?.asks ?? []
   const keyed = useHasKeys()
   const box = usePictured<HTMLElement>()
@@ -317,9 +306,7 @@ export function StackAsk({
     open()
   }
   const card =
-    hands !== null ? (
-      <HandsAsked ask={hands} />
-    ) : session !== undefined && ask !== undefined && isPressed(ask) ? (
+    session !== undefined && ask !== undefined && isPressed(ask) ? (
       <Asks session={session} />
     ) : (
       <Elsewhere

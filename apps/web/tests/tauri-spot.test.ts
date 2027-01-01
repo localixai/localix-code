@@ -151,11 +151,3 @@ test('an idea is kept with its day, and with its page where it has one', async (
   ])
   expect(sent[0]?.['date']).toMatch(/^\d{4}-\d\d-\d\d$/)
 })
-
-test('one command of the app’s menu is asked for by its path, and no other menu', async () => {
-  const items = [{ path: ['File', 'Export As…'], keys: '', on: true }]
-  const { spot, asked } = shell(() => Promise.resolve({ items }))
-  expect(await spot.command(1, ['File', 'Export As…'])).toEqual(items)
-  const args = { path: ['File', 'Export As…'] }
-  expect(asked).toEqual([['anywhere_ask', { desk: 1, what: 'commands', args }]])
-})

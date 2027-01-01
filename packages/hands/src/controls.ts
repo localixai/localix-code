@@ -135,9 +135,6 @@ const narrowed = <T>(found: readonly T[], keep: (one: T) => boolean): readonly T
 const fits = (one: Pick<Control, 'role' | 'holds'>, op: Purpose): boolean =>
   op === 'in' ? one.holds === true : one.role !== 'text' && (MEANT[op]?.test(one.role) ?? true)
 
-/** Whether a control is one that is written in, picked from or set. */
-export const isField = (one: Control): boolean => fits(one, 'type')
-
 /** The frame of another site a control is in, as its ref carries it (`f2` of `f2e12`); none for the
  *  page's own. */
 const frameOf = (one: Control): string | undefined => /^f\d+(?=e)/.exec(one.ref)?.[0]
@@ -192,7 +189,7 @@ const isBare = ({ name, role }: Control, sought: string): boolean => {
 }
 
 /** What parts a menu command's path, whose last part is its own name. */
-export const STEP = ' › '
+const STEP = ' › '
 const lastOf = (name: string): string => name.split(STEP).at(-1) ?? name
 
 /** Whether a name has the other in it, or is the same command of another menu. */
@@ -277,7 +274,7 @@ function missing(
 const WRITTEN = /^(textbox|searchbox)$/
 
 /** Of those that are called the same the ones `op` is likelier for. */
-export function likelier<T extends Pick<Control, 'role' | 'holds' | 'away'>>(
+function likelier<T extends Pick<Control, 'role' | 'holds' | 'away'>>(
   all: readonly T[],
   op: Purpose,
 ): readonly T[] {

@@ -213,7 +213,6 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
         devices={query.get('devices')}
         beside={besideOf(query.get('beside'))}
         hears={query.has('hears')}
-        mac={query.get('mac')}
         update={query.get('update')}
       />
     ) : (

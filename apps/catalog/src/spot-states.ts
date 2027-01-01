@@ -32,8 +32,8 @@ export interface SpotFrame {
   readonly answer?: string
   readonly busy?: true
   readonly types?: string
-  /** What it asks: a press it may not do unasked, one with a long list and a long text in it, or leave to run a command. */
-  readonly asks?: 'press' | 'many' | 'run'
+  /** What it asks: leave to run a command. */
+  readonly asks?: 'run'
   /** The row chosen in the line's menu; empty, the menu stands open. */
   readonly more?: string
   /** Left while its agent works, then another app, left before its agent is done. */
@@ -42,8 +42,6 @@ export interface SpotFrame {
   readonly next?: Look
   /** Words of the person's own, asked at once. */
   readonly own?: string
-  /** Its agent has said that all is done, and still writes. */
-  readonly done?: true
   /** Then a session is begun anew, and these are the words asked in it. */
   readonly anew?: string
   /** The sessions are open to choose from. */
@@ -272,11 +270,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   folded: { label: 'Folded, with nothing at work', told: null },
   works: { label: 'Folded, with other sessions', ...LEFT },
-  'works-asks': {
-    label: 'A press asked from another app',
-    ...LEFT,
-    asks: 'press',
-  },
   'works-runs': {
     label: 'A command asked from another app',
     ...LEFT,
@@ -287,7 +280,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     label: 'Open, and another app asks',
     ...LEFT,
     next: blank,
-    asks: 'press',
+    asks: 'run',
   },
   'other-questions': OTHERS.questions,
   'other-runs': OTHERS.runs,

@@ -122,11 +122,6 @@ export class SpotComing {
     if (!this.window.state().away && !this.asks()) this.opens('answer', desk)
   }
 
-  /** A chat comes here from Localix Code's window, with the app its agent has opened. */
-  brings(desk: number): void {
-    this.opens('answer', desk)
-  }
-
   /** A question stands there, unfolded. */
   private asks(): boolean {
     const { view } = this.store.snapshot()

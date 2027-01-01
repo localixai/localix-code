@@ -7,8 +7,8 @@ import { afterAll, afterEach, expect, test } from 'bun:test'
 import type { TurnView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { dropHandsAsk } from '../src/spot/hands-ask.ts'
 import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
+import { MEANT_AFTER } from '../src/lib/meant.ts'
 import { openPage } from './support/page.ts'
 import { drawnSpot, known } from './support/spot-drawn.ts'
 import { LOOK } from './support/spot.ts'
@@ -22,7 +22,6 @@ let stop = () => {}
 afterEach(async () => {
   await act(async () => {
     stop()
-    dropHandsAsk(known('s2'))
     endCall()
   })
   document.body.innerHTML = ''
@@ -39,12 +38,14 @@ async function drawn(turn: TurnView['state'] = 'idle') {
   return at
 }
 
-const question = () => document.querySelector<HTMLElement>('.lx-hands-asked')
+const question = () => document.querySelector<HTMLElement>('.lx-spot-ask .lx-ask')
 const key = (name: string) =>
   act(async () => {
     const event = new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
     ;(document.activeElement ?? document.body).dispatchEvent(event as unknown as Event)
   })
+/** A question takes no answer in its first moment (`lib/meant.ts`). */
+const stands = () => act(() => Bun.sleep(MEANT_AFTER + 20))
 /** The system gives this window the keys, and its web view puts them on the first button. */
 const comes = () =>
   act(async () => {
@@ -110,9 +111,13 @@ test('a question stands on over that line, and is answered there', async () => {
   expect(keys()).toBe(true)
   await comes()
   expect(document.activeElement === question()).toBe(true)
+  await stands()
   await key('Escape')
   // No to the question, and not to the line.
-  expect([question(), document.querySelector('.lx-spot-refused') !== null]).toEqual([null, true])
+  expect([question() === null, document.querySelector('.lx-spot-refused') !== null]).toEqual([
+    true,
+    true,
+  ])
 })
 
 test('called to a question, a call’s card has the keys for as long as that stands', async () => {
@@ -130,8 +135,9 @@ test('called to a question, a call’s card has the keys for as long as that sta
   expect(keys()).toBe(true)
   await comes()
   expect(document.activeElement === question()).toBe(true)
+  await stands()
   await key('Escape')
-  expect([question(), keys()]).toEqual([null, false])
+  expect([question() === null, keys()]).toEqual([true, false])
 })
 
 test('called to a question over an agent at work, the question has the keys', async () => {

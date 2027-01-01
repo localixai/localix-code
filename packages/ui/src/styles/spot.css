@@ -612,7 +612,7 @@ button.lx-spot-switch:active,
   display: none;
 }
 
-.lx-hands-asked {
+.lx-asked-there {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
@@ -620,25 +620,7 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
 }
 
-/* What the agent asks, and what is really done under it: all of both, with their own lines, each scrolled
-   where it is long, so that neither pushes the other or the two buttons out of sight. */
-.lx-hands-said,
-.lx-hands-of {
-  display: block;
-  max-height: 8lh;
-  white-space: pre-wrap;
-}
-
-.lx-hands-of {
-  color: var(--lx-fg-soft);
-}
-
-/* Under words that scroll, what is done begins apart from the line that fades. */
-.lx-hands-said:is([data-fade-start], [data-fade-end]) + .lx-hands-of {
-  margin-top: var(--lx-space-2);
-}
-
-.lx-spot-ask .lx-hands-asked {
+.lx-spot-ask .lx-asked-there {
   padding-block: 0 var(--lx-space-1);
   padding-inline: var(--lx-space-2) 0;
 }
@@ -656,7 +638,7 @@ button.lx-spot-switch:active,
 }
 
 /* The keys rest on the whole question: a ring round it would say nothing more. */
-.lx-hands-asked:focus {
+.lx-asked-there:focus {
   outline: none;
 }
 

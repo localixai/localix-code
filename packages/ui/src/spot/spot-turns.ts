@@ -3,7 +3,6 @@
  * the app shows, a picture of it where the button needs one, and from then on the talk is held by the
  * app it was asked in. An agent may have to be started first, so one just asked counts as at work.
  */
-import { sessionId } from '@localix-code/contracts'
 import type { DraftPart, SessionId } from '@localix-code/contracts'
 
 import { newPromptKey } from '../lib/prompt-key.ts'
@@ -12,7 +11,6 @@ import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import { shrinkCall } from '../voice/call.ts'
-import { dropHandsAsk, handsAsksNow } from './hands-ask.ts'
 import { bringsText, hasBegun } from './result.ts'
 import type { SpotHolds } from './spot-holds.ts'
 import type { SpotPort } from './spot-port.ts'
@@ -57,8 +55,6 @@ const pngOf = (address: string): string | null =>
 export class SpotTurns {
   /** Asked, and its agent has not begun yet: with how much the talk held as it was asked. */
   private readonly starting = new Map<SessionId, number>()
-  /** Chats whose agent asks something of an app just now: at work, though the page may not have them yet. */
-  private readonly calling = new Map<SessionId, number>()
   /** The hold on the app something was asked over last. */
   sentOver: number | null = null
   /** The last messages, by their chip's address: each keeps the window it went from, which may be left, or be over an app that
@@ -74,43 +70,8 @@ export class SpotTurns {
   ) {}
 
   /** Its agent is at work, or about to be. */
-  readonly isBusy = (id: SessionId): boolean => {
-    const chat = this.store.snapshot().view.open[id]
-    if (chat?.open !== 'live' && this.calling.has(id)) return true
-    return BUSY[chat?.turn.state ?? 'idle'] || this.isStarting(id)
-  }
-
-  /** The machine's own list says that its turn is over, though a call of it may wait here still. */
-  private isOver(id: SessionId): boolean {
-    const row = this.store.snapshot().view.sessions.find((one) => one.id === id)
-    return row !== undefined && !BUSY[row.turn] && !this.isStarting(id)
-  }
-
-  /** What the hands ask goes with the turn that asked: over or stopped, it needs no answer, in whichever chat and with no app open for it. */
-  asksNoMore(): void {
-    for (const { chat } of handsAsksNow()) {
-      const id = sessionId(chat)
-      if (id !== null && (!this.isBusy(id) || this.isOver(id))) dropHandsAsk(id)
-    }
-  }
-
-  /** Its agent asks something of an app, until the returned call: `last`, that has completed what was asked. */
-  calls(id: SessionId): (last: boolean) => void {
-    this.calling.set(id, (this.calling.get(id) ?? 0) + 1)
-    this.finishes(id, false)
-    return (last) => {
-      this.finishes(id, last)
-      const left = (this.calling.get(id) ?? 1) - 1
-      if (left > 0) this.calling.set(id, left)
-      else this.calling.delete(id)
-    }
-  }
-
-  private finishes(id: SessionId, is: boolean): void {
-    const { finished } = this.window.state()
-    if (is) this.window.set({ finished: id })
-    else if (finished === id) this.window.set({ finished: null })
-  }
+  readonly isBusy = (id: SessionId): boolean =>
+    BUSY[this.store.snapshot().view.open[id]?.turn.state ?? 'idle'] || this.isStarting(id)
 
   readonly isStarting = (id: SessionId): boolean => this.starting.has(id)
 
@@ -126,8 +87,6 @@ export class SpotTurns {
   heard(): void {
     const { open } = this.store.snapshot().view
     for (const [id, held] of this.starting) if (hasBegun(open[id], held)) this.begun(id)
-    const { finished } = this.window.state()
-    if (finished !== null && !this.isBusy(finished)) this.finishes(finished, false)
   }
 
   /** The message whose chip has that address; null, none went with it. */
@@ -186,7 +145,7 @@ export class SpotTurns {
       this.begun(session)
       follow()
     }, STARTS_MS)
-    set({ asked: at, starting: true, finished: null, note: null, fell: null, kept: null })
+    set({ asked: at, starting: true, note: null, fell: null, kept: null })
     this.sentOver = desk
     const all = [...this.goes(at, parts), ...pictureOf(picture)]
     this.store.host.post({ type: 'prompt', session, key: newPromptKey(), parts: all })

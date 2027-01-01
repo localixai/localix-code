@@ -5,7 +5,6 @@
  */
 import { afterEach, expect, setSystemTime, test } from 'bun:test'
 
-import { askHands, handsAskNow } from '../src/spot/hands-ask.ts'
 import type { Look } from '../src/spot/spot-port.ts'
 import { STILL_MS } from '../src/spot/spot-kept.ts'
 import { atRest } from '../src/spot/spot-state.ts'
@@ -222,18 +221,6 @@ test('one just asked is at work before its agent has said so', async () => {
   expect(await brief()).toContain('1| teh cat')
 })
 
-test('a question of its hands goes with the turn that asked it, seen or not', async () => {
-  const { talk, asks, tells } = begun()
-  await asks(LOOK, 1, 's1', false)
-  tells('s1', turn('running'))
-  const asked = askHands('s1', 'Press “Send” in Mail?', 'Press')
-  tells('s1', turn('running'))
-  expect(handsAskNow('s1')).not.toBeNull()
-  tells('s1', turn('idle'))
-  expect(await asked).toBe(false)
-  expect([handsAskNow('s1'), talk.state().works[0]?.ended]).toEqual([null, true])
-})
-
 test('brought back from the corner, its agent goes on in the hold it began in', async () => {
   const { tell, tells, talk, now, asks, called, due } = begun()
   await asks(titled('Cats'), 1, 's1', false)
@@ -245,14 +232,12 @@ test('brought back from the corner, its agent goes on in the hold it began in', 
   tell(opened(titled('Sent'), 2, 1))
   expect(now()).toEqual(['s1', 'fix'])
   expect(talk.state().works).toEqual([])
-  expect(talk.isOpen('s1')).toBe(true)
   // However long its question waited, what it was about can still be done.
   tells('s1', turn('running'))
   for (const each of due) each()
   expect(talk.places.under('s1').at(-1)?.desk).toBe(1)
   expect(called).not.toContain('release 1')
   talk.leave()
-  expect(talk.isOpen('s1')).toBe(false)
   expect(called.slice(-2)).toEqual(['release 2', 'folds'])
   expect(talk.state().works).toMatchObject([{ session: 's1', desk: 1 }])
   // Asked anew it is in the new hold, and the old one ends as the agent does.

@@ -17,7 +17,6 @@ import { AbilitiesProvider } from '../src/abilities.tsx'
 import { FormAskCard } from '../src/dock/form-ask.tsx'
 import { PermissionAskCard } from '../src/dock/permission-ask.tsx'
 import { HostProvider } from '../src/host.tsx'
-import { HandsAsked } from '../src/spot/hands-asked.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { openPage, typeInto } from './support/page.ts'
 
@@ -206,39 +205,6 @@ test('↓ past the last answer, or a letter, goes into an answer of one’s own,
   expect(box.querySelector('.lx-choice[data-marked]')?.textContent).toContain('y')
   press('h')
   expect(document.activeElement === own).toBe(true)
-})
-
-test('the agent’s hands are let by Return and refused by Escape', () => {
-  const said: string[] = []
-  const ask = {
-    words: 'Send it?',
-    yes: 'Send',
-    allow: () => said.push('yes'),
-    refuse: () => said.push('no'),
-  }
-  shown(<HandsAsked ask={ask} />)
-  press('Enter')
-  press('Escape')
-  expect(said).toEqual(['yes', 'no'])
-})
-
-test('all that the hands are to do is told, every line of it', () => {
-  const words = 'Write it?\nType “Dear Anna,\nsee you.\nAda” in Mail'
-  const { box } = shown(
-    <HandsAsked ask={{ words, yes: 'Type', allow: () => undefined, refuse: () => undefined }} />,
-  )
-  expect(box.querySelector('.lx-hands-of')?.textContent).toBe(
-    'Type “Dear Anna,\nsee you.\nAda” in Mail',
-  )
-})
-
-test('the agent’s own words have their lines, and what is really done stands apart from them', () => {
-  const words = 'Send these?\u2028- Anna\u2028- Boris\nPress “Send” in Mail'
-  const { box } = shown(
-    <HandsAsked ask={{ words, yes: 'Press', allow: () => undefined, refuse: () => undefined }} />,
-  )
-  expect(box.querySelector('.lx-hands-said')?.textContent).toBe('Send these?\n- Anna\n- Boris')
-  expect(box.querySelector('.lx-hands-of')?.textContent).toBe('Press “Send” in Mail')
 })
 
 for (const type of ['integer', 'number'] as const)

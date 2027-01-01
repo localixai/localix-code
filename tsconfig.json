@@ -29,8 +29,6 @@
     "packages/contracts/tests",
     "packages/patch/src",
     "packages/patch/tests",
-    "packages/program/src",
-    "packages/program/tests",
     "packages/view/src",
     "packages/view/tests",
     "packages/core/src",

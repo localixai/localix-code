@@ -3,7 +3,6 @@
  * it, and what a call answers before it is put into words.
  */
 import type { ActOp, Control, Purpose } from './control.ts'
-import type { Tree } from './program/tree.ts'
 import type { Notice, PageText, PageView, ToolbarControl } from './reading.ts'
 
 /** The probe's snapshot of a page, as far as reading and acting need. */
@@ -108,11 +107,6 @@ export interface PagePort {
   /** Until something in the page has changed, or for so long: false, nothing has; absent where a page does not tell. */
   readonly changed?: (mostMs: number) => Promise<boolean | void>
   readonly read: (offset: number, limit: number) => Promise<PageText>
-  /** The page as things in one another, for a program: what is in view of it, with `all` what is scrolled away too, or all of the
-   *  part `within` a ref; absent where nobody runs one. */
-  readonly tree?: (ask: { readonly within?: string; readonly all?: boolean }) => Promise<Tree>
-  /** The commands of the menu bar, each by its path; absent where there is none. */
-  readonly commands?: () => Promise<readonly string[]>
   /** What the page told since it was last asked. */
   readonly told: () => readonly Notice[]
   /** How this call answers a dialog the page opens (null: it agrees to nothing); absent where

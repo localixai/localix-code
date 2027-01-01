@@ -1,8 +1,7 @@
 /**
  * The keys of the window over other apps, before the composer hears them: with nothing written
- * Return does what the window offers first (a button, else putting the answer in); Command and a number presses a button, with N begins a new session, and with Shift and A lists those there are. Escape says no to what the agent's hands
- * ask; else it leaves the window once nothing in it (a menu, a list) wanted it, and Command and W
- * leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
+ * Return does what the window offers first (a button, else putting the answer in); Command and a number presses a button, with N begins a new session, and with Shift and A lists those there are. Escape leaves the window once nothing in it
+ * (a menu, a list) wanted it, and Command and W leaves it whatever is open. A letter typed at a window that is one line shows its field and stands
  * in it. An agent at work goes on: only its Stop ends it.
  * While a voice is heard Return ends it and Escape drops it, whatever has the focus, and no button is pressed.
  */
@@ -16,8 +15,6 @@ interface SpotKeyActs {
   readonly empty: () => boolean
   readonly enter: () => void
   readonly deed: (at: number) => void
-  /** No to the question that stands; false, there is none. */
-  readonly refuse: () => boolean
   /** The voice that is heard; null, nobody speaks. */
   readonly voice: () => Spoken | null
   /** Shows the field with the caret in it; null, it is there. */
@@ -35,7 +32,7 @@ const isTaken = (event: KeyboardEvent): boolean => {
   return (
     document.querySelector('.lx-in-page, .lx-dialog') !== null ||
     (at instanceof Element &&
-      (at.closest('button, [role="menu"], [role="listbox"], .lx-ask, .lx-hands-asked') !== null ||
+      (at.closest('button, [role="menu"], [role="listbox"], .lx-ask, .lx-asked-there') !== null ||
         at.getAttribute('aria-expanded') === 'true'))
   )
 }
@@ -64,10 +61,7 @@ function voicePress(key: string, voice: Spoken | null): (() => void) | null {
 /** What a key alone does before the composer has it; null, it is the composer's. */
 function pressOf(key: string, acts: SpotKeyActs): (() => void) | null {
   // Before the composer, whose Escape would stop the agent.
-  if (key === 'Escape')
-    return () => {
-      if (!acts.refuse()) acts.leave()
-    }
+  if (key === 'Escape') return acts.leave
   if (acts.write !== null || !acts.empty()) return null
   return key === 'Enter' ? acts.enter : null
 }
