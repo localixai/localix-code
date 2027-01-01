@@ -146,7 +146,7 @@ impl Speeches {
 fn run(texts: &Receiver<One>, tell: &dyn Fn(Spoke), trouble: &dyn Fn(String)) {
     for one in texts {
         let voice = one.text.voice;
-        let said = guarded(|| one.say(tell)).unwrap_or_else(|why| Err(why.into()));
+        let said = guarded(|| one.say(tell)).unwrap_or_else(|why| Err(Unspoken::read(why)));
         // Of one that was told to end it is no matter how it did.
         let why = said.err().filter(|_| one.on()).map(|why| {
             trouble(why.to_string());

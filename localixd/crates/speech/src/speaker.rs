@@ -74,7 +74,7 @@ pub struct Speaker {
 }
 
 fn file(folder: &Path, name: &str) -> Result<Vec<u8>, Unspoken> {
-    std::fs::read(folder.join(name)).map_err(|why| format!("{name}: {why}").into())
+    std::fs::read(folder.join(name)).map_err(|why| Unspoken::read(format!("{name}: {why}")))
 }
 
 impl Speaker {
@@ -86,10 +86,11 @@ impl Speaker {
         let [lasts, reads, forms, sounds, known] = FILES;
         let net = |name: &str| {
             let opened = std::fs::File::open(folder.join(name));
-            let from = opened.map_err(|why| format!("{name}: {why}"))?;
+            let from = opened.map_err(|why| Unspoken::read(format!("{name}: {why}")))?;
             Net::read(BufReader::new(from)).map_err(|why| why.of(name))
         };
-        let threads = threads().map_err(|why| format!("no threads to speak on: {why}"))?;
+        let threads =
+            threads().map_err(|why| Unspoken::read(format!("no threads to speak on: {why}")))?;
         Ok(Self {
             threads,
             lasts: net(lasts)?,
@@ -97,7 +98,7 @@ impl Speaker {
             forms: net(forms)?,
             sounds: net(sounds)?,
             known: serde_json::from_slice(&file(folder, known)?)
-                .map_err(|why| format!("{known}: {why}"))?,
+                .map_err(|why| Unspoken::read(format!("{known}: {why}")))?,
         })
     }
 
@@ -108,7 +109,7 @@ impl Speaker {
     pub fn manner(folder: &Path, name: &str) -> Result<Manner, Unspoken> {
         let name = format!("{name}.json");
         let is: MannerFile = serde_json::from_slice(&file(folder, &name)?)
-            .map_err(|why| format!("{name}: {why}"))?;
+            .map_err(|why| Unspoken::read(format!("{name}: {why}")))?;
         Ok(Manner {
             pace: numbers(is.style_dp)?,
             sound: numbers(is.style_ttl)?,
@@ -128,7 +129,9 @@ impl Speaker {
     ) -> Result<Option<Vec<f32>>, Unspoken> {
         let made = || self.made(&signs(sentence, language, &self.known), manner, &on);
         // Guarded on the thread it is done on: that is where a panic says its place.
-        self.threads.install(|| guarded(made))?
+        self.threads
+            .install(|| guarded(made))
+            .map_err(Unspoken::read)?
     }
 
     fn made(

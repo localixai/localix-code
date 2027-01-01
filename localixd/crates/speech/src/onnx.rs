@@ -100,6 +100,9 @@ fn few(kind: u64, raw: &[u8], many: usize) -> Option<Vec<i8>> {
     }
 }
 
+/// What is wrong with a table whose numbers are not as many as its sides say.
+const OTHERS: &str = "other numbers than its shape has";
+
 fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
     let mut fields = Fields(bytes);
     let (mut dims, mut kind, mut name) = (Vec::new(), 0, String::new());
@@ -119,8 +122,7 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
     let dims: Vec<usize> = dims
         .into_iter()
         .map(|side| {
-            usize::try_from(side)
-                .map_err(|why| format!("a side of the net's numbers is negative: {why}"))
+            usize::try_from(side).map_err(|_negative| "a side of the net's numbers is negative")
         })
         .collect::<Result<_, _>>()?;
     let raw = raw.unwrap_or_default();
@@ -130,7 +132,7 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
         return if all.len() == many {
             Ok((name, Kept::Few(Packed { dims, all })))
         } else {
-            Err(format!("{name} has {} numbers for {dims:?}", all.len()).into())
+            Err(Unspoken::from(OTHERS).of(&name))
         };
     }
     let tensor = match kind {
@@ -165,14 +167,18 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
             reals.extend(twos.map(|two| half(u16::from_le_bytes(*two))));
             Tensor::real(dims, reals)
         }
-        other => return Err(format!("numbers of kind {other} are not known").into()),
+        other => {
+            return Err(Unspoken::read(format!(
+                "numbers of kind {other} are not known"
+            )));
+        }
     };
     let there = match &tensor.data {
         crate::tensor::Data::Real(all) => all.len(),
         crate::tensor::Data::Whole(all) => all.len(),
     };
     if there != many {
-        return Err(format!("{name} has {there} numbers for {:?}", tensor.dims).into());
+        return Err(Unspoken::from(OTHERS).of(&name));
     }
     Ok((name, Kept::Plain(tensor)))
 }

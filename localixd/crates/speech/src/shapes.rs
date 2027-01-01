@@ -18,7 +18,7 @@ pub(crate) fn place(at: i64, count: usize) -> Result<usize, Unspoken> {
             .and_then(|back| count.checked_sub(back))
     })
     .filter(|at| *at < count)
-    .ok_or_else(|| format!("no place {at} among {count}").into())
+    .ok_or_else(|| "a place there is not".into())
 }
 
 /// The same is done to either kind of numbers.
@@ -79,7 +79,7 @@ pub(crate) fn turned(a: &Tensor, order: &[i64]) -> Made {
             .collect::<Result<_, _>>()?
     };
     if order.len() != a.dims.len() || (0..order.len()).any(|side| !order.contains(&side)) {
-        return Err(format!("{order:?} is no order of {:?}", a.dims).into());
+        return Err("sides in no order of theirs".into());
     }
     let dims: Vec<usize> = order.iter().map(|&side| a.dims[side]).collect();
     if let (&[0, 2, 1], Data::Real(all)) = (&order[..], &a.data) {
@@ -107,12 +107,11 @@ pub(crate) fn wide(a: &Tensor, dims: Vec<usize>) -> Tensor {
 /// The whole of it, several times over along each side.
 pub(crate) fn tiled(a: &Tensor, times: &[i64]) -> Made {
     if times.len() != a.dims.len() {
-        return Err(format!("{:?} so many times: {times:?}", a.dims).into());
+        return Err("not as many times as there are sides".into());
     }
     let mut out = a.clone();
     for (side, &times) in times.iter().enumerate() {
-        let count =
-            usize::try_from(times).map_err(|why| format!("a negative number of times: {why}"))?;
+        let count = usize::try_from(times).map_err(|_negative| "a negative number of times")?;
         if count != 1 {
             let mut dims = out.dims.clone();
             dims[side] = dims[side].saturating_mul(count);
@@ -145,7 +144,7 @@ pub(crate) fn joined(all: &[&Tensor], side: usize) -> Made {
         one.dims.len() == dims.len() && sides.into_iter().all(|(at, (a, b))| at == side || a == b)
     };
     if side >= dims.len() || !all.iter().all(alike) {
-        return Err(format!("no side {side} of {dims:?} to join along").into());
+        return Err("no such side to join along".into());
     }
     let long = all.iter().map(|one| one.dims[side]);
     dims[side] = long.fold(0, usize::saturating_add);
@@ -235,7 +234,7 @@ pub(crate) fn between(
         };
         dims[side] = usize::try_from(many.max(0)).unwrap_or(0);
         from += usize::try_from(start).unwrap_or(0) * far[side].unsigned_abs();
-        far[side] *= isize::try_from(step).map_err(|why| format!("a step too far: {why}"))?;
+        far[side] *= isize::try_from(step).map_err(|_wide| "a step too far")?;
     }
     let data = of_either!(&a.data, all => picked(all, from, &dims, &far));
     Ok(Tensor { dims, data })
@@ -248,8 +247,7 @@ pub(crate) fn padded(a: &Tensor, pads: &[i64], with: Option<f32>) -> Made {
     for side in 0..rank {
         let count = |at: usize| {
             let more = pads.get(at).copied().unwrap_or(0);
-            usize::try_from(more)
-                .map_err(|why| Unspoken::from(format!("less than nothing at an end: {why}")))
+            usize::try_from(more).map_err(|_negative| Unspoken::from("less than nothing at an end"))
         };
         let (before, after) = (count(side)?, count(side + rank)?);
         if before == 0 && after == 0 {
@@ -265,7 +263,7 @@ pub(crate) fn padded(a: &Tensor, pads: &[i64], with: Option<f32>) -> Made {
             let mut dims = out.dims.clone();
             dims[side] = count;
             let Some(with) = with else {
-                let side = i64::try_from(side).map_err(|why| format!("too many sides: {why}"))?;
+                let side = i64::try_from(side).map_err(|_wide| "too many sides")?;
                 let stop = if at < 0 { i64::MAX } else { 1 };
                 return Ok(wide(&between(&out, &[at], &[stop], &[side], &[])?, dims));
             };

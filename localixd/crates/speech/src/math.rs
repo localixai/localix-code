@@ -130,7 +130,7 @@ pub(crate) fn level(a: &Tensor, scale: &Tensor, shift: &Tensor, least: f32) -> M
     let mut out = a.reals()?.to_vec();
     let long = scale.len();
     if long == 0 || a.dims.last() != Some(&long) || shift.len() != long {
-        return Err(format!("{:?} brought to the scale of {long}", a.dims).into());
+        return Err("rows brought to the scale of others".into());
     }
     out.par_chunks_mut(long).with_min_len(64).for_each(|row| {
         let count = count(long);
@@ -151,7 +151,7 @@ pub(crate) fn matrices(a: &Tensor, b: &Tensor) -> Made {
         return Err("rows by columns needs both".into());
     };
     if deep != b_deep {
-        return Err(format!("{:?} by {:?}", a.dims, b.dims).into());
+        return Err("rows by columns of another length".into());
     }
     let (x, y) = (a.reals()?, b.reals()?);
     let more = together(&[a_more, b_more])?;

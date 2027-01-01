@@ -44,7 +44,7 @@ impl<'a> Now<'a> {
 
     fn input(&self, at: usize) -> Result<&'a Tensor, Unspoken> {
         self.maybe(at)
-            .ok_or_else(|| format!("its input {at} is missing").into())
+            .ok_or_else(|| Unspoken::read(format!("its input {at} is missing")))
     }
 
     fn whole(&self, name: &str, else_: i64) -> i64 {

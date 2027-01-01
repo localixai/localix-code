@@ -18,7 +18,7 @@ pub(super) fn known(now: &Now) -> Made {
         .iter()
         .any(|all| all.len() != channels)
     {
-        return Err(format!("{channels} channels taught other than so many").into());
+        return Err("other channels than were taught".into());
     }
     let mut out = a.reals()?.to_vec();
     for (at, row) in out.chunks_mut(long.max(1)).enumerate() {
@@ -36,7 +36,7 @@ pub(super) fn known(now: &Now) -> Made {
 pub(super) fn conv(now: &Now) -> Made {
     let (a, weights) = (now.input(0)?, now.input(1)?);
     let ([times, channels, long], [goes, each, few]) = (&a.dims[..], &weights.dims[..]) else {
-        return Err(format!("{:?} with {:?}", a.dims, weights.dims).into());
+        return Err("a sound and weights that do not go together".into());
     };
     let apart = usize::try_from(now.wholes("dilations").first().copied().unwrap_or(1)).unwrap_or(1);
     if now.wholes("pads").iter().any(|&pad| pad != 0)
@@ -55,7 +55,7 @@ pub(super) fn conv(now: &Now) -> Made {
         return Err("channels in groups are not known".into());
     }
     if each.checked_mul(groups) != Some(*channels) {
-        return Err(format!("{:?} with {:?}", a.dims, weights.dims).into());
+        return Err("a sound and weights that do not go together".into());
     }
     let left = long - (few - 1) * apart;
     let mut out = Vec::with_capacity(counted(&[*times, *goes, left])?);
@@ -69,7 +69,7 @@ pub(super) fn conv(now: &Now) -> Made {
     if let Some(shift) = now.maybe(2) {
         let shift = shift.reals()?;
         if shift.len() != *goes {
-            return Err(format!("{goes} channels moved by {}", shift.len()).into());
+            return Err("channels moved by another number of them".into());
         }
         for (row, shift) in out.chunks_mut(left).zip(shift.iter().cycle()) {
             for one in row {

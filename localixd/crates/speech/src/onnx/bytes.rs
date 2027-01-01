@@ -72,5 +72,5 @@ impl<R: BufRead> Stream<R> {
 }
 
 fn unread(why: &std::io::Error) -> Unspoken {
-    format!("the net's file: {why}").into()
+    Unspoken::read(format!("the net's file: {why}"))
 }

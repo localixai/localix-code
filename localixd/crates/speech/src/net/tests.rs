@@ -146,3 +146,66 @@ fn rows_by_columns_are_turned_where_the_step_says_so_alone() {
     assert_eq!(made(&[("transB", Told::Whole(1))]), Ok(Ok(vec![5.0, 11.0])));
     assert!(made(&[("alpha", Told::Real(0.5))]).is_err());
 }
+
+/// S7: the signs of a text are an input like any other, so no step that fails says a number it was given, nor a shape made of them.
+#[test]
+fn no_step_that_fails_says_what_it_was_given() {
+    let signs = || wholes(&[1082, 1083, 1102]);
+    let shaped = || reals(&[3, 1082]);
+    let sides = [
+        ("axis", Told::Whole(0)),
+        ("perm", Told::Wholes(vec![0])),
+        ("transB", Told::Whole(1)),
+    ];
+    let steps = [
+        "Add",
+        "Pow",
+        "Equal",
+        "Where",
+        "Clip",
+        "PRelu",
+        "Softmax",
+        "LayerNormalization",
+        "BatchNormalization",
+        "MatMul",
+        "Gemm",
+        "Conv",
+        fuse::BLOCK,
+        "Cast",
+        "Concat",
+        "ConstantOfShape",
+        "Expand",
+        "Gather",
+        "Pad",
+        "ReduceSum",
+        "Reshape",
+        "Slice",
+        "Squeeze",
+        "Tile",
+        "Transpose",
+        "Unsqueeze",
+    ];
+    let mut fell = 0;
+    for does in steps {
+        for first in [signs(), reals(&[2, 3]), reals(&[1, 2, 3]), shaped()] {
+            for more in [signs(), shaped(), reals(&[4])] {
+                let takes = [
+                    first.clone(),
+                    more.clone(),
+                    more.clone(),
+                    more.clone(),
+                    more,
+                ];
+                if let Err(why) = done(does, &sides, &takes) {
+                    fell += 1;
+                    let why = why.to_string();
+                    assert!(
+                        !why.contains("108") && !why.contains("1102"),
+                        "{does}: {why}"
+                    );
+                }
+            }
+        }
+    }
+    assert!(fell > 100, "{fell}");
+}

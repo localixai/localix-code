@@ -121,7 +121,7 @@ pub(crate) fn counted(dims: &[usize]) -> Result<usize, Unspoken> {
     let count = dims.iter().try_fold(1, whole);
     count
         .filter(|count| *count <= MOST)
-        .ok_or_else(|| format!("too many numbers: {dims:?}").into())
+        .ok_or_else(|| "too many numbers".into())
 }
 
 /// How far apart neighbours of each side lie.
@@ -152,7 +152,7 @@ pub(crate) fn together(all: &[&[usize]]) -> Result<Vec<usize>, Unspoken> {
             if *to == 1 {
                 *to = side;
             } else if side != 1 && side != *to {
-                return Err(format!("{all:?} do not go together").into());
+                return Err("shapes that do not go together".into());
             }
         }
     }

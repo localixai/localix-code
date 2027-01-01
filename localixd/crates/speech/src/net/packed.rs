@@ -20,7 +20,7 @@ pub(super) fn unpacked(
     // All of them in one piece of the system's own memory, which it has back the moment they are let go; what is asked of the
     // allocator it may keep for later, hundreds of megabytes of a program that is silent.
     let many: usize = packed.values().map(|few| few.all.len()).sum();
-    let none = |why: std::io::Error| format!("no memory for the weights: {why}");
+    let none = |why: std::io::Error| Unspoken::read(format!("no memory for the weights: {why}"));
     let mut all = MmapMut::map_anon(many.max(1) * size_of::<f32>()).map_err(none)?;
     let mut end = 0;
     let mut parts = Vec::new();

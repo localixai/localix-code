@@ -169,7 +169,7 @@ fn shape(now: &Now) -> Made {
             }
             Ok(a.shaped(dims))
         }
-        other => Err(format!("the step {other} is not known").into()),
+        _ => Err("a step that is not known".into()),
     }
 }
 
@@ -180,7 +180,7 @@ fn first_of(one: &Tensor, else_: f32) -> Result<f32, Unspoken> {
 
 fn sides(all: &[i64]) -> Result<Vec<usize>, Unspoken> {
     all.iter()
-        .map(|&side| usize::try_from(side).map_err(|why| format!("a negative side: {why}").into()))
+        .map(|&side| usize::try_from(side).map_err(|_negative| "a negative side".into()))
         .collect()
 }
 
@@ -196,7 +196,7 @@ pub(super) fn reshaped(a: &Tensor, to: &[i64]) -> Made {
         dims[at] = a.count() / counted(&dims)?.max(1);
     }
     if counted(&dims)? != a.count() {
-        return Err(format!("{:?} is not {to:?}", a.dims).into());
+        return Err("another shape for not as many numbers".into());
     }
     Ok(a.shaped(dims))
 }
