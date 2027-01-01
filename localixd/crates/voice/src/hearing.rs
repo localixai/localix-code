@@ -43,6 +43,18 @@ impl Over {
     pub(crate) fn fell(&self, why: VoiceEnd) {
         self.0.get_or_init(|| Some(why));
     }
+
+    /// Whether nobody wants to hear of it any more.
+    ///
+    /// # Errors
+    /// It cannot go on.
+    pub(crate) fn forgotten(&self) -> Result<bool, Fell> {
+        match self.0.get() {
+            Some(Some(why)) => Err((*why).into()),
+            Some(None) => Ok(true),
+            None => Ok(false),
+        }
+    }
 }
 
 /// How a stretch of hearing came to its end.
@@ -98,11 +110,8 @@ impl<'a> Voice<'a> {
     /// The next part; none once nobody wants to hear more.
     fn next(&self) -> Result<Option<Part>, Fell> {
         let part = self.parts.recv().ok();
-        match self.over.0.get() {
-            Some(Some(why)) => Err((*why).into()),
-            Some(None) => Ok(None),
-            None => Ok(part),
-        }
+        let gone = self.over.forgotten()?;
+        Ok(part.filter(|_| !gone))
     }
 
     /// Holds the sound until its language is known.
@@ -134,6 +143,9 @@ impl<'a> Voice<'a> {
                 start.short();
                 if let Some(opening) = self.answers(start, spoken)? {
                     return Ok(End::Speaks(opening));
+                }
+                if self.over.forgotten()? {
+                    return Ok(End::Over);
                 }
                 if start.finishing {
                     return Ok(self.finished(String::new(), spoken));
