@@ -26,7 +26,7 @@ test('the field follows the voice', async ({ page }) => {
   expect(await field.evaluate((box) => box.scrollTop)).toBeGreaterThan(0)
 })
 
-test('a draft keeps its voice buttons and survives a call and cancelled dictation', async ({
+test('a draft keeps its microphone beside Send, and survives a cancelled dictation', async ({
   page,
 }) => {
   await page.goto('/?voice=waits')
@@ -35,10 +35,8 @@ test('a draft keeps its voice buttons and survives a call and cancelled dictatio
   const field = page.locator('.lx-composer .cm-content')
   await field.click()
   await page.keyboard.insertText('Check the last change')
-  for (const name of ['Call', 'Speak', 'Send'])
-    await expect(button(name)).toBeInViewport({ ratio: 1 })
-  await button('Call').click()
-  await button('Hang Up').click()
+  for (const name of ['Speak', 'Send']) await expect(button(name)).toBeInViewport({ ratio: 1 })
+  await expect(button('Call')).toHaveCount(0)
   await button('Speak').click()
   await expect(button('Done (Enter)')).toBeVisible()
   await page.keyboard.press('Escape')

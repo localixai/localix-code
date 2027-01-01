@@ -176,11 +176,10 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
   // switch, and the turn's hint past a minute (TERM-150).
   ...REMOTE_STORIES,
   'usage-warning': nearLimit,
-  'plan-silent': (now) => ({
-    state: { ...listState(now), limits: silentLimits(now) },
-    route: { kind: 'home' },
-    beats: [],
-  }),
+  'plan-silent': (now) => {
+    const quiet = story(now, session('s1', longTurn(now)))
+    return { ...quiet, state: { ...quiet.state, limits: silentLimits(now) } }
+  },
   'long-turn': (now) => story(now, session('s1', longTurn(now))),
   calls: (now) => story(now, session('s1', callsTurn(now))),
   'calls-live': (now) => story(now, callsLive(now)),

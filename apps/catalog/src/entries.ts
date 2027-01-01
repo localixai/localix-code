@@ -110,8 +110,8 @@ const OPENED: readonly (Shown & {
     label: 'Add to the message',
     group: 'Opened',
   },
-  { story: 'composer', point: '17% context used', label: 'Context used', group: 'Opened' },
-  { story: 'list', press: ['Usage'], label: 'Usage', group: 'Opened' },
+  { story: 'composer', point: '69% context used', label: 'Context used', group: 'Opened' },
+  { story: 'long', press: ['69% context used'], label: 'Usage', group: 'Opened' },
   {
     story: 'account-request',
     press: ['Limit this device'],

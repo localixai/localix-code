@@ -83,7 +83,7 @@ function useCompact(session: SessionView): (() => void) | null {
 }
 
 /**
- * Two at most: Speak, and beside it the one thing to do now. Send with words, Stop at work, and else a call.
+ * Two at most: Speak, and after it Send with words, Stop at work; with neither a call stands before it, so that the line ends where Done comes.
  * While recording, only Done stands at the end of the line.
  * Send comes as the person writes, and is pressed at once. Stop, and Speak where a button has gone, come up under the hand that has just
  * sent or stopped, and take no second press of a double click for their own.
@@ -101,6 +101,7 @@ function RoundButton(props: ToolbarProps) {
   if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
+      {ready || stop ? null : <CallButton session={session.id} />}
       <VoiceButton
         voice={voice}
         title={small?.speak}
@@ -109,9 +110,7 @@ function RoundButton(props: ToolbarProps) {
       />
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={pressed} />
-      ) : (
-        <CallButton session={session.id} />
-      )}
+      ) : null}
     </>
   )
 }

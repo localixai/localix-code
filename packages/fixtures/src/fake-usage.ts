@@ -63,7 +63,7 @@ export function planLimits(now: number, fiveHour = 42): PlanUsage[] {
 }
 
 export const SESSION_USAGE: UsageView = {
-  contextUsed: 34_500,
+  contextUsed: 138_000,
   contextSize: 200_000,
   cost: { amount: 0.42, currency: 'USD' },
   lastTurn: {

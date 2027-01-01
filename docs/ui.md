@@ -517,8 +517,8 @@ weight goes no further than 500 on a control and 600 on a title.
   (`composer/model/model-chip.tsx`: the agent's mark, 16 pt, the model's short name, the active
   effort level, a warning mode tag in `--orange` whenever the chosen mode lets the agent act
   unasked, and one down chevron — falling back to `composer/agent-options.tsx` only when an agent
-  exposes options without a model), then, from half the context used, the usage ring, and at the trailing end the
-  microphone and the one thing to do now: a call, Send with words, Stop at work. Nothing else: what has nothing to
+  exposes options without a model), then, from half the context used, the usage ring, and at the trailing end a call and the
+  microphone, or, with words or at work, the microphone and Send or Stop. Nothing else: what has nothing to
   say is not there (owner, 2027-01-01). Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
   a bottom sheet under a finger): the model browser above
   (a provider's name a label in the list's flow, never a band of its own that rows scroll under)
@@ -1226,7 +1226,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   may from its first message; in any other the button beside "+" lets it, or its agent's first try asks once, in the field's place: "Let this
   chat use the apps on this Mac?", Allow and Don't. A yes lets the very call that waited go on; a no holds, with nothing asked again, until the button is pressed.
   Pressed again, it ends that at once, a program at work too.
-- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands after the microphone in every composer, where Send comes with words and Stop at work (the handset is only the red one that ends it). The
+- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer, until there is something to send or to stop (the handset is only the red one that ends it). The
   microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no
   setting for it. While it is on the microphone is open whenever the agent is not at work, wherever the person is: a pause sends what was said (longer after a word nobody
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.

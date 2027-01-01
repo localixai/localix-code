@@ -3,7 +3,7 @@
  * frame of the asked width and height (the container's size, not the window's). Intents go
  * nowhere: what is shown is the state itself. A frame may name controls to press once it is drawn
  * (`press=Model: &press=Claude Code`), each by the start of its name, so it shows what they open
- * (a picker, a menu, a sheet), and one to point at (`point=17% context used`), so it shows what a
+ * (a picker, a menu, a sheet), and one to point at (`point=69% context used`), so it shows what a
  * pointer over it opens (a card); then the story's own keys are typed (`keys`, a search that finds
  * nothing). `data-pressed` on the page says all of it was done.
  */

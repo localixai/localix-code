@@ -198,7 +198,7 @@ test('Speak stands beside the one thing to do now, a call, Send or Stop, and rec
       .map((one) => one.getAttribute('aria-label') ?? '')
       .filter((name) => /^(Call|Speak|Send|Done|Stop|Cancel)/.test(name))
   }
-  expect(await buttons({})).toEqual(['Speak', 'Call'])
+  expect(await buttons({})).toEqual(['Call', 'Speak'])
   expect(await buttons({ ready: true })).toEqual(['Speak', 'Send'])
   expect(await buttons({ phase: 'listening' })).toEqual(['Done (Enter)'])
   expect(await buttons({ stop: true })).toEqual(['Speak', 'Stop (Escape)'])
