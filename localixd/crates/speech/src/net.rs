@@ -6,6 +6,7 @@ use crate::onnx::{self, Step, Told};
 use crate::shapes;
 use crate::tensor::Tensor;
 
+mod forms;
 mod fuse;
 mod packed;
 mod sound;
@@ -108,6 +109,7 @@ impl Net {
         });
         let out = out.into_iter().next().ok_or("the net gives nothing")?;
         let steps = packed::unpacked(steps, &mut taught, few)?;
+        forms::known(&steps, &taught)?;
         let steps = fuse::fused(steps, &taught);
         let mut done = vec![Vec::new(); steps.len()];
         let mut seen = std::collections::HashSet::from([out.clone()]);

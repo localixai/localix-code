@@ -250,3 +250,45 @@ fn no_step_that_fails_says_what_it_was_given() {
     }
     assert!(fell > 100, "{fell}");
 }
+
+/// A step of a kind that is computed in another form than the file means would give other numbers, and nobody would know.
+#[test]
+fn a_form_that_is_not_done_is_refused_as_the_net_is_read() {
+    let slope = |dims: &[usize]| HashMap::from([("slope".to_owned(), reals(dims))]);
+    let of = |does: &str, told: &[(&str, Told)], taught: &HashMap<String, Tensor>| {
+        let takes = vec!["x".to_owned(), "slope".to_owned()];
+        forms::known(
+            &[Step {
+                takes,
+                ..step(does, told, 1)
+            }],
+            taught,
+        )
+        .is_ok()
+    };
+    for (dims, is) in [
+        (&[1][..], true),
+        (&[1, 1], true),
+        (&[], true),
+        (&[2], false),
+        (&[0], false),
+    ] {
+        assert_eq!(of("PRelu", &[], &slope(dims)), is, "{dims:?}");
+    }
+    assert!(!of("PRelu", &[], &HashMap::new()), "one that is worked out");
+    let none = HashMap::new();
+    for (does, name, good, bad) in [
+        // Which side the fourth is, is known once the numbers are there.
+        ("Softmax", "axis", vec![-1, 3], vec![-2]),
+        ("LayerNormalization", "axis", vec![-1, 3], vec![-2]),
+        ("ReduceSum", "keepdims", vec![0], vec![1]),
+        ("Reshape", "allowzero", vec![0], vec![1]),
+    ] {
+        let of = |is: &i64| of(does, &[(name, Told::Whole(*is))], &none);
+        assert!(good.iter().all(of) && !bad.iter().any(of), "{does}");
+    }
+    assert!(of("Softmax", &[], &none) && !of("ReduceSum", &[], &none));
+    let along = |side| done("Softmax", &[("axis", Told::Whole(side))], &[reals(&[2, 3])]);
+    assert!(along(1).is_ok() && along(-1).is_ok());
+    assert!(along(0).is_err() && along(2).is_err());
+}

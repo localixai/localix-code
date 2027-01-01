@@ -60,9 +60,9 @@ pub(super) fn make(now: &Now) -> Made {
             let slope = now.input(1)?.reals()?.first().copied().unwrap_or(0.0);
             math::each(first?, |x| if x < 0.0 { x * slope } else { x })
         }
-        "Softmax" => math::shares(first?),
+        "Softmax" => math::shares(along_last(now)?),
         "LayerNormalization" => math::level(
-            first?,
+            along_last(now)?,
             now.input(1)?,
             now.input(2)?,
             now.real("epsilon", 1e-5),
@@ -89,6 +89,16 @@ pub(super) fn make(now: &Now) -> Made {
         "Conv" => conv(now),
         BLOCK => fuse::run(now),
         _ => shape(now),
+    }
+}
+
+/// What is computed along its last side, where that is the one that is meant (`forms.rs`).
+fn along_last<'a>(now: &Now<'a>) -> Result<&'a Tensor, Unspoken> {
+    let a = now.input(0)?;
+    if now.side(-1)? + 1 == a.dims.len() {
+        Ok(a)
+    } else {
+        Err("along another side than the last".into())
     }
 }
 
