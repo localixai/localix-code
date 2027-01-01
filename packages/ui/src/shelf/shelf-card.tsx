@@ -11,20 +11,35 @@ interface ToldProps {
   readonly press: () => void
 }
 
-/** What it says. A press anywhere on the words leads to the chat; the buttons are their own. */
-export const Told = ({ item, press }: ToldProps) => (
+/** A question with more to it than two buttons hold, whole: who asks, which leads to its chat, and the question as the chat has it. */
+export const ToldWhole = ({ item, press }: ToldProps) => (
+  <section className="lx-shelf-asks" aria-label={`${item.name} asks you`}>
+    <button type="button" className="lx-shelf-words" tabIndex={-1} onClick={press}>
+      <span className="lx-shelf-name">{item.name}</span>
+      <span className="lx-shelf-is" data-is="asks">
+        {WORDS.asks}
+      </span>
+    </button>
+    {item.asks}
+  </section>
+)
+
+/** What it says. A press anywhere on the words leads to the chat; the buttons are their own. `hint`: how else it can be answered. */
+export const Told = ({ item, press, hint }: ToldProps & { readonly hint?: string }) => (
   <div className="lx-shelf-told">
     <div className="lx-shelf-top">
       <button type="button" className="lx-shelf-words" tabIndex={-1} onClick={press}>
         <span className="lx-shelf-name">{item.name}</span>
         {item.stop === undefined ? (
           <span className="lx-shelf-is" data-is={item.is}>
-            {WORDS[item.is]}
+            {hint ?? WORDS[item.is]}
           </span>
         ) : (
           <span className="lx-shelf-gap" />
         )}
-        <span className="lx-shelf-says">{item.says}</span>
+        <span className="lx-shelf-says" data-is={item.is}>
+          {item.says}
+        </span>
       </button>
       {item.stop === undefined ? null : (
         <span className="lx-shelf-stop">

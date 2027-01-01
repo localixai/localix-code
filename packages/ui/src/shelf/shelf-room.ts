@@ -25,7 +25,7 @@ const ACROSS_REST = 4.5
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share
 
 /** The card, from the edge; upright it lies beside the shelf, else under it. */
-export const CARD = { wide: 300, high: 94, asks: 132 } as const
+const CARD = { wide: 300, high: 94, asks: 132 } as const
 /** The words of a call, beside the bar it is at rest. */
 const WORDS = { wide: 276, high: 60 } as const
 /** Between the body and what stands beside it. */

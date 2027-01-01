@@ -9,6 +9,7 @@ import { Shelf } from '@localix-code/ui/catalog'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { useAsking } from './shelf-asks.tsx'
 import { useActedCall } from './shelf-call.tsx'
 import { PouringShelf } from './shelf-chat-frame.tsx'
 
@@ -46,10 +47,10 @@ function itemsOf(many: boolean): readonly ShelfItem[] {
 
 /** What has come, a moment after the frame: the shelf looks out with it. */
 function useNews(items: readonly ShelfItem[], on: string | null) {
-  const [news, setNews] = useState<{ readonly id: string } | null>(null)
+  const [news, setNews] = useState<{ readonly id: string; readonly asks: boolean } | null>(null)
   useEffect(() => {
     const item = on === null ? undefined : items[Number(on)]
-    if (item !== undefined) setNews({ id: item.id })
+    if (item !== undefined) setNews({ id: item.id, asks: item.is === 'asks' })
   }, [items, on])
   return news
 }
@@ -61,14 +62,15 @@ function Frame({
   readonly stage: Stage | undefined
   readonly query: URLSearchParams
 }) {
-  const [items] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
+  const [plain] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
+  const items = useAsking(plain, query.get('asks'))
   const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
-  const call = useActedCall(query.get('call'), items[2])
+  const call = useActedCall(query.get('call'), query.has('asks') ? items[1] : items[2])
   const news = useNews(items, query.get('on'))
   if (query.has('pours'))
     return (
       <div className="catalog-screen" data-at={edge}>
-        <PouringShelf items={items} edge={edge} call={call} />
+        <PouringShelf items={items} edge={edge} call={call} news={news} />
       </div>
     )
   return (

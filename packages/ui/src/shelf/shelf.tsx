@@ -17,16 +17,15 @@ import { useEffect, useRef, useState } from 'react'
 
 import { MOTION } from '../motion/transitions.ts'
 import type { Edge } from '../lib/screen-edge.ts'
-import { Told } from './shelf-card.tsx'
+import type { Now } from './shelf-beside.tsx'
+import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
 import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
-import { CallSays, CallTold, Live, useLoud, useWords } from './shelf-live.tsx'
-import type { Mark } from './shelf-mark.tsx'
-import { ACTS, CALL, callMarks, One, OPEN, openMark, sessionMark } from './shelf-mark.tsx'
-import type { PaneCard } from './shelf-pane.tsx'
+import { Live, useLoud, useWords } from './shelf-live.tsx'
+import { CALL, One, OPEN } from './shelf-mark.tsx'
 import { ShelfPane } from './shelf-pane.tsx'
 import type { Full, Pane, Part, Room } from './shelf-room.ts'
-import { bodyAt, cardOf, FROM, markAt, partsOf, roomOf, sizeOf, wordsOf } from './shelf-room.ts'
+import { bodyAt, FROM, markAt, partsOf, roomOf, sizeOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
 import { ShelfStage } from './shelf-stage.ts'
 
@@ -56,12 +55,16 @@ function useGrown(isOpen: boolean, holds = false): MotionValue<number> {
 
 interface News {
   readonly id: string
+  /** It waits for the person. */
+  readonly asks?: boolean
 }
 
 /** The stage as it is now, which session it is at, and what the pointer, the keys and what comes do to it. */
 function useStage(held: Stage | undefined, news: News | null, dwells: (id: string) => void) {
   const [stage, setStage] = useState<Stage>('rest')
   const [pointed, setPointed] = useState<string | null>(null)
+  /** It looks out by itself, and nobody is at it. */
+  const [isPeeking, setPeeks] = useState(false)
   const told = useRef({ pointed, dwells })
   told.current = { pointed, dwells }
   const [by] = useState(
@@ -75,7 +78,8 @@ function useStage(held: Stage | undefined, news: News | null, dwells: (id: strin
   useEffect(() => {
     if (news === null) return
     setPointed(news.id)
-    by.peeks()
+    setPeeks(true)
+    by.peeks(news.asks === true ? 'asks' : 'said')
   }, [news, by])
   const now = held ?? stage
   return {
@@ -84,7 +88,14 @@ function useStage(held: Stage | undefined, news: News | null, dwells: (id: strin
     isLeft: stage === 'rest',
     by,
     pointed,
+    isPeeking,
+    /** The pointer is over it, or over what stands beside it. */
+    comes: () => {
+      setPeeks(false)
+      by.comes()
+    },
     points: (id: string) => () => {
+      setPeeks(false)
       setPointed(id)
       by.stays()
     },
@@ -148,7 +159,7 @@ function useStays(props: ShelfProps) {
   const isOpen = chat !== null
   const stays = useStage(isOpen ? 'card' : held, news, (id) => {
     // What asks is answered in its card, and the way to the chat is pressed.
-    const isAsking = items.some((item) => item.id === id && item.answers !== undefined)
+    const isAsking = items.some((item) => item.id === id && item.is === 'asks')
     if (isAsking || id === chat?.of || id === OPEN || isAct(id)) return
     // The voice of a call is its chat's.
     const of = id === CALL ? (call?.of ?? null) : id
@@ -162,69 +173,6 @@ function useStays(props: ShelfProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isLeft])
   return stays
-}
-
-const isAct = (id: string): boolean => ACTS.some((act) => act === id)
-
-/** The marks there are, in their order: a call's own first, then the sessions but for the one it is with, and the way to the chat. */
-function marksOf(
-  { pick, open, call = null }: ShelfProps,
-  shown: readonly ShelfItem[],
-): readonly Mark[] {
-  const sessions = shown.map((item) => sessionMark(item, pick))
-  const way = openMark(open, shown.length === 0)
-  if (call === null) return [...sessions, way]
-  const { of } = call
-  return [...callMarks(call, () => (of === null ? open() : pick(of))), ...sessions, way]
-}
-
-interface Beside {
-  readonly card: PaneCard | null
-  /** The mark it is of; -1, the bar itself. */
-  readonly at: number
-  /** The mark that is shown as pointed at. */
-  readonly marked: number | null
-}
-
-/** The card of that mark: a session's, or the call's; null, it has none. */
-function cardAt(
-  id: string,
-  { edge, pick, call = null }: ShelfProps,
-  shown: readonly ShelfItem[],
-  press: () => void,
-): PaneCard | null {
-  const item = shown.find((each) => each.id === id)
-  if (item !== undefined) {
-    const size = cardOf(edge, item.answers === undefined ? 0 : 1)
-    return { id, ...size, draws: <Told item={item} press={() => pick(id)} /> }
-  }
-  if (id !== CALL || call === null) return null
-  return { id, ...cardOf(edge, 0), draws: <CallTold call={call} press={press} /> }
-}
-
-/** What stands beside it, none with an open chat: one that is on no mark comes out of the way to it, which is the last. */
-function besideOf(
-  props: ShelfProps,
-  shown: readonly ShelfItem[],
-  marks: readonly Mark[],
-  now: { readonly stage: Stage; readonly pointed: string | null; readonly words: string },
-): Beside {
-  const { edge, chat = null, call = null } = props
-  const { stage, pointed, words } = now
-  const placeOf = (id: string | null) => marks.findIndex((mark) => mark.id === id)
-  if (chat !== null) {
-    const place = placeOf(chat.of === (call?.of ?? null) && call !== null ? CALL : chat.of)
-    const at = place < 0 ? marks.length - 1 : place
-    return { card: null, at, marked: at }
-  }
-  const at = Math.max(0, placeOf(pointed))
-  if (stage === 'rest' && call !== null && words !== '') {
-    const draws = <CallSays call={call} says={words} />
-    return { card: { id: ':words', ...wordsOf(edge), draws }, at: -1, marked: null }
-  }
-  if (stage !== 'card') return { card: null, at, marked: null }
-  const { id, press } = marks[at] ?? openMark(props.open, false)
-  return { card: cardAt(id, props, shown, press), at, marked: at }
 }
 
 /** Tells what is drawn in its room, each time that changes. */
@@ -242,10 +190,7 @@ function useDraws(
 }
 
 /** What stands on it, and where. */
-function useLaid(
-  props: ShelfProps,
-  now: { readonly stage: Stage; readonly pointed: string | null },
-) {
+function useLaid(props: ShelfProps, now: Now) {
   const { items, edge, call = null, chat = null } = props
   const words = useWords(chat === null ? call : null)
   const shown = onShelf(items.filter(({ id }) => call === null || id !== call.of))
@@ -264,8 +209,8 @@ function useLaid(
 
 export function Shelf(props: ShelfProps) {
   const { edge, call = null, chat = null } = props
-  const { stage, by, pointed, points, goes } = useStays(props)
-  const { marks, room, full, beside, at, isAsked } = useLaid(props, { stage, pointed })
+  const { stage, by, pointed, isPeeking, comes, points, goes } = useStays(props)
+  const { marks, room, full, beside, at, isAsked } = useLaid(props, { stage, pointed, isPeeking })
   const [pane, setPane] = useState<Pane | null>(null)
   const open = useGrown(stage !== 'rest', pane !== null)
   const live = useGrown(call !== null)
@@ -288,7 +233,7 @@ export function Shelf(props: ShelfProps) {
       }
       onKeyDown={(event) => (event.key === 'Escape' ? by.folds() : undefined)}
     >
-      <Body open={open} live={live} edge={edge} full={full} room={room} enter={by.comes} />
+      <Body open={open} live={live} edge={edge} full={full} room={room} enter={comes} />
       <ShelfPane
         card={beside.card}
         chat={chat?.draws ?? null}
@@ -296,7 +241,7 @@ export function Shelf(props: ShelfProps) {
         from={isBar ? FROM.live : FROM.open}
         edge={edge}
         room={room}
-        enter={by.comes}
+        enter={comes}
         stands={setPane}
       />
       {call === null ? null : (

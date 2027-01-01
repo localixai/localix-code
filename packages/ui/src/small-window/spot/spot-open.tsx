@@ -238,3 +238,10 @@ export function SpotOpen(props: OpenProps) {
     </div>
   )
 }
+
+/** It beside the shelf, which has the ground: Escape takes it back into that. */
+export const SpotBeside = ({ folds, ...open }: OpenProps & { readonly folds: () => void }) => (
+  <div className="lx-spot" onKeyDown={(event) => (event.key === 'Escape' ? folds() : undefined)}>
+    <SpotOpen {...open} />
+  </div>
+)

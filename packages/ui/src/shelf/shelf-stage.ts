@@ -10,8 +10,8 @@ const GOES_MS = 450
 /** So long on one card it is the chat itself they want. */
 const DWELLS_MS = 620
 const LEFT_MS = 600
-/** So long it shows by itself what has come, unless the pointer comes to it meanwhile. */
-const NEWS_MS = 5000
+/** So long it shows by itself what has come, unless the pointer comes to it meanwhile; a question, which an agent waits with, for longer. */
+const NEWS_MS = { said: 5000, asks: 14_000 } as const
 
 type Later = (run: () => void, ms: number) => () => void
 
@@ -32,10 +32,10 @@ export class ShelfStage {
   ) {}
 
   /** Something has come that is for the person: it looks out with that, and goes back by itself. */
-  readonly peeks = (): void => {
+  readonly peeks = (what: keyof typeof NEWS_MS = 'said'): void => {
     this.stop()
     this.goes('card')
-    this.stop = this.wait(() => this.goes('rest'), NEWS_MS)
+    this.stop = this.wait(() => this.goes('rest'), NEWS_MS[what])
   }
 
   /** The pointer is over it. */

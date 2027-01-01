@@ -97,6 +97,15 @@ test('with news it looks out by itself and goes back, unless the pointer comes t
   expect(seen.at(-1)).toBe('rest')
 })
 
+test('a question looks out for longer than what is only said', () => {
+  const { by, seen, passes } = shelf()
+  by.peeks('asks')
+  passes(13_000)
+  expect(seen).toEqual(['card'])
+  passes(1100)
+  expect(seen).toEqual(['card', 'rest'])
+})
+
 const item = (id: string, is: Standing): ShelfItem => ({
   id,
   name: id,

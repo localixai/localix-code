@@ -13,7 +13,7 @@ import {
 } from 'motion/react'
 import type { MotionValue, Transition } from 'motion/react'
 import { useMotionValueEvent } from 'motion/react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Edge } from '../lib/screen-edge.ts'
@@ -31,6 +31,8 @@ const GONE = { ...MOTION.out, duration: 0.09 }
 /** A card: whose it is, how deep and how long, its tip with it, and what is in it. */
 export interface PaneCard {
   readonly id: string
+  /** It is as large as what is in it, and those are only until that is laid out. */
+  readonly isNatural?: boolean
   readonly deep: number
   readonly long: number
   readonly draws: ReactNode
@@ -53,12 +55,12 @@ interface PaneProps {
 }
 
 /** The chat's own size, as it is laid out. */
-function useSize(isThere: boolean) {
+function useSize(of: string | null) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null)
   useLayoutEffect(() => {
     const node = box.current
-    if (!isThere || node === null) return setSize(null)
+    if (of === null || node === null) return setSize(null)
     const tell = () => {
       const { offsetWidth: width, offsetHeight: height } = node
       setSize((was) => (was?.width === width && was.height === height ? was : { width, height }))
@@ -67,7 +69,7 @@ function useSize(isThere: boolean) {
     const watch = new ResizeObserver(tell)
     watch.observe(node)
     return () => watch.disconnect()
-  }, [isThere])
+  }, [of])
   return { box, size }
 }
 
@@ -79,8 +81,9 @@ function useTarget(
   const foot = useRef<{ readonly since: number; at: number } | null>(null)
   const last = useRef<Pane | null>(null)
   // A chat that is not laid out yet has the place of the card it pours out of.
+  const isNatural = chat !== null || card?.isNatural === true
   if (chat !== null && size === null) return last.current
-  if (size === null) {
+  if (size === null || !isNatural) {
     foot.current = null
     last.current = null
     if (card === null) return null
@@ -170,12 +173,8 @@ function Lies(props: {
   )
 }
 
-export function ShelfPane(props: PaneProps) {
-  const { card, chat, edge, room, enter, at, from, stands } = props
-  const isChat = chat !== null
-  const { box: laid, size } = useSize(isChat)
-  const target = useTarget(props, size)
-  const springs = useSprings(at, from, target)
+/** The pane's outline and the box of what is in it, both read from the springs at each frame. */
+function useDrawn(springs: Springs, edge: Edge, room: Room) {
   const all = [springs.points, springs.middle, springs.from, springs.deep, springs.long]
   const path = useRef<SVGPathElement>(null)
   const outline = useTransform(
@@ -201,8 +200,57 @@ export function ShelfPane(props: PaneProps) {
     width: useTransform(all, of('width')),
     height: useTransform(all, of('height')),
   }
+  return { path, outline, box }
+}
+
+type LiesAt = Omit<Parameters<typeof Lies>[0], 'children'>
+
+/** The card, or the chat in its place: the one fades as the other comes. */
+function Inside({
+  card,
+  chat,
+  laid,
+  ...lies
+}: LiesAt &
+  Pick<PaneProps, 'card' | 'chat'> & { readonly laid: RefObject<HTMLDivElement | null> }) {
+  const isNatural = card?.isNatural === true
+  return (
+    <AnimatePresence initial={false}>
+      {card === null || chat !== null ? null : (
+        <Lies key={`${card.id} ${isNatural}`} {...lies}>
+          {isNatural ? (
+            <div ref={laid} className="lx-shelf-natural">
+              {card.draws}
+            </div>
+          ) : (
+            card.draws
+          )}
+        </Lies>
+      )}
+      {chat === null ? null : (
+        <Lies key=":chat" {...lies}>
+          <div ref={laid} className="lx-shelf-chat">
+            {chat}
+          </div>
+        </Lies>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** What its size is measured of: the chat, or a card as large as what is in it; null, it is given. */
+const measured = (card: PaneCard | null, chat: ReactNode): string | null => {
+  if (chat !== null) return card?.id ?? 'chat'
+  return card?.isNatural === true ? card.id : null
+}
+
+export function ShelfPane(props: PaneProps) {
+  const { card, chat, edge, room, enter, at, from, stands } = props
+  const { box: laid, size } = useSize(measured(card, chat))
+  const target = useTarget(props, size)
+  const { path, outline, box } = useDrawn(useSprings(at, from, target), edge, room)
   const isThere = target !== null
-  const { middle = 0, deep = 0, long = 0 } = target ?? {}
+  const { middle, deep, long } = target ?? { middle: 0, deep: 0, long: 0 }
   useEffect(() => {
     stands(isThere ? { middle, from, deep, long } : null)
   }, [stands, isThere, middle, from, deep, long])
@@ -212,7 +260,7 @@ export function ShelfPane(props: PaneProps) {
     <motion.div
       className="lx-shelf-card"
       data-there={isThere || undefined}
-      data-chat={isChat || undefined}
+      data-chat={chat !== null || undefined}
       style={whole}
       initial={false}
       animate={{ opacity: isThere ? 1 : 0 }}
@@ -227,20 +275,7 @@ export function ShelfPane(props: PaneProps) {
         />
       </svg>
       <motion.div className="lx-shelf-says-in" style={box} onPointerEnter={enter}>
-        <AnimatePresence initial={false}>
-          {card === null || isChat ? null : (
-            <Lies key={card.id} box={box} at={rest}>
-              {card.draws}
-            </Lies>
-          )}
-          {isChat ? (
-            <Lies key=":chat" box={box} at={rest}>
-              <div ref={laid} className="lx-shelf-chat">
-                {chat}
-              </div>
-            </Lies>
-          ) : null}
-        </AnimatePresence>
+        <Inside card={card} chat={chat} laid={laid} box={box} at={rest} />
       </motion.div>
     </motion.div>
   )

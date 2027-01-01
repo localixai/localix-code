@@ -15,6 +15,8 @@ export interface ShelfItem {
   readonly led: Pick<SessionMarkProps, 'of' | 'svg'>
   /** A question that a yes or a no answers, here, over whatever they are at; absent, it is answered in its chat. */
   readonly answers?: { readonly yes: string; readonly say: (is: boolean) => void }
+  /** All of a question that has more to it, as the chat asks it: it unfolds in the card once somebody is at that. */
+  readonly asks?: ReactNode
   /** Ends its work. */
   readonly stop?: () => void
 }
@@ -33,6 +35,8 @@ export interface OnCall {
   /** What is said now, by the person (`isHeard`) or the agent; empty, nothing. */
   readonly says: string
   readonly isHeard: boolean
+  /** Its session, which stands at the call and not among the others: what it asks is asked by the bar itself. */
+  readonly item?: ShelfItem | undefined
   readonly hold: () => void
   readonly end: () => void
   /** Hears how loud the person is, until the returned call. */

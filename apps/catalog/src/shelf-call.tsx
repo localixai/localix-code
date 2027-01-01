@@ -1,7 +1,7 @@
 /**
  * A call for the shelf's frames (`shelf-frame.tsx`): held in one phase (`&call=<phase>`), or acted (`&call=acted`), as one goes: the person speaks, the agent works and then answers, again and again.
  */
-import type { CallPhase, OnCall } from '@localix-code/ui/catalog'
+import type { CallPhase, OnCall, ShelfItem } from '@localix-code/ui/catalog'
 import { useEffect, useMemo, useState } from 'react'
 
 const none = () => undefined
@@ -62,10 +62,7 @@ function useTenths(isOn: boolean): number {
   return tenth
 }
 
-export function useActedCall(
-  asked: string | null,
-  of: { readonly id: string; readonly name: string } | undefined,
-): OnCall | null {
+export function useActedCall(asked: string | null, of: ShelfItem | undefined): OnCall | null {
   const [held, setHeld] = useState(false)
   const [over, setOver] = useState(false)
   const isOn = asked !== null && !over
@@ -93,6 +90,7 @@ export function useActedCall(
     clock: <time>{`${Math.floor(seconds / 60)}:${two(seconds % 60)}`}</time>,
     says,
     isHeard,
+    item: of,
     hold: () => setHeld((was) => !was),
     end: () => setOver(true),
     loud,

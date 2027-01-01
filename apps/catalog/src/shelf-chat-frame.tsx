@@ -5,7 +5,7 @@
 import type { SpotPort, SpotTold } from '@localix-code/ui'
 import { SpotTalk, UiScope } from '@localix-code/ui'
 import type { Edge, OnCall, ShelfItem } from '@localix-code/ui/catalog'
-import { Shelf, SpotOpen } from '@localix-code/ui/catalog'
+import { Shelf, SpotBeside } from '@localix-code/ui/catalog'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { machineOf } from './spot-machine.ts'
@@ -51,8 +51,9 @@ export function PouringShelf(props: {
   readonly items: readonly ShelfItem[]
   readonly edge: Edge
   readonly call: OnCall | null
+  readonly news: { readonly id: string; readonly asks?: boolean } | null
 }) {
-  const { items, edge, call } = props
+  const { items, edge, call, news } = props
   const { store, port, talk } = useTalk()
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
   const state = useSyncExternalStore(talk.subscribe, talk.state)
@@ -72,6 +73,7 @@ export function PouringShelf(props: {
       <Shelf
         items={items}
         call={call}
+        news={news}
         edge={edge}
         room={room}
         pick={(of) => setOpen({ of, kept: true })}
@@ -84,19 +86,15 @@ export function PouringShelf(props: {
             : {
                 of: open.of,
                 draws: (
-                  <div
-                    className="lx-spot"
-                    onKeyDown={(event) => (event.key === 'Escape' ? setOpen(null) : undefined)}
-                  >
-                    <SpotOpen
-                      state={state}
-                      talk={talk}
-                      port={port}
-                      view={view}
-                      over={null}
-                      others={null}
-                    />
-                  </div>
+                  <SpotBeside
+                    state={state}
+                    talk={talk}
+                    port={port}
+                    view={view}
+                    over={null}
+                    others={null}
+                    folds={() => setOpen(null)}
+                  />
                 ),
               }
         }
