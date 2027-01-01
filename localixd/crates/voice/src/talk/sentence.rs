@@ -1,6 +1,7 @@
 //! The sentence that is open: which of its words stay as it is heard again, and when it is over.
 
 use super::{BEFORE, LONGEST, MOMENT, SECOND, Talk};
+use crate::search::Written;
 use crate::spelling::{Word, bare, raised};
 
 /// Speech that words are taken to have come from, though a later hearing writes none.
@@ -45,11 +46,32 @@ fn parted(open: &[Word], begins: usize, end: usize) -> Option<usize> {
     there.or_else(|| all().max_by_key(apart))
 }
 
+/// The pieces of the words that are open, where those `kept` of what there `was`, which was written in `old`, stand before the
+/// `open` ones of `new`.
+fn after(
+    old: &[Written],
+    (was, kept): (&[Word], &[Word]),
+    new: Vec<Written>,
+    open: &[Word],
+) -> Vec<Written> {
+    if kept.is_empty() {
+        return new;
+    }
+    let begins = was.first().map_or(0, |word| word.from);
+    let stays = |one: &&Written| {
+        let of = |word: &Word| (word.from..=word.to).contains(&one.at);
+        one.at < begins || kept.iter().any(of)
+    };
+    let next = open.first().map_or(usize::MAX, |word| word.from);
+    let more = new.into_iter().filter(|one| one.at >= next);
+    old.iter().filter(stays).copied().chain(more).collect()
+}
+
 impl Talk<'_> {
     /// Takes what a hearing wrote in place of what is open. Words two in a row wrote are not taken away by one that wrote fewer
     /// and nothing in their place; nor are any by one that wrote nothing at all, where there was speech enough. `spoken`: how much
-    /// speech there was to hear.
-    pub(super) fn written(&mut self, words: Vec<Word>, spoken: usize) {
+    /// speech there was to hear; `wrote`: the pieces it was written in.
+    pub(super) fn written(&mut self, words: Vec<Word>, wrote: Vec<Written>, spoken: usize) {
         let near = |word: &Word, all: &[Word]| {
             let same = |other: &&Word| {
                 other.to.abs_diff(word.to) < SECOND / 2 && bare(&other.text) == bare(&word.text)
@@ -57,7 +79,7 @@ impl Talk<'_> {
             all.iter().any(|other| same(&other))
         };
         let was = std::mem::take(&mut self.open);
-        let wrote = !words.is_empty();
+        let (pieces, wrote) = (wrote, !words.is_empty());
         let mut open = words;
         if open.len() < was.len() {
             let first = open
@@ -67,8 +89,11 @@ impl Talk<'_> {
                 word.to < first && (near(word, &self.sure) || !wrote && self.spoken >= SURELY)
             };
             let mut kept: Vec<Word> = was.iter().filter(stays).cloned().collect();
+            self.wrote = after(&self.wrote, (&was, &kept), pieces, &open);
             kept.append(&mut open);
             open = kept;
+        } else {
+            self.wrote = pieces;
         }
         if wrote {
             self.spoken = spoken;

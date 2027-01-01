@@ -56,6 +56,21 @@ const STILL: usize = 3;
 /// Of a long sentence so much is listened to for that.
 const LATELY: usize = 10 * SECOND;
 
+/// Whether somebody speaks in a moment of which each piece is as `likely` speech: `speaks` is whether they do at its end, and
+/// was at the end of the one before.
+fn voiced(
+    speaks: &mut bool,
+    [begins, goes_on]: [f32; 2],
+    likely: impl Iterator<Item = f32>,
+) -> bool {
+    let mut spoke = false;
+    for likely in likely {
+        *speaks = likely > if *speaks { goes_on } else { begins };
+        spoke |= *speaks;
+    }
+    spoke
+}
+
 /// The voice.
 pub(crate) struct Talk<'a> {
     pack: &'a Pack,
@@ -87,7 +102,8 @@ pub(crate) struct Talk<'a> {
     next: usize,
     /// There was speech after that.
     more: bool,
-    /// Speech there was in it when words were last written, and the pieces they were written in.
+    /// Speech there was in it when words were last written, and the pieces the open words were written in, after those of what
+    /// was heard again before them, each at its moment of the voice.
     spoken: usize,
     wrote: Vec<Written>,
     /// The words that are open, those two hearings in a row wrote, and where the last hearing ended sentences.
@@ -222,14 +238,13 @@ impl<'a> Talk<'a> {
         self.sound.extend_from_slice(moment);
         self.chunk.extend_from_slice(moment);
         let (chunks, rest) = self.chunk.as_chunks::<CHUNK>();
-        for chunk in chunks {
-            let likely = self.pauses.speech(&mut self.heard, chunk);
-            let [begins, goes_on] = self.pack.speech;
-            self.speaks = likely > if self.speaks { goes_on } else { begins };
-        }
+        let likely = chunks
+            .iter()
+            .map(|chunk| self.pauses.speech(&mut self.heard, chunk));
+        let spoke = voiced(&mut self.speaks, self.pack.speech, likely);
         self.chunk = rest.to_vec();
-        self.speech.push(self.speaks);
-        if self.speaks {
+        self.speech.push(spoke);
+        if spoke {
             (self.quiet, self.more, self.done) = (Some(0), true, None);
         } else if let Some(quiet) = &mut self.quiet {
             *quiet += 1;
@@ -290,10 +305,7 @@ impl<'a> Talk<'a> {
             // The nets miss a lone word that falls badly over the moments they hear in: by itself it falls otherwise.
             (words, wrote) = self.heard_in(self.begins, alone);
         }
-        if !words.is_empty() {
-            self.wrote = wrote;
-        }
-        self.written(words, spoken);
+        self.written(words, wrote, spoken);
         let rests = (began.elapsed() * RESTS).as_millis() / (1_000 / SECOND as u128);
         self.next = self
             .next
@@ -321,6 +333,10 @@ impl<'a> Talk<'a> {
             ..word
         });
         let open = opened(words.collect(), self.last.as_ref(), self.begins);
-        (open, text)
+        let wrote = text.iter().map(|one| Written {
+            at: place(one.at),
+            ..*one
+        });
+        (open, wrote.collect())
     }
 }

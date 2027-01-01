@@ -77,3 +77,67 @@ fn whether_somebody_has_finished_is_told_of_all_they_said() {
     assert_eq!(told, talk.finish());
     assert_ne!(told, before);
 }
+
+/// A moment may hold two looks at the sound: one that is speech is not lost to one after it that is not.
+#[test]
+fn somebody_who_speaks_in_a_part_of_a_moment_speaks_in_it() {
+    let mut speaks = false;
+    let mut of = |likely: &[f32]| {
+        let spoke = voiced(&mut speaks, [0.5, 0.35], likely.iter().copied());
+        (spoke, speaks)
+    };
+    assert_eq!(of(&[0.4]), (false, false));
+    assert_eq!(of(&[0.6, 0.2]), (true, false));
+    assert_eq!(of(&[0.2, 0.6]), (true, true));
+    assert_eq!(of(&[0.4]), (true, true));
+    // What was said in the moment before is not said in this one.
+    assert_eq!(of(&[0.3, 0.1]), (false, false));
+    assert_eq!(of(&[]), (false, false));
+}
+
+/// Two hearings agree on "don't go" and a third writes "go" alone, so the first stays: whether they have finished is asked of both.
+#[test]
+fn what_is_asked_whether_it_is_finished_is_the_words_that_are_shown() {
+    let Some(files) = files() else { return };
+    let (pack, pauses) = models(&files);
+    let mut talk = Talk::new(&pack, &pauses, &spoken("en"), &[]).unwrap();
+    let word = |text: &str, from, to| Word {
+        text: text.to_owned(),
+        from,
+        to,
+    };
+    let pieces = |all: &[(u32, usize)]| -> Vec<Written> {
+        all.iter()
+            .map(|(piece, at)| Written {
+                piece: *piece,
+                at: *at,
+            })
+            .collect()
+    };
+    // The first is of a sentence before.
+    let whole = [(7, 20), (30, 50), (31, 52), (40, 80)];
+    for _ in 0..2 {
+        talk.written(
+            vec![word("don't", 50, 52), word("go", 80, 80)],
+            pieces(&whole),
+            30,
+        );
+    }
+    talk.written(vec![word("go", 80, 80)], pieces(&[(8, 21), (40, 80)]), 30);
+    assert_eq!(talk.open(), "Don't go");
+    assert_eq!(talk.wrote, pieces(&whole));
+    // One that writes nothing leaves both as they were.
+    talk.written(Vec::new(), Vec::new(), 30);
+    assert_eq!(
+        (talk.open(), &talk.wrote),
+        ("Don't go".to_owned(), &pieces(&whole))
+    );
+    // And one that writes all of them anew is what stands.
+    let anew = [(30, 50), (32, 53), (41, 81)];
+    talk.written(
+        vec![word("don't", 50, 53), word("go.", 81, 81)],
+        pieces(&anew),
+        30,
+    );
+    assert_eq!(talk.wrote, pieces(&anew));
+}
