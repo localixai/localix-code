@@ -23,7 +23,7 @@ impl Address {
     /// # Errors
     /// [`HttpError::NotFetchable`] for any other scheme, or `http` to another machine.
     pub fn parse(text: &str) -> Result<Self, HttpError> {
-        let refused = || HttpError::NotFetchable(text.to_owned());
+        let refused = || HttpError::NotFetchable(shown(text));
         let uri: Uri = text.parse().map_err(|_bad| refused())?;
         let host = uri.host().ok_or_else(refused)?;
         let secure = match uri.scheme_str() {
@@ -42,6 +42,11 @@ impl Address {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
+    }
+
+    /// It as an error names it ([`shown`]).
+    pub(crate) fn shown(&self) -> String {
+        shown(&self.text)
     }
 
     pub(crate) const fn uri(&self) -> &Uri {
@@ -78,10 +83,22 @@ impl Address {
         };
         let next = Self::parse(&absolute)?;
         if self.secure && !next.secure {
-            return Err(HttpError::LeftHttps(self.text.clone()));
+            return Err(HttpError::LeftHttps(self.shown()));
         }
         Ok(next)
     }
+}
+
+/// An address as an error names it, for a person and the log: where it is, without who asks and what follows the path, for one
+/// signed for a while has its signature there, which is as good as a password (C7).
+pub(crate) fn shown(address: &str) -> String {
+    let place = address.split(['?', '#']).next().unwrap_or_default();
+    let Some((scheme, rest)) = place.split_once("://") else {
+        return place.to_owned();
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    let asks = host.rfind('@').map_or(0, |at| at + 1);
+    format!("{scheme}://{}", rest.get(asks..).unwrap_or_default())
 }
 
 /// Whether `text` begins with an RFC 3986 scheme (`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":"`).

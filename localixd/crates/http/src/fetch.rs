@@ -14,7 +14,7 @@ use ureq::http::Response;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::HttpError;
-use crate::address::{Address, REDIRECTS_MAX};
+use crate::address::{Address, REDIRECTS_MAX, shown};
 use crate::digest::Pinned;
 
 /// What a download tells as it goes: the bytes so far and the size the server declared.
@@ -155,7 +155,7 @@ fn download(
         Failure::Sink(source) => failed(source),
         Failure::Http(error) => error,
         Failure::Read(source) => HttpError::Body {
-            url: url.to_owned(),
+            url: shown(url),
             source,
         },
     })?;
@@ -163,7 +163,7 @@ fn download(
     let actual = hasher.hex();
     if actual != pinned.hex() {
         return Err(HttpError::Digest {
-            url: url.to_owned(),
+            url: shown(url),
             algorithm: pinned.algorithm(),
             actual,
             expected: pinned.hex(),
@@ -187,7 +187,7 @@ fn open(
                 .checked_duration_since(Instant::now())
                 .filter(|left| !left.is_zero())
                 .ok_or_else(|| HttpError::Transport {
-                    url: address.as_str().to_owned(),
+                    url: address.shown(),
                     source: Box::new(ureq::Error::Timeout(ureq::Timeout::Global)),
                 })?,
             None => deadline,
@@ -199,7 +199,7 @@ fn open(
             .build()
             .call()
             .map_err(|source| HttpError::Transport {
-                url: address.as_str().to_owned(),
+                url: address.shown(),
                 source: Box::new(source),
             })?;
         let status = response.status();
@@ -214,13 +214,13 @@ fn open(
             Some(location) if status.is_redirection() => address = address.redirect(location)?,
             Some(_) | None => {
                 return Err(HttpError::Status {
-                    url: url.to_owned(),
+                    url: shown(url),
                     status: status.as_u16(),
                 });
             }
         }
     }
-    Err(HttpError::Redirects(url.to_owned()))
+    Err(HttpError::Redirects(shown(url)))
 }
 
 /// Why reading a body stopped.
@@ -235,7 +235,7 @@ impl Failure {
         match self {
             Self::Http(error) => error,
             Self::Read(source) | Self::Sink(source) => HttpError::Body {
-                url: url.to_owned(),
+                url: shown(url),
                 source,
             },
         }
@@ -277,7 +277,7 @@ fn read_body(
 ) -> Result<u64, Failure> {
     let too_large = || {
         Failure::Http(HttpError::TooLarge {
-            url: address.as_str().to_owned(),
+            url: address.shown(),
             limit,
         })
     };

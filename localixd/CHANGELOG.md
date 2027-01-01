@@ -39,6 +39,7 @@ Every change a person who runs localixd would notice. The format is
 - Whether you have finished is told of all your words. It could be told while the last of them were still to come,
   and a client that sends what is finished sent it without them.
 - A pack or voice given up while it was made small could leave tens of megabytes in localixd's folder until the next start.
+- A download that failed no longer leaves the signed address it was sent on to in the log.
 
 ## [0.22.0] - 2026-12-30
 
