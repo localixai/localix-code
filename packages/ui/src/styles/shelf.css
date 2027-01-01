@@ -162,7 +162,6 @@
 .lx-shelf-card {
   position: absolute;
   inset: 0;
-  filter: drop-shadow(0 var(--lx-space-2) var(--lx-space-5) rgb(0 0 0 / 0.28));
   pointer-events: none;
 }
 
@@ -174,6 +173,10 @@
   position: absolute;
   inset: 0 auto auto 0;
   overflow: hidden;
+  /* A little rounder than the outline over it (`ROUND`), so that the shadow begins under that. */
+  border-radius: calc(2 * var(--lx-radius-4));
+  /* Of the card without its tip: a filter of all of it is cut off square as the card grows. */
+  box-shadow: 0 var(--lx-space-2) var(--lx-space-5) rgb(0 0 0 / 0.28);
   pointer-events: auto;
 }
 

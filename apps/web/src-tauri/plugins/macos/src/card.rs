@@ -17,6 +17,7 @@ mod moves;
 mod parts;
 mod place;
 mod pointer;
+mod rate;
 mod under;
 
 pub use full::is_full;
@@ -216,6 +217,7 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     rounded(&cut);
     cut.addSubview(&page);
     clear.addSubview(&cut);
+    rate::follows_screen(&page);
     // Both follow the panel, on its way to another size too.
     for part in [&ground, &cut] {
         part.setFrame(clear.bounds().inset(MARGIN));
