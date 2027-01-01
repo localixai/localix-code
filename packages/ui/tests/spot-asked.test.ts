@@ -8,7 +8,7 @@ import { expect, test } from 'bun:test'
 import type { SessionView } from '@localix-code/contracts'
 
 import { askIn, othersAsking } from '../src/spot/spot-asked.ts'
-import { LOOK, NOW, opened } from './support/spot.ts'
+import { MAIL, NOW, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 
 const waits = { id: 'far', turn: 'waiting', cwd: '/w/atlas' } as const
@@ -21,10 +21,10 @@ const run = (due: (() => void)[]) => {
 test('a chat that waits asks here too, but for one that stands here or in the stack already', async () => {
   const { store, talk, lists, asks, tell } = begun()
   const asking = () => othersAsking(store.snapshot().view, talk.state()).map(({ id }) => String(id))
-  await asks(LOOK, 1, 's1', false)
+  await asks(MAIL, 1, 's1', false)
   lists([waits, { id: 'quiet' }, { id: 'busy', turn: 'running' }, { id: 's1', turn: 'waiting' }])
   expect(asking()).toEqual(['far'])
-  tell(opened(LOOK, 2, null))
+  tell(opened(MAIL, 2, null))
   talk.pick('far')
   expect(asking()).toEqual([])
 })
@@ -75,6 +75,6 @@ test('one that is to be written to opens over the app in front, with the keys an
   tell({ kind: 'now', now: NOW })
   talk.pick('far')
   expect(called.at(-1)).toBe('open null')
-  tell(opened(LOOK, 3))
+  tell(opened(MAIL, 3))
   expect([String(talk.state().session), talk.state().now?.folder]).toEqual(['far', '/w/atlas'])
 })

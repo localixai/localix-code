@@ -7,9 +7,9 @@ import { SettingsRow } from '@localix-code/ui-kit'
 import { useEffect } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import type { SpotLeaves } from '../spot/spot-port.ts'
 import type { WingState } from './wing-on.ts'
 import { allowWing, watchLeaves } from './wing-on.ts'
+import type { SpotLeaves } from './wing-port.ts'
 
 /** Each by the system's own name for it, which the person looks for in its settings. */
 const WORDS = {

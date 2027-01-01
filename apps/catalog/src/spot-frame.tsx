@@ -1,9 +1,9 @@
 /**
  * The window over other apps, alone (`?spot=<state>`): the ui's own page of it over a stand-in for
- * the shell and for the machine, told what each would tell for the state: where the person is, what
- * they press, and what the agent has answered by then. Settings' section of it and its first steps are here too.
+ * the shell and for the machine, told what each would tell for the state: which app it is over, what
+ * the person asks, and what the agent has answered by then. Settings' section of it and its first steps are here too.
  */
-import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
+import type { SpotApp, SpotPort, SpotTold, WingPort } from '@localix-code/ui'
 import { mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
 import {
   beginCall,
@@ -24,7 +24,6 @@ import { opened, STATES } from './spot-states.ts'
 const none = () => undefined
 /** The window's own moments are shorter; an agent may take longer to begin. */
 const MOMENT_MS = 10_000
-const forever = () => new Promise<never>(none)
 
 /** Settings' section of Wing, or the button that opens it and the first steps it leads to. */
 function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame): void {
@@ -65,24 +64,6 @@ function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame)
   })()
 }
 
-async function pressed(root: HTMLElement, name: string): Promise<void> {
-  const control = await comes(() =>
-    [...root.querySelectorAll<HTMLElement>('.lx-spot-row button, .lx-composer-foot button')].find(
-      (each) => each.textContent?.startsWith(name),
-    ),
-  )
-  control?.click()
-}
-
-async function pickRow(root: HTMLElement, name: string): Promise<void> {
-  const row = await comes(() =>
-    [...root.querySelectorAll<HTMLElement>('.lx-in-page [role="option"], [role="menuitem"]')].find(
-      (each) => each.textContent?.startsWith(name),
-    ),
-  )
-  row?.click()
-}
-
 /** A page of text, a letter and a table. */
 const PICTURES = [
   ['#e08a2c', 'M12 13h16M12 18h16M12 23h16M12 28h9'],
@@ -90,16 +71,9 @@ const PICTURES = [
   ['#3aa76d', 'M11 12h18v16H11zM11 18h18M11 23h18M18 12v16'],
 ] as const
 
-/** Some of the menu of the app under it. */
-const MENU = [
-  { path: ['File', 'New Private Window'], keys: '⇧⌘N', on: true },
-  { path: ['File', 'Export as PDF…'], keys: '', on: true },
-  { path: ['View', 'Show Reader'], keys: '⇧⌘R', on: true },
-] as const
-
 /** An app's picture, as a Mac's are: a rounded square of a colour of its own, with what the app is for. */
-const appPicture = (desk: number): string => {
-  const [colour, glyph] = PICTURES[desk % PICTURES.length] ?? PICTURES[0]
+const appPicture = ({ name }: SpotApp): string => {
+  const [colour, glyph] = PICTURES[name.length % PICTURES.length] ?? PICTURES[0]
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><path d="${glyph}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   return `data:image/svg+xml,${encodeURIComponent(icon)}`
 }
@@ -132,14 +106,12 @@ async function says(talk: SpotTalk, text: string): Promise<void> {
 
 /** What is asked in it, and what is opened then. */
 async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promise<void> {
-  if (frame.press !== undefined) await pressed(root, frame.press)
   if (frame.own !== undefined) await says(talk, frame.own)
   if (frame.anew !== undefined) {
     await begins(talk)
     await says(talk, frame.anew)
   }
   const presses = [
-    frame.nowhere && '.lx-code-actions .lx-button',
     frame.sessions && '.lx-spot-switch[aria-haspopup]',
     frame.project && '.lx-spot-project',
   ].filter((each) => typeof each === 'string')
@@ -148,7 +120,6 @@ async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promi
 
 /** The window is left for another app, and maybe opened in a third. */
 async function leaves(
-  root: HTMLElement,
   { leaves: other, next }: SpotFrame,
   talk: SpotTalk,
   tell: (told: SpotTold) => void,
@@ -157,7 +128,7 @@ async function leaves(
     talk.leave()
     tell(opened(other, 2))
     await begins(talk)
-    await pressed(root, 'Fix')
+    await says(talk, 'Draft a reply to the invoice')
   }
   if (other !== undefined || next !== undefined) talk.leave()
   if (next !== undefined) tell(opened(next, 3))
@@ -197,35 +168,24 @@ export function drawSpot(root: HTMLElement, name: string): void {
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
   const port: SpotPort = {
-    again: () => Promise.resolve(null),
-    icon: (desk) => Promise.resolve(appPicture(desk)),
+    icon: (app) => Promise.resolve(appPicture(app)),
     hear: (heard) => {
       tell = heard
       if (frame.told !== null) queueMicrotask(() => heard(frame.told as SpotTold))
       return none
     },
-    around: () => Promise.resolve({ before: '', after: '', page: '' }),
-    commands: () => Promise.resolve(MENU),
-    choose: () => Promise.resolve(),
-    files: () => Promise.resolve([]),
-    shot: () => Promise.resolve({ kind: 'unseen' }),
-    put: frame.nowhere ? () => Promise.resolve({ kind: 'nowhere' }) : forever,
     size: none,
     open: none,
     leave: none,
-    release: none,
-    silent: none,
     bring: none,
     drag: none,
     home: none,
     allow: none,
     voices: none,
-    keep: forever,
-    unkeep: none,
     warn: none,
   }
   // What stands only for a moment is over at once, and the frame is of what stays.
-  const talk = new SpotTalk(store, port, undefined, (run, ms) => {
+  const talk = new SpotTalk(store, port, (run, ms) => {
     const stays = ms > MOMENT_MS || frame.fell !== undefined
     const timer = setTimeout(run, stays ? Math.max(ms, MOMENT_MS) : 0)
     return () => clearTimeout(timer)
@@ -236,16 +196,11 @@ export function drawSpot(root: HTMLElement, name: string): void {
     if (frame.calls !== undefined) beginCall(await sessionOf(talk))
     await asked(root, frame, talk)
     const first = talk.state().session
-    await leaves(root, frame, talk, (told) => tell(told))
+    await leaves(frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
     shrinkCall(frame.calls === 'card')
     if (frame.speaks) tell({ kind: 'held', is: true })
     if (frame.fell !== undefined) talk.voice.fell(frame.fell)
-    if (frame.more !== undefined) {
-      const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))
-      dots?.click()
-      if (frame.more !== '') await pickRow(root, frame.more)
-    }
     if (frame.types !== undefined) {
       const input = await comes(() =>
         root.querySelector<HTMLElement>('.lx-composer [contenteditable], .lx-composer textarea'),

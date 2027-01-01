@@ -1,21 +1,13 @@
 /** What the window over other apps is at (`spot-talk.ts` changes it, `spot-window.tsx` draws it). */
 import type { SessionId } from '@localix-code/contracts'
 
-import type { MenuAsk } from '../controls/menu.tsx'
 import type { Fell } from '../voice/voice-ends.ts'
-import type { DeedId } from './deeds.ts'
-import type { Look, MenuCommand, SpotNow, SpotRefusal } from './spot-port.ts'
-import type { Spot } from './spot.ts'
+import type { SpotApp, SpotNow } from './spot-port.ts'
 
-/** What was asked: a button, or the person's own words. */
-export type Asked = DeedId | 'own'
-
-/** A talk that was left: one of the stack in the corner of the screen, by the app it is in now. */
+/** A talk that was left: one of the stack in the corner of the screen, by the app it was asked in. */
 export interface Work {
   readonly session: SessionId
-  /** The shell's hold on the window it is of, which the agent's hands act in. */
-  readonly desk: number
-  readonly app: Spot['app']
+  readonly app: SpotApp
   /** The agent is done. */
   readonly ended: boolean
   /** The person was at the talk when it was, or has come to it since. */
@@ -23,17 +15,9 @@ export interface Work {
 }
 
 /** What of the stack stands while the window is folded: what needs the person or goes on. A talk that
- *  is over and read is behind the window's own button, in its app. */
+ *  is over and read is behind the window's own button. */
 export const atRest = (works: readonly Work[]): readonly Work[] =>
   works.filter(({ ended, seen }) => !ended || !seen)
-
-/** A talk of the stack as it is left, `ended` or not: over, it was read. */
-export const workOf = (session: SessionId, hold: Pick<Work, 'desk' | 'app'>, ended: boolean) => ({
-  session,
-  ...hold,
-  ended,
-  seen: ended,
-})
 
 /** The stack but for that chat. */
 export const without = (works: readonly Work[], session: string | null): readonly Work[] =>
@@ -51,7 +35,7 @@ export function overIn(
 }
 
 export interface SpotState {
-  readonly stage: 'gone' | 'open' | 'refused'
+  readonly stage: 'gone' | 'open'
   /** What it was opened by: the person, their pointer resting on the folded one, or an answer that came.
    *  Not opened by the person it has no keys. */
   readonly by: 'person' | 'pointer' | 'answer'
@@ -59,34 +43,21 @@ export interface SpotState {
   readonly turn: number
   /** The turn it was drawn anew at last: one the person speaks in goes on over the next app as it is. */
   readonly drawn: number
-  /** The shell's hold on the app under the window; null, it is under none. */
-  readonly desk: number | null
-  readonly look: Look | null
-  /** The commands of the app's own menu; none until they are read. */
-  readonly native: readonly MenuCommand[]
-  /** A command of that menu is to be looked for: the window's own menu opens for it once (`spot-foot.tsx`). */
-  readonly finds: MenuAsk | null
+  /** Which opening this is, by the shell's count; null, it is under none. */
+  readonly opening: number | null
+  /** The app it stands over. */
+  readonly app: SpotApp | null
   readonly now: SpotNow | null
-  readonly why: SpotRefusal | null
-  /** What was asked last here; null, nothing yet. */
-  readonly asked: Asked | null
   /** Asked, and the agent has not begun yet: it may have to be started first. */
   readonly starting: boolean
-  /** A text is being put into the app, and the shell has the window out of sight meanwhile. */
-  readonly putting: boolean
   readonly session: SessionId | null
-  /** Said under the window's answer: a text copied and not put in, an idea that was kept. */
-  readonly note: string | null
-  /** Its text had no place: the person is to click where it goes, and comes back to it. */
-  readonly seeks: boolean
   /** A voice is heard in the field. */
   readonly speaks: boolean
   /** The key that calls the window is held down, to speak for as long. */
   readonly held: boolean
   /** Why a voice ended by itself; null, none did just now. */
   readonly fell: Fell | null
-  readonly kept: { readonly title: string; readonly file: string } | null
-  /** The stack: the talks of the other apps, one for each. */
+  /** The stack: the talks that were left. */
   readonly works: readonly Work[]
   /** A talk of the folded window has just ended, and stands as a line for a moment. */
   readonly news: boolean
@@ -99,22 +70,14 @@ export const NOTHING: SpotState = {
   by: 'person',
   turn: 0,
   drawn: 0,
-  desk: null,
-  look: null,
-  native: [],
-  finds: null,
+  opening: null,
+  app: null,
   now: null,
-  why: null,
-  asked: null,
   starting: false,
-  putting: false,
   session: null,
-  note: null,
-  seeks: false,
   speaks: false,
   held: false,
   fell: null,
-  kept: null,
   works: [],
   news: false,
   away: false,

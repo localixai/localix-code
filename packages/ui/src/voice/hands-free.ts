@@ -211,12 +211,6 @@ function endsIt(text: string, asks: VoiceAsks, does: Does): boolean {
   return isHalt(text) && does('stop')
 }
 
-/** Whether it was for the window, which has done it. */
-function useForWindow(does: Does): (text: string, command: SpokenCommand | null) => boolean {
-  const { small } = useSlots()
-  return (text, command) => (command !== null && does(command)) || small?.deed(text) === true
-}
-
 /** The call goes where its session's composer goes, and ends by itself once it was forgotten. */
 function useCallHere(
   { session, items, fresh, sent }: Free,
@@ -295,7 +289,6 @@ export function useHandsFree(given: Free): HandsFree {
   useByHand(voice, covered, free.place)
   useOneQuestion(voice, asks)
   const over = useOverAsked(voice, onCall)
-  const isForWindow = useForWindow(does)
   const takes = (text: string): 'message' | 'taken' => {
     callSays('')
     if (text.trim() === '') return 'message'
@@ -311,7 +304,8 @@ export function useHandsFree(given: Free): HandsFree {
     if (!onCall || covered || written) return 'message'
     const command = commandIn(text)
     // Said once more to an agent that has stopped: it waits for what to do.
-    if ((command === 'stop' && !free.busy) || isForWindow(text, command)) return 'taken'
+    if (command === 'stop' && !free.busy) return 'taken'
+    if (command !== null && does(command)) return 'taken'
     sends()
     return 'message'
   }

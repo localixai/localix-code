@@ -1,17 +1,16 @@
 /**
- * The keys of the window over other apps as its page asks the shell for them (`spot/spot-window.tsx`): a line that says why it could
- * not open folds by the keys every window folds by, and a question from another chat has them once the person has called the
- * window to it, whatever stands under it: that line, a call's card or an agent at work. Nobody else is given them.
+ * The keys of the window over other apps as its page asks the shell for them (`spot/spot-window.tsx`): a question from another chat
+ * has them once the person has called the window to it, whatever stands under it: a call's card or an agent at work. Nobody else
+ * is given them.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import type { TurnView } from '@localix-code/contracts'
 import { act } from 'react'
 
-import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
+import { beginCall, endCall, shrinkCall } from '../src/voice/call.ts'
 import { MEANT_AFTER } from '../src/lib/meant.ts'
 import { openPage } from './support/page.ts'
 import { drawnSpot, known } from './support/spot-drawn.ts'
-import { LOOK } from './support/spot.ts'
 
 const page = openPage()
 const query = globalThis.matchMedia
@@ -52,73 +51,6 @@ const comes = () =>
     document.querySelector('button')?.focus()
     window.dispatchEvent(new page.Event('focus') as unknown as Event)
   })
-
-test('a line that says why it could not open has the keys, and Escape folds it', async () => {
-  for (const why of ['reads', 'closed', 'silent'] as const) {
-    const { talk, tells, keys } = await drawn()
-    await tells({ kind: 'refused', why })
-    expect([why, keys()]).toEqual([why, true])
-    await comes()
-    await key('Escape')
-    expect([why, talk.state().stage]).toEqual([why, 'gone'])
-    await act(async () => stop())
-  }
-})
-
-test('the shortcut folds that line at once on a call too, which goes along with the person', async () => {
-  const { talk, tells, called, due } = await drawn()
-  await act(async () => beginCall(known('s1')))
-  await tells({ kind: 'refused', why: 'closed' })
-  await tells({ kind: 'closed' })
-  expect([talk.state().stage, callNow()?.held]).toEqual(['gone', true])
-  for (const each of due.splice(0)) each()
-  expect(called).toContain('open null unasked')
-})
-
-test('a command of the app is looked for in the menu of the window, unfolded from a call’s card', async () => {
-  const { talk, calls } = await drawn()
-  await calls(1)
-  await act(async () => {
-    beginCall(known('s1'))
-    shrinkCall(true)
-  })
-  expect(document.querySelector('.lx-menu-panel')).toBeNull()
-  await act(async () => talk.press('command'))
-  expect(document.querySelector('.lx-menu-panel')?.getAttribute('aria-label')).toBe(
-    'More to Do Here',
-  )
-  expect([talk.state().finds, callNow()?.small]).toEqual([null, false])
-})
-
-test('an app that never answers is said so under a message that is half written', async () => {
-  const late = { ...LOOK, text: '', late: true }
-  const at = await drawnSpot('idle', null, () => late)
-  ;({ stop } = at)
-  at.store.host.writeDraft(known('s1'), { text: 'What is', parts: [] })
-  await at.calls(1, late)
-  expect([
-    document.querySelector('.lx-spot-open')?.getAttribute('data-face'),
-    document.querySelector('.lx-spot-tells')?.textContent,
-  ]).toEqual(['fresh', 'Mail does not answer'])
-})
-
-test('a question stands on over that line, and is answered there', async () => {
-  const { tells, asks, keys } = await drawn()
-  await asks()
-  expect([question() !== null, keys()]).toEqual([true, false])
-  await tells({ kind: 'refused', why: 'closed' })
-  expect(document.querySelector('.lx-spot-refused')).not.toBeNull()
-  expect(keys()).toBe(true)
-  await comes()
-  expect(document.activeElement === question()).toBe(true)
-  await stands()
-  await key('Escape')
-  // No to the question, and not to the line.
-  expect([question() === null, document.querySelector('.lx-spot-refused') !== null]).toEqual([
-    true,
-    true,
-  ])
-})
 
 test('called to a question, a call’s card has the keys for as long as that stands', async () => {
   const { calls, asks, keys } = await drawn()

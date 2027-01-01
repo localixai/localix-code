@@ -7,11 +7,19 @@
  */
 import type { SessionId } from '@localix-code/contracts'
 
-import type { SpotLeave, SpotLeaves, SpotNow } from '../spot/spot-port.ts'
+import type { SpotNow } from '../spot/spot-port.ts'
 
 /** What is open in the window: the chat, its own folder and agent; nulls where there is none, or it is
  *  another computer's. */
 export type WingNow = Omit<SpotNow, 'folder'>
+
+/** What the system can be asked to let the app do: read other apps, see their windows, hear the microphone. */
+export type SpotLeave = keyof SpotLeaves | 'hears'
+
+export interface SpotLeaves {
+  readonly reads: boolean
+  readonly sees: boolean
+}
 
 /** A place in this window, in its own pixels. */
 export interface WingPlace {

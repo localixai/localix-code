@@ -8,7 +8,7 @@ import type { PageStore } from '../page/store.ts'
 import { holdCall } from '../voice/call.ts'
 import { askIn, othersAsking, SpotLater } from './spot-asked.ts'
 import { Folded } from './spot-folded.ts'
-import type { SpotPort, SpotRefusal } from './spot-port.ts'
+import type { SpotPort } from './spot-port.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState, Work } from './spot-state.ts'
 
@@ -17,9 +17,6 @@ const SEEN_MS = 6000
 
 /** A click in another app has it in front by then. */
 const CLICKED_MS = 250
-
-/** Why it could not open is read by then. */
-const REFUSED_MS = 6000
 
 /** It is open over the next app by then, or will not be. */
 const CROSSED_MS = 2500
@@ -76,12 +73,6 @@ export class SpotComing {
     if (this.window.state().by !== 'person') this.window.set({ by: 'person' })
   }
 
-  /** The person has clicked where a text of its answer goes: it is there again, over that place. */
-  follows(): void {
-    this.window.leave()
-    this.goesAlong()
-  }
-
   /** The person has just gone to another app: it opens there, once that is in front. */
   goesAlong(stillGoing: () => boolean = () => true): void {
     this.wait(() => {
@@ -91,13 +82,13 @@ export class SpotComing {
 
   /** The same with a window they speak in: it stays in sight and open on the way, so that nothing said is lost. */
   crosses(): void {
-    const { desk, turn } = this.window.state()
+    const { opening, turn } = this.window.state()
     const isOnWay = () => this.window.state().turn === turn
-    this.port.leave(desk, true)
+    this.port.leave(opening, true)
     this.wait(() => {
       if (isOnWay()) this.opens('answer', null)
     }, CLICKED_MS)
-    // Over some apps it does not open: nobody would see that they are still heard.
+    // It may not open there: nobody would see that they are still heard.
     this.wait(() => {
       if (!isOnWay()) return
       holdCall(true)
@@ -105,21 +96,11 @@ export class SpotComing {
     }, CROSSED_MS)
   }
 
-  /** It says why it could not open, and folds by itself; what the person can allow stays until they do. */
-  refused(why: SpotRefusal): void {
-    if (why === 'reads') return
-    const { turn } = this.window.state()
-    this.wait(() => {
-      const now = this.window.state()
-      if (now.stage === 'refused' && now.turn === turn) this.window.leave()
-    }, REFUSED_MS)
-  }
-
   /** A talk of the folded window is over. */
-  ended({ desk }: Work): void {
-    // Its line stands where the window cannot open: over an app that is left alone.
+  ended({ session }: Work): void {
+    // Its line stands where the window does not open.
     this.folded.ended()
-    if (!this.window.state().away && !this.asks()) this.opens('answer', desk)
+    if (!this.window.state().away && !this.asks()) this.opens('answer', session)
   }
 
   /** A question stands there, unfolded. */
@@ -145,8 +126,8 @@ export class SpotComing {
       this.window.leave()
   }
 
-  private opens(by: SpotState['by'], desk: number | null): void {
+  private opens(by: SpotState['by'], from: string | null): void {
     this.coming = by
-    this.port.open(desk, false)
+    this.port.open(from, false)
   }
 }

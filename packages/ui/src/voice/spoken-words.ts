@@ -11,7 +11,6 @@ export type SpokenCommand =
   | 'list'
   | 'fold'
   | 'home'
-  | 'insert'
   | 'copy'
   | 'rest'
   | 'end'
@@ -35,17 +34,7 @@ const BEFORE =
 const BEHIND = /(?: (?:please|for me|now|thanks|thank you))+$/u
 
 /** The words of a wish, less what is only polite. */
-export const polite = (text: string): string => bare(text).replace(BEFORE, '').replace(BEHIND, '')
-
-const PRESSED = /^(?:press|click|tap)(?: on)?(?: the)? (.+?)(?: button| link)?$/u
-
-/** The names that may have been meant, the likeliest first: all that was said as it stands ("Buy now" is a button's own
- *  name), then less what is polite, and less "press the … button". */
-export function namesIn(text: string): readonly string[] {
-  const said = [bare(text), polite(text)]
-  const all = [...said, ...said.map((words) => PRESSED.exec(words)?.[1] ?? '')]
-  return [...new Set(all.filter((name) => name !== ''))]
-}
+const polite = (text: string): string => bare(text).replace(BEFORE, '').replace(BEHIND, '')
 
 const wordsOf = (line: string): ReadonlySet<string> => new Set(line.split('|'))
 
@@ -74,7 +63,6 @@ const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
   list: wordsOf('sessions|show sessions|show the sessions|list sessions|all sessions'),
   fold: wordsOf("close|fold|hide|minimize|that's all|thanks|thank you"),
   home: wordsOf('open localix code|open in localix code|open the big window|full window'),
-  insert: wordsOf('insert|insert it|put it in|paste it|replace it'),
   copy: wordsOf('copy|copy it|copy that|copy the answer'),
   rest: wordsOf(
     "hold the call|put it on hold|stop listening|don't listen|mute|mute the microphone|microphone off|turn off the microphone",

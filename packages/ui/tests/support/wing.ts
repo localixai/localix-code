@@ -1,6 +1,5 @@
 /** A shell with Localix Wing in it (`wing-port.ts`) that keeps what it is asked, for a test. */
-import type { SpotLeaves } from '../../src/spot/spot-port.ts'
-import type { WingPort, WingTold } from '../../src/wing/wing-port.ts'
+import type { SpotLeaves, WingPort, WingTold } from '../../src/wing/wing-port.ts'
 
 type Called = readonly [string, ...(readonly unknown[])]
 

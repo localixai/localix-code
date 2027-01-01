@@ -7,9 +7,8 @@
 import { useSyncExternalStore } from 'react'
 
 import { preferences, setPreference, watchPreferences } from '../lib/preferences.ts'
-import type { SpotLeave, SpotLeaves } from '../spot/spot-port.ts'
 import { chatPlace } from './chat-place.ts'
-import type { WingPort } from './wing-port.ts'
+import type { SpotLeave, SpotLeaves, WingPort } from './wing-port.ts'
 import { hearsWing } from './wing-port.ts'
 
 /** What the system lets it do, and the person's switch. */

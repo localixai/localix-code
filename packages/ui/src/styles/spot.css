@@ -143,11 +143,6 @@ html:not([data-card]) .lx-spot::after {
   font-size: var(--lx-text-sm);
 }
 
-/* What can be done here at once waits while a command or a file is chosen from a list. */
-.lx-spot-open:has(.lx-sw) .lx-spot-row {
-  display: none;
-}
-
 .lx-spot-project {
   max-width: var(--lx-well-sm);
   color: var(--lx-fg-soft);
@@ -256,8 +251,7 @@ html:not([data-card]) .lx-spot::after {
   padding-inline: var(--lx-space-4);
 }
 
-/* What can be done here at once, or what became of an answer: a line over the composer's own tools, its first
-   button in line with theirs. */
+/* Why a voice ended by itself: a line over the composer's own tools. */
 .lx-spot-row {
   display: flex;
   align-items: center;
@@ -288,8 +282,8 @@ html:not([data-card]) .lx-spot::after {
   visibility: hidden;
 }
 
-/* Words that begin the line stand under the field's own. */
-.lx-spot-row > :is(.lx-spot-note, .lx-icon):first-child {
+/* Its words stand under the field's own. */
+.lx-spot-row > .lx-spot-note {
   margin-inline-start: var(--lx-space-2);
 }
 
@@ -303,58 +297,8 @@ html:not([data-card]) .lx-spot::after {
   text-wrap: pretty;
 }
 
-/* A text for the app is words, not code, and its Insert is what it is there for: at its side, always seen. */
-.lx-spot .lx-code-actions {
-  align-items: center;
-  opacity: 1;
-}
-
-.lx-spot .lx-code:not([data-language]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-}
-
-.lx-spot .lx-code:not([data-language]) .fd-code-bar {
-  grid-row: 1;
-  grid-column: 2;
-  padding: var(--lx-space-1);
-}
-
-/* Its first line stands in line with the words of the button. */
-.lx-spot .lx-code:not([data-language]) pre {
-  padding-block: calc(var(--lx-space-1) + (var(--lx-control-sm) - 1lh) / 2);
-  font-family: inherit;
-  font-size: var(--lx-text-md);
-  line-height: var(--lx-leading-hint);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.lx-spot .lx-code:not([data-language]) code {
-  font: inherit;
-  white-space: inherit;
-}
-
 .lx-spot-gap {
   flex: 1;
-}
-
-/* Why the window has nothing: one line, as wide as its words. */
-.lx-spot-refused {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-3);
-  min-height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
-  font-size: var(--lx-text-md);
-  line-height: var(--lx-leading-row);
-  white-space: nowrap;
-}
-
-/* Under a question the line is wider than its words: Fold stays the last thing in it. */
-.lx-spot-refused > :last-child {
-  margin-inline-start: auto;
 }
 
 /* An app by its picture, and how its talk stands in the corner of that. */
@@ -396,34 +340,6 @@ html:not([data-card]) .lx-spot::after {
 
 .lx-app-mark[data-mark='warn'] {
   color: var(--lx-warning);
-}
-
-/* The apps a talk has been in: the one before peeks out from behind on the side with no mark. */
-.lx-app-stack {
-  --lx-app-step: calc(var(--lx-space-1) + var(--lx-space-0));
-
-  position: relative;
-  display: flex;
-  flex: none;
-}
-
-.lx-app-stack[data-behind='1'] {
-  padding-inline-start: var(--lx-app-step);
-}
-
-.lx-app-stack[data-behind='2'] {
-  padding-inline-start: calc(2 * var(--lx-app-step));
-}
-
-.lx-app-stack > span:not(.lx-app-icon) {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: calc(var(--lx-at) * var(--lx-app-step));
-  display: grid;
-  opacity: calc(0.8 - 0.25 * var(--lx-at));
-  transform: scale(calc(1 - 0.12 * var(--lx-at)));
-  transform-origin: left center;
-  place-items: center;
 }
 
 /* In the list of sessions the app's picture has a mark on its corner, which the words stand clear of. */
@@ -482,16 +398,6 @@ html:not([data-card]) .lx-spot::after {
   gap: var(--lx-space-1);
   min-height: var(--lx-row-lg);
   padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
-}
-
-/* An app's name is whole before what is open in it. */
-.lx-spot-head > :has(+ .lx-spot-note) {
-  flex: none;
-  max-width: 50%;
-}
-
-.lx-spot-note[data-chosen] {
-  color: var(--lx-fg);
 }
 
 /* The other apps' talks: their pictures in a row, or a line for each. */
@@ -593,13 +499,9 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-1) var(--lx-space-2);
 }
 
-/* Over an open window it is as wide as that; over the line of why there is none, at least as wide. */
+/* Over an open window it is as wide as that. */
 .lx-spot > .lx-spot-ask:has(+ .lx-spot-open) {
   width: auto;
-}
-
-.lx-spot > .lx-spot-ask:has(+ .lx-spot-refused) {
-  min-width: 100%;
 }
 
 /* Its line has said who asks. */
@@ -642,20 +544,6 @@ button.lx-spot-switch:active,
   outline: none;
 }
 
-.lx-spot-text {
-  margin: 0;
-  font-size: var(--lx-text-lg);
-  line-height: var(--lx-leading-title);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
-/* What was typed, while its mistakes are still being found: it steps back in ink. */
-.lx-spot-text[data-past] {
-  color: var(--lx-fg-soft);
-}
-
 /* The window's one line while its session is still being made. */
 .lx-spot-said {
   display: flex;
@@ -672,46 +560,4 @@ button.lx-spot-switch:active,
   color: var(--lx-fg-soft);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.lx-spot-check {
-  color: var(--lx-fg-soft);
-}
-
-/* A corrected word: a mark behind it; given back, the typed one over a dotted line. */
-.lx-spot-word {
-  padding: var(--lx-space-hair) var(--lx-space-0);
-  margin: 0 calc(-1 * var(--lx-space-0));
-  border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  cursor: default;
-  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-/* Words left out: the mark alone, wide enough to press. */
-.lx-spot-word:empty {
-  margin-inline: var(--lx-space-1) 0;
-}
-
-.lx-spot-word:empty::before {
-  content: '\2002';
-}
-
-.lx-spot-word[data-kept] {
-  background: transparent;
-  text-decoration: underline dotted var(--lx-fg-soft);
-  text-underline-offset: var(--lx-space-1);
-}
-
-@media (hover: hover) {
-  .lx-spot-word:hover {
-    background: var(--lx-veil-4);
-  }
-}
-
-.lx-spot-word:active {
-  opacity: var(--lx-press-opacity);
 }

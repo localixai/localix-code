@@ -11,8 +11,6 @@ import type { VoiceSpeaker } from '@localix-code/contracts'
 import { VOICE_SPEAKERS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
-import { isLanguage } from '../wing/language.ts'
-
 export const THEMES = ['system', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
 
@@ -83,10 +81,6 @@ export interface Preferences {
   readonly wingCorner: boolean
   /** Its shortcuts work over an app in full screen too; else that app has them (a game). */
   readonly wingFull: boolean
-  /** The language, by its tag, a text of another app is translated into: the one chosen last. */
-  readonly translateInto: string
-  /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
-  readonly keepIdeas: boolean
   /** Who answers aloud on a call (`voice/aloud.ts`): silence is the call's own, by its button there. */
   readonly answersBy: VoiceSpeaker
 }
@@ -105,8 +99,6 @@ export const DEFAULTS: Preferences = {
   wing: false,
   wingCorner: true,
   wingFull: true,
-  translateInto: 'en',
-  keepIdeas: false,
   answersBy: 'female',
 }
 
@@ -200,10 +192,6 @@ function decodePreferences(raw: string | null): Preferences {
     wing: kept['wing'] === true,
     wingCorner: kept['wingCorner'] !== false,
     wingFull: kept['wingFull'] !== false,
-    translateInto: isLanguage(kept['translateInto'])
-      ? kept['translateInto']
-      : DEFAULTS.translateInto,
-    keepIdeas: kept['keepIdeas'] === true,
     answersBy: known(kept['answersBy'], VOICE_SPEAKERS, DEFAULTS.answersBy),
   }
 }

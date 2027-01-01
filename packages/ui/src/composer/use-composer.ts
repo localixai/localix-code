@@ -31,7 +31,6 @@ import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
-import { useSlots } from '../slots.tsx'
 import type { Heeds } from '../voice/use-dictation.ts'
 import { useDictation } from '../voice/use-dictation.ts'
 import { likelyOf } from '../voice/words.ts'
@@ -100,10 +99,9 @@ function useReached(key: string, field: FieldRef, send: () => Sent | null): numb
 
 /** The composer's voice; `said` hears each utterance before the message does (`voice/hands-free.ts`). */
 function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftState['update']) {
-  const { small } = useSlots()
   const said: Heeds['said'] = useRef(() => 'message')
   const fell: Required<Heeds>['fell'] = useRef(() => false)
-  const names = () => likelyOf([...(small?.names ?? []), ...commands.map(({ name }) => name)])
+  const names = () => likelyOf(commands.map(({ name }) => name))
   return { said, fell, voice: useDictation(field, update, names, { said, fell }) }
 }
 

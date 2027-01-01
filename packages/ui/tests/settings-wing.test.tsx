@@ -29,7 +29,6 @@ afterEach(async () => {
   gone = () => {}
   document.body.innerHTML = ''
   setPreference('wing', false)
-  setPreference('keepIdeas', false)
 })
 
 async function drawn(what = <WingSection />) {

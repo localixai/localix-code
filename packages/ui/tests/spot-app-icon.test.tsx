@@ -7,6 +7,7 @@ import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { AppIcon } from '../src/spot/app-icon.tsx'
+import type { SpotApp } from '../src/spot/spot-port.ts'
 import { openPage } from './support/page.ts'
 import { shell } from './support/spot.ts'
 
@@ -23,17 +24,16 @@ test('another app that takes the place is shown by its own picture', async () =>
   document.body.append(at)
   const drawn = createRoot(at)
   root = drawn
+  let asked = 0
   const port = {
     ...shell().port,
-    icon: (desk: number) => Promise.resolve(`data:image/png;base64,${desk}`),
+    icon: ({ id }: SpotApp) => Promise.resolve(`data:image/png;base64,${id}-${(asked += 1)}`),
   }
-  const shows = async (name: string, desk: number) => {
-    await act(async () =>
-      drawn.render(<AppIcon app={{ id: name, name }} desk={desk} port={port} />),
-    )
+  const shows = async (name: string) => {
+    await act(async () => drawn.render(<AppIcon app={{ id: name, name }} port={port} />))
     return at.querySelector('img')?.getAttribute('src')
   }
-  expect(await shows('TextEdit', 1)).toBe('data:image/png;base64,1')
-  expect(await shows('Calculator', 2)).toBe('data:image/png;base64,2')
-  expect(await shows('TextEdit', 3)).toBe('data:image/png;base64,1')
+  expect(await shows('TextEdit')).toBe('data:image/png;base64,TextEdit-1')
+  expect(await shows('Calculator')).toBe('data:image/png;base64,Calculator-2')
+  expect(await shows('TextEdit')).toBe('data:image/png;base64,TextEdit-1')
 })

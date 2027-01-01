@@ -16,7 +16,6 @@ import {
 } from 'react'
 
 import { useHost } from '../host.tsx'
-import { useSlots } from '../slots.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
@@ -92,15 +91,13 @@ const useVoiceAsks = (dictation: Dictation): string | undefined =>
 /** How the field shows itself now; the same object while nothing of it changed. */
 function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {
   const { c, commands, activeId, underWay } = props
-  const asks = useSlots().small?.asks
   const listed = c.suggest.open !== null
   const { busy } = c
   const asking = useVoiceAsks(c.voice.dictation)
   const heard = useHeardNow(c.id)
   return useMemo(
     () => ({
-      placeholder:
-        asking ?? (heard ? undefined : asks) ?? placeholderOf({ busy, underWay, short, heard }),
+      placeholder: asking ?? placeholderOf({ busy, underWay, short, heard }),
       commands,
       attributes: {
         class: 'lx-composer-input',
@@ -115,7 +112,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
         ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
       },
     }),
-    [asking, heard, busy, underWay, asks, short, phone, commands, listed, activeId],
+    [asking, heard, busy, underWay, short, phone, commands, listed, activeId],
   )
 }
 

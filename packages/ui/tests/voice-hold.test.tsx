@@ -124,7 +124,7 @@ async function chat() {
   root = createRoot(place)
   const draws = (held: boolean) =>
     act(async () => {
-      const small = { held, heard: () => undefined, fell: () => undefined, names: [] }
+      const small = { held, heard: () => undefined, fell: () => undefined }
       root?.render(
         <HostProvider value={store.host}>
           <SlotsProvider value={{ small: small as unknown as Small }}>

@@ -152,9 +152,3 @@ test('forgotten, it ends by itself', async () => {
     jest.useRealTimers()
   }
 })
-
-test('a thing that can be done there is done by its name', async () => {
-  const chat = await small()
-  await chat.says('Translate.')
-  expect([said, chat.prompts()]).toEqual([['translate'], []])
-})

@@ -17,14 +17,13 @@ const boxOf = async (page: Page, selector: string) => {
 test('the microphone, the check and Send take one place, and the window stays as high', async ({
   page,
 }) => {
-  await page.goto('/?spot=typed')
+  await page.goto('/?spot=fresh')
   await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
   const [quiet, speak] = [await boxOf(page, '.lx-spot'), await boxOf(page, '[aria-label="Speak"]')]
   await page.goto('/?spot=listens')
   await expect(page.getByRole('button', { name: 'Done (Enter)' })).toBeVisible()
   expect(await boxOf(page, '.lx-spot')).toEqual(quiet)
   expect(await boxOf(page, '.lx-send')).toEqual(speak)
-  await expect(page.getByRole('button', { name: /^Fix/ })).toHaveCount(0)
 })
 
 test('what was said stands in the field to be read over, and Return then sends it', async ({
@@ -45,7 +44,7 @@ test('Escape drops the voice and leaves the window open', async ({ page }) => {
   await expect(page.locator('.lx-voice-words')).toContainText('queue', { timeout: 15_000 })
   await page.keyboard.press('Escape')
   await expect(page.locator('.lx-voice-words')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Fix/ })).toBeVisible()
+  await expect(page.locator('.lx-composer-input')).toBeVisible()
 })
 
 test('spoken to while its agent works, the line opens, also before the agent has said a word', async ({
@@ -76,7 +75,7 @@ test('a call is a card over the app, unfolds to its session and back, and is hel
   await page.goto('/?spot=call-answers')
   await page.waitForSelector('html[data-pressed]')
   const card = page.getByRole('group', { name: 'Call' })
-  await expect(card).toContainText('The form is filled in. Shall I send it?')
+  await expect(card).toContainText('The cart is mended. Shall I run its tests?')
   await expect(page.locator('.lx-composer')).toBeHidden()
   await expect(card).toHaveAttribute('data-phase', 'speaks')
   const end = card.getByRole('button', { name: 'Hang Up' })

@@ -23,7 +23,7 @@ import type { Spoken } from '../src/spot/spot-voice.ts'
 import { useVoiceAround } from '../src/voice/voice-around.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
 import { openPage } from './support/page.ts'
-import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
+import { machine, opened, shell } from './support/spot.ts'
 
 const page = openPage()
 globalThis.requestAnimationFrame = (run) => page.requestAnimationFrame(run) as unknown as number
@@ -57,7 +57,7 @@ function voiced() {
 test('held before the window is there, it speaks as soon as that opens', () => {
   const at = machine()
   const { port, tell } = shell()
-  const talk = new SpotTalk(at.store, port, () => ['en'])
+  const talk = new SpotTalk(at.store, port)
   tell({ kind: 'held', is: true })
   tell(opened())
   expect(talk.state()).toMatchObject({ stage: 'open', held: true })
@@ -65,28 +65,25 @@ test('held before the window is there, it speaks as soon as that opens', () => {
   expect(talk.state().held).toBe(false)
 })
 
-test('who speaks may click in the app: the window stays, and takes what they point at', async () => {
+test('who speaks may click in the app: the window stays', () => {
   const at = machine()
-  const other = { ...LOOK, text: 'another' }
-  const { port, tell } = shell(() => other)
-  const talk = new SpotTalk(at.store, port, () => ['en'])
+  const { port, tell } = shell()
+  const talk = new SpotTalk(at.store, port)
   tell(opened())
   at.answer()
   talk.voice.heard(voiced().voice)
-  tell({ kind: 'touched', desk: 1 })
-  await turns()
-  expect(talk.state()).toMatchObject({ stage: 'open', speaks: true, look: other })
+  tell({ kind: 'touched', opening: 1 })
+  expect(talk.state()).toMatchObject({ stage: 'open', speaks: true })
   // Silent again, the same click says that they went on with their own work.
   talk.voice.heard(null)
-  tell({ kind: 'touched', desk: 1 })
-  await turns()
+  tell({ kind: 'touched', opening: 1 })
   expect(talk.state().stage).toBe('gone')
 })
 
 test('left while a voice is heard, its words are kept first, and the talk with them', () => {
   const at = machine()
   const { port, tell } = shell()
-  const talk = new SpotTalk(at.store, port, () => ['en'])
+  const talk = new SpotTalk(at.store, port)
   tell(opened())
   at.answer()
   const { voice } = voiced()
@@ -101,15 +98,10 @@ test('why a voice ended is said for a while; what the person can mend stays unti
   const at = machine()
   const { port, tell } = shell()
   const later: (() => void)[] = []
-  const talk = new SpotTalk(
-    at.store,
-    port,
-    () => ['en'],
-    (run) => {
-      later.push(run)
-      return () => undefined
-    },
-  )
+  const talk = new SpotTalk(at.store, port, (run) => {
+    later.push(run)
+    return () => undefined
+  })
   tell(opened())
   talk.voice.fell('silent')
   expect(talk.state().fell).toBe('silent')
@@ -132,13 +124,10 @@ const press = (key: string, more: { readonly metaKey?: true } = {}, at: Element 
     }) as unknown as Event,
   )
 
-test('Return and Escape are the voice’s while one is heard, and no button is pressed by a key', () => {
+test('Return and Escape are the voice’s while one is heard', () => {
   const { voice, did } = voiced()
   let speaks: Spoken | null = voice
   const stop = spotKeys(true, {
-    empty: () => true,
-    enter: () => void did.push('enter'),
-    deed: (at) => void did.push(`deed ${at}`),
     voice: () => speaks,
     write: null,
     anew: () => void did.push('anew'),
@@ -146,23 +135,19 @@ test('Return and Escape are the voice’s while one is heard, and no button is p
     leave: () => void did.push('leave'),
   })
   press('Enter')
-  press('1', { metaKey: true })
   press('Escape')
   expect(did).toEqual(['finish', 'cancel'])
   speaks = null
+  // With nobody speaking Return is the composer's.
   press('Enter')
-  press('1', { metaKey: true })
   press('Escape')
   stop()
-  expect(did.slice(2, 5)).toEqual(['enter', 'deed 0', 'leave'])
+  expect(did[2]).toBe('leave')
 })
 
 test('the keys of an open menu are its own: Return picks there, and Escape shuts it alone', () => {
   const { did } = voiced()
   const stop = spotKeys(true, {
-    empty: () => true,
-    enter: () => void did.push('enter'),
-    deed: () => undefined,
     voice: () => null,
     write: null,
     anew: () => undefined,
@@ -186,7 +171,12 @@ const SESSION = {
   id,
   open: 'live',
   turn: { state: 'idle', since: 1, stopReason: null },
-  commands: [{ name: 'review', description: '', hint: null, skill: false }],
+  commands: ['review', 'x'.repeat(80)].map((name) => ({
+    name,
+    description: '',
+    hint: null,
+    skill: false,
+  })),
 } as unknown as SessionView
 
 let voice: ReturnType<typeof useComposer>['voice']
@@ -235,7 +225,7 @@ async function windowed(languages: readonly string[] = ['en']) {
   } as const
   const draws = (held: boolean, covered = false) =>
     act(async () => {
-      const small = { held, heard, fell, asks: 'Ask', names: ['Mail', 'x'.repeat(80)] }
+      const small = { held, heard, fell }
       root?.render(
         <HostProvider value={store.host}>
           <SlotsProvider value={{ microphone: 'computer', small: small as unknown as Small }}>
@@ -269,13 +259,13 @@ async function windowed(languages: readonly string[] = ['en']) {
   }
 }
 
-test('the microphone listens as long as the key is held, told what stands under the window', async () => {
+test('the microphone listens as long as the key is held, told the words that are likely', async () => {
   const chat = await windowed()
   await chat.draws(false)
   expect(chat.posted()).toEqual([])
   await chat.draws(true)
   expect(chat.posted()).toEqual(['voice.start'])
-  expect(chat.starts()?.phrases).toEqual(['Mail', 'x'.repeat(64), 'review'])
+  expect(chat.starts()?.phrases).toEqual(['review', 'x'.repeat(64)])
   await chat.draws(false)
   expect(chat.posted()).toEqual(['voice.start', 'voice.finish'])
   expect(chat.told).toEqual(['heard'])

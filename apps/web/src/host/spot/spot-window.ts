@@ -1,9 +1,15 @@
 /**
  * The small window over other apps, put together: an ordinary client of this computer's localixd
- * with a store of its own (`machine-window.ts`), its chats Localix Code's; the app each is asked in as
- * its chip's text; and the ui's own page.
+ * with a store of its own (`machine-window.ts`), its chats Localix Code's, and the ui's own page.
  */
-import { chatsShown, followDraftWay, mountSpot, pageChannel, SpotTalk } from '@localix-code/ui'
+import {
+  chatsShown,
+  chipText,
+  followDraftWay,
+  mountSpot,
+  pageChannel,
+  SpotTalk,
+} from '@localix-code/ui'
 
 import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
@@ -27,7 +33,7 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     acts: null,
     quiet: true,
     storage: ownStorage(),
-    instead: { served: 'elsewhere', view: (at) => talk.view(at) },
+    instead: { served: 'elsewhere', view: chipText },
   })
   const talk = new SpotTalk(machine.store, shell)
   const told = tellsShown(() => chatsShown(machine.store.snapshot().view, talk.state()))

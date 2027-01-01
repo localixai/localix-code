@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Item, SessionId, SessionRow } from '@localix-code/contracts'
 
 import {
+  answeredIn,
   askedIn,
   faceOf,
   isLong,
@@ -86,19 +87,19 @@ describe('the line', () => {
 describe('the answer', () => {
   test('it stands in the whole talk, every question and step in its place', () => {
     const items = [text('Hello.'), user('a'), text('Old.'), user('b'), tool('Edit'), text('Done.')]
-    expect(talkOf(items, false)).toEqual(items)
+    expect(talkOf(items)).toEqual(items)
   })
 
   test('the question a talk began with is not said twice: the head says it, until there is another', () => {
     const items = [user('a'), tool('Edit'), text('Done.')]
-    expect(talkOf(items, false)).toEqual(items.slice(1))
-    expect(talkOf([...items, user('b')], false)).toEqual([...items, user('b')])
+    expect(talkOf(items)).toEqual(items.slice(1))
+    expect(talkOf([...items, user('b')])).toEqual([...items, user('b')])
   })
 
-  test('a text for the app is drawn as one, so its words are not among the rest', () => {
-    const items = [user('a'), text('Old.'), user('Fix'), text('1| the cat')]
-    expect(talkOf(items, true)).toEqual(items.slice(0, 3))
-    expect(talkOf([user('Fix'), text('1| the cat')], true)).toEqual([])
+  test('an answer is copied whole, from after the last step', () => {
+    const items = [user('a'), text('I look.'), tool('Edit'), text('Done.\n'), text('\nAll of it.')]
+    expect(answeredIn(items)).toBe('Done.\n\nAll of it.')
+    expect(answeredIn([...items, user('b')])).toBe('')
   })
 
   test('the head says what was asked, the app’s chip left out', () => {

@@ -9,9 +9,9 @@ import { act } from 'react'
 
 import { createPageStore } from '../../src/page/store.ts'
 import { mountSpot } from '../../src/spot/spot-page.tsx'
-import type { Look, SpotPort } from '../../src/spot/spot-port.ts'
+import type { SpotPort } from '../../src/spot/spot-port.ts'
 import { SpotTalk } from '../../src/spot/spot-talk.ts'
-import { LOOK, NOW, opened, shell } from './spot.ts'
+import { MAIL, NOW, opened, shell } from './spot.ts'
 
 export const known = (of: string) => {
   const id = sessionId(of)
@@ -54,13 +54,8 @@ const chat = (turn: TurnView['state']): SessionView => ({
   background: [],
 })
 
-/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says; `again`: what the app tells once it is
- *  looked at again. */
-export async function drawnSpot(
-  turn: TurnView['state'] = 'idle',
-  voice: VoiceView | null = null,
-  again: () => Look | null = () => null,
-) {
+/** `turn`: how the chat it opens with stands; `voice`: what the computer hears and says. */
+export async function drawnSpot(turn: TurnView['state'] = 'idle', voice: VoiceView | null = null) {
   const posted: Intent[] = []
   const store = createPageStore({
     post: (intent) => {
@@ -86,12 +81,12 @@ export async function drawnSpot(
     listing: 'complete',
   }
   store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: view }] })
-  const { port, tell, called } = shell(again)
+  const { port, tell, called } = shell()
   const sizes: Parameters<SpotPort['size']>[0][] = []
   const due: (() => void)[] = []
   const wait = (run: () => void) => (due.push(run), () => undefined)
   const spot: SpotPort = { ...port, size: (size) => void sizes.push(size) }
-  const talk = new SpotTalk(store, spot, () => ['en'], wait)
+  const talk = new SpotTalk(store, spot, wait)
   const root = document.body.appendChild(document.createElement('div'))
   let unmount: (() => void) | undefined
   await act(async () => {
@@ -110,8 +105,8 @@ export async function drawnSpot(
     due,
     tells,
     /** The person calls it over an app, with the chat. */
-    calls: (desk: number, look = LOOK) =>
-      tells({ ...opened(look, desk), now: { ...NOW, session: known('s1') } }),
+    calls: (opening: number) =>
+      tells({ ...opened(MAIL, opening), now: { ...NOW, session: known('s1') } }),
     /** The window has the keys, as the shell was asked last. */
     keys: () => sizes.at(-1)?.keys,
     /** Another chat, in no app, has a question. */

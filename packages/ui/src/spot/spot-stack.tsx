@@ -145,7 +145,7 @@ const Picture = ({ stood: { work, led, mark }, port }: NameProps) =>
   work === null ? (
     <SessionIcon {...led} mark={mark} />
   ) : (
-    <AppIcon app={work.app} desk={work.desk} port={port} mark={mark} />
+    <AppIcon app={work.app} port={port} mark={mark} />
   )
 
 function Name({ stood, port }: NameProps) {

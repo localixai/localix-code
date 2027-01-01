@@ -26,17 +26,16 @@ interface SpotParts {
 /** There is no editor nor terminal of its own under the window. */
 const isNoEditors = (intent: string): boolean => !intent.startsWith('code.')
 
-/** A text of an answer goes into the app under the window, as code does into an editor. */
-const withInsert = (view: ViewState): ViewState => ({
+const withNoEditor = (view: ViewState): ViewState => ({
   ...view,
-  host: { ...view.host, intents: [...view.host.intents.filter(isNoEditors), 'code.insert'] },
+  host: { ...view.host, intents: view.host.intents.filter(isNoEditors) },
 })
 
 const SLOTS: Slots = { pickerOverComposer: true }
 
 function SpotPage({ store, talk, port, microphone }: SpotParts) {
   const { view: told } = useSyncExternalStore(store.subscribe, store.snapshot)
-  const view = useMemo(() => withInsert(told), [told])
+  const view = useMemo(() => withNoEditor(told), [told])
   const host = useMemo<UiHost>(() => ({ ...store.host, post: talk.post }), [store, talk])
   const slots = useMemo<Slots>(
     () => (microphone === undefined ? SLOTS : { ...SLOTS, microphone }),

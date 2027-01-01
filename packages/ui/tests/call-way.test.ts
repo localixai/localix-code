@@ -19,7 +19,7 @@ import { setWing } from '../src/wing/wing-on.ts'
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
 import { openPage } from './support/page.ts'
-import { LOOK, machine, opened } from './support/spot.ts'
+import { MAIL, machine, opened } from './support/spot.ts'
 import { begun, turn } from './support/spot-begun.ts'
 import { fakeWing } from './support/wing.ts'
 
@@ -95,14 +95,14 @@ test('Wing opens over the app the person went to, and takes the call once it is 
   const big = other()
   const { tell, talk, asks, due, called, tells } = begun()
   stops.push(talk.stop)
-  await asks(LOOK, 1, 's1', false)
+  await asks(MAIL, 1, 's1', false)
   tells('s1', turn('idle'))
   called.length = 0
   await big.says({ away: { id: 'other', call: CALL, chat: 's1' } })
   expect([called, callNow()]).toEqual([[], null])
   for (const each of due.splice(0)) each()
   expect(called).toContain('open null unasked')
-  tell(opened(LOOK, 2, null, false))
+  tell(opened(MAIL, 2, null, false))
   await told()
   expect(callNow()).toMatchObject({ session: 's1', small: true, spent: 5000 })
   expect(big.heard.at(-1)).toMatchObject({ here: true, id: 'other' })
@@ -116,8 +116,8 @@ test('Wing opens over the app the person went to, and takes the call once it is 
 async function unfolded(state: 'idle' | 'running', session = CALL.session) {
   const at = begun()
   stops.push(at.talk.stop)
-  await at.asks(LOOK, 1, 's1', state === 'idle')
-  at.tell(opened(LOOK, 2, null))
+  await at.asks(MAIL, 1, 's1', state === 'idle')
+  at.tell(opened(MAIL, 2, null))
   beginCall(session)
   shrinkCall(false)
   at.called.length = 0
@@ -129,7 +129,7 @@ test.each(['idle', 'running'] as const)(
   'a click in the app under an unfolded call brings its card back: %s',
   async (state) => {
     const { tell, talk } = await unfolded(state)
-    tell({ kind: 'touched', desk: 2 })
+    tell({ kind: 'touched', opening: 2 })
     await told()
     expect([talk.state().stage, callNow()?.small]).toEqual(['open', true])
   },
@@ -138,11 +138,11 @@ test.each(['idle', 'running'] as const)(
 test('a message that is half written keeps the call unfolded, until its agent is at work', async () => {
   const { tell, tells, writes } = await unfolded('idle')
   writes('s1', 'and then')
-  tell({ kind: 'touched', desk: 2 })
+  tell({ kind: 'touched', opening: 2 })
   await told()
   expect(callNow()?.small).toBe(false)
   tells('s1', turn('running'))
-  tell({ kind: 'touched', desk: 2 })
+  tell({ kind: 'touched', opening: 2 })
   await told()
   expect(callNow()?.small).toBe(true)
 })
@@ -151,8 +151,8 @@ test('on to another app the call goes as its card', async () => {
   const { tell, talk, due } = await unfolded('idle')
   tell({ kind: 'closed' })
   due.shift()?.()
-  tell(opened(LOOK, 3, null, false))
-  expect([talk.state().desk, callNow()?.small]).toEqual([3, true])
+  tell(opened(MAIL, 3, null, false))
+  expect([talk.state().opening, callNow()?.small]).toEqual([3, true])
 })
 
 test('Fold brings the card back, and opens no window anew', async () => {
@@ -188,8 +188,8 @@ test('a message that is being spoken goes with the person over the apps, and hom
   const big = other()
   const { tell, talk, asks, due, called } = begun()
   stops.push(talk.stop)
-  await asks(LOOK, 1, 's1', true)
-  tell(opened(LOOK, 2, null))
+  await asks(MAIL, 1, 's1', true)
+  tell(opened(MAIL, 2, null))
   const voice = records()
   let kept = 0
   const heard = { keep: () => void (kept += 1), waits: () => false }
@@ -202,9 +202,9 @@ test('a message that is being spoken goes with the person over the apps, and hom
   expect([talk.state().stage, called]).toEqual(['open', ['folds']])
   due.shift()?.()
   expect(called).toContain('open null unasked')
-  tell(opened(LOOK, 3, null, false))
+  tell(opened(MAIL, 3, null, false))
   await told()
-  expect(talk.state()).toMatchObject({ stage: 'open', desk: 3, drawn, speaks: true })
+  expect(talk.state()).toMatchObject({ stage: 'open', opening: 3, drawn, speaks: true })
   for (const each of due.splice(0)) each()
   expect([talk.state().stage, kept, callNow()]).toEqual(['open', 0, null])
   tell({ kind: 'home' })
@@ -221,8 +221,8 @@ test('a message that is being spoken goes with the person over the apps, and hom
 test('where the window does not open over the next app it folds, with what was heard kept', async () => {
   const { tell, talk, asks, due } = begun()
   stops.push(talk.stop)
-  await asks(LOOK, 1, 's1', true)
-  tell(opened(LOOK, 2, null))
+  await asks(MAIL, 1, 's1', true)
+  tell(opened(MAIL, 2, null))
   due.length = 0
   const voice = records()
   let kept = 0
@@ -275,7 +275,7 @@ test('a switch between other apps cannot restart a call ended on the way', async
   tell({ kind: 'closed' })
   due.shift()?.()
   endCall()
-  tell(opened(LOOK, 3, null, false))
+  tell(opened(MAIL, 3, null, false))
   expect(callNow()).toBeNull()
 })
 

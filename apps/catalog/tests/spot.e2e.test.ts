@@ -26,7 +26,7 @@ test('a question stands in the field’s place at once, under the line that can 
 
 test('over a question the talk is a press on the line away', async ({ page }) => {
   await opened(page, 'runs')
-  const said = page.locator('.lx-log').getByText('Everything is filled in')
+  const said = page.locator('.lx-log').getByText('The rounding is one now')
   await expect(said).toHaveCount(0)
   await page.getByTitle('Show the session').click()
   await expect(said).toBeVisible()
@@ -36,7 +36,7 @@ test('over a question the talk is a press on the line away', async ({ page }) =>
 test('at work the window is one line, and typing gives it its field back', async ({ page }) => {
   await opened(page, 'working')
   const field = page.locator('.lx-composer-input')
-  await expect(page.getByText('I have the company’s papers')).toBeVisible()
+  await expect(page.getByText('I read how the cart')).toBeVisible()
   await expect(field).toBeHidden()
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(1)
   await page.keyboard.type('and the address')
@@ -47,23 +47,22 @@ test('all of the talk is there to scroll, and an answer is read from its beginni
   page,
 }) => {
   await opened(page, 'whole')
-  const first = page.getByText('it registers the company as an employer')
+  const first = page.getByText('each line by itself')
   const starts = page.locator('.lx-scroller')
   const top = await starts.evaluate((node) => node.scrollTop)
   expect(top).toBeGreaterThan(0)
-  await expect(page.getByText('And what do they need', { exact: false }).last()).toBeInViewport()
+  await expect(page.getByText('And why does the receipt', { exact: false }).last()).toBeInViewport()
   await expect(first).not.toBeInViewport()
   await starts.hover()
   await page.mouse.wheel(0, -1000)
   await expect(first).toBeInViewport()
 })
 
-for (const state of ['whole-short', 'whole-fixed'])
-  test(`what was said before stands over the last answer: ${state}`, async ({ page }) => {
-    await opened(page, state)
-    await expect(page.getByText('it registers the company as an employer')).toBeInViewport()
-    await expect(page.locator('.lx-composer-input')).toBeVisible()
-  })
+test('what was said before stands over the last answer', async ({ page }) => {
+  await opened(page, 'whole-short')
+  await expect(page.getByText('each line by itself')).toBeInViewport()
+  await expect(page.locator('.lx-composer-input')).toBeVisible()
+})
 
 test('a chat that is in no app asks here, and is answered by a press', async ({ page }) => {
   await opened(page, 'other-runs')
@@ -103,9 +102,8 @@ test('a question from another app comes out of the stack, and folds back into it
   await opened(page, 'works-open-asks')
   const ask = page.getByRole('region', { name: 'Safari asks you' })
   await expect(ask).toBeVisible()
-  // The window under it is as it was: its field, and the answer its own session goes on from.
+  // The window under it is as it was, with its field.
   await expect(page.locator('.lx-composer-input')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Insert' })).toBeVisible()
   await ask.getByRole('button', { name: 'Fold' }).click()
   await expect(ask).toHaveCount(0)
   await page.getByRole('button', { name: 'Safari: Asks you' }).click()
@@ -116,7 +114,7 @@ test('Fold is the last button of the first line, at one place whatever the windo
   page,
 }) => {
   const places: number[] = []
-  for (const state of ['typed', 'chosen', 'working', 'says']) {
+  for (const state of ['fresh', 'working', 'says']) {
     await opened(page, state)
     const window = await page.locator('.lx-spot').boundingBox()
     const fold = await page.getByRole('button', { name: 'Fold' }).boundingBox()
@@ -132,7 +130,7 @@ test('Fold is the last button of the first line, at one place whatever the windo
 test('the picture, the field and the tools begin on one line, and nothing but words is in the field', async ({
   page,
 }) => {
-  for (const state of ['typed', 'chosen', 'words', 'commands']) {
+  for (const state of ['fresh', 'words', 'commands', 'says']) {
     await opened(page, state)
     const starts = await page.evaluate(() => {
       const window = document.querySelector('.lx-spot-open')
@@ -250,15 +248,4 @@ test('what is only pointed at takes no one’s place: the window stands still un
     }
     expect(await window.boundingBox()).toEqual(before)
   }
-})
-
-test('the app’s own commands are found in the menu by typing, and stand in no one’s way till then', async ({
-  page,
-}) => {
-  await opened(page, 'typed')
-  await page.getByRole('button', { name: 'More' }).click()
-  await expect(page.getByText('Export as PDF')).toHaveCount(0)
-  await page.keyboard.type('pdf')
-  await page.getByText('File › Export as PDF…').click()
-  await expect(page.getByText('Chose “File › Export as PDF…”')).toBeVisible()
 })

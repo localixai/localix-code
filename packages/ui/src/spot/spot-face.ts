@@ -57,6 +57,16 @@ export function saysOf(items: readonly Item[]): string | null {
   )
 }
 
+/** The agent's last answer whole, as it is copied: one broken by a tool's run is its last part. */
+export function answeredIn(items: readonly Item[]): string {
+  const turn = items.slice(lastAsked(items) + 1)
+  const last = turn.slice(turn.findLastIndex((item) => 'tool' in item) + 1)
+  return last
+    .flatMap((item) => (isSaid(item) ? [item.markdown] : []))
+    .join('')
+    .trim()
+}
+
 /** What the agent has answered last, or writes now; null, nothing yet. */
 export const answerIn = (items: readonly Item[]) =>
   items.slice(lastAsked(items) + 1).findLast(isSaid) ?? null
@@ -75,12 +85,9 @@ export const isLong = (words: string): boolean =>
   words.length > LINE_MOST || /\n\s*\n/.test(words.trim())
 
 /** The talk as it is read. The question it began with is what the window's first line says, until there
- *  is another. `isDrawn`: the last answer is a text for the app, which is drawn as one after all the rest. */
-export function talkOf(items: readonly Item[], isDrawn: boolean): readonly Item[] {
-  const at = lastAsked(items)
-  const said = isDrawn ? items.slice(0, at + 1) : items
-  return at === 0 ? said.slice(1) : said
-}
+ *  is another. */
+export const talkOf = (items: readonly Item[]): readonly Item[] =>
+  lastAsked(items) === 0 ? items.slice(1) : items
 
 /** The person's last question in its own words, of a chat as it is shown (`spot-shown.ts`). */
 export function askedIn(items: readonly Item[]): string {

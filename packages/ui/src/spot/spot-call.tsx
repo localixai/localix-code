@@ -2,15 +2,15 @@
  * A call in the window over other apps: until the person wants the session itself, the window is the call's card alone
  * (`voice/call-card.tsx`), which leaves the keys to the app under it. The composer stands behind it, whose microphone it is.
  */
-import type { SessionView } from '@localix-code/contracts'
+import type { SessionView, ViewState } from '@localix-code/contracts'
 
+import { marksOf, picturesOf } from '../controls/session-mark.tsx'
 import { CallCard } from '../voice/call-card.tsx'
 import type { Call } from '../voice/call.ts'
 import { shrinkCall, useCallOf } from '../voice/call.ts'
-import { AppIcon } from './app-icon.tsx'
+import { SessionIcon } from './app-icon.tsx'
 import type { Face } from './spot-face.ts'
 import { repliedIn, saysOf } from './spot-face.ts'
-import type { SpotPort } from './spot-port.ts'
 import { shownSession } from './spot-shown.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
@@ -29,22 +29,23 @@ function says(session: SessionView, { begun }: Call, busy: boolean): string | nu
 }
 
 export function SpotCall(props: {
-  readonly open: { readonly state: SpotState; readonly talk: SpotTalk; readonly port: SpotPort }
+  readonly talk: SpotTalk
+  readonly view: ViewState
   readonly session: SessionView | undefined
   readonly busy: boolean
   readonly shown: boolean
 }) {
-  const { open, session, busy, shown } = props
-  const { look, desk } = open.state
-  const call = useCallOf(open.state.session)
-  if (!shown || call === null || look === null || session === undefined) return null
+  const { talk, view, session, busy, shown } = props
+  const call = useCallOf(session?.id ?? null)
+  if (!shown || call === null || session === undefined) return null
+  const of = view.sessions.find(({ id }) => id === session.id) ?? session
   return (
     <CallCard
       call={call}
-      lead={<AppIcon app={look.spot.app} desk={desk} port={open.port} />}
+      lead={<SessionIcon of={of} {...picturesOf(of, marksOf(view))} mark={null} />}
       busy={busy}
       says={says(session, call, busy)}
-      dictation={open.talk.voice.now()?.dictation ?? null}
+      dictation={talk.voice.now()?.dictation ?? null}
       open={() => shrinkCall(false)}
     />
   )

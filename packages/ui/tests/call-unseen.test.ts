@@ -7,7 +7,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { beginCall, callNow, endCall, hands } from '../src/voice/call.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { CALL, closeOthers, other, told } from './support/call-way.ts'
-import { LOOK, machine, opened, shell } from './support/spot.ts'
+import { MAIL, machine, opened, shell } from './support/spot.ts'
 
 const stops: (() => void)[] = []
 afterEach(() => {
@@ -22,7 +22,7 @@ async function offered() {
   const { port, tell, called } = shell()
   const due: (() => void)[] = []
   const wait = (run: () => void) => (due.push(run), () => undefined)
-  const talk = new SpotTalk(at.store, port, () => ['en'], wait)
+  const talk = new SpotTalk(at.store, port, wait)
   stops.push(talk.stop)
   const big = other()
   await big.says({ away: { id: 'other', call: CALL, chat: null } })
@@ -37,7 +37,7 @@ async function offered() {
 
 test('a session that comes after Wing has opened takes the call then', async () => {
   const { tell, answer, big, talk } = await offered()
-  tell(opened(LOOK, 1, null, false))
+  tell(opened(MAIL, 1, null, false))
   await told()
   expect([talk.state().session, callNow()]).toEqual([null, null])
   answer()
@@ -48,7 +48,7 @@ test('a session that comes after Wing has opened takes the call then', async () 
 
 test('one that does not come in time is not waited for, and the other window is told', async () => {
   const { tell, answer, big, passes } = await offered()
-  tell(opened(LOOK, 1, null, false))
+  tell(opened(MAIL, 1, null, false))
   await passes()
   expect(big.heard.at(-1)).toEqual({ cannot: 'other' })
   answer()
@@ -58,20 +58,16 @@ test('one that does not come in time is not waited for, and the other window is 
 
 test('folded before its session has come, Wing takes no call', async () => {
   const { tell, answer } = await offered()
-  tell(opened(LOOK, 1, null, false))
+  tell(opened(MAIL, 1, null, false))
   tell({ kind: 'closed' })
   answer()
   await told()
   expect(callNow()).toBeNull()
 })
 
-test.each([
-  { kind: 'unopened' },
-  // The person has asked for it meanwhile.
-  { kind: 'refused', why: 'closed' },
-] as const)('an app Wing cannot open over is told to the other window: $kind', async (why) => {
+test('where it does not open the other window is told', async () => {
   const { tell, big } = await offered()
-  tell(why)
+  tell({ kind: 'unopened' })
   await told()
   expect(big.heard.at(-1)).toEqual({ cannot: 'other' })
 })

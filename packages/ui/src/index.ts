@@ -95,36 +95,21 @@ export type { WorkNow } from './workspace/work-notice.ts'
 export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
 export { keyLabel } from './workspace/keys.ts'
-// The text of other apps, where the host's shell has a way there: its small window, and what is open.
-export type { WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
+// The small window over other apps, where the host's shell has one, and what is open.
+export type { SpotLeaves, WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
 export { followOpenNow } from './wing/open-now.ts'
 export { setWing, wingOn } from './wing/wing-on.ts'
 export { followCallWay } from './wing/call-way.ts'
 export { followWingWay } from './wing/wing-way.ts'
 export { chatPlace } from './wing/chat-place.ts'
 export { chatOf as routeChat } from './workspace/route.ts'
-export type { Idea } from './spot/idea.ts'
-export { isSettings } from './spot/places.ts'
 export { atPage } from './lib/at-page.ts'
 export { pageChannel } from './lib/page-channel.ts'
 export type { PageChannel } from './lib/page-channel.ts'
 export { followDraftWay } from './wing/draft-way.ts'
-export { CANS, PARTS } from './spot/spot.ts'
-export type { Spot } from './spot/spot.ts'
 export { mountSpot } from './spot/spot-page.tsx'
-export { SPOT_REFUSALS } from './spot/spot-port.ts'
-export type {
-  Around,
-  Look,
-  MenuCommand,
-  SpotHow,
-  SpotLeaves,
-  SpotNow,
-  SpotPort,
-  SpotPut,
-  SpotShot,
-  SpotTold,
-} from './spot/spot-port.ts'
+export type { SpotApp, SpotNow, SpotPort, SpotTold } from './spot/spot-port.ts'
+export { chipText } from './spot/spot-turns.ts'
 export { SpotTalk } from './spot/spot-talk.ts'
 export { chatsShown } from './spot/spot-asked.ts'
 export type { RecentChat } from './workspace/recent-chats.ts'

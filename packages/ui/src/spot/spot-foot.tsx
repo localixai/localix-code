@@ -1,139 +1,53 @@
 /**
  * What the window over other apps adds to the composer it has in common with Localix Code, whose
- * tools stand under its field as they do there (`toolbar.tsx`): among them the menu of what can be
- * done, Copy and Insert of an answer, and the project a new chat is of; and over them a line of its
- * own, where there is something to say: what can be done here at once, or what became of an answer.
+ * tools stand under its field as they do there (`toolbar.tsx`): among them Copy of an answer, the project a
+ * new chat is of, and the way to have the window out of sight, its folded button too; and over them, for a moment, why a voice ended by itself.
  */
 import type { ReactNode } from 'react'
-import { useMemo } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
-import { Menu } from '../controls/menu.tsx'
-import { Icon } from '../icons/icon.tsx'
-import { onMac } from '../workspace/key-table.ts'
-import { keyLabel } from '../workspace/keys.ts'
 import type { Fell } from '../voice/voice-ends.ts'
 import { wordsOf } from '../voice/voice-ends.ts'
-import type { DeedId } from './deeds.ts'
-import { DEEDS } from './deeds.ts'
-import type { Offers } from './offers.ts'
-import { offersOf } from './offers.ts'
-import { pathOf } from './native.ts'
-import type { Look, MenuCommand } from './spot-port.ts'
-import type { SpotState } from './spot-state.ts'
+import type { AnswerNow } from './spot-answer.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
-const NO_OFFERS: Offers = { atHand: [], all: [] }
-
-export const useOffers = (look: Look | null): Offers =>
-  useMemo(() => (look === null || look.late === true ? NO_OFFERS : offersOf(look.spot)), [look])
-
-/** The last of all: the folded button goes too. */
-const HIDE = { id: ':hide', label: 'Hide Wing' }
-
-/** What the window's answer is, as far as its line needs. */
-export interface Answered {
-  readonly busy: boolean
-  /** What Copy takes; null, there is nothing. */
-  readonly copies: string | null
-  /** Puts the text in; null, there is none to put in. */
-  readonly put: (() => void) | null
-  /** The text had no mistakes. */
-  readonly clean: boolean
-}
-
-interface FootProps {
-  readonly state: SpotState
+interface ToolsProps {
   readonly talk: SpotTalk
-  readonly offers: Offers
-  readonly answer: Answered
-}
-
-/** The app's own commands as rows of the menu, each found once something is looked for. They may be a thousand and change
- *  with the app alone, while the menu is drawn at each word of an answer. */
-function useNative(commands: readonly MenuCommand[]) {
-  return useMemo(() => {
-    const byId = new Map<string, MenuCommand>(
-      commands.flatMap((each) => (each.on ? [[`:menu ${pathOf(each)}`, each] as const] : [])),
-    )
-    const rows = [...byId].map(([id, each]) => ({
-      id,
-      label: pathOf(each),
-      ...(each.keys === '' ? {} : { keys: each.keys }),
-      sought: true,
-    }))
-    return { byId, rows }
-  }, [commands])
-}
-
-/** All that is not at hand, and what is done with the window itself. */
-function More(props: FootProps & { readonly restore: () => void }) {
-  const { state, talk, offers, restore } = props
-  // Those at hand are a line over it, until something is asked.
-  const deeds = offers.all.filter(
-    (id) => DEEDS[id].gives !== 'finds' && (state.asked !== null || !offers.atHand.includes(id)),
-  )
-  const native = useNative(state.native)
-  const act = (id: string): void => {
-    const command = native.byId.get(id)
-    if (command !== undefined) return void talk.native.choose(command)
-    if (id === HIDE.id) return talk.hide()
-    talk.press(id as DeedId)
-  }
-  return (
-    <Menu
-      label="More to Do Here"
-      filter="Find"
-      align="end"
-      restore={restore}
-      openAsk={state.finds}
-      entries={[...deeds.map((id) => ({ id, label: DEEDS[id].label })), HIDE, ...native.rows]}
-      pick={({ id }) => act(id)}
-      trigger={(trigger) => <IconButton {...trigger} icon="dots" size="sm" label="More" />}
-    />
-  )
+  readonly answer: AnswerNow
+  /** The project a new chat is of, and the way to another; null, something was said in the chat. */
+  readonly project: ReactNode
 }
 
 /** The window's own among the composer's tools. */
-export function SpotTools(
-  props: FootProps & {
-    /** Something was said in the chat. */
-    readonly begun: boolean
-    /** The project a new chat is of, and the way to another. */
-    readonly project: ReactNode
-    /** The keys go back to the field. */
-    readonly restore: () => void
-  },
-) {
-  const { state, answer, begun, project } = props
-  const { copies, put } = answer
-  const isAnswer = state.asked !== null && !answer.busy
+export function SpotTools({ talk, answer, project }: ToolsProps) {
+  const { busy, said } = answer
   return (
     <>
-      {begun ? null : project}
-      <More {...props} />
-      {!isAnswer || copies === null ? null : (
+      {project}
+      <IconButton
+        icon="eye-off"
+        size="sm"
+        label="Hide Wing"
+        title="Hide until it is opened again"
+        onClick={talk.hide}
+      />
+      {busy || said === '' ? null : (
         <IconButton
           icon="copy"
           size="sm"
           label="Copy"
-          onClick={() => void navigator.clipboard.writeText(copies)}
+          onClick={() => void navigator.clipboard.writeText(said)}
         />
-      )}
-      {!isAnswer || put === null ? null : (
-        <Button small look="ink" hint="⏎" onClick={put}>
-          Insert
-        </Button>
       )}
     </>
   )
 }
 
 /** Why a voice ended by itself, and what lets the next one be heard. */
-function Ended({ why, allow }: { readonly why: Fell; readonly allow: () => void }) {
+export function SpotEnded({ why, allow }: { readonly why: Fell; readonly allow: () => void }) {
   const [text, detail] = wordsOf(why)
   return (
-    <>
+    <div className="lx-spot-row">
       <span className="lx-spot-note" role="status" title={detail}>
         {text}
       </span>
@@ -142,67 +56,11 @@ function Ended({ why, allow }: { readonly why: Fell; readonly allow: () => void 
           Allow…
         </Button>
       ) : null}
-    </>
-  )
-}
-
-/** The buttons at hand, the first one Return's. */
-const AtHand = ({ offers, talk }: Pick<FootProps, 'offers' | 'talk'>) =>
-  offers.atHand.map((id, at) => (
-    <Button
-      key={id}
-      small
-      title={keyLabel(`cmd+${at + 1}`, onMac())}
-      hint={at === 0 ? '⏎' : undefined}
-      onClick={() => talk.press(id)}
-    >
-      {DEEDS[id].label}
-    </Button>
-  ))
-
-const Kept = (props: { readonly title: string; readonly undo: () => void }) => (
-  <>
-    <span className="lx-spot-note" role="status" title={props.title}>
-      Idea saved
-    </span>
-    <Button small onClick={props.undo}>
-      Undo
-    </Button>
-  </>
-)
-
-const Clean = () => (
-  <>
-    <Icon name="check" className="lx-spot-check" />
-    <span className="lx-spot-note" role="status">
-      No mistakes found
-    </span>
-  </>
-)
-
-/** What the line says, the most pressing first; null, nothing, and there is no line. */
-function saidIn(props: FootProps & { readonly allow: () => void }): ReactNode {
-  const { state, talk, offers, answer, allow } = props
-  if (state.fell !== null) return <Ended why={state.fell} allow={allow} />
-  if (state.asked === null)
-    return offers.atHand.length === 0 ? null : <AtHand offers={offers} talk={talk} />
-  if (state.kept !== null) return <Kept title={state.kept.title} undo={talk.puts.undo} />
-  return answer.clean && !answer.busy ? <Clean /> : null
-}
-
-export function SpotRow(props: FootProps & { readonly allow: () => void }) {
-  const says = saidIn(props)
-  if (says === null) return null
-  const name = props.state.asked === null ? 'What to do here' : 'What came of it'
-  return (
-    <div className="lx-spot-row" role="group" aria-label={name}>
-      {says}
     </div>
   )
 }
 
-/** What became of the answer, under the field and as wide as the window: why its text is not in, or
- *  why it ended before it was done. In the buttons' row it would take the field's room. */
+/** Why an answer ended before it was done, under the field and as wide as the window. */
 export function SpotSays({ says }: { readonly says: string }) {
   return (
     <p className="lx-spot-tells" role="status">

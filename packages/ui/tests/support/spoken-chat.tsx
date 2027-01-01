@@ -123,13 +123,10 @@ function overApps(): Small {
   const window = {
     fell: (why: string) => void fell.push(why),
     told: (command: string) => {
-      if (command !== 'insert') said.push(command)
-      return command !== 'insert'
+      said.push(command)
+      return true
     },
-    deed: (text: string) => text === 'Translate.' && said.push('translate') > 0,
     held: false,
-    asks: 'Ask',
-    names: [],
   }
   return window as unknown as Small
 }

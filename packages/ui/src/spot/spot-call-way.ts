@@ -47,15 +47,10 @@ export class SpotCallWay {
   }
 
   /** The person went to yet another app: the window goes there too with what they speak to, a call as its card, and folds
-   *  where that is nothing, or Localix Code has it now. One that only says why it could not open folds in either case, by the shortcut
-   *  too, and comes back with a call where it can. */
-  along(stage: SpotState['stage']): void {
+   *  where that is nothing, or Localix Code has it now. */
+  along(): void {
     if (!isSpokenTo() || Date.now() - this.wentHome < GOES_MS) return this.window.leave()
     shrinkCall(true)
-    if (stage === 'refused') {
-      this.window.leave()
-      return this.opens.goesAlong()
-    }
     this.crossing = true
     this.opens.crosses()
   }

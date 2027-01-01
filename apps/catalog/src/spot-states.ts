@@ -1,25 +1,14 @@
 /**
- * The states the catalogue draws the window over other apps in (`spot-frame.tsx`): where the person
- * is, what they press, what the agent answers, and what stands in the stack by then.
+ * The states the catalogue draws the window over other apps in (`spot-frame.tsx`): which app it is over,
+ * what the person asks, what the agent answers, and what stands in the stack by then.
  */
 import type { VOICES } from '@localix-code/fixtures'
-import type { Look, SpotTold } from '@localix-code/ui'
+import type { SpotApp, SpotTold } from '@localix-code/ui'
 
 import { askStates } from './spot-asks.ts'
 import { callStates } from './spot-calls.ts'
 import { doneStates } from './spot-done.ts'
-import {
-  blank,
-  chosen,
-  FIXED,
-  form,
-  late,
-  picture,
-  POST,
-  REPLY,
-  SAYS,
-  typed,
-} from './spot-looks.ts'
+import { MAIL, SAFARI, SAYS, SLACK } from './spot-looks.ts'
 import type { Other } from './spot-others.ts'
 import { OTHERS } from './spot-others.ts'
 import { SETTINGS } from './spot-settings.ts'
@@ -27,27 +16,21 @@ import { SETTINGS } from './spot-settings.ts'
 export interface SpotFrame {
   readonly label: string
   readonly told: SpotTold | null
-  /** The button pressed, by its words. */
-  readonly press?: string
   readonly answer?: string
   readonly busy?: true
   readonly types?: string
   /** What it asks: leave to run a command. */
   readonly asks?: 'run'
-  /** The row chosen in the line's menu; empty, the menu stands open. */
-  readonly more?: string
   /** Left while its agent works, then another app, left before its agent is done. */
-  readonly leaves?: Look
+  readonly leaves?: SpotApp
   /** Opened in this app after that. */
-  readonly next?: Look
+  readonly next?: SpotApp
   /** Words of the person's own, asked at once. */
   readonly own?: string
   /** Then a session is begun anew, and these are the words asked in it. */
   readonly anew?: string
   /** The sessions are open to choose from. */
   readonly sessions?: true
-  /** The text's own Insert is pressed, and no field is there to take it. */
-  readonly nowhere?: true
   /** The person is on a call with its agent: the window is the call's card, or the session itself. */
   readonly calls?: 'card' | 'open'
   /** The agent took a picture on its way. */
@@ -78,192 +61,148 @@ const NOW = {
   harness: null,
   options: [],
 }
-export const opened = (at: Look, desk = 1): SpotTold => ({
+export const opened = (app: SpotApp, opening = 1): SpotTold => ({
   kind: 'opened',
-  desk,
+  opening,
   from: null,
   asked: true,
-  look: at,
+  app,
   now: NOW,
 })
 
 /** What was said in a chat before. */
 const TALKED = [
-  ['Who is this form for?', 'For the tax office: it registers the company as an employer.'],
+  ['Who rounds the total?', 'The cart does, each line by itself, before they are added.'],
   [
-    'Which papers does it want?',
-    'Three of them:\n\n- the certificate of the company\n- the lease of its office\n- a passport of each director',
+    'Which files is that in?',
+    'Three of them:\n\n- `src/cart.ts`\n- `src/total.ts`\n- `src/receipt.ts`',
   ],
 ] as const
 
-/** Two apps left while their agents work: the first one's goes on, the second one's is done since. */
-const LEFT = {
-  told: opened(form),
-  press: 'Fill the form',
-  answer: 'Filled in.',
-  leaves: typed,
+const WHY = 'Why does the total differ?'
+
+/** What an agent is at, as its line says it. */
+const WORKING = {
+  own: WHY,
+  answer: 'I read how the cart and the receipt are summed.',
+  busy: true,
 } as const
 
+/** Two apps left while their agents work: the first one's goes on, the second one's is done since. */
+const LEFT = {
+  told: opened(SAFARI),
+  own: WHY,
+  answer: 'The receipt rounds once more.',
+  leaves: MAIL,
+} as const
+
+const AT = opened(MAIL)
+
 export const STATES: Readonly<Record<string, SpotFrame>> = {
-  ...doneStates(opened(form), TALKED),
-  ...callStates(opened(form)),
-  ...askStates(opened(form)),
-  typed: { label: 'A typed text', told: opened(typed) },
-  blank: { label: 'An empty message', told: opened(blank) },
-  form: { label: 'A form', told: opened(form) },
-  chosen: { label: 'Words chosen on a page', told: opened(chosen) },
-  picture: { label: 'A picture', told: opened(picture) },
-  late: { label: 'An app that has not told of itself yet', told: opened(late) },
-  words: { label: 'Words of one’s own', told: opened(typed), types: 'say that I pay on Friday' },
-  listens: { label: 'Listening', told: opened(typed), speaks: true, until: 0 },
-  speaks: { label: 'A voice, as it is heard', told: opened(typed), speaks: true },
+  ...doneStates(AT, TALKED),
+  ...callStates(AT),
+  ...askStates(AT),
+  fresh: { label: 'A new chat', told: AT },
+  words: { label: 'Words half written', told: AT, types: 'say that I pay on Friday' },
+  listens: { label: 'Listening', told: AT, speaks: true, until: 0 },
+  speaks: { label: 'A voice, as it is heard', told: AT, speaks: true },
   'speaks-reply': {
     label: 'A voice, under an answer',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: SAYS,
     speaks: true,
   },
   'speaks-working': {
     label: 'A voice, while the agent works',
-    told: opened(form),
-    press: 'Fill the form',
-    answer: 'I have the company’s papers, and fill in its name and address.',
-    busy: true,
+    told: AT,
+    ...WORKING,
     speaks: true,
     until: 1500,
   },
   'stops-by-voice': {
     label: 'On a call, while the agent works: “stop” is heard',
-    told: opened(form),
-    press: 'Fill the form',
-    answer: 'I have the company’s papers, and fill in its name and address.',
-    busy: true,
+    told: AT,
+    ...WORKING,
     calls: 'open',
     until: 1500,
   },
   'speaks-first': {
     label: 'A voice, with no language yet',
-    told: opened(typed),
+    told: AT,
     speaks: true,
     languages: 'none',
   },
   'speaks-coming': {
     label: 'A voice, its language on its way',
-    told: opened(typed),
+    told: AT,
     speaks: true,
     languages: 'coming',
   },
-  'speaks-silent': { label: 'Nothing was heard', told: opened(typed), fell: 'silent' },
+  'speaks-silent': { label: 'Nothing was heard', told: AT, fell: 'silent' },
   'speaks-refused': {
     label: 'The microphone is not allowed',
-    told: opened(typed),
+    told: AT,
     fell: 'microphone-refused',
   },
   'speaks-refused-reply': {
     label: 'The microphone is not allowed, under an answer',
-    told: opened(typed),
-    press: 'Fix',
-    answer: FIXED,
+    told: AT,
+    own: WHY,
+    answer: SAYS,
     fell: 'microphone-refused',
   },
-  fixing: { label: 'Fixing', told: opened(typed), press: 'Fix', busy: true },
-  working: {
-    label: 'At work',
-    told: opened(form),
-    press: 'Fill the form',
-    answer: 'I have the company’s papers, and fill in its name and address.',
-    busy: true,
-  },
+  working: { label: 'At work', told: AT, ...WORKING },
   reading: {
     label: 'A long answer, read as it comes',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: SAYS,
     busy: true,
   },
-  fixed: { label: 'Fixed', told: opened(typed), press: 'Fix', answer: FIXED },
-  clean: { label: 'No mistakes found', told: opened(typed), press: 'Fix', answer: 'OK' },
-  translated: {
-    label: 'Translated',
-    told: opened(typed),
-    press: 'Translate',
-    answer:
-      'Recibí la factura ayer, ¡gracias! ¿Me puedes enviar también la segunda? Me gustaría pagar las dos esta semana.',
-  },
   long: {
     label: 'An answer that is taller than the window',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: [SAYS, SAYS, SAYS, SAYS].join('\n\n'),
   },
   whole: {
     label: 'All of the talk, scrolled from its last answer',
-    told: opened(form),
-    own: 'And what do they need from us by Friday?',
+    told: AT,
+    own: 'And why does the receipt differ from the page?',
     answer: [SAYS, SAYS].join('\n\n'),
     steps: true,
     talked: TALKED,
   },
   'whole-short': {
     label: 'A short answer, under what was said before',
-    told: opened(form),
-    own: 'Is the address right?',
-    answer: 'It is: the same one as on the last invoice.',
+    told: AT,
+    own: 'Is there a test of it?',
+    answer: 'There is none: the tests of the cart stop before the discount.',
     talked: TALKED,
   },
-  'whole-fixed': {
-    label: 'A text for the app, under what was said before',
-    told: opened(typed),
-    press: 'Fix',
-    answer: FIXED,
-    talked: TALKED,
-  },
-  project: { label: 'Another project', told: opened(typed), project: true },
-  reply: { label: 'A reply', told: opened(blank), press: 'Reply', answer: REPLY },
-  says: { label: 'An answer to read', told: opened(form), press: 'Summarize', answer: SAYS },
-  more: { label: 'More to do', told: opened(typed), more: '' },
-  'more-asked': {
-    label: 'More to do, once there is a talk',
-    told: opened(form),
-    press: 'Summarize',
-    answer: SAYS,
-    more: '',
-  },
-  model: { label: 'The model', told: opened(typed), more: 'Model' },
-  commands: { label: 'Commands', told: opened(typed), types: '/' },
+  project: { label: 'Another project', told: AT, project: true },
+  says: { label: 'An answer to read', told: AT, own: WHY, answer: SAYS },
+  commands: { label: 'Commands', told: AT, types: '/' },
   again: {
     label: 'The talk goes on in another app',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: SAYS,
-    next: typed,
-  },
-  inserts: {
-    label: 'Texts for the app among the words of an answer',
-    told: opened(form),
-    own: 'write a post about the new prices',
-    answer: POST,
-  },
-  'inserts-nowhere': {
-    label: 'A text, and no field to put it in',
-    told: opened(form),
-    own: 'write a post about the new prices',
-    answer: POST,
-    nowhere: true,
+    next: SLACK,
   },
   sessions: {
     label: 'The sessions before',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: SAYS,
-    anew: 'which papers do they need from us?',
+    anew: 'which tests does the cart have?',
     sessions: true,
   },
   enlarged: {
     label: 'A picture of the talk, large',
-    told: opened(form),
-    press: 'Summarize',
+    told: AT,
+    own: WHY,
     answer: SAYS,
     steps: true,
     enlarges: true,
@@ -275,11 +214,11 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     ...LEFT,
     asks: 'run',
   },
-  'works-open': { label: 'Open, with the stack', ...LEFT, next: blank },
+  'works-open': { label: 'Open, with the stack', ...LEFT, next: SLACK },
   'works-open-asks': {
     label: 'Open, and another app asks',
     ...LEFT,
-    next: blank,
+    next: SLACK,
     asks: 'run',
   },
   'other-questions': OTHERS.questions,
@@ -287,20 +226,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   'other-named': OTHERS.named,
   'other-link': OTHERS.link,
   'other-works': { ...LEFT, ...OTHERS.works },
-  'other-open': {
-    ...OTHERS.open,
-    told: opened(form),
-    press: 'Summarize',
-    answer: SAYS,
-  },
-  'refused-reads': { label: 'No leave to read yet', told: { kind: 'refused', why: 'reads' } },
-  'refused-closed': { label: 'Left alone', told: { kind: 'refused', why: 'closed' } },
-  'refused-asked': {
-    label: 'No leave to read yet, and another session asks',
-    told: { kind: 'refused', why: 'reads' },
-    other: 'long-run-ask',
-  },
-  'refused-silent': { label: 'No answer', told: { kind: 'refused', why: 'silent' } },
+  'other-open': { ...OTHERS.open, told: AT, own: WHY, answer: SAYS },
 }
 
 /** The window's states, then its first steps and its section of Settings, as the catalogue lists them. */

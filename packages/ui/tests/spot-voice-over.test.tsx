@@ -6,6 +6,8 @@ import { afterAll, afterEach, expect, setSystemTime, test } from 'bun:test'
 import type { VoiceView } from '@localix-code/contracts'
 import { act } from 'react'
 
+import { chipText } from '../src/spot/spot-turns.ts'
+import { ALOUD_ASK } from '../src/voice/aloud-ask.ts'
 import { beginCall, endCall } from '../src/voice/call.ts'
 import { openPage } from './support/page.ts'
 import { drawnSpot, known } from './support/spot-drawn.ts'
@@ -81,4 +83,26 @@ test('what is no answer to it, and what was begun before it came, is of the call
   await begins('Rename')
   await ends('Rename the file.')
   expect(asked()).toBe(true)
+})
+
+test('on a call whose answers are heard the agent is told how to begin one, and else nothing of it', async () => {
+  const speech = { state: { at: 'ready' } } as unknown as VoiceView['speech']
+  const at = await drawnSpot('idle', { ...VOICE, speech })
+  ;({ stop } = at)
+  await at.calls(1)
+  const goes = async () => {
+    const parts = [{ kind: 'text', text: 'And now?' }] as const
+    await act(async () =>
+      at.talk.post({ type: 'prompt', session: known('s1'), key: 'k' as never, parts }),
+    )
+    const sent = at.posted.flatMap((it) => (it.type === 'prompt' ? [it.parts] : [])).at(-1) ?? []
+    return sent.flatMap((part) =>
+      part.kind === 'ref' && part.ref.kind === 'view' ? [part.ref.at] : [],
+    )
+  }
+  expect(await goes()).toEqual([])
+  await act(async () => beginCall(known('s1')))
+  const [chip = ''] = await goes()
+  expect(await chipText(chip)).toBe(ALOUD_ASK)
+  expect(await chipText('other')).toBeNull()
 })

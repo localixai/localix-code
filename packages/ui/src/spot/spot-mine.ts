@@ -1,7 +1,6 @@
 /**
  * What the drawn window asks for that is the window's own to answer, where in Localix Code it is the
- * page's: a message goes with what its app shows, another agent's model begins a chat that stands here,
- * and a text of an answer goes into the app.
+ * page's: a message is of the app it goes from, and another agent's model begins a chat that stands here.
  */
 import type { Intent, DraftPart } from '@localix-code/contracts'
 
@@ -14,7 +13,6 @@ export type Mine = {
 interface Window {
   readonly send: (parts: readonly DraftPart[]) => void
   readonly anew: (of: Pick<SpotNow, 'harness' | 'options'>) => void
-  readonly put: (text: string) => void
 }
 
 export const mineOf = (window: Window): Mine => ({
@@ -24,6 +22,4 @@ export const mineOf = (window: Window): Mine => ({
     const { option, value } = model
     window.anew({ harness, options: [{ option, value }] })
   },
-  // A text among the words of an answer, by its own button.
-  'code.insert': ({ text }) => window.put(text),
 })

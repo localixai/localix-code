@@ -43,12 +43,9 @@ interface HostStart {
  * (Git, tips, what is open), and nothing of the turn under its words, only what needs the person.
  */
 export interface Small {
-  /** What the empty field asks for. */
-  readonly asks: string
   /** What may be said to it, told one after another while it listens. */
   readonly hints: readonly string[]
-  /** A line of its own between the field and the composer's tools: what can be done there, or what
-   *  became of it. */
+  /** A line of its own between the field and the composer's tools: why a voice ended. */
   readonly row: ReactNode
   /** What stands among the composer's tools, before the round button; `restore` gives the keys back to
    *  the field. */
@@ -59,16 +56,12 @@ export interface Small {
   readonly held: boolean
   /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
   readonly told: (command: SpokenCommand) => boolean
-  /** They said the name of a thing that can be done there, and it is done; false, it is none. */
-  readonly deed: (text: string) => boolean
   /** The question of another chat that stands over this one, which a call here answers; null, none does. */
   readonly over: VoiceAsks | null
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */
   readonly fell: (why: Fell) => void
-  /** Names of what stands under the window, likely to be said. */
-  readonly names: readonly string[]
   /** How to speak here, said once the first language has come. */
   readonly ready: string
   /** Opens the app's Settings at the languages that can be spoken. */
