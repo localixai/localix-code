@@ -1,6 +1,6 @@
 //! The two steps nearly all of the time goes to: rows by columns, and the sums along a sound.
 use crate::numbers::bend;
-use crate::os::{Multiplies as _, Native};
+use crate::os::{Multiplies, Native};
 use ndarray::linalg::general_mat_mul;
 use ndarray::{ArrayView2, ArrayViewMut2, Axis, Slice};
 use rayon::prelude::*;
@@ -40,13 +40,25 @@ pub fn product(a: &[f32], b: &[f32], out: &mut [f32], (deep, wide): (usize, usiz
 
 /// Every place of `a` (`deep` channels each) by `weights` (`wide` rows of `deep`), a place after another, added to `keeps` of
 /// what `out` was.
-pub fn placed(
+pub fn placed(a: &[f32], weights: &[f32], out: (&mut [f32], f32), sides: (usize, usize)) {
+    placed_by::<Native>(a, weights, out, sides);
+}
+
+/// The same, multiplied by `N`.
+fn placed_by<N: Multiplies>(
     a: &[f32],
     weights: &[f32],
     (out, keeps): (&mut [f32], f32),
     (deep, wide): (usize, usize),
 ) {
     if out.is_empty() || wide == 0 {
+        return;
+    }
+    // Rows of no width cannot be shared out, and add nothing.
+    if deep == 0 {
+        for one in out {
+            *one = if keeps == 0.0 { 0.0 } else { *one * keeps };
+        }
         return;
     }
     let part = |a: &[f32], out: &mut [f32]| {
@@ -59,7 +71,7 @@ pub fn placed(
             general_mat_mul(1.0, &a, &weights.t(), keeps, &mut out);
         }
     };
-    if Native::IS_ONE {
+    if N::IS_ONE {
         return part(a, out);
     }
     let rows = (out.len() / wide)
@@ -204,13 +216,37 @@ pub fn gathered(shares: &[f32], from: Columns<'_>, out: &mut [f32], (row, at): (
 mod tests {
     use super::*;
 
+    /// As on a system whose threads multiply each by itself, whatever this one is.
+    enum Threads {}
+
+    impl Multiplies for Threads {
+        const IS_ONE: bool = false;
+    }
+
     #[test]
     fn rows_of_no_width_are_nothing_to_compute() {
         product(&[], &[], &mut [], (0, 0));
         product(&[1.0, 2.0], &[], &mut [], (2, 0));
         placed(&[1.0, 2.0], &[], (&mut [], 0.0), (2, 0));
-        let mut out = [7.0];
-        placed(&[], &[], (&mut out, 0.0), (0, 1));
-        assert_eq!(out.map(f32::to_bits), [0]);
+        no_width(placed_by::<Native>);
+        no_width(placed_by::<Threads>);
+    }
+
+    type Placed = fn(&[f32], &[f32], (&mut [f32], f32), (usize, usize));
+
+    /// Nothing is added to what there was, and where none of that is kept it is not looked at.
+    fn no_width(placed: Placed) {
+        let of = |was: f32, keeps: f32| {
+            let mut out = [was; 20];
+            placed(&[], &[], (&mut out, keeps), (0, 2));
+            out.map(f32::to_bits)
+        };
+        assert_eq!(of(7.0, 0.0), [0; 20]);
+        assert_eq!(of(f32::NAN, 0.0), [0; 20]);
+        assert_eq!(of(7.0, 1.0), [7.0_f32.to_bits(); 20]);
+        assert_eq!(of(7.0, 0.5), [3.5_f32.to_bits(); 20]);
+        let mut out = [f32::NAN];
+        placed(&[2.0], &[3.0], (&mut out, 0.0), (1, 1));
+        assert_eq!(out.map(f32::to_bits), [6.0_f32.to_bits()]);
     }
 }
