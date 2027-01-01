@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, OnceLock};
 use std::thread::Builder;
 
@@ -95,38 +95,44 @@ impl Speeches {
             // They may be here by now.
             self.place = Place::default();
         }
-        let at = self.line()?;
-        let line = &self.lines[at];
         let wanted = Arc::new(AtomicBool::new(true));
         let voice = text.voice;
-        let one = One {
+        let mut one = One {
             text,
             folder: self.folder.clone(),
             place: Arc::clone(&self.place),
             wanted: Arc::clone(&wanted),
-            _busy: Arc::clone(&line.busy),
+            busy: Arc::default(),
         };
-        if line.to.try_send(one).is_err() {
-            (self.trouble)("too many texts wait to be said".to_owned());
-            return Err(VoiceEnd::Broken);
+        for at in self.soonest()? {
+            let line = &self.lines[at];
+            one.busy = Arc::clone(&line.busy);
+            match line.to.try_send(one) {
+                Ok(()) => {
+                    self.texts.insert(voice, Said { wanted, line: at });
+                    return Ok(());
+                }
+                // Those that were told to end may fill a line whose thread has not come to them yet.
+                Err(TrySendError::Full(back) | TrySendError::Disconnected(back)) => one = back,
+            }
         }
-        self.texts.insert(voice, Said { wanted, line: at });
-        Ok(())
+        (self.trouble)("too many texts wait to be said".to_owned());
+        Err(VoiceEnd::Broken)
     }
 
-    /// The place of the thread the next text is said soonest on: where the fewest are to be said, and of those where the fewest
-    /// are that were told to end and are not there yet. A new one is begun before a text waits for another.
-    fn line(&mut self) -> Result<usize, VoiceEnd> {
+    /// The places of the threads, the one the next text is said soonest on first: where the fewest are to be said, and of those
+    /// where the fewest are that were told to end and are not there yet. A new one is begun before a text waits for another.
+    fn soonest(&mut self) -> Result<Vec<usize>, VoiceEnd> {
         let texts = &self.texts;
         let before = |(at, line): (usize, &Line)| {
             let said = texts.values().filter(|said| said.line == at).count();
             ((said, Arc::strong_count(&line.busy) - 1), at)
         };
-        let least = self.lines.iter().enumerate().map(before).min();
-        if let Some((waits, at)) = least
-            && (waits == (0, 0) || self.lines.len() == THREADS)
-        {
-            return Ok(at);
+        let mut lines: Vec<_> = self.lines.iter().enumerate().map(before).collect();
+        lines.sort_unstable();
+        let free = lines.first().is_some_and(|(waits, _)| *waits == (0, 0));
+        if free || lines.len() == THREADS {
+            return Ok(lines.into_iter().map(|(_, at)| at).collect());
         }
         let (to, texts) = sync_channel(WAITING);
         let (tell, trouble) = (Arc::clone(&self.tell), Arc::clone(&self.trouble));
@@ -138,7 +144,7 @@ impl Speeches {
         })?;
         let busy = Arc::new(());
         self.lines.push(Line { to, busy });
-        Ok(self.lines.len() - 1)
+        Ok(vec![self.lines.len() - 1])
     }
 }
 
@@ -203,7 +209,8 @@ struct One {
     folder: PathBuf,
     place: Place,
     wanted: Arc<AtomicBool>,
-    _busy: Arc<()>,
+    /// Its line's ([`Line::busy`]).
+    busy: Arc<()>,
 }
 
 impl One {

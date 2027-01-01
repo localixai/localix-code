@@ -73,6 +73,26 @@ fn a_text_waits_for_a_thread_and_no_more_wait_than_may() {
     assert!(full.is_some_and(|voice| voice < 13 + 80), "{full:?}");
 }
 
+/// Four speak and one of them asks for another text again and again while its first is still worked out: those it gave up wait for
+/// that thread until they fill it, and the last is taken by another.
+#[test]
+fn a_text_is_taken_while_any_thread_has_room_for_it() {
+    // Each thread stands at its first text's end, which nobody takes.
+    let (mut speeches, told) = speeches(Path::new("/nonexistent"), 0);
+    for voice in 1..=4 {
+        assert_eq!(speeches.order(say(voice, "word")), Ok(()), "{voice}");
+    }
+    let last = 4 + 40;
+    for voice in 5..=last {
+        let before = if voice == 5 { 1 } else { voice - 1 };
+        speeches.order(SayOrder::Cancel(before)).unwrap();
+        assert_eq!(speeches.order(say(voice, "word")), Ok(()), "{voice}");
+    }
+    let over = over(&told, usize::try_from(last).unwrap());
+    // It was given up by nobody, and says why there is no sound of it.
+    assert_eq!(over.last(), Some(&(last, Some(VoiceEnd::Broken))));
+}
+
 /// Who presses "speak" again and again hears the last one: those before are told to end, and end when they come to it.
 #[test]
 fn the_last_of_many_quick_texts_is_said() {
