@@ -7,7 +7,7 @@ import type { Edge, ShelfItem, Stage } from '@localix-code/ui/catalog'
 import { Shelf } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
-const STAGES: readonly Stage[] = ['rest', 'marks', 'lines']
+const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
 const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
 const none = () => undefined
 

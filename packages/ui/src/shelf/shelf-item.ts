@@ -16,8 +16,8 @@ export interface ShelfItem {
 /** Which edge of the screen it is at. Everything else is told along that edge and inward from it. */
 export type Edge = 'left' | 'right' | 'top' | 'bottom'
 
-/** At rest a strip; the sessions' marks, as the pointer comes to it; their names and words, as it stays on one. */
-export type Stage = 'rest' | 'marks' | 'lines'
+/** At rest a strip; the sessions' marks, as the pointer comes to it; and the card of one, as it stays there. */
+export type Stage = 'rest' | 'marks' | 'card'
 
 export const WORDS: { readonly [S in Standing]: string } = {
   works: 'Working',

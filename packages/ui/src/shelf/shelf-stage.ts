@@ -1,11 +1,11 @@
 /**
- * How far the shelf is open, by the pointer alone: it opens as the pointer rests on it and not as it goes past, tells the names once it stays
+ * How far the shelf is open, by the pointer alone: it opens as the pointer rests on it and not as it goes past, shows a card once it stays
  * on a mark, and folds after a moment away, so that a hand may cross a gap. Folded just now under the pointer, it is not wanted back. Pure but for the timers it is given.
  */
 import type { Stage } from './shelf-item.ts'
 
-const COMES_MS = 120
-const STAYS_MS = 260
+const COMES_MS = 90
+const STAYS_MS = 160
 const GOES_MS = 450
 const LEFT_MS = 600
 
@@ -36,9 +36,9 @@ export class ShelfStage {
   /** The pointer is on one of the sessions, or the keys are. */
   readonly stays = (): void => {
     this.stop()
-    if (this.stage === 'lines') return
+    if (this.stage === 'card') return
     if (this.stage === 'rest') return this.comes()
-    this.stop = this.wait(() => this.goes('lines'), STAYS_MS)
+    this.stop = this.wait(() => this.goes('card'), STAYS_MS)
   }
 
   readonly leaves = (): void => {
@@ -49,7 +49,7 @@ export class ShelfStage {
   /** The keys came to it: all of it is there at once. */
   readonly opens = (): void => {
     this.stop()
-    this.goes('lines')
+    this.goes('card')
   }
 
   /** A session was opened from it, or Escape pressed. */

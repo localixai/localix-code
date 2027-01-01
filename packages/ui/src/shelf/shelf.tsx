@@ -1,61 +1,126 @@
 /**
- * The chat made small, folded to the edge of the screen (docs/ui.md "Over other apps"): a strip with a speck for each session, and, as the
- * pointer comes to it, their marks and then their names and last words. It is one body that grows inward from its edge; the marks
- * never move, so the hand that goes for one finds it there. The window it stands in is as large as it gets and the shell cuts it out of that, so nothing waits for a resize.
+ * The chat made small, folded to the edge of the screen (docs/ui.md "Over other apps"): a sliver with a speck for each session, which grows, as the
+ * pointer comes to it, into a shelf of their marks, and a card of the one that is pointed at, which travels along with the pointer. It is black whatever
+ * the theme, as the edge of the screen is that it grows out of. One spring moves all of it: the outline, the marks and how much of them is seen are read from the same number at each
+ * frame, so nothing arrives before anything else. The window it stands in is as large as it gets (`shelf-room.ts`), and is never resized.
  */
-import { motion, useReducedMotion } from 'motion/react'
+import type { MotionValue } from 'motion/react'
+import {
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { SessionMark } from '../controls/session-mark.tsx'
 import { MOTION } from '../motion/transitions.ts'
-import type { Edge, ShelfItem, Stage } from './shelf-item.ts'
+import { ShelfCard } from './shelf-card.tsx'
+import type { Edge, ShelfItem, Stage, Standing } from './shelf-item.ts'
 import { onShelf, WORDS } from './shelf-item.ts'
+import { bodyAt, markAt, roomOf, isUpright } from './shelf-room.ts'
+import { bodyPath, LAID, placed } from './shelf-shape.ts'
 import { ShelfStage } from './shelf-stage.ts'
 
-/** How deep it is at each stage, inward from its edge. */
-const DEPTH = { rest: 10, marks: 44, lines: 300 } as const
-/** At the head or the foot of the screen the names stand under the marks, one at a time. */
-const DEPTH_ACROSS = { rest: 10, marks: 44, lines: 92 } as const
-
-/** The words are laid out once, at the width they will have. */
-const WIDE = { '--lx-shelf-wide': `${DEPTH.lines}px` } as Readonly<Record<string, string>>
-
-const isUpright = (edge: Edge): boolean => edge === 'left' || edge === 'right'
-
-const MARK = 16
-/** The last of them is no session, but the way to the chat. */
+/** The last along the edge is no session, but the way to the chat. */
 const OPEN = ':open'
 
-function Mark({ item: { is, led } }: { readonly item: ShelfItem }) {
+const share = (from: number, to: number) => (open: number) =>
+  Math.min(1, Math.max(0, (open - from) / (to - from)))
+
+/** How it stands, by a ring round its mark: a part of one that turns, a whole one, or a whole one that is quiet. */
+const Ring = ({ is }: { readonly is: Standing }) => (
+  <svg className="lx-shelf-ring" data-is={is} viewBox="0 0 38 38" aria-hidden="true">
+    <circle cx="19" cy="19" r="17" pathLength="100" />
+    <circle cx="19" cy="19" r="17" pathLength="100" />
+  </svg>
+)
+
+interface Stands {
+  readonly open: MotionValue<number>
+  readonly edge: Edge
+  readonly at: number
+  readonly count: number
+  readonly room: { readonly deep: number; readonly long: number }
+}
+
+/** Where a mark is at this moment, and how much of it is there. */
+function usePlace({ open, edge, at, count, room }: Stands) {
+  const spot = (value: number) => {
+    const { across, along } = markAt(value, at, count, room.long)
+    return placed[edge](across, along, room.deep)
+  }
+  const x = useTransform(open, (value) => spot(value).x)
+  const y = useTransform(open, (value) => spot(value).y)
+  // The specks are gone before the marks are there, and the marks grow as the body does.
+  return {
+    x,
+    y,
+    speck: useTransform(open, (value) => 1 - share(0.05, 0.35)(value)),
+    mark: useTransform(open, share(0.3, 0.85)),
+    scale: useTransform(open, (value) => 0.5 + 0.5 * Math.min(1.06, Math.max(0, value))),
+  }
+}
+
+interface OneProps extends Stands {
+  readonly item: ShelfItem | null
+  readonly isPointed: boolean
+  readonly points: () => void
+  readonly press: () => void
+}
+
+/** A session on the shelf; null, the way to the chat. */
+function One({ item, isPointed, points, press, ...stands }: OneProps) {
+  const { x, y, speck, mark, scale } = usePlace(stands)
+  const name = item === null ? 'Open Chat' : `${item.name}: ${WORDS[item.is]}`
   return (
-    <span className="lx-shelf-mark" data-is={is} aria-hidden="true">
-      <SessionMark {...led} size={MARK} />
-    </span>
+    <motion.button
+      type="button"
+      className="lx-shelf-one"
+      data-pointed={isPointed || undefined}
+      style={{ x, y }}
+      aria-label={name}
+      onPointerEnter={points}
+      onFocus={points}
+      onClick={press}
+    >
+      {item === null ? null : (
+        <motion.span className="lx-shelf-speck" data-is={item.is} style={{ opacity: speck }} />
+      )}
+      <motion.span className="lx-shelf-mark" style={{ opacity: mark, scale }}>
+        {item === null ? (
+          <Icon name="chat" size={17} />
+        ) : (
+          <>
+            <Ring is={item.is} />
+            <SessionMark {...item.led} size={17} />
+          </>
+        )}
+      </motion.span>
+    </motion.button>
   )
 }
 
-const Words = ({ item: { name, says, is } }: { readonly item: ShelfItem }) => (
-  <span className="lx-shelf-words">
-    <span className="lx-shelf-name">{name}</span>
-    <span className="lx-shelf-says">{says === '' ? WORDS[is] : says}</span>
-  </span>
-)
+/** How far it is open, as a spring has it. */
+function useOpen(isOpen: boolean): MotionValue<number> {
+  const still = useReducedMotion() ?? false
+  const open = useSpring(isOpen ? 1 : 0, MOTION.unfold)
+  useEffect(() => {
+    if (still) open.jump(isOpen ? 1 : 0)
+    else open.set(isOpen ? 1 : 0)
+  }, [open, isOpen, still])
+  return open
+}
 
-const OpenWords = () => (
-  <span className="lx-shelf-words">
-    <span className="lx-shelf-name">Open Chat</span>
-  </span>
-)
-
-/** At rest: how each of them stands, by a speck where its mark will be. */
-const Specks = ({ items }: { readonly items: readonly ShelfItem[] }) => (
-  <span className="lx-shelf-specks" aria-hidden="true">
-    {items.map(({ id, is }) => (
-      <span key={id} className="lx-shelf-speck" data-is={is} />
-    ))}
-  </span>
-)
+/** The stage as it is now, and what the pointer and the keys do to it. */
+function useStage(held: Stage | undefined) {
+  const [stage, setStage] = useState<Stage>('rest')
+  const [by] = useState(() => new ShelfStage(setStage))
+  useEffect(() => by.ends, [by])
+  return { stage: held ?? stage, by }
+}
 
 export interface ShelfProps {
   readonly items: readonly ShelfItem[]
@@ -68,92 +133,83 @@ export interface ShelfProps {
   readonly held?: Stage
 }
 
-/** The stage as it is now, and what the pointer and the keys do to it. */
-function useStage(held: Stage | undefined) {
-  const [stage, setStage] = useState<Stage>('rest')
-  const [by] = useState(() => new ShelfStage(setStage))
-  useEffect(() => by.ends, [by])
-  return { stage: held ?? stage, by }
-}
-
-export function Shelf({ items, edge, pick, open, held }: ShelfProps) {
-  const still = useReducedMotion() ?? false
+export function Shelf({ items, edge, pick, open: opens, held }: ShelfProps) {
   const { stage, by } = useStage(held)
   const [pointed, setPointed] = useState<string | null>(null)
-  const box = useRef<HTMLElement>(null)
   const shown = onShelf(items)
-  const isSide = isUpright(edge)
-  const depth = (isSide ? DEPTH : DEPTH_ACROSS)[stage]
-  const told = pointed === OPEN ? undefined : (shown.find(({ id }) => id === pointed) ?? shown[0])
-  const points = (id: string) => {
+  const count = shown.length + 1
+  const room = roomOf(edge, count)
+  const open = useOpen(stage !== 'rest')
+  const outline = useTransform(open, (value) => bodyPath(bodyAt(value, count, room.long)))
+  const path = useRef<SVGPathElement>(null)
+  useMotionValueEvent(outline, 'change', (d) => path.current?.setAttribute('d', d))
+  const at = Math.max(
+    0,
+    shown.findIndex(({ id }) => id === pointed),
+  )
+  const told = pointed === OPEN ? undefined : shown[at]
+  const points = (id: string) => () => {
     setPointed(id)
     by.stays()
   }
   const goes = (act: () => void) => () => {
+    if (stage === 'rest') return by.opens()
     by.folds()
-    act()
+    return act()
   }
+  const size = isUpright(edge)
+    ? { width: room.deep, height: room.long }
+    : { width: room.long, height: room.deep }
+  const stands = { open, edge, count, room }
   return (
-    <motion.nav
-      ref={box}
+    <nav
       className="lx-shelf"
       data-edge={edge}
       data-stage={stage}
       aria-label="Sessions"
-      initial={false}
-      animate={isSide ? { width: depth } : { height: depth }}
-      transition={still ? { duration: 0 } : MOTION.unfold}
-      style={WIDE}
-      onPointerEnter={by.comes}
+      style={size}
       onPointerLeave={by.leaves}
-      // At rest it is too narrow to press one of them: a press opens it.
-      onClick={() => (stage === 'rest' ? by.opens() : undefined)}
       onFocus={(event) => (event.target.matches(':focus-visible') ? by.opens() : undefined)}
       onBlur={(event) =>
-        box.current?.contains(event.relatedTarget) === true ? undefined : by.leaves()
+        event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()
       }
       onKeyDown={(event) => (event.key === 'Escape' ? by.folds() : undefined)}
     >
-      <Specks items={shown} />
-      <ul className="lx-shelf-all">
-        {shown.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              className="lx-shelf-item"
-              data-pointed={(stage === 'lines' && item.id === told?.id) || undefined}
-              aria-label={`${item.name}: ${WORDS[item.is]}`}
-              onPointerEnter={() => points(item.id)}
-              onFocus={() => setPointed(item.id)}
-              onClick={goes(() => pick(item.id))}
-            >
-              {isSide ? <Words item={item} /> : null}
-              <Mark item={item} />
-            </button>
-          </li>
-        ))}
-        <li className="lx-shelf-open">
-          <button
-            type="button"
-            className="lx-shelf-item"
-            aria-label="Open Chat"
-            data-pointed={(stage === 'lines' && pointed === OPEN) || undefined}
-            onPointerEnter={() => points(OPEN)}
-            onFocus={() => setPointed(OPEN)}
-            onClick={goes(open)}
-          >
-            {isSide ? <OpenWords /> : null}
-            <span className="lx-shelf-mark" aria-hidden="true">
-              <Icon name="chat" size={MARK} />
-            </span>
-          </button>
-        </li>
-      </ul>
-      {isSide ? null : (
-        <span className="lx-shelf-under" aria-hidden="true">
-          {told === undefined ? <OpenWords /> : <Words item={told} />}
-        </span>
-      )}
-    </motion.nav>
+      <svg className="lx-shelf-body" {...size} aria-hidden="true">
+        <path
+          ref={path}
+          d={outline.get()}
+          transform={LAID[edge](room.deep)}
+          onPointerEnter={by.comes}
+        />
+      </svg>
+      <ShelfCard
+        item={stage === 'card' ? told : undefined}
+        at={markAt(1, at, count, room.long).along}
+        edge={edge}
+        room={room}
+        enter={by.comes}
+        press={goes(() => (told === undefined ? undefined : pick(told.id)))}
+      />
+      {shown.map((item, index) => (
+        <One
+          key={item.id}
+          {...stands}
+          at={index}
+          item={item}
+          isPointed={stage === 'card' && item.id === told?.id}
+          points={points(item.id)}
+          press={goes(() => pick(item.id))}
+        />
+      ))}
+      <One
+        {...stands}
+        at={count - 1}
+        item={null}
+        isPointed={stage === 'card' && pointed === OPEN}
+        points={points(OPEN)}
+        press={goes(opens)}
+      />
+    </nav>
   )
 }
