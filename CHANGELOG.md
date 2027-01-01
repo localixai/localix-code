@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a call, what you are in the middle of saying comes with you to another window: it stands in the message there and goes with the rest. It was lost. And a short breath no longer sends half a sentence.
 - On a call you can speak over your agent: it falls silent, stops what it is doing and does what you said. Before, it heard only "stop", and only in English. An "uh-huh" does not stop it.
 - You say which chats may use the apps on your Mac. A button under the field turns it on for that chat alone, and off again at once; a chat you begin in Wing may from the start, and any other asks you once.
 - The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.

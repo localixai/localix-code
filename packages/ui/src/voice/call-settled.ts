@@ -8,6 +8,7 @@ interface Changing {
   readonly silent?: boolean
   readonly speech?: string | null
   readonly last?: string | null | undefined
+  readonly said?: string
 }
 
 /** The call as it is here, with what its source did after it was `granted`. What the person has done here since is the later. */
@@ -17,5 +18,7 @@ export function settledOf<C extends Changing>(here: C, latest: C, granted: C): C
   const { held, since, spent } =
     here.held === granted.held && here.since === granted.since ? latest : here
   const sound = { silent: own('silent') === true, speech: own('speech') ?? null, last: own('last') }
-  return { ...here, held, since, spent, ...sound }
+  // The last words were heard where it came from.
+  const said = own('said') ?? ''
+  return { ...here, held, since, spent, ...sound, said }
 }

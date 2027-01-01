@@ -1278,7 +1278,9 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   of its own, apart from the message's: the first word hushes the answer being said, three end the work while more is still to come, or fewer once they are over, and
   all of it goes as the next message. "Stop", "wait", «стоп», «подожди» and their like stop at once and are no message. An "uh-huh", a thank-you and the answer's own
   words back from the speakers end nothing; a command of the window's is done and ends nothing either. What is heard stands where the field and Wing's line say what
-  they take: "Type to queue, or just speak", "Just speak". Typing does not shut it. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
+  they take: "Type to queue, or just speak", "Just speak". Typing does not shut it. Who goes to another window of the app
+  in the middle of a sentence is not cut off: what they had said goes with the call (`voice/carried.ts`), stands in the message there and goes with what
+  follows, or by itself after two and a half seconds of silence. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
   the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
 - **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat and in Wing. One of another chat that stands over
   a call in Wing has the word first, for its answers alone (`over-asked.ts`): all else, and what was begun before it came, goes to the call. A line under the

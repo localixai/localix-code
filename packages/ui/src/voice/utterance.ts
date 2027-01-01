@@ -18,7 +18,7 @@ const QUIET_MS = 650
  *  in the middle of a thought at the most, the other of 3 ends at the most. */
 const FINISHED = 0.5
 const THINKING = 0.25
-const SOON_MS = 450
+const SOON_MS = 650
 const SETTLED_MS = 200
 /** So long the voice may still be heard with no word come of it: past it, that is the room. */
 const ROOM_MS = 2500

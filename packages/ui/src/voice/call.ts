@@ -10,27 +10,11 @@ import type { PageChannel } from '../lib/page-channel.ts'
 import { pageChannel } from '../lib/page-channel.ts'
 import { uuid } from '../lib/prompt-key.ts'
 import { settledOf } from './call-settled.ts'
+import type { Call } from './call-shape.ts'
+import { talked } from './call-shape.ts'
 
-export interface Call {
-  readonly session: SessionId
-  readonly begun: number
-  /** When it went on after a hold; none yet, when it began. */
-  readonly since: number
-  /** How long was talked before that. */
-  readonly spent: number
-  readonly held: boolean
-  /** Over other apps it is its card alone, and not the session (`spot-open.tsx`). */
-  readonly small: boolean
-  /** Its answers are only read, not heard. */
-  readonly silent?: boolean
-  /** The window that began playing this answer keeps the audio. Only its identity travels. */
-  readonly speech?: string | null
-  /** The last answer that was said, or passed over, so none is said twice, nor one that was there before the call; not known until
-   *  its session's composer is there. */
-  readonly last?: string | null | undefined
-  /** What that answer says, in short: an agent that tells its chat again calls what was said by other names (`aloud.ts`). */
-  readonly lastSays?: string
-}
+export type { Call } from './call-shape.ts'
+export { talked } from './call-shape.ts'
 
 /** An offer is not authority to start listening: the source supplies the current call only once the destination is ready. */
 interface Offer {
@@ -214,6 +198,8 @@ export const takesOver = (): boolean => {
 
 /** The call that is here ends as another window hears them. */
 let stops: (() => void) | null = null
+/** That is how the last one ended here. */
+let hasMoved = false
 
 /** An answer can finish in either window. An old player cannot reopen a newer call's microphone. */
 export function quiet(id: string): void {
@@ -254,7 +240,11 @@ const isTurned = (was: Call | null, now: Call | null): boolean =>
 
 /** While there is a call here, another window may take it. */
 function mayLeave(isOn: boolean): void {
-  if (isOn) stops ??= hearTaken((taken) => put(null, taken))
+  if (isOn)
+    stops ??= hearTaken((taken) => {
+      hasMoved = true
+      put(null, taken)
+    })
   else {
     goesOn = false
     accepting = null
@@ -265,6 +255,7 @@ function mayLeave(isOn: boolean): void {
 
 function put(next: Call | null, keepPlayer = false): void {
   const was = call
+  if (next !== null) hasMoved = false
   if (was?.session !== next?.session) withdraw()
   call = withSound(next)
   // Also where no composer is there to tell of it: a call that nobody sees does not last for ever.
@@ -275,6 +266,14 @@ function put(next: Call | null, keepPlayer = false): void {
 }
 
 export const callNow = (): Call | null => call
+
+/** The call that was here goes on in another window, with what was being said. */
+export const callMoved = (): boolean => call === null && hasMoved
+
+/** What they have said so far of what they are saying; empty, all of it has gone its way. Nothing is drawn by it here. */
+export function callSays(said: string): void {
+  if (call !== null && (call.said ?? '') !== said) call = { ...call, said }
+}
 
 /** The call is in this window from now on. */
 export function takeCall(next: Call): void {
@@ -352,7 +351,7 @@ export const endCall = (): void => put(null)
 
 export function holdCall(held: boolean): void {
   if (call === null || call.held === held) return
-  put({ ...call, held, spent: talked(call, Date.now()), since: Date.now() })
+  put({ ...call, held, said: '', spent: talked(call, Date.now()), since: Date.now() })
 }
 
 export function shrinkCall(small: boolean): void {
@@ -367,7 +366,7 @@ export const callGoesOn = (): void => {
 /** That session's composer is there; `always`: whatever session stands in this window has its call. */
 export function callComes(session: SessionId, always: boolean): void {
   if (call !== null && (goesOn || always) && call.session !== session)
-    put({ ...call, session, last: undefined })
+    put({ ...call, session, last: undefined, said: '' })
   if (call?.session === session) goesOn = false
 }
 
@@ -375,10 +374,6 @@ export function callComes(session: SessionId, always: boolean): void {
 export function callLeaves(session: SessionId): void {
   if (call?.session === session && !goesOn) holdCall(true)
 }
-
-/** How long was talked, what it was on hold left out. */
-export const talked = ({ held, since, spent }: Call, now: number): number =>
-  held ? spent : spent + Math.max(0, now - since)
 
 const useCall = (): Call | null => useSyncExternalStore(follow, () => call)
 

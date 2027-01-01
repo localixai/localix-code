@@ -7,6 +7,7 @@
 import type { DraftPart, Item, SessionId, TurnView } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
@@ -15,6 +16,8 @@ import { useAnswersAloud } from './aloud.ts'
 import {
   callComes,
   callGoesOn,
+  callMoved,
+  callSays,
   callLeaves,
   callLives,
   callNow,
@@ -22,6 +25,7 @@ import {
   holdCall,
   useCallOf,
 } from './call.ts'
+import { useCarried } from './carried.ts'
 import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
 import { useOverAsked } from './over-asked.ts'
@@ -47,7 +51,8 @@ interface Free extends Required<Heeds> {
   readonly turn: TurnView
   /** Its last turn was stopped by a person. */
   readonly halted: boolean
-  /** Something is written that was not sent. */
+  /** What is written, and whether that is anything. */
+  readonly draft: Draft
   readonly written: boolean
   /** The composer as it is drawn; null, it is not yet. */
   readonly place: Element | null
@@ -56,8 +61,11 @@ interface Free extends Required<Heeds> {
   /** Bumped at each message that goes. */
   readonly sent: number
   readonly send: () => void
-  /** Puts words into the message. */
+  /** Puts words into the message, and, `adds`, on the same line with those that stand there. */
   readonly restore: (parts: readonly DraftPart[]) => void
+  readonly adds: (text: string) => void
+  /** What is written was said in another window, and they go on with it. */
+  readonly isCarried?: boolean
 }
 
 /** A turn has ended after that message: whoever stopped it, there is no more to come. Where nobody knows when, that is so of
@@ -123,7 +131,7 @@ function useOwnWords({ session, busy, covered }: Free): Does {
 /** Who speaks ends the work; what they said goes as the next message once the agent has stopped, or, with the call held or
  *  over by then, stays in the message, unsent. True while they speak, and while that one waits. */
 function useStops(
-  { session, voice, covered, written, restore }: Free,
+  { session, voice, covered, written, restore, adds, isCarried = false }: Free,
   { listens, busy, answer }: { listens: boolean; busy: boolean; answer: string | null },
   acts: { readonly hush: () => void; readonly stop: () => void; readonly does: Does },
   sends: () => void,
@@ -139,7 +147,8 @@ function useStops(
   useEffect(() => {
     if (!isDue) return
     setNext('')
-    restore([{ kind: 'text', text: next }])
+    if (isCarried) adds(next)
+    else restore([{ kind: 'text', text: next }])
     // Something is written there already: the person puts the two together.
     if (listens && !written && !covered) sends()
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -269,8 +278,28 @@ const expectsOf = (
   { covered, onCall }: Record<'covered' | 'onCall', boolean>,
 ): readonly string[] => (covered ? (asks?.expects ?? []) : onCall ? EXPECTED.yesOrNo : [])
 
-export function useHandsFree(free: Free): HandsFree {
-  const { session, voice, said, fell, covered, written } = free
+/** The microphone shuts with the call. */
+function useShuts(voice: Dictate, onCall: boolean): void {
+  const now = useRef(voice)
+  now.current = voice
+  useEffect(() => {
+    // Held, or over, in the middle of a sentence: the microphone shuts with it, and what was heard stays in the message.
+    if (onCall || now.current.phase === 'idle' || !now.current.dictation.now().alone) return
+    // Gone to another window, they go on there, and their words with them.
+    if (callMoved()) now.current.cancel()
+    else now.current.keep()
+  }, [onCall])
+}
+
+/** What they said in the other window is no draft of theirs: they are in the middle of it. `isMoving`: something else is heard of them, or waits to go. */
+function useOnTheWay(given: Free, call: Call | null, sends: () => void) {
+  const isMoving = useRef(false)
+  const isCarried = useCarried({ ...given, call, sends, isBusy: () => isMoving.current })
+  return { isMoving, free: { ...given, isCarried, written: given.written && !isCarried } }
+}
+
+export function useHandsFree(given: Free): HandsFree {
+  const { session, voice, said, fell, covered } = given
   const { small } = useSlots()
   const call = useCallOf(session)
   const onCall = call !== null && !call.held
@@ -279,7 +308,9 @@ export function useHandsFree(free: Free): HandsFree {
   // The question that has its answer stands until the agent has it: what is said meanwhile is no other one.
   const [answered, setAnswered] = useState<string | null>(null)
   const stands = asks === null ? null : `${asks.id} ${asks.step ?? ''}`
-  const sends = useSends(free.send)
+  const sends = useSends(given.send)
+  const { free, isMoving } = useOnTheWay(given, call, sends)
+  const { written } = free
   const does = useOwnWords(free)
   usePause(voice, onCall && small?.held !== true)
   useByHand(voice, covered, free.place)
@@ -287,6 +318,7 @@ export function useHandsFree(free: Free): HandsFree {
   const over = useOverAsked(voice, onCall)
   const isForWindow = useForWindow(free, small, { does, sends })
   const takes = (text: string): 'message' | 'taken' => {
+    callSays('')
     if (text.trim() === '') return 'message'
     if (over.hears(text)) return 'taken'
     if (covered && asks !== null) {
@@ -318,6 +350,7 @@ export function useHandsFree(free: Free): HandsFree {
   const busy = free.busy || awaits
   useCallHere(free, call, busy)
   const { stopped, speaks } = useAnswered(free, { call, onCall, busy }, does, sends)
+  isMoving.current = stopped
   // What the microphone is open for; another one is another voice.
   const talks = busy || written || speaks ? null : 'talk'
   const reason =
@@ -337,10 +370,6 @@ export function useHandsFree(free: Free): HandsFree {
     },
     [reason, session],
   )
-  useEffect(() => {
-    // Held, or over, in the middle of a sentence: the microphone shuts with it, and what was heard stays in the message.
-    if (!onCall && now.current.phase !== 'idle' && now.current.dictation.now().alone)
-      now.current.keep()
-  }, [onCall])
+  useShuts(voice, onCall)
   return { asks, setAsks, onCall, missed: asks !== null && missed === asks.id }
 }

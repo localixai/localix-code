@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { MessageField } from '../composer/field/message-field.ts'
 import { breaksSoFar, brokeIn } from './breaks-in.ts'
+import { callMoved, callSays } from './call.ts'
 import { usePause } from './pause.ts'
 import type { SpokenCommand } from './spoken-words.ts'
 import { commandIn, STOPS } from './spoken-words.ts'
@@ -78,6 +79,7 @@ function useGivingWay(session: SessionId, gives: Gives) {
       const how = was === 'end' ? was : breaksSoFar(words, answer)
       gave.current = { how: how === 'nothing' ? was : how, words }
       put(session, words)
+      if (gave.current.how !== 'nothing') callSays(words)
       if (how === 'nothing' || how === was) return
       setSpeaks(true)
       if (how === 'end') stop()
@@ -89,6 +91,7 @@ function useGivingWay(session: SessionId, gives: Gives) {
       const came = brokeIn(text, answer)
       const isStopped = gave.current.how === 'end'
       over()
+      callSays('')
       if (came === null) return
       // It is the window's, or the call's alone.
       if (command !== null && command !== 'stop' && does(command)) return
@@ -97,8 +100,12 @@ function useGivingWay(session: SessionId, gives: Gives) {
     },
     /** It breaks off in the middle: what they had said by then is not lost. */
     breaks: () => {
-      if (gave.current.how === 'end') latest.current.next(gave.current.words)
+      // It goes with the call to the window they are at now.
+      const { how, words } = gave.current
       over()
+      if (how === 'nothing' || callMoved()) return
+      callSays('')
+      if (how === 'end') latest.current.next(words)
     },
   }
   const acts = useRef(ways)

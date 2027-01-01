@@ -169,9 +169,9 @@ function waitsFor(text: string, done: number | null): number {
 }
 
 test('who has finished is not waited for, and who is thinking is, whatever the last word', () => {
-  // Of the silence since the voice, no more than half a second.
-  expect(waitsFor('открой почту', 0.9)).toBe(150)
-  expect(waitsFor('Rename the file and', 0.9)).toBe(150)
+  // Of the silence since the voice, no more than what parts two thoughts of one who goes on.
+  expect(waitsFor('открой почту', 0.9)).toBe(350)
+  expect(waitsFor('Rename the file and', 0.9)).toBe(350)
   expect(waitsFor('Rename the file.', 0.05)).toBe(2300)
   // Between the two nobody is cut short.
   expect(waitsFor('Rename the file.', 0.4)).toBe(1000)
@@ -198,7 +198,7 @@ const said = (text: string, finished: number | null) => {
 }
 
 test('while an agent works a message ends as it ever does, and "stop" sooner', () => {
-  expect(said('открой другой файл', 0.95)).toBe(350)
+  expect(said('открой другой файл', 0.95)).toBe(550)
   expect(said('открой другой', 0.1)).toBe(2500)
   expect(said('stop', null)).toBeLessThan(said('открой другой файл', null))
 })

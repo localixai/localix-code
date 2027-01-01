@@ -13,6 +13,7 @@ import { useHost } from '../host.tsx'
 import { slashToken, withCommand, withMention } from '../lib/composer-text.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
+import { spaced } from '../voice/words.ts'
 import { draftParts, insertParts } from './draft-parts.ts'
 import type { Placed } from './draft-text.ts'
 import { keyHandler } from './composer-keys.ts'
@@ -143,6 +144,17 @@ const restoresIn =
     offerCaret(field.current)
   }
 
+/** On the same line with what stands there. */
+const addsIn =
+  (update: DraftState['update']) =>
+  (text: string): void =>
+    update((now) => ({ ...now, text: now.text + spaced(text, now.text, '') }))
+
+const putsIn = (field: FieldRef, update: DraftState['update']) => ({
+  restore: restoresIn(field, update),
+  adds: addsIn(update),
+})
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const field = useRef<MessageField>(null)
@@ -221,7 +233,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
       suggest.refresh(message.text, at)
     },
     attach,
-    restore: restoresIn(field, update),
+    ...putsIn(field, update),
     ...stable,
   }
 }
