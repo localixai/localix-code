@@ -123,7 +123,7 @@ impl<'a> Voice<'a> {
                 }
             }
             let speech = start.spoken();
-            let paused = start.paused(speech);
+            let paused = start.paused();
             start.rest();
             if start.finishing || speech >= FIRST || paused {
                 let likeliest = self.likeliest(&start.speech())?;

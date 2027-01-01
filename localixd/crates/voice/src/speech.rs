@@ -24,6 +24,8 @@ struct Stretches {
     quiet: Option<usize>,
     /// Those that are over, in order.
     over: Vec<(usize, usize)>,
+    /// Where those began that were over too soon to be speech, though one may be a word.
+    brief: Vec<usize>,
 }
 
 impl Stretches {
@@ -43,7 +45,10 @@ impl Stretches {
         }
         let quiet = *self.quiet.get_or_insert(from);
         if self.at - quiet >= APART {
-            self.over.extend(long(begun, quiet));
+            match long(begun, quiet) {
+                Some(stretch) => self.over.push(stretch),
+                None => self.brief.push(begun),
+            }
             (self.begun, self.quiet) = (None, None);
         }
     }
@@ -72,6 +77,10 @@ impl Stretches {
         self.over.retain(|(_, to)| *to > gone);
         for (from, to) in &mut self.over {
             (*from, *to) = (place(*from), place(*to));
+        }
+        self.brief.retain(|from| *from >= gone);
+        for from in &mut self.brief {
+            *from = place(*from);
         }
     }
 }
@@ -113,6 +122,24 @@ impl Speech {
         all.iter().map(|(from, to)| to - from).sum()
     }
 
+    /// From where the first speech in a sound of `len` begins to where the last ends; none, there is none.
+    pub(crate) fn span(&self, len: usize) -> Option<(usize, usize)> {
+        let all = self.stretches.all(len);
+        Some((all.first()?.0, all.last()?.1))
+    }
+
+    /// Where the first sound began that was like speech and over too soon to be taken for it, its edge with it.
+    pub(crate) fn brief(&self) -> Option<usize> {
+        let first = self.stretches.brief.first();
+        first.map(|from| from.saturating_sub(EDGE))
+    }
+
+    /// The next chunk of a test's sound is speech as likely as `likely`.
+    #[cfg(test)]
+    pub(crate) fn told(&mut self, likely: f32) {
+        self.stretches.chunk(likely);
+    }
+
     /// The speech of `sound` alone, end to end.
     pub(crate) fn of(&self, sound: &[f32]) -> Vec<f32> {
         let all = self.stretches.all(sound.len()).into_iter();
@@ -148,6 +175,11 @@ mod tests {
         let two = told(&[0, 20, 10, 30, 10]).all(whole(70));
         let second = (whole(60) - EDGE, whole(70));
         assert_eq!(two, [(whole(20) - EDGE, whole(30) + EDGE), second]);
+        // Where a click began is known, for it may have been a word.
+        let mut clicks = told(&[0, 9, 4, 20, 10, 20, 7, 20]);
+        assert_eq!(clicks.brief, [whole(9), whole(63)]);
+        clicks.moved(whole(10), 5);
+        assert_eq!(clicks.brief, [whole(53) + 5]);
     }
 
     #[test]

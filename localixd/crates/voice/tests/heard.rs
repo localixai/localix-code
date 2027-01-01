@@ -132,6 +132,34 @@ fn one_short_word_is_heard_once_it_is_followed_by_silence() {
     }
 }
 
+/// However its sound is cut into packets and however long nobody speaks after it, a word an eighth of a second long is the text.
+#[test]
+fn a_word_too_brief_for_a_pause_is_heard_at_the_end_whatever_came_after_it() {
+    let Some(files) = files() else { return };
+    let mut rig = Rig::over(&files);
+    let yes = sentence(&files, "yes");
+    let loud = |two: &[u8]| i16::from_le_bytes([two[0], two[1]]).unsigned_abs() > 655;
+    let begins = 2 * yes.chunks(2).position(loud).unwrap();
+    let word = &yes[begins..begins + 3 * 1_280];
+    let mut voice = 0;
+    for packet in [1_024, 3_200, 32_768] {
+        for silence in [0, 32_000, 80_000, 96_000] {
+            voice += 1;
+            rig.order(asked(voice, &["en", "ru"], PACK));
+            for sound in [word, &vec![0; silence]].concat().chunks(packet) {
+                rig.order(Order::Sound {
+                    voice,
+                    samples: sound.to_vec().into(),
+                });
+            }
+            rig.order(Order::Finish(voice));
+            let heard = rig.finished(voice);
+            let yes = ("Yes.".to_owned(), Some("en".to_owned()));
+            assert_eq!(heard, yes, "{silence} after it, {packet} at a time");
+        }
+    }
+}
+
 /// The recogniser shows a lone "да" and takes it back as the voice ends: heard once more by itself, it
 /// is the text.
 #[test]
