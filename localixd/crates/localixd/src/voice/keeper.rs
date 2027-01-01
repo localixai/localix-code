@@ -53,10 +53,10 @@ struct Keeper {
     tasks: JoinSet<Result<Incoming, NotBrought>>,
 }
 
-/// Keeps `folder` as `wanted` says until nobody can want anything more.
+/// Keeps `folder` as `wanted` says until nobody can want anything more, and looks at each file that is said to be `spoilt`.
 pub(super) async fn keep(
     folder: Folder,
-    mut wanted: watch::Receiver<Wanted>,
+    (mut wanted, mut spoilt): (watch::Receiver<Wanted>, mpsc::Receiver<String>),
     events: mpsc::Sender<VoiceEvent>,
     log: Lines,
 ) {
@@ -79,6 +79,7 @@ pub(super) async fn keep(
                 let now = wanted.borrow_and_update().clone();
                 keeper.follow(now).await;
             }
+            Some(name) = spoilt.recv() => keeper.spoilt(name).await,
             Some(ended) = keeper.tasks.join_next_with_id() => {
                 let (id, ended) = match ended {
                     Ok((id, ended)) => (id, ended),
@@ -214,6 +215,15 @@ impl Keeper {
         self.say(event).await;
     }
 
+    /// A file could not be read: where it is not what was installed, the core is told once it is here no more.
+    async fn spoilt(&mut self, name: String) {
+        let file = name.clone();
+        if let Some(Some((item, size))) = self.on_disk(move |folder| folder.spoilt(&file)).await {
+            (self.log).write(&Log::new(Level::Warn, "voice.spoilt").with("file", name));
+            self.say(VoiceEvent::Spoilt { item, size }).await;
+        }
+    }
+
     async fn say(&self, event: VoiceEvent) {
         // The daemon ends when nobody listens.
         drop(self.events.send(event).await);
@@ -252,7 +262,9 @@ mod tests {
         let folder = Folder::open(home.path().to_owned(), list, failed);
         let (wanted, wants) = watch::channel(Wanted::default());
         let (events, _heard) = mpsc::channel(1);
-        let keeper = tokio::spawn(keep(folder, wants, events, Lines::new(|_| {})));
+        let (_nobody, spoilt) = mpsc::channel(1);
+        let keep = keep(folder, (wants, spoilt), events, Lines::new(|_| {}));
+        let keeper = tokio::spawn(keep);
         wanted.send_modify(|wanted| {
             let pack = VoiceItem::Pack("en-ru-uk".to_owned().try_into().unwrap());
             wanted.items.insert(pack, Want::Gone);

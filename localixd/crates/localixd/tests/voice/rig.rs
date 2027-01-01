@@ -4,16 +4,16 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
-use std::path::Path;
 use std::time::Duration;
 
 use localixd::adapters::{Accepted, Adapters, Mailbox};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::{Queues, StoreLink};
-use localixd::voice::{Ears, Lines, Say, Tell, Voice};
+use localixd::voice::{Ears, Installed, Lines, Say, Tell, Voice};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{Came, Core, Input};
+use localixd_nets::files::{Files as _, Source};
 use localixd_store::SqliteStore;
 use localixd_testkit::boot;
 use serde_json::{Value, json};
@@ -30,6 +30,8 @@ pub(crate) struct Rig {
     home: tempfile::TempDir,
     list: String,
     shell: Option<(Mailbox, JoinHandle<()>)>,
+    /// Its files, as what hears and speaks reads them.
+    installed: Option<Installed>,
     pub(crate) server: Server,
 }
 
@@ -86,6 +88,7 @@ impl Rig {
             home: tempfile::tempdir().unwrap(),
             list: list.to_string(),
             shell: None,
+            installed: None,
             server,
         };
         rig.serve();
@@ -98,10 +101,14 @@ impl Rig {
         let store = SqliteStore::open(&home.join("daemon.db")).unwrap();
         let store = StoreLink::start(store, Queues::Kept);
         let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
-        let ears = |_: &Path, (say, tell): (Say, Tell), _: Lines| Ears {
-            hearing: Box::new(Fake::start(say)),
-            microphone: false,
-            saying: Some(Box::new(Parrot(tell))),
+        let given = &mut self.installed;
+        let ears = |files: Installed, (say, tell): (Say, Tell), _: Lines| {
+            *given = Some(files);
+            Ears {
+                hearing: Box::new(Fake::start(say)),
+                microphone: false,
+                saying: Some(Box::new(Parrot(tell))),
+            }
         };
         adapters.serve_voice(|events| {
             Voice::start((home, &self.list, Lines::new(|_| {})), ears, events)
@@ -156,6 +163,32 @@ impl Rig {
 
     pub(crate) fn file(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.home.path().join("voice").join(name)).unwrap()
+    }
+
+    /// Puts other bytes in the place of a file's; none, it is deleted.
+    pub(crate) fn spoil(&self, name: &str, bytes: Option<&[u8]>) {
+        let file = self.home.path().join("voice").join(name);
+        match bytes {
+            Some(bytes) => std::fs::write(file, bytes).unwrap(),
+            None => std::fs::remove_file(file).unwrap(),
+        }
+    }
+
+    /// A file as what speaks reads it, which says so where it cannot; none then.
+    pub(crate) async fn read(&self, name: &'static str) -> Option<Vec<u8>> {
+        let files = self.installed.clone().unwrap();
+        let read = tokio::task::spawn_blocking(move || {
+            let read = files.open(name).and_then(Source::whole);
+            read.inspect_err(|_| files.damaged(name)).ok()
+        });
+        read.await.unwrap()
+    }
+
+    /// What speaks says that it cannot read a file.
+    pub(crate) async fn damaged(&self, name: &'static str) {
+        let files = self.installed.clone().unwrap();
+        let said = tokio::task::spawn_blocking(move || files.damaged(name));
+        said.await.unwrap();
     }
 
     /// Who may enter the folder.

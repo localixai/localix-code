@@ -1943,7 +1943,8 @@ written to a file or to the log.
 - `read` answers where speaking stands, and tells the connection each change of it from then on
   (`voice/changed`, [below](#notifications-of-the-extension)): `engine`, the files every pack
   needs, and each of `packs`, each `absent`, `coming` (`got` of `size` bytes), `ready` or
-  `failed` with `why`: `offline`, `damaged` (what came is not what was pinned), `space`, `unsupported`
+  `failed` with `why`: `offline`, `damaged` (what came is not what was pinned, or a file here
+  is not as it was installed any more: asked for again, what is missing is downloaded), `space`, `unsupported`
   (this daemon was built without hearing) or `broken`. `packs` has every pack there is, with its
   languages and its `size` to download. `languages` are the codes the person speaks, always of packs
   that are ready, and none while `engine` is not, for nothing is heard without it: those chosen are told

@@ -32,6 +32,7 @@ localixd-process = { path = "../process" }
 localixd-registry = { path = "../registry" }
 localixd-store = { path = "../store" }
 localixd-transport = { path = "../transport" }
+localixd-nets = { path = "../nets" }
 localixd-speech = { path = "../speech" }
 localixd-voice = { path = "../voice" }
 # Devices: a browser key's fingerprint and pairing codes (`devices`, `devices_command`).

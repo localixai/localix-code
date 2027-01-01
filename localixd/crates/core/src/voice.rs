@@ -101,6 +101,12 @@ impl Voice {
             }
             VoiceEvent::Brought { job } => self.brought(world, job, Ok(())),
             VoiceEvent::NotBrought { job, why } => self.brought(world, job, Err(why)),
+            VoiceEvent::Spoilt { item, size } => {
+                if self.shelf.spoilt(&item, size) {
+                    world.log(Log::new(Level::Warn, "voice.spoilt"));
+                    self.tell(world);
+                }
+            }
             VoiceEvent::Said(said) => self.said(world, said),
             VoiceEvent::Spoke(spoke) => self.spoke(world, spoke),
         }

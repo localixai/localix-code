@@ -183,7 +183,6 @@ impl Shelf {
             }
             At::Coming { .. } => {}
             At::Absent | At::Failed(_) => {
-                pack.wanted.clear();
                 calls.push(bring(&mut pack.at, pack.size, VoiceItem::Pack(id.clone())));
             }
         }
@@ -267,12 +266,46 @@ impl Shelf {
         job: u32,
         ended: Result<(), VoiceFault>,
     ) -> Option<Vec<VoiceCall>> {
+        if ended.is_err() {
+            // Asked for again, it is with the languages it is asked for with.
+            let fell = self.packs.iter_mut().filter(|pack| pack.at.is_job(job));
+            fell.for_each(|pack| pack.wanted.clear());
+        }
         *self.of_job(job)? = ended.map_or_else(At::Failed, |()| At::Ready);
         let mut chosen = false;
         for pack in self.packs.iter_mut().filter(|pack| pack.at == At::Ready) {
             chosen |= join(&mut self.languages, std::mem::take(&mut pack.wanted));
         }
         Some(chosen.then(|| self.keep()).into_iter().collect())
+    }
+
+    /// An item that is here is not as it was installed, and is to be brought again at the next word for it, all `size` bytes; whether
+    /// that is news. The languages that were on are on once it is here.
+    pub(super) fn spoilt(&mut self, item: &VoiceItem, size: u64) -> bool {
+        let at = match item {
+            VoiceItem::Shared => self.shared.as_mut().map(|shared| {
+                shared.size = size;
+                &mut shared.at
+            }),
+            VoiceItem::Pack(id) => {
+                let pack = self.packs.iter_mut().find(|pack| pack.id == *id);
+                pack.map(|pack| &mut pack.at)
+            }
+            VoiceItem::Speech => self.speech.as_mut().map(|speech| &mut speech.at),
+        };
+        let Some(at) = at.filter(|at| **at == At::Ready) else {
+            return false;
+        };
+        *at = At::Failed(VoiceFault::Damaged);
+        let was = std::mem::take(&mut self.languages);
+        let (on, off) = was.into_iter().partition(|code| self.is_here(code));
+        self.languages = on;
+        if let VoiceItem::Pack(id) = item
+            && let Some(pack) = self.packs.iter_mut().find(|pack| pack.id == *id)
+        {
+            pack.wanted = off;
+        }
+        true
     }
 
     /// What may be spoken now, each language by the pack that has the most of the chosen ones (the

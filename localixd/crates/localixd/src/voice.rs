@@ -18,11 +18,14 @@ use tokio::task::{JoinHandle, JoinSet};
 mod bring;
 mod ears;
 mod folder;
+mod installed;
 mod keeper;
 mod manifest;
 
 pub use ears::{Ears, Say, Tell, ears};
 use folder::Folder;
+pub use installed::Installed;
+use installed::SPOILT;
 use keeper::{Want, Wanted};
 use manifest::Manifest;
 
@@ -71,11 +74,11 @@ impl std::fmt::Debug for Voice {
 
 impl Voice {
     /// Speaking in the daemon's folder `home` with the files of `list` ([`LIST`]), each event given
-    /// to `events`, and what is found there. `ears` makes what hears over the folder of its models.
+    /// to `events`, and what is found there. `ears` makes what hears and speaks over their files.
     #[must_use]
     pub fn start(
         (home, list, log): (&Path, &str, Lines),
-        ears: impl FnOnce(&Path, (Say, Tell), Lines) -> Ears,
+        ears: impl FnOnce(Installed, (Say, Tell), Lines) -> Ears,
         events: mpsc::Sender<VoiceEvent>,
     ) -> (Self, VoiceFound) {
         let manifest = Manifest::parse(list).unwrap_or_else(|error| {
@@ -88,13 +91,15 @@ impl Voice {
         let say: Say = Box::new(move |said_| drop(said.blocking_send(VoiceEvent::Said(said_))));
         let spoke = events.clone();
         let tell: Tell = Box::new(move |it| drop(spoke.blocking_send(VoiceEvent::Spoke(it))));
-        let ears = ears(folder.root(), (say, tell), log.clone());
+        let (says, spoilt) = mpsc::channel(SPOILT);
+        let installed = Installed::new(folder.root().to_owned(), says, log.clone());
+        let ears = ears(installed, (say, tell), log.clone());
         let spoken = ears.saying.as_ref().map(|saying| saying.languages());
         let found = folder.found(ears.microphone, spoken);
         let (wanted, wants) = watch::channel(Wanted::default());
         let voice = Self {
             wanted,
-            keeper: tokio::spawn(keeper::keep(folder, wants, events.clone(), log)),
+            keeper: tokio::spawn(keeper::keep(folder, (wants, spoilt), events.clone(), log)),
             events,
             hearing: ears.hearing,
             saying: ears.saying,

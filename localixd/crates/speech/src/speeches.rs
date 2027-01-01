@@ -3,7 +3,6 @@
 //! core's to say.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, OnceLock};
@@ -13,6 +12,7 @@ use localixd_contracts::ext::speech::VoiceSpeaker;
 use localixd_contracts::ext::voice::{LanguageCode, VOICE_SOUND_BYTES, VoiceEnd, VoiceSound};
 use localixd_contracts::saying::{SayOrder, Saying, Spoke, Text};
 
+use localixd_nets::files::Files;
 use localixd_nets::guard::guarded;
 
 use crate::fault::Unspoken;
@@ -55,7 +55,7 @@ struct Said {
 
 /// Every text said on this machine now. Dropped, all are silent.
 pub struct Speeches {
-    folder: PathBuf,
+    files: Arc<dyn Files>,
     place: Place,
     lines: Vec<Line>,
     texts: BTreeMap<u32, Said>,
@@ -70,15 +70,15 @@ impl std::fmt::Debug for Speeches {
 }
 
 impl Speeches {
-    /// Speaks with the files in `folder`, none of them read yet. What comes of a text goes to `tell` and why one was not said to
+    /// Speaks with `files`, none of them read yet. What comes of a text goes to `tell` and why one was not said to
     /// `trouble`, each called on a thread of its own, which may wait there.
     pub fn new(
-        folder: PathBuf,
+        files: impl Files + 'static,
         tell: impl Fn(Spoke) + Send + Sync + 'static,
         trouble: impl Fn(String) + Send + Sync + 'static,
     ) -> Self {
         Self {
-            folder,
+            files: Arc::new(files),
             place: Place::default(),
             lines: Vec::new(),
             texts: BTreeMap::new(),
@@ -99,7 +99,7 @@ impl Speeches {
         let voice = text.voice;
         let mut one = One {
             text,
-            folder: self.folder.clone(),
+            files: Arc::clone(&self.files),
             place: Arc::clone(&self.place),
             wanted: Arc::clone(&wanted),
             busy: Arc::default(),
@@ -206,7 +206,7 @@ impl Drop for Speeches {
 /// One text on its way to be said.
 struct One {
     text: Text,
-    folder: PathBuf,
+    files: Arc<dyn Files>,
     place: Place,
     wanted: Arc<AtomicBool>,
     /// Its line's ([`Line::busy`]).
@@ -226,7 +226,7 @@ impl One {
         let code = self.text.language.as_str();
         let language = if TAUGHT.contains(&code) { code } else { "na" };
         let on = || self.on();
-        let speaker = self.place.get_or_init(|| Speaker::open(&self.folder));
+        let speaker = self.place.get_or_init(|| Speaker::open(&*self.files));
         let speaker = speaker.as_ref().map_err(Clone::clone)?;
         // The nets took a moment to read, and another text may have been asked for since.
         if !on() {
@@ -236,7 +236,7 @@ impl One {
             VoiceSpeaker::Female => "F1",
             VoiceSpeaker::Male => "M1",
         };
-        let manner = Speaker::manner(&self.folder, name)?;
+        let manner = Speaker::manner(&*self.files, name)?;
         for sentence in sentences(&self.text.words) {
             let Some(mut sound) = speaker.say(&sentence, language, &manner, on)? else {
                 return Ok(());

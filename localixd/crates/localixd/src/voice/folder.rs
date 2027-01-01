@@ -16,9 +16,11 @@ use localixd_fs::builds;
 
 mod kept;
 
+pub(super) use kept::made;
 use kept::{KEPT, Kept};
 
 use super::Lines;
+use super::installed::Made;
 use super::manifest::{Bits, Manifest, Pack, Release, Shared};
 
 /// How a folder something is being brought into begins its name.
@@ -172,10 +174,15 @@ impl Folder {
         let mut next = self.kept.clone();
         let mut moved = Vec::new();
         let all = plan.0.iter().try_for_each(|Part { name, release, .. }| {
-            let to = self.root.join(name);
-            std::fs::rename(from.join(name), &to)
-                .map_err(|source| builds::Unpacked::Io { path: to, source })?;
+            let (from, to) = (from.join(name), self.root.join(name));
+            let io = |source| builds::Unpacked::Io {
+                path: to.clone(),
+                source,
+            };
+            let made = Made::of(&from).map_err(io)?;
+            std::fs::rename(from, &to).map_err(io)?;
             moved.push(name);
+            next.made.insert(name.clone(), made);
             next.files
                 .insert(name.clone(), release.sha256.as_hex().to_owned());
             Ok(())
@@ -210,12 +217,46 @@ impl Folder {
             return;
         };
         let mut next = self.kept.clone();
-        next.files.retain(|name, _| !names.contains(name));
+        next.forget(|name| names.contains(name));
         let kept = self.keep(next);
         self.said(first, kept.map_err(|error| error.to_string()));
         for name in names {
             self.remove(&name);
         }
+    }
+
+    /// The file `name` could not be read, or was nothing to hear or speak with. Where it is not what was installed it is here no
+    /// more, and its item is to be brought again: that item, and the bytes to download.
+    pub(super) fn spoilt(&mut self, name: &str) -> Option<(VoiceItem, u64)> {
+        let has = |files: &[Shared]| files.iter().any(|shared| shared.file == name);
+        let pack = (self.manifest.packs.iter()).find(|pack| pack.file() == name);
+        let item = match pack {
+            Some(pack) => VoiceItem::Pack(pack.id.clone()),
+            None if has(&self.manifest.shared) => VoiceItem::Shared,
+            None if has(&self.manifest.speech) => VoiceItem::Speech,
+            None => return None,
+        };
+        let is = match Made::of(&self.root.join(name)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                // It is not known what it is: another time it may be read.
+                self.said(name, Err(error.to_string()));
+                return None;
+            }
+            is => is.ok(),
+        };
+        // Of one whose size and digest nobody kept, that it could not be read is all that is known.
+        if !self.kept.files.contains_key(name)
+            || is.is_some() && is.as_ref() == self.kept.made.get(name)
+        {
+            return None;
+        }
+        let mut next = self.kept.clone();
+        next.forget(|one| one == name);
+        let kept = self.keep(next);
+        self.said(name, kept.map_err(|error| error.to_string()));
+        self.remove(name);
+        let size = self.plan(&item)?.size();
+        Some((item, size))
     }
 
     /// Keeps the languages the person chose.
@@ -247,7 +288,7 @@ impl Folder {
             .map(|(name, release)| (name, release.sha256.as_hex().to_owned()))
             .collect();
         let mut next = self.kept.clone();
-        (next.files).retain(|name, digest| listed.get(name) == Some(digest));
+        next.forget(|name| listed.get(name) != self.kept.files.get(name));
         let before = self.kept.files.keys();
         let unsaid = listed.keys().filter(|_| self.known);
         let gone: BTreeSet<String> = (before.chain(unsaid))

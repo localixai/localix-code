@@ -1,15 +1,16 @@
 //! The voice: a sentence in, its sound out. How long it lasts is worked out first, then noise of that length is turned step by
 //! step into what the sentence sounds like, and that into sound.
-use std::io::BufReader;
-use std::path::Path;
+use std::io::{BufRead, BufReader};
 
 use rayon::ThreadPool;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::fault::Unspoken;
 use crate::net::Net;
 use crate::tensor::Tensor;
 use crate::text::signs;
+use localixd_nets::files::Files;
 use localixd_nets::guard::{guarded, threads};
 use localixd_nets::numbers::{count, real, whole};
 
@@ -73,22 +74,42 @@ pub struct Speaker {
     threads: ThreadPool,
 }
 
-fn file(folder: &Path, name: &str) -> Result<Vec<u8>, Unspoken> {
-    std::fs::read(folder.join(name)).map_err(|why| Unspoken::read(format!("{name}: {why}")))
+/// What `of` makes of the file `name`, all of whose bytes are read; whoever keeps it is told where that is nothing.
+fn file<T>(
+    files: &dyn Files,
+    name: &str,
+    of: impl FnOnce(&mut dyn BufRead) -> Result<T, Unspoken>,
+) -> Result<T, Unspoken> {
+    let io = |why: std::io::Error| Unspoken::read(why.to_string());
+    let made = files.open(name).map_err(io).and_then(|source| {
+        let mut bytes = BufReader::new(source.bytes);
+        let made = of(&mut bytes)?;
+        // That they are the ones that were installed is known with the last of them.
+        std::io::copy(&mut bytes, &mut std::io::sink()).map_err(io)?;
+        Ok(made)
+    });
+    made.map_err(|why| {
+        files.damaged(name);
+        why.of(name)
+    })
+}
+
+/// A file of numbers as its makers write them.
+fn told<T: DeserializeOwned>(from: &mut dyn BufRead) -> Result<T, Unspoken> {
+    let mut all = Vec::new();
+    from.read_to_end(&mut all)
+        .map_err(|why| Unspoken::read(why.to_string()))?;
+    serde_json::from_slice(&all).map_err(|why| Unspoken::read(why.to_string()))
 }
 
 impl Speaker {
-    /// Reads the nets from that folder.
+    /// Reads the nets from their files.
     ///
     /// # Errors
     /// When a file is missing or damaged.
-    pub fn open(folder: &Path) -> Result<Self, Unspoken> {
+    pub fn open(files: &dyn Files) -> Result<Self, Unspoken> {
         let [lasts, reads, forms, sounds, known] = FILES;
-        let net = |name: &str| {
-            let opened = std::fs::File::open(folder.join(name));
-            let from = opened.map_err(|why| Unspoken::read(format!("{name}: {why}")))?;
-            Net::read(BufReader::new(from)).map_err(|why| why.of(name))
-        };
+        let net = |name: &str| file(files, name, |bytes| Net::read(bytes));
         let threads =
             threads().map_err(|why| Unspoken::read(format!("no threads to speak on: {why}")))?;
         Ok(Self {
@@ -97,8 +118,7 @@ impl Speaker {
             reads: net(reads)?,
             forms: net(forms)?,
             sounds: net(sounds)?,
-            known: serde_json::from_slice(&file(folder, known)?)
-                .map_err(|why| Unspoken::read(format!("{known}: {why}")))?,
+            known: file(files, known, |bytes| told(bytes))?,
         })
     }
 
@@ -106,13 +126,13 @@ impl Speaker {
     ///
     /// # Errors
     /// When there is no such voice, or its file is damaged.
-    pub fn manner(folder: &Path, name: &str) -> Result<Manner, Unspoken> {
-        let name = format!("{name}.json");
-        let is: MannerFile = serde_json::from_slice(&file(folder, &name)?)
-            .map_err(|why| Unspoken::read(format!("{name}: {why}")))?;
-        Ok(Manner {
-            pace: numbers(is.style_dp)?,
-            sound: numbers(is.style_ttl)?,
+    pub fn manner(files: &dyn Files, name: &str) -> Result<Manner, Unspoken> {
+        file(files, &format!("{name}.json"), |bytes| {
+            let is: MannerFile = told(bytes)?;
+            Ok(Manner {
+                pace: numbers(is.style_dp)?,
+                sound: numbers(is.style_ttl)?,
+            })
         })
     }
 

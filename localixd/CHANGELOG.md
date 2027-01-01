@@ -40,6 +40,8 @@ Every change a person who runs localixd would notice. The format is
   and a client that sends what is finished sent it without them.
 - A pack or voice given up while it was made small could leave tens of megabytes in localixd's folder until the next start,
   and one that could not be put in its place, or whose install the daemon's end cut short, left them for good.
+- A pack or voice whose file was cut short or changed on the disk stayed "ready" and never worked again. Each file is held
+  to what was installed as it is read; one that is not so is shown as damaged, and asked for again it alone is downloaded.
 - Removing a language while somebody speaks no longer ends what they are saying.
 - A download that failed no longer leaves the signed address it was sent on to in the log.
 

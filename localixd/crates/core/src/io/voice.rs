@@ -122,6 +122,13 @@ pub enum VoiceEvent {
         /// Why.
         why: VoiceFault,
     },
+    /// What is here was not as it was installed: its item has to be brought again.
+    Spoilt {
+        /// What.
+        item: VoiceItem,
+        /// The bytes to download for it.
+        size: u64,
+    },
     /// Something was said of a voice.
     Said(Said),
     /// Something came of a text that is being said.

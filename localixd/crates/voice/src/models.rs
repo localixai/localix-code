@@ -171,3 +171,45 @@ impl Shelf {
         *self = Self::new(Arc::clone(&self.0.files));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::{SyncSender, sync_channel};
+
+    use super::*;
+
+    /// Files of which each is there and none is a model.
+    struct Spoilt(SyncSender<String>);
+
+    impl Files for Spoilt {
+        fn open(&self, _: &str) -> std::io::Result<Source> {
+            Ok(Source {
+                bytes: Box::new(&b"no model"[..]),
+                long: 8,
+            })
+        }
+
+        fn damaged(&self, name: &str) {
+            self.0.send(name.to_owned()).unwrap();
+        }
+    }
+
+    #[test]
+    fn whoever_keeps_the_files_is_told_which_was_no_model_and_once() {
+        let (say, spoilt) = sync_channel(10);
+        let mut shelf = Shelf::new(Arc::new(Spoilt(say)));
+        let spoken = Spoken {
+            code: "fr".to_owned().try_into().unwrap(),
+            file: "fr.tzf".to_owned(),
+            ends: None,
+        };
+        let models = shelf.places(std::slice::from_ref(&spoken)).leased();
+        for _ in 0..2 {
+            let why = models.pack(&spoken).unwrap_err().said.unwrap();
+            assert!(why.starts_with("fr.tzf: "), "{why}");
+            assert!(models.listener().is_err());
+        }
+        let told: Vec<String> = spoilt.try_iter().collect();
+        assert_eq!(told, ["fr.tzf", PAUSES, LANGUAGES]);
+    }
+}

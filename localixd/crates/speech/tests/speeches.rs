@@ -7,13 +7,15 @@
     reason = "test code: a broken expectation is the test's failure"
 )]
 
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Duration;
 
 use localixd_contracts::ext::speech::VoiceSpeaker;
 use localixd_contracts::ext::voice::VoiceEnd;
 use localixd_contracts::saying::{SayOrder, Saying as _, Spoke, Text};
+use localixd_nets::files::{Files, Source};
 use localixd_speech::{FILES, Speeches};
 
 /// Far longer than a sentence takes on a busy machine.
@@ -91,6 +93,46 @@ fn a_text_is_taken_while_any_thread_has_room_for_it() {
     let over = over(&told, usize::try_from(last).unwrap());
     // It was given up by nobody, and says why there is no sound of it.
     assert_eq!(over.last(), Some(&(last, Some(VoiceEnd::Broken))));
+}
+
+/// Files whose first is a net that is found at its last byte not to be the one that was installed; nobody has the others.
+struct Spoilt(SyncSender<String>);
+
+impl Files for Spoilt {
+    fn open(&self, name: &str) -> std::io::Result<Source> {
+        if name != FILES[0] {
+            return Err(ErrorKind::NotFound.into());
+        }
+        let net = include_bytes!("fixtures/steps.onnx");
+        Ok(Source {
+            long: net.len(),
+            bytes: Box::new(net.chain(NoMore)),
+        })
+    }
+
+    fn damaged(&self, name: &str) {
+        self.0.send(name.to_owned()).unwrap();
+    }
+}
+
+struct NoMore;
+
+impl Read for NoMore {
+    fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+        Err(ErrorKind::InvalidData.into())
+    }
+}
+
+/// A net is not spoken with before all of its file is known to be whole, and whoever keeps the files is told which was not.
+#[test]
+fn a_file_that_is_not_as_it_was_installed_is_said_to_be_so() {
+    let (names, spoilt) = sync_channel(10);
+    let (tell, told) = sync_channel(10);
+    let tell = move |spoke| drop(tell.send(spoke));
+    let mut speeches = Speeches::new(Spoilt(names), tell, |_| {});
+    speeches.order(say(1, "Yes.")).unwrap();
+    assert_eq!(over(&told, 1), [(1, Some(VoiceEnd::Broken))]);
+    assert_eq!(spoilt.try_iter().collect::<Vec<_>>(), [FILES[0]]);
 }
 
 /// Who presses "speak" again and again hears the last one: those before are told to end, and end when they come to it.
