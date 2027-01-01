@@ -15,6 +15,10 @@ const NAME_WORDS = 6
 /** The mark a question ends in, in any language that has one. */
 const QUESTION = /[?？؟;՞⸮]\s*$/u
 
+/** What came of a name: what was pressed by it; `none`, nothing there has it; `failed`, that is not known, or what has it
+ *  could not be pressed. */
+type Came = { readonly is: 'pressed'; readonly of: string } | { readonly is: 'none' | 'failed' }
+
 interface Window {
   readonly state: () => SpotState
   readonly set: (next: Partial<SpotState>) => void
@@ -43,17 +47,19 @@ export class SpotControls {
   private async presses(text: string, said: SaidName): Promise<boolean> {
     const { session, desk, look, turn } = this.window.state()
     if (session === null || desk === null || look === null) return false
-    const of = await this.pressed(desk, look.spot.app, said)
+    const came = await this.pressed(desk, look.spot.app, said)
     const now = this.window.state()
     // Another opening is another turn, though the same chat stands in it.
     const isHere = now.session === session && now.turn === turn
-    if (of === null) {
-      if (isHere) return this.window.near(text)
+    if (came.is !== 'pressed') {
+      // Another thing is never done in the place of one that could not be pressed: then the words are the agent's.
+      if (isHere) return came.is === 'none' && this.window.near(text)
       // They have gone elsewhere meanwhile: no word is lost, and none is asked in another chat.
       givesBack(this.store.host, session, text)
       return true
     }
-    if (isHere) this.window.set({ asked: 'own', note: `Pressed “${of}” in ${look.spot.app.name}` })
+    if (isHere)
+      this.window.set({ asked: 'own', note: `Pressed “${came.of}” in ${look.spot.app.name}` })
     // It may have brought another window or app in front.
     void this.window.places.moved(session, desk).catch((error: unknown) => {
       this.port.warn(`what the press brought was not looked at: ${String(error)}`)
@@ -67,11 +73,13 @@ export class SpotControls {
     desk: number,
     app: Parameters<NonNullable<SpotPort['press']>>[1],
     said: SaidName,
-  ): Promise<string | null> {
-    const of = await this.port.press?.(desk, app, said).catch((error: unknown) => {
+  ): Promise<Came> {
+    try {
+      const of = (await this.port.press?.(desk, app, said)) ?? null
+      return of === null ? { is: 'none' } : { is: 'pressed', of }
+    } catch (error) {
       this.port.warn(`what was named was not pressed: ${String(error)}`)
-      return null
-    })
-    return of ?? null
+      return { is: 'failed' }
+    }
   }
 }

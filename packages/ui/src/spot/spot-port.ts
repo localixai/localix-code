@@ -147,7 +147,7 @@ export interface SpotPort {
    *  takes no keys, and where the app is left alone nothing is told. */
   readonly open: (from: number | null, asked: boolean) => void
   /** Presses the one control in the window that is called as it was said, and answers its name as it is written there; null,
-   *  there is none, or not one alone. Absent, nothing is pressed so. */
+   *  there is none, or not one alone; it fails where that is not known, or it could not be pressed. Absent, nothing is pressed so. */
   readonly press?: (desk: number, app: Spot['app'], said: SaidName) => Promise<string | null>
   /** Opens an app by its name, beside this window or, `quiet`, behind all, and holds its window. It
    *  fails with words for the agent. */

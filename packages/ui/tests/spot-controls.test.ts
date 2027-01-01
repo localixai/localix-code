@@ -95,6 +95,16 @@ test('a command of the menu by other words is chosen once nothing there has the 
   expect(by.at.of('prompt')).toEqual([])
 })
 
+const closes = () => Promise.resolve([{ path: ['File', 'Close Window'], keys: '', on: true }])
+
+test('a name that was found and could not be pressed chooses no command by other words in its place', async () => {
+  const by = over([], () => Promise.reject(new Error('it moved')), closes)
+  await turns()
+  // A window is a tab by other words, and what was said is the agent's.
+  expect(await by.says('Close Tab')).toBe(false)
+  expect(by.called).not.toContain('choose File › Close Window')
+})
+
 test('left before it is known that there is none, the words stand in the field again', async () => {
   const { promise, resolve } = Promise.withResolvers<string | null>()
   const { at, tell, says } = over([], () => promise)
