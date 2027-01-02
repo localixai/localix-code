@@ -33,29 +33,20 @@ const landing: LandingContent = {
     title: { rest: 'Your agent\ncomes to you.' },
     lede: 'Claude Code, Codex or any other agent works on your computer. When it needs you, it asks in the app you are in, or on your phone.',
     desk: {
-      label: 'The apps in front',
+      label: 'A Mac with Localix Code at the edge of its screen, over Finder, Obsidian and Chrome by turns. Claude Code asks to run the tests, and Allow is pressed right there. Later it says it is done, and its chat comes out with what it changed.',
       apps: [
         { name: 'Finder', src: '/desk/silk.webp', width: 1600, height: 1000 },
         { name: 'Obsidian', src: '/desk/obsidian.webp', width: 1600, height: 1000 },
         { name: 'Chrome', src: '/desk/chrome.webp', width: 1600, height: 1000 },
       ],
-      over: {
-        src: '/live/shelf.html#rest',
-        still: '/live/shelf.png',
-        label: 'Localix Code at the edge of the screen, over another app: Claude Code asks to run the tests. Press Allow to let it.',
-        width: 600,
-        height: 620,
-      },
-      steps: [
-        { app: 0, moment: 'rest', ms: 2200, says: 'Claude Code is on a task, and you are not watching it.' },
-        { app: 0, moment: 'news', ms: 2200, says: 'It needs a yes, and tells you at the edge of the screen.' },
-        { app: 0, moment: 'ask', ms: 7000, says: 'Press Allow.' },
-        { app: 0, moment: 'run', ms: 1800, says: 'The tests run on your computer.' },
-        { app: 1, moment: 'run', ms: 2800, says: 'You go on to your notes, and the chat comes along.' },
-        { app: 2, moment: 'run', ms: 1400, says: 'Then to the shop itself.' },
-        { app: 2, moment: 'done', says: 'Done, and all 8 tests pass.' },
+      over: { src: '/live/film.html', still: '/live/film.png', label: 'Localix Code over other apps', width: 1240, height: 676 },
+      parts: [
+        { from: 'Finder', says: 'It asks in the app you are in' },
+        { from: 'works', says: 'You allow it and go on' },
+        { from: 'done', says: 'It says it is done' },
       ],
-      again: 'Start over',
+      stop: 'Stop the film',
+      play: 'Play the film',
     },
     live: {
       src: '/live/phone.html#work',

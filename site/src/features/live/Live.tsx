@@ -5,9 +5,9 @@ import './Live.css';
 /**
  * A screen of the product as a page of its own (`public/live/`), drawn at the size it was made
  * for and scaled to the room it has, so its words stay sharp. Its picture stands there until it
- * comes. One with nothing to press is a picture to the finger and the reader.
+ * comes. One with nothing to press (`isSeenOnly`, or with no page to talk to) is a picture to the finger and the reader.
  */
-export function Live({ frame, page }: { frame: LiveFrame; page?: RefObject<HTMLIFrameElement | null> }) {
+export function Live({ frame, page, isSeenOnly = !page }: { frame: LiveFrame; page?: RefObject<HTMLIFrameElement | null>; isSeenOnly?: boolean }) {
   const { src, label, width, height, still } = frame;
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number>();
@@ -36,8 +36,9 @@ export function Live({ frame, page }: { frame: LiveFrame; page?: RefObject<HTMLI
         width={width}
         height={height}
         scrolling="no"
-        tabIndex={page ? 0 : -1}
-        style={{ transform: `scale(${scale ?? 1})`, opacity: scale && asked ? 1 : 0, pointerEvents: page ? 'auto' : 'none' }}
+        tabIndex={isSeenOnly ? -1 : 0}
+        aria-hidden={isSeenOnly && page ? true : undefined}
+        style={{ transform: `scale(${scale ?? 1})`, opacity: scale && asked ? 1 : 0, pointerEvents: isSeenOnly ? 'none' : 'auto' }}
       />
     </div>
   );

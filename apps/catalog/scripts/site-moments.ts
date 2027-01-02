@@ -7,8 +7,6 @@ export interface Moment {
   /** The name the page knows it by (`says` in the site's landing words). */
   readonly name: string
   readonly story: string
-  /** It is a state of the small window (`spot-states.ts`), and not of a chat. */
-  readonly spot?: true
   /** Controls pressed once it is drawn, by the start of their names. */
   readonly press?: readonly string[]
   /** The task's changes are open. */
@@ -33,8 +31,6 @@ export interface Frame {
   /** The moment its picture shows. */
   readonly still: string
   readonly moments: readonly Moment[]
-  /** It stands over something else: nothing is behind it. */
-  readonly clear?: true
 }
 
 const OTHERS = ['Free delivery', 'Lazy photos', 'Receipt names', 'Dark theme'] as const
@@ -74,27 +70,6 @@ const CHATS: readonly Moment[] = OTHERS.map((_, index) => ({
 }))
 
 export const FRAMES: readonly Frame[] = [
-  {
-    name: 'shelf',
-    title: 'Localix Code over other apps',
-    width: 600,
-    height: 620,
-    still: 'rest',
-    clear: true,
-    moments: [
-      { name: 'rest', story: 'shop-rest', spot: true, ways: [['.', 'ask']] },
-      { name: 'news', story: 'shop-news', spot: true, ways: [['.', 'ask']], next: '^Allow' },
-      {
-        name: 'ask',
-        story: 'shop-ask',
-        spot: true,
-        ways: [['^Fold', 'news'], ...ANSWERS],
-        next: '^\\W*1?\\W*Allow',
-      },
-      { name: 'run', story: 'shop-run', spot: true, ways: [['^Fold', 'rest']] },
-      { name: 'done', story: 'shop-done', spot: true },
-    ],
-  },
   {
     name: 'phone',
     title: 'Localix Code on a phone',

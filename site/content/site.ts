@@ -32,7 +32,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Your agent comes to you: the edge of a Mac’s screen with a black shelf at it, and beside it the chat in which Claude Code asks to run the tests',
+    alt: 'Your agent comes to you: the edge of a Mac’s screen with a black shelf at it, and beside it a card in which Claude Code asks to run the tests',
   },
   bar: {
     brand: { parent: { label: 'Localix', href: 'https://localix.ai' }, label: 'Code' },
