@@ -45,37 +45,66 @@
 .desk-app[data-on] {
   opacity: 1;
 }
-/* The product's screen is clear round what it draws, so nothing of it is between the reader and the app. */
+/* The film is as wide as the desk and clear round what it draws. A narrow desk has its right side alone, where the product is. */
 .desk-over {
   position: absolute;
   z-index: 2;
-  top: 50%;
+  top: 55%;
   right: 0;
-  width: min(118%, 27rem);
-  transform: translateY(-46%);
+  width: 232%;
+  transform: translateY(-50%);
 }
 .desk-over .live {
   background-color: transparent;
 }
-.desk-apps {
-  display: flex;
-  justify-content: center;
-  gap: 0.25rem;
-  margin-top: 0.6rem;
+.desk-over[data-there] .live {
+  background-image: none !important;
 }
-.desk-apps button {
-  min-height: 2.5rem;
-  padding: 0 0.9rem;
+/* The parts of the story: each under its own time. */
+.desk-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 0 0.75rem;
+  align-items: start;
+  margin-bottom: 0.5rem;
+}
+.desk-parts button {
+  padding: 0 0 0.5rem;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: left;
+  text-wrap: balance;
   cursor: pointer;
-  transition: color 160ms ease;
+  transition: color 200ms ease;
 }
-.desk-apps button[aria-pressed='true'] {
+.desk-parts button[aria-current] {
   color: var(--white);
+}
+.desk-parts button > i {
+  display: block;
+  overflow: hidden;
+  height: 2px;
+  margin: 0.5rem 0 0.65rem;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.desk-parts i > i {
+  display: block;
+  height: 100%;
+  background: var(--white);
+  transform-origin: left;
+}
+.desk-parts .desk-stop {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  margin: -0.55rem -0.9rem 0 0;
 }
 @media (max-width: 47.99rem) {
   .desk-scene {
@@ -93,21 +122,24 @@
     grid-area: scene;
     margin-top: clamp(1.25rem, 3svh, 2rem);
   }
-  .desk-scene .stage-says {
-    min-height: 1.5em;
-    margin: 0 0 0.9rem;
-  }
   .desk {
-    aspect-ratio: 1400 / 800;
+    aspect-ratio: 1240 / 706;
   }
   .desk-over {
-    top: 37%;
-    width: clamp(25rem, 48%, 42rem);
-    transform: translateY(-50%);
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    transform: none;
+  }
+  .desk-parts {
+    gap: 0 1.25rem;
+  }
+  .desk-parts button {
+    font-size: 0.9375rem;
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .desk-apps button:hover {
+  .desk-parts button:hover {
     color: var(--white);
   }
 }

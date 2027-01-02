@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/edge.jpg" width="100%" alt="The corner of a Mac's screen: a black shelf at its right edge with a mark for each session, and beside it the chat in which Claude Code asks to run the tests, with the pointer on Allow">
+  <img src="assets/edge.jpg" width="100%" alt="The corner of a Mac's screen: a black shelf at its right edge with the marks of Claude Code, Codex and OpenCode, and beside it a card in which Claude Code asks to run the tests, with the pointer on Allow">
 </p>
 
 A thin shelf stays at the edge of your screen, over every app. It says how long an agent has been at work and how many wait for you. Point at it and the chat comes out: read, answer, drop a file, and go on with what you were doing.

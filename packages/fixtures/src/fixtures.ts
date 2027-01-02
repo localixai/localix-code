@@ -21,6 +21,7 @@ import {
   harnessId,
   HOST_SHOWN_INTENTS,
   itemId,
+  offeredAgents,
   OPTIONAL_HOST_INTENTS,
   sessionId,
 } from '@localix-code/contracts'
@@ -37,17 +38,16 @@ export function must<T>(value: T | null): T {
 export const sid = (raw: string) => must(sessionId(raw))
 export const iid = (raw: string): ItemId => must(itemId(raw))
 
-const ICON_A =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4z" fill="#d97757"/></svg>'
-const ICON_B =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#9d9d9d" stroke-width="1.6"/><path d="M5.5 8h5" stroke="#9d9d9d" stroke-width="1.6" stroke-linecap="round"/></svg>'
+/** An agent's own mark, as localixd sends it: every picture of ours shows the agents by theirs. */
+const markOf = (id: string): string | null =>
+  offeredAgents().find((agent) => agent.id === id)?.icon ?? null
 
 const HARNESSES: readonly HarnessView[] = [
   {
     id: must(harnessId('claude')),
     name: 'Claude Code',
     state: 'ready',
-    icon: ICON_A,
+    icon: markOf('claude-acp'),
     source: 'installed',
     removable: true,
     signIn: [{ id: 'claude-login', name: 'Sign in', description: null, kind: 'agent' }],
@@ -56,7 +56,7 @@ const HARNESSES: readonly HarnessView[] = [
     id: must(harnessId('codex')),
     name: 'Codex',
     state: 'ready',
-    icon: ICON_B,
+    icon: markOf('codex-acp'),
     source: 'installed',
     removable: true,
     signIn: [],
@@ -65,7 +65,7 @@ const HARNESSES: readonly HarnessView[] = [
     id: must(harnessId('opencode')),
     name: 'OpenCode',
     state: 'ready',
-    icon: null,
+    icon: markOf('opencode'),
     source: 'detected',
     removable: false,
     signIn: [],
@@ -74,7 +74,7 @@ const HARNESSES: readonly HarnessView[] = [
     id: must(harnessId('localix-cli')),
     name: 'Localix CLI',
     state: 'ready',
-    icon: null,
+    icon: markOf('localix-cli'),
     source: 'installed',
     removable: true,
     signIn: [],
@@ -83,7 +83,7 @@ const HARNESSES: readonly HarnessView[] = [
     id: must(harnessId('antigravity-acp')),
     name: 'Antigravity',
     state: 'missing',
-    icon: null,
+    icon: markOf('antigravity-acp'),
     source: 'installed',
     removable: true,
     signIn: [],

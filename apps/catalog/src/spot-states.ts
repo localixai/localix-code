@@ -61,7 +61,7 @@ const NOW = {
   harness: null,
   options: [],
 }
-export const opened = (opening = 1, by: SpotOpened['by'] = 'called'): SpotTold => ({
+export const opened = (opening = 1, by: SpotOpened['by'] = 'called'): SpotOpened => ({
   kind: 'opened',
   opening,
   by,
@@ -95,15 +95,6 @@ const LEFT = {
 } as const
 
 const AT = opened()
-
-/** The shop's task as the site shows it over other apps (`scripts/site-moments.ts`): left at work, asking, and answered. */
-const SHOP = {
-  told: AT,
-  own: 'Add a SAVE10 promo code to the cart, with tests',
-  answer: 'A code takes its share off the goods alone, so delivery stays free from $30.',
-} as const
-const SHOP_DONE =
-  'Done. The cart takes **SAVE10** now.\n\n- It takes 10% off the goods, never off delivery\n- An unknown code takes nothing off\n\nAll 8 tests pass. Shall I commit it?'
 
 export const STATES: Readonly<Record<string, SpotFrame>> = {
   ...doneStates(AT, TALKED),
@@ -214,11 +205,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     steps: true,
     enlarges: true,
   },
-  'shop-rest': { label: 'The shop, folded at work', ...SHOP, leaves: true, busy: true },
-  'shop-news': { label: 'The shop, its question looks out', ...SHOP, leaves: true, asks: 'run' },
-  'shop-ask': { label: 'The shop, its question', ...SHOP, busy: true, asks: 'run' },
-  'shop-run': { label: 'The shop, at work', ...SHOP, busy: true },
-  'shop-done': { label: 'The shop, done', ...SHOP, answer: SHOP_DONE },
   folded: { label: 'Folded: the shelf at the edge of the screen', told: null },
   works: { label: 'Folded as an answer comes', ...LEFT },
   'works-runs': {

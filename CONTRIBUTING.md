@@ -42,7 +42,8 @@ README there. `bun run check:readmes` (in `check:static` and before a commit) fa
 Notes for who changes the code are in the `DEVELOPMENT.md` beside each README.
 
 A picture is one file, `site/public/shots/`. The Web's are taken from the landing's live frames, so
-after a change of the ui run `bun run --cwd apps/catalog site-frames`, then `site-stills`.
+after a change of the ui run `bun run --cwd apps/catalog site-frames`, then `site-stills`, and
+`site-film` for the first screen's film, which is the product itself played once and written down.
 `assets/vscode-dark.png` and `assets/vscode-chat-dark.png` are shown by the README of versions
 already in the marketplaces: they stay until every listed version reads the site's.
 

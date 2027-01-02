@@ -127,15 +127,16 @@ export type LiveFrame = {
   still?: string;
 };
 
-/** A desk: the apps that are in front by turns, a picture of each (a file under public/, with its size in pixels), the product's own
- *  screen that stays over them, clear round what it draws, and the story: at each step an app, the screen's moment, how long
- *  it is seen (none: until something is pressed) and the words over it. */
+/** A desk: the apps that are in front by turns, each by the word the film says as it comes, with a picture of it (a file under public/, with
+ *  its size in pixels); the film of the product over them, clear round what it draws; and the parts of its story, each from a word of the
+ *  film's on. */
 export type Desk = {
   label: string;
   apps: { name: string; src: string; width: number; height: number }[];
   over: LiveFrame;
-  steps: { app: number; moment: string; ms?: number; says: string }[];
-  again: string;
+  parts: { from: string; says: string }[];
+  stop: string;
+  play: string;
 };
 
 /** One place of a walk: its tab, what happens there in a line, and the product there. */
