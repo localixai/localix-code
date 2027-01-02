@@ -6,8 +6,7 @@ fn main() {
     println!("cargo:rerun-if-changed=macos/Info.plist");
     let macos = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|system| system == "macos");
     let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
-    // Only what hears asks for it (`Cargo.toml`, `[features]`).
-    if macos && std::env::var_os("CARGO_FEATURE_VOICE").is_some() {
+    if macos {
         let section = "-Wl,-sectcreate,__TEXT,__info_plist";
         println!("cargo:rustc-link-arg-bins={section},{folder}/macos/Info.plist");
     }
