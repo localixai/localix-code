@@ -7,11 +7,11 @@ import { version } from '../../apps/web/package.json';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code, Chrome, Obsidian or Figma. Open source, free, MIT.';
+  'Claude Code, Codex or any ACP agent works on your computer and asks in the app you are in, or on your phone. For Mac, Android, the web, VS Code, Figma. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
-  title: 'Localix Code: Claude Code and Codex from any device',
+  title: 'Localix Code: Claude Code and Codex in the app you are in',
   description: DESCRIPTION,
   url: 'https://localix.ai/code',
   github: GITHUB,
@@ -32,7 +32,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Code, start anywhere and finish anywhere: the app’s window on a shop’s project, the files on the left, the agent’s edit in the centre and its chat on the right',
+    alt: 'Your agent comes to you: the edge of a Mac’s screen with a black shelf at it, and beside it the chat in which Claude Code asks to run the tests',
   },
   bar: {
     brand: { parent: { label: 'Localix', href: 'https://localix.ai' }, label: 'Code' },
@@ -86,7 +86,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code: start anywhere, finish anywhere. It runs coding agents on your own computers and lets you continue the same work from any device, with all your computers in one window. Each task gets a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. On a Mac, Localix Wing is its small window over any other app, where the same agent reads, presses and types for the person (computer use) and asks before it sends, pays, publishes or deletes. A message can be spoken in every place. It is a Mac app, a page in a browser, an Android app, extensions for VS Code and Chrome, and plugins for Obsidian and Figma.',
+  llms: '> Localix Code: start anywhere, finish anywhere. It runs coding agents on your own computers and lets you continue the same work from any device, with all your computers in one window. Each task gets a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. On a Mac the open chat goes on in a small window over any other app. A message can be spoken in every place. It is a Mac app, a page in a browser, an Android app, extensions for VS Code and Chrome, and plugins for Obsidian and Figma.',
 };
 
 export default site;

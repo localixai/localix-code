@@ -1,1 +1,1 @@
-export { Stage } from './Stage';
+export { Pair, Stage } from './Stage';

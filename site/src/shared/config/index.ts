@@ -4,7 +4,7 @@ import landing from '@content/landing';
 import site from '@content/site';
 
 export type { Block, Cell, Line, Tone } from '@/shared/ui';
-export type { Device, Way, Build, Card, DocsConfig, LandingContent, LiveFrame, Media, NavLink, Place, RelatedItem, SiteConfig, Tour, WalkStep } from './types';
+export type { Desk, Device, Way, Build, Card, DocsConfig, LandingContent, LiveFrame, Media, NavLink, Place, RelatedItem, SiteConfig, Tour, WalkStep } from './types';
 export { DOC_TITLES, RELEASES } from 'virtual:site-data';
 
 export const SITE = site;

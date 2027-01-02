@@ -1,43 +1,33 @@
-# Localix Wing
+# Small window
 
-Localix Wing is Localix Code's small window over any app on your Mac. The agent in it is the one you already work with: the same chats, project, model and sign-in as in the large window. It can also use your apps: read what is on screen, press, type and go from one app to the next.
+On a Mac your chat also has a small window over every other app. It is the chat you have open in Localix Code, with the same session, model and files, so you can watch a video or read a page and go on working with your agent. It was called Localix Wing before.
 
-[![A note with a trip's costs, Calculator showing 130, and Localix Wing with the agent's answer](../../public/shots/wing.webp)](../../public/shots/wing.webp)
+## Open it
 
-Here the agent was asked how much a trip comes to for each of four people. It pressed the buttons in Calculator and wrote the result into the note. The presses are Wing's own; the agent's words were written for the picture.
+Press ⌥Space in any app. Write there as you do in the large window, or hold ⌥Space and speak. What you had half written comes along.
 
-## Start
+⌥Space folds it again. ⌥⇧Space opens Localix Code's large window with the same chat, and takes you back when you press it once more. Both keys can be changed in Settings › Keyboard.
 
-1. Press Open Wing at the foot of the sidebar in Localix Code.
-2. Turn on Accessibility for Localix Code when macOS asks. Wing needs it to read other apps and to press in them.
-3. Press ⌥Space in any app and write what you want, or hold ⌥Space and say it.
+On a call the shelf is a small bar with the voice and the clock, and goes with you from app to app. What is said is read beside it, and so is what your agent asks: say yes or no, or press. Hold and Hang Up are on it. A call you begin in an open chat leaves the chat open.
 
-⌥Space folds Wing again. ⌥⇧Space opens Localix Code's large window with the same chat, and takes you back when you press it once more. Both keys can be changed in Settings › Keyboard.
+## The shelf
 
-## What it can do
+Folded, the window is a thin black shelf at the edge of the screen, on every desktop. It says at a glance what goes on: a turning ring and the minutes while an agent works, an orange dot and how many wait for you, a green one and how many are done. With nothing of that it is a hairline. Move the pointer to it and it opens, with a mark for each session.
 
-- Fix, translate, shorten or answer the text in front of you, and put the new text in its place.
-- Fill in a form, change a setting, find a row in a long list or move a file.
-- Carry a task through several apps, such as from a web page to a note and on to Calendar.
-- Do the part that is not in any app as well: edit your project's files, run the tests, then look at the result in the browser.
+- Point at a mark and its chat comes out of the shelf. It goes back as you leave. While you write or speak in it, it stays.
+- Press a mark and Localix Code shows that chat in its large window.
+- The + at the end begins a new session in the small window.
+- Bring a file or a picture to the shelf. It opens, and over a mark that session's chat comes out. What you drop in a chat is in your message to it.
+- When an answer or a question comes, the shelf looks out with its words and goes back. Nothing opens over what you are at, and your keys stay where you type. A short question has Don't and Allow right there.
 
-While the agent works, Wing is one line that says which app it is using, with Stop.
+Drag the shelf along the edge or to another one, or into your Mac's notch, where it goes on from that. You can choose the place in Settings › Small Window too: right, left, top, bottom or notch. On a screen with no notch it hangs at the top.
 
-## What it asks you first
+## What it reads
 
-Wing asks before it presses anything that sends, pays, publishes or deletes. It never reads a password or types one, and a permission that macOS asks for is yours to give. In a password manager it does nothing.
-
-A question from any of your sessions shows in Wing while Localix Code is not in front, so you can answer without leaving the app you are in. On your phone the same question waits in the chat.
-
-## From another device
-
-Wing runs on the Mac. A chat on that Mac which you open from your phone or a browser, on any system, can use the Mac's apps too while Wing is on. On Windows and Linux there is no Wing yet.
-
-## Known limits
-
-- A very long list that Chrome draws as you scroll may not be searched to its end. Safari is fine.
-- An app that tells macOS little about its window is harder for the agent to work in.
+Nothing of the app under it. macOS asks you for the microphone when you first speak, and for nothing else.
 
 ## Turn it off
 
-Settings › Localix Wing has the switch, the button in the corner of the screen and whether the keys are left to an app in full screen.
+Settings › Small Window has the switch. There you also choose whether the shelf is always shown or only while something goes on, at which side of the screen it is, and whether the keys are left to an app in full screen.
+
+The small window is on the Mac. On Windows and Linux there is none yet.

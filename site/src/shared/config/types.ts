@@ -127,6 +127,17 @@ export type LiveFrame = {
   still?: string;
 };
 
+/** A desk: the apps that are in front by turns, a picture of each (a file under public/, with its size in pixels), the product's own
+ *  screen that stays over them, clear round what it draws, and the story: at each step an app, the screen's moment, how long
+ *  it is seen (none: until something is pressed) and the words over it. */
+export type Desk = {
+  label: string;
+  apps: { name: string; src: string; width: number; height: number }[];
+  over: LiveFrame;
+  steps: { app: number; moment: string; ms?: number; says: string }[];
+  again: string;
+};
+
 /** One place of a walk: its tab, what happens there in a line, and the product there. */
 export type WalkStep = { place: string; text: string; link?: NavLink } & (
   | { live: LiveFrame }
@@ -162,10 +173,15 @@ export type LandingContent = {
     /** The same story in the product's window, for a page wide enough to show one: `live` is then
      *  for a narrower page alone. */
     window?: LiveFrame;
+    /** The product over other apps, on a desk whose apps change under it. It is the first screen's scene then, and `live`
+     *  and `window` are shown in the section after it (`pair`). */
+    desk?: Desk;
     /** What the product works with, as a row of icons (files under public/, black on nothing) and
      *  the words after them. */
     works?: { label: string; items: { name: string; icon: string }[]; more: string };
   };
+  /** The same work on two devices, as a section of its own, where the first screen is the desk's. */
+  pair?: { title: string; lede: string };
   /** One piece of work followed through the places the product runs. */
   walk?: { title: string; lede: string; steps: WalkStep[] };
   /** Every place the product runs, joined to the computer the work is on: what each says there, and

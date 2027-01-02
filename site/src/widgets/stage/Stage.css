@@ -258,3 +258,14 @@
     transition: none;
   }
 }
+/* The same scene as a section of its own. */
+.pair {
+  padding-top: var(--section);
+}
+.pair-lede {
+  max-width: 34em;
+  margin: 0;
+  color: var(--soft);
+  font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.3rem);
+  line-height: 1.45;
+}

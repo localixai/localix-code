@@ -1,5 +1,91 @@
 # Changelog
 
+## 0.24.0
+
+- Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
+  another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
+- The small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to a session and its chat pours out of the shelf,
+  and goes back as you leave, whatever you have pressed there; while you write or speak in it, it stays. Nothing on the shelf moves while you are at it, and what has looked out once does not come again. Press the session and Localix Code shows it. ⌥Space has the chat you are at come out the same way, on every desktop.
+  The + at its end begins a new session right there. Bring a file or a picture to the shelf: it opens to it, and goes to whichever session you bring it to. An answer looks out for a few seconds with its words and opens nothing over what you are at.
+  Folded, it says at a glance what goes on: how long your agent has been at work, how many wait for you, how many are done; with nothing of that it is a hairline, and in the notch it is not seen at all.
+  Drag the shelf along the edge or to another one, or into the notch, which it goes on from; or choose its place by a picture, in the first steps or in Settings › Small Window. It took the place of the button in the corner. It can be there only while something goes on, if you like that better.
+- Answer your agent on the shelf. A short question looks out with Don't and Allow; come to a longer one and its chat is there, with the whole command, the answers to choose from and a field for your own.
+- On a call the shelf is a little bar with the voice and the clock, over whatever you are in. What is said is read beside it, and so is what your agent asks: say yes or no, or press. Hold and Hang Up are on it, and the voice has the chat come out. A call begun in an open chat leaves it open. What you say while your agent works is read there too; it was heard and not shown.
+- Localix Code no longer works in your Mac's other apps: it does not read the screen, press or type there. What the small window did with a text or a page by itself (Fix,
+  Translate, Summarize, Insert, an app's own commands by name) is gone, and so are the ideas kept for a project. Localix Code no longer uses Accessibility, Screen Recording or Automation; you can take them back in System Settings › Privacy & Security.
+- A session is shown by its agent's mark everywhere, also one you began over another app. Localix Code no longer keeps which app that was, nor shows it on your other devices.
+- ⌥Space pressed in Localix Code always takes the chat out over the app you were in. Often you were left in that app with no window.
+- On a call, what you are in the middle of saying comes with you to another window: it stands in the message there and goes with the rest. It was lost. And a short breath no longer sends half a sentence.
+- On a call you can speak over your agent: it falls silent, stops what it is doing and does what you said. Before, it heard only "stop", and only in English. An "uh-huh" does not stop it.
+- The composer is quieter: the folder, the frames round the branch and the changes, the empty ring and the second voice button are gone, and tips are only for a new chat.
+- An update of Localix Code that is ready says so over the field, with Update.
+- While you were in another app, your agent could wait a minute for an answer that was there: macOS put Localix Code's window to sleep. It stays awake now.
+- Open the app or choose a chat and write: the caret is in the message field. It used to come only by a click on the very line of words, and until then what you typed was lost and ⌘A chose the whole window. A press
+  on the frame of the field gives it the caret, Send and the other buttons there no longer take it away, and a letter, ⌘V, ⌘Z or ⌘A pressed after a look through the conversation goes to your message.
+- Drop a file from the Finder and go on writing. The Finder used to stay in front and have your next keys. The layer that says where to drop is gone in half a second instead of more than one.
+- The small window takes files too: drop one on it from the app you are in. A file dropped there went nowhere.
+- Chosen words are clearly seen, in the light and the dark and under Increase Contrast. In the dark they stood on 8% of white.
+
+- In the chat and the small window, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
+
+- The same call follows you between the small window and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call, loses a change to Hold or cuts a spoken answer short.
+- On a call your computer now hears whether you have finished. A finished phrase goes a second after you fall silent, and while you are still thinking it waits three, whatever your last word was. It does so in English,
+  Russian, Ukrainian, Spanish, Italian and Portuguese.
+- Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. The small window keeps the newest words in view as you speak.
+- On a call you hear an answer begin while your agent is still writing the rest of it. A long one used to be silent until its last word.
+- Where an answer cannot be read aloud a line says so, and the call goes on listening. An answer you stopped is not read.
+- Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Small Window puts the call on hold.
+
+- Call your agent: press the wave beside the microphone, in any chat and in the small window, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In the small window the call is a
+  bar at the edge of the screen, with what is heard and answered beside it; press it for the whole session. Begun in Localix Code, the call goes to the small window as you leave for another app,
+  and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
+- On a call the agent answers aloud: the beginning of each answer, by a woman or a man, in some thirty languages. Choose who by ear, before anything is
+  downloaded, in Settings › Voice or as you first add a language; one download of 399 MB, of which 70 MB stay, and everything is worked out on your computer. Say "stop" or press the speaker to silence it; the
+  speaker is on every call, so you always see whether the answers are heard.
+- The first steps say what the shelf at the edge of your screen is, with a switch for who does not want it. Before your first chat there is no shelf. Return goes on to the next step.
+- The first steps are back on the computer and the phone, and the same everywhere: what Localix Code does, your languages, Remote Access, and where else it runs. Settings › General shows all of them again.
+- Choose your languages from the whole list, and what they need comes with them: the model that hears you and the voice that answers, each with who made it, its licence and its size. They are downloaded from
+  their makers. Add a Language in Settings › Voice is the same steps.
+- Say your first words as you set voice up. The language comes first, a tenth of the download, and you can try it while the rest is on its way: press Speak, and your words come up as you say them. Nothing is
+  sent. If the microphone is not allowed you learn it there, with a button that opens the right page of the Mac's settings.
+- Go on with your work while your languages are downloaded: you are told when you can speak, or that they did not come, and why.
+- Where a computer lets a device add no language, the connection goes as you ask for one, or another device stops it, you are told so. The steps used to wait for ever, and as you left them said “You can speak now”. So are you
+  once you went on with your work, and a download you stop yourself is not spoken of again. A device that may not add to a computer no longer offers it, nor
+  does a computer that cannot hear at all.
+- The first steps stand while the computer is lost for a moment. The card was left empty, with nothing to press.
+- Go to another app while the keyboard is in the usage card or a notice, and it is there as you come back. The card shut, and the keyboard was at the top of the page again.
+- A message you are speaking goes with you too: start it in Localix Code, go to another app, and the small window is there with what you have said and goes on listening. Go back, and it goes on in the chat.
+- On a call the small window's open session goes back to the small card as you click in your app or go to another one. Fold does the same at once: it used to open the whole window anew.
+- A long answer in the small window no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
+- Talk to Agents by: Voice is gone from Settings, ⌘P and the small window's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
+- A chat no longer freezes on a long run of tool calls. With its steps unfolded, the window drew every one of them again on each word the agent wrote: a run of thousands stood still for more than a second as it opened
+  and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are. Find reads all of
+  them, and once it is shut the chat is as fast as before.
+- What you have half written in the small window's new session stays there while you look something up in another window of Localix Code. With two windows open, leaving the second one emptied it.
+- Say “Stop, delete the branch” on a call and hang up or hold it before the agent has stopped: the words stay in the message, and you send them or not. They used to go by themselves.
+- The usage card, or any card you opened with the mouse, is still open as you come back from another app. It shut by itself.
+- A link in an answer opens from the small window too: a click asks where, as in Localix Code. It did nothing there.
+- The chat no longer twitches as the microphone opens and shuts: the line under the field changed its height by two points. On a phone the call and the microphone stand as far apart as the other buttons, and
+  no longer at the very edge.
+- Where the Mac does not let Localix Code hear the microphone you are told so at once, in the chat, in the small window, on a call and in the first steps, with Allow… that opens the right page of the settings. The field said “Listening…” for as long as
+  you waited, and heard nothing.
+- A question from another session that says “⌥Space to answer with the keyboard” has the keys as you press it, on a call and while an agent works too.
+- A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
+- A double click on Send, or on the arrow that queues a message, no longer stops the agent, and one on Stop no longer turns the microphone on.
+- While the agent asks you something, no tip about writing a message stands over its question.
+- When your agent asks something long, the chat stays at its end. Its last lines went out of sight under the question, and the answer after it did too.
+- A question from another chat stays a small card over the chat you are in, on a phone and in a window. It showed the whole name of that chat and the whole question, and with a long one it covered over a third of
+  a phone's screen. The name of a saved file is two lines at most too, and a long failure scrolls inside its card.
+- The usage card, a large picture and an answer's figures open only when you move the mouse to them. When a button went and the ring slid under a mouse at rest, its card opened by itself, on a call over the
+  call's own buttons.
+- The small window no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
+  There a press opens it.
+- A call that goes along to the small window no longer begins by reading the last answer to you again.
+- While you answer a question aloud, Return and Escape you press in a file or a terminal beside the chat, or to choose a word of a Japanese or Chinese keyboard, do there what they always do. They ended what you were saying.
+- More is done at once on a call: “show sessions”, “open Localix Code”, “copy that”.
+  These words are English only now; whatever else you say, in any language, goes to your agent.
+- A session you begin in the small window keeps the mode you chose. It used to switch it to one that asks less.
+
 ## 0.23.0
 
 - Localix Wing is Localix Code's own small window now, and no app apart. The chat you have open goes on in it, with the same chats, models and settings in

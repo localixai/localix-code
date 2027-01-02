@@ -1,0 +1,118 @@
+/* The desk: a screen with its menu bar, one app in front of the others, and over them all, at the right edge, the product. */
+.desk-scene {
+  width: 100%;
+  margin-top: 1.5rem;
+}
+.desk {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--raised);
+  aspect-ratio: 4 / 5;
+}
+.desk-bar {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  height: 1.875rem;
+  padding: 0 0.9rem;
+  background: var(--card);
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.desk-bar b {
+  min-width: 3.75rem;
+  color: var(--white);
+  font-weight: 600;
+}
+.desk-bar time {
+  margin-left: auto;
+}
+.desk-app {
+  position: absolute;
+  inset: 1.875rem 0 0;
+  width: 100%;
+  height: calc(100% - 1.875rem);
+  object-fit: cover;
+  object-position: left top;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.desk-app[data-on] {
+  opacity: 1;
+}
+/* The product's screen is clear round what it draws, so nothing of it is between the reader and the app. */
+.desk-over {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: 0;
+  width: min(118%, 27rem);
+  transform: translateY(-46%);
+}
+.desk-over .live {
+  background-color: transparent;
+}
+.desk-apps {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+}
+.desk-apps button {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+.desk-apps button[aria-pressed='true'] {
+  color: var(--white);
+}
+@media (max-width: 47.99rem) {
+  .desk-scene {
+    order: 1;
+  }
+  .desk-bar span {
+    display: none;
+  }
+  .desk-app {
+    object-position: 8% top;
+  }
+}
+@media (min-width: 48rem) {
+  .desk-scene {
+    grid-area: scene;
+    margin-top: clamp(1.25rem, 3svh, 2rem);
+  }
+  .desk-scene .stage-says {
+    min-height: 1.5em;
+    margin: 0 0 0.9rem;
+  }
+  .desk {
+    aspect-ratio: 1400 / 800;
+  }
+  .desk-over {
+    top: 37%;
+    width: clamp(25rem, 48%, 42rem);
+    transform: translateY(-50%);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .desk-apps button:hover {
+    color: var(--white);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-app {
+    transition: none;
+  }
+}
