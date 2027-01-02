@@ -1132,7 +1132,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 **The small window** is Localix Code's chat made small, over any other app (`packages/ui/src/small-window/spot/`, the Mac; TERM-196, TERM-203, TERM-207): the one that is
 open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
 shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
-notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start; the first steps say what it is,
+notices. The window is there from the first start; the first steps say what it is,
 with its switch, and the shelf is seen from the first chat on, never black and empty before that; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there: no key taken or listed, nothing told.
 
 - **One key for each shape, and the same key back.** ⌥Space opens the small window over the app in front, and folds it. In Localix Code it takes the chat

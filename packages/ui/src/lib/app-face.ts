@@ -1,5 +1,5 @@
 /**
- * What a call that works the Mac's apps is called (the tool `app` of the plugin `computer-use`, and in older chats the window's own): the apps its program works in, as a person names them ("Use Notes and
+ * What a call that worked the Mac's apps is called in the chats that have one (the window's tool `app`, which is no more): the apps its program works in, as a person names them ("Use Notes and
  * Reminders"), the program itself to be read as code, what it says of itself in its first line, and what it came to. The tool's own name says nothing to
  * them, nor do the marks an answer has for the agent.
  */
@@ -30,7 +30,7 @@ const appsOf = (input: Input): readonly string[] => [
 
 /** Whether `title` is that tool's name as a harness writes it. */
 export const isAppTool = (title: string): boolean =>
-  /^(?:mcp__)?(?:window|(?:plugin_)?computer-use[\w-]*?)(?:__|[:/.]\s?)app$/i.test(title)
+  /^(?:mcp__)?window(?:__|[:/.]\s?)app$/i.test(title)
 
 export function appTitle(input: Input): string {
   const [first, second, ...rest] = appsOf(input)
