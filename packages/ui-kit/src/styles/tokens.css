@@ -305,6 +305,8 @@
      works, and takes the graphics processor from the work itself. Holding a keyframe does not
      help: only a step lets the screen rest between two moves. */
   --lx-steps-turn: steps(12);
+  /* A ring alone where nothing else moves (the shelf at rest), turned whole as one layer: nothing is painted for it. */
+  --lx-steps-turn-alone: steps(60);
   --lx-steps-band: steps(36);
   --lx-ease-standard: cubic-bezier(0.2, 0.9, 0.32, 1);
   --lx-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);

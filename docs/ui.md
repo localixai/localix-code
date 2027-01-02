@@ -1483,7 +1483,10 @@ wait.
 - **What turns or sweeps while work goes on moves by steps**, twelve a second for a ring and twenty
   for the band (`--lx-steps-turn`, `--lx-steps-band`), never smoothly. A smooth one has the system
   draw the window anew at the screen's own rate, up to 120 times a second, for as long as the agent
-  works, and the agent's own work on the graphics processor waits for it (`shimmer.test.tsx`).
+  works, and the agent's own work on the graphics processor waits for it (`shimmer.test.tsx`). Only the
+  shelf's ring at rest goes sixty a second (`--lx-steps-turn-alone`): nothing else moves
+  there, and the whole sign turns as one layer, which costs less than an arc painted anew twelve times
+  (1.3 % of a core against 8.2 %, WebKit, 2027-01-02).
 - **A phone's drawer lies under the chat.** Opened by a finger, a press or Back, the chat (its top
   line with it) slides right off the screen, under a finger one to one, while the drawer comes in
   beneath it from a third of its width to the left, dimmed, at a third of that pace, and clears;

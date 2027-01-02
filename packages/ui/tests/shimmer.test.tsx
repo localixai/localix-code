@@ -45,7 +45,12 @@ function loops(): string[] {
 test('what turns or sweeps while work goes on moves by steps, never at the pace of the screen', () => {
   const found = loops()
   expect(found.length).toBeGreaterThan(0)
-  for (const rule of found) {
+  // The shelf's ring is alone where it is, and turns whole, as one layer.
+  const alone = found.filter((rule) => rule.includes('--lx-steps-turn-alone'))
+  expect(alone).toEqual([
+    'animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn-alone) infinite;',
+  ])
+  for (const rule of found.filter((each) => !alone.includes(each))) {
     const pace = /--lx-loop-(turn|band)\b/.exec(rule)?.[1]
     expect(rule).toContain(`var(--lx-loop-${pace}) var(--lx-steps-${pace}) infinite`)
   }

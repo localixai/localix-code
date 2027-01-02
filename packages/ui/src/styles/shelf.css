@@ -103,13 +103,18 @@
   stroke: var(--lx-veil-3);
 }
 
-/* It is there all day: it turns by steps, as every small spinner does. */
-.lx-shelf-sign-turns {
+/* It is there all day, alone on black, where twelve jumps a second are seen: it turns sixty times a second. The whole sign
+   turns, on a layer of its own (the way and the dot are round, so only the arc is seen to), and nothing is painted for it:
+   a sixth of what the arc cost turning alone by twelve. */
+.lx-shelf-sign[data-works] {
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn-alone) infinite;
+  will-change: transform;
+}
+
+.lx-shelf-sign-arc {
   stroke: var(--lx-fg);
   stroke-dasharray: 28 72;
   stroke-linecap: round;
-  transform-origin: center;
-  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
 }
 
 .lx-shelf-sign-dot {
@@ -537,6 +542,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lx-shelf-sign[data-works],
   .lx-shelf-ring[data-is='works'] > :last-child,
   .lx-shelf-wave .lx-voice-bars > i {
     animation: none;

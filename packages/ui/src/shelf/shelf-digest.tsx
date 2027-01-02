@@ -47,11 +47,17 @@ const SAYS: { readonly [K in Digest['is']]: string } = {
 }
 
 const Sign = ({ is, works }: Pick<Digest, 'is' | 'works'>) => (
-  <svg className="lx-shelf-sign" data-is={is} viewBox="0 0 12 12" aria-hidden="true">
+  <svg
+    className="lx-shelf-sign"
+    data-is={is}
+    data-works={works ? '' : undefined}
+    viewBox="0 0 12 12"
+    aria-hidden="true"
+  >
     {works ? (
       <>
         <circle className="lx-shelf-sign-way" cx="6" cy="6" r="5" />
-        <circle className="lx-shelf-sign-turns" cx="6" cy="6" r="5" pathLength="100" />
+        <circle className="lx-shelf-sign-arc" cx="6" cy="6" r="5" pathLength="100" />
       </>
     ) : null}
     {is === 'works' ? null : <circle className="lx-shelf-sign-dot" cx="6" cy="6" r="2.5" />}
