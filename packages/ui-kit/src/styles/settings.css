@@ -177,6 +177,22 @@
   }
 }
 
+/* A long set of pictures has room beside its words only in a column this wide. */
+@container (min-width: 46rem) {
+  .lx-settings-row[data-under] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lx-space-8);
+  }
+
+  .lx-settings-row[data-under] > .lx-settings-row-control {
+    flex-shrink: 0;
+    align-items: flex-end;
+    margin-block-start: 0;
+  }
+}
+
 .lx-settings-item-row {
   display: flex;
   align-items: center;

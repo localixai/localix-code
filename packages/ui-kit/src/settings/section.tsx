@@ -49,7 +49,7 @@ export function SettingsRow(props: {
   readonly hint?: ReactNode
   /** A small control (a picture, a switch) stays on the right at every width, never under. */
   readonly inline?: boolean
-  /** A control as wide as it can be (a set of pictures): under its words, the column's width, in a narrow column; `under`, in every one. */
+  /** A control as wide as it can be (a set of pictures): under its words, the column's width, in a narrow column; `under`, in all but a very wide one. */
   readonly wide?: boolean | 'under'
   readonly children: ReactNode
 }) {
