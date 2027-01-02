@@ -40,58 +40,8 @@
   flex: 0 1 auto;
 }
 
-/* One line: the chat stands behind it with what was written in it. A question of the agent's stands in
-   the field's place under the line. */
-.lx-spot-open[data-face='works'] > .lx-session {
-  display: none;
-}
-
 .lx-spot-open[data-face='asks'] .lx-composer-head {
   display: none;
-}
-
-.lx-spot-line {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  /* As high as the pane has its round corners with its tip between them (`shelf/shelf-shape.ts`). */
-  height: calc(var(--lx-row-lg) + var(--lx-space-6));
-  padding: 0 var(--lx-space-3) 0 var(--lx-space-4);
-}
-
-.lx-spot-line-open {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  height: var(--lx-row-lg);
-  padding: 0 var(--lx-space-1);
-  margin-inline-start: calc(-1 * var(--lx-space-1));
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: none;
-  color: var(--lx-popover-fg);
-  font: inherit;
-  text-align: start;
-}
-
-.lx-spot-says {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--lx-text-md);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What may be said while it works, for as long as the microphone is open. */
-.lx-spot-line-hears {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-sm);
 }
 
 .lx-spot-project {
@@ -132,7 +82,7 @@
 
 /* A panel of the composer's or of the line under it, or a picture of the talk, takes the window whole (`controls/in-page.tsx`):
    the talk stands behind it, and comes back as it shuts. */
-.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head, .lx-spot-line) {
+.lx-spot-open:has(> .lx-spot-page > *) > :is(.lx-session, .lx-spot-head) {
   display: none;
 }
 
@@ -319,6 +269,11 @@
   color: var(--lx-fg-faint);
 }
 
+/* A mark on the picture's corner stands out of it, and the words stand clear of that. */
+.lx-spot-switch:has(.lx-spot-mark) {
+  gap: var(--lx-space-3);
+}
+
 /* Beside words of another kind it holds its own size. */
 .lx-spot-switch:not(:has(> .lx-spot-note)) {
   flex: none;
@@ -335,13 +290,11 @@
 }
 
 @media (hover: hover) {
-  .lx-spot-line-open:hover,
   button.lx-spot-switch:hover {
     background: var(--lx-veil-2);
   }
 }
 
-.lx-spot-line-open:active,
 button.lx-spot-switch:active {
   background: var(--lx-veil-3);
 }

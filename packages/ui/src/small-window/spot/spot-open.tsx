@@ -1,18 +1,17 @@
 /**
  * The chat beside the shelf, by its face (`spot-face.ts`): the composer a chat has
- * with a few things of its own at its field (`spot-foot.tsx`); one line while the agent works (`spot-line.tsx`),
- * its question under it; and all of the talk, from the beginning of its last answer (`spot-head.tsx` is
- * over it). It is as tall as what it holds. On a call it goes on behind the bar, whose microphone is its composer's.
+ * with a few things of its own at its field (`spot-foot.tsx`), the agent's question in the field's place, and all of the talk over
+ * them, from the beginning of its last answer (`spot-head.tsx` is the first line). It is as tall as what it holds. On a call it goes on behind the bar, whose microphone is its composer's.
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import { flushSync } from 'react-dom'
 
 import { PanelPage } from '../../controls/in-page.tsx'
 import type { MenuAsk } from '../../controls/menu.tsx'
 import { focusAsked } from '../../dock/ask-focus.ts'
 import { useHost } from '../../host.tsx'
+import { typingIn } from '../../lib/caret.ts'
 import { SessionScreen } from '../../session/session-screen.tsx'
 import type { Small } from '../../slots.tsx'
 import { SlotsProvider, useSlots } from '../../slots.tsx'
@@ -22,7 +21,7 @@ import type { VoiceAsks } from '../../voice/voice-answer.ts'
 import { onMac } from '../../workspace/key-table.ts'
 import { keyWords } from '../../workspace/keys.ts'
 import type { AnswerNow } from './spot-answer.ts'
-import { useAnswer, useRead } from './spot-answer.ts'
+import { useAnswer } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
 import { faceOf, talkOf } from './spot-face.ts'
 import { First, Tells } from './spot-first.tsx'
@@ -137,12 +136,6 @@ function Under(props: {
   return <SlotsProvider value={{ ...slots, small }}>{children}</SlotsProvider>
 }
 
-/** Whether there is something to read between the first line and the field. Over a question the talk
- *  stands once the person has unfolded it. */
-function isReadIn(face: Face, unfolded: boolean, says: boolean): boolean {
-  return says && face !== 'works' && (face !== 'asks' || unfolded)
-}
-
 /** The keys go to the field as the window opens, and as the field comes back into it; where a question stands, to that. */
 function useFocus(turn: string, to: 'field' | 'question' | null): void {
   const host = useHost()
@@ -152,16 +145,27 @@ function useFocus(turn: string, to: 'field' | 'question' | null): void {
       if (to === 'field') host.signal({ type: 'focus' })
       else focusAsked(document.querySelector('.lx-spot-open'))
     }
+    let frame = 0
+    // The keys come to the window after it is drawn, and its web view then takes its first button, now or a moment after it has said so.
+    const comes = () => {
+      focus()
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (to === 'field' && !typingIn(document.activeElement)) focus()
+        })
+      })
+    }
     focus()
-    // The keys come to the window after it is drawn, and its web view then takes its first button.
-    window.addEventListener('focus', focus)
-    return () => window.removeEventListener('focus', focus)
+    window.addEventListener('focus', comes)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('focus', comes)
+    }
   }, [host, turn, to])
 }
 
-const FOCUS: { readonly [F in Face]: 'field' | 'question' | null } = {
+const FOCUS: { readonly [F in Face]: 'field' | 'question' } = {
   fresh: 'field',
-  works: null,
   asks: 'question',
   answer: 'field',
 }
@@ -173,31 +177,20 @@ export function SpotOpen(props: OpenProps) {
   const [page, setPage] = useState<HTMLElement | null>(null)
   const session = id === null ? undefined : view.open[id]
   const answer = useAnswer(session, state)
-  const read = useRead(session, state, answer)
   const [ask, setAsk] = useState<MenuAsk | null>(null)
   const list = () => setAsk({ asked: () => setAsk(null) })
   const face = faceOf({
     asks: (session?.asks.length ?? 0) > 0,
-    busy: answer.busy,
-    asked: (session?.items.length ?? 0) > 0,
-    open: read.open,
+    talks: answer.busy || (session?.items.length ?? 0) > 0,
   })
   useEffect(() =>
     spotKeys(onMac(), {
       voice: talk.voice.now,
-      write: face === 'works' ? () => flushSync(read.unfold) : null,
       anew: talk.anew,
       list,
       leave: talk.leave,
     }),
   )
-  // The words are seen as they are heard: the line opens for them.
-  const { unfold } = read
-  const opens = state.speaks && face === 'works'
-  useEffect(() => {
-    if (opens) unfold()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [opens])
   const shown = useShown(view, session)
   const sessions = useSessions(state, view)
   useFocus(`${id} ${turn}`, session === undefined ? null : FOCUS[face])
@@ -211,17 +204,12 @@ export function SpotOpen(props: OpenProps) {
             open={props}
             session={session}
             answer={answer}
-            read={read}
             face={face}
             sessions={sessions}
             ask={ask}
           />
           <Under open={props} session={session} answer={answer} list={list}>
-            <SessionScreen
-              state={shown.state}
-              id={session.id}
-              bare={!isReadIn(face, read.unfolded, shown.says)}
-            />
+            <SessionScreen state={shown.state} id={session.id} bare={!shown.says} />
           </Under>
           <Tells face={face} session={session} />
         </PanelPage>

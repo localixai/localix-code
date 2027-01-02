@@ -1,13 +1,13 @@
 /**
- * What the shelf has on it and beside it (`shelf.tsx`), by the stage it is at: its marks in their order, and the one card that stands beside it. That is
- * a session's or the call's as its mark is pointed at, what a call is asked or says as nobody is at the shelf, and none with an open chat.
+ * What the shelf has on it and beside it (`shelf.tsx`), by the stage it is at: its marks in their order, and the one card that stands beside it: what has come of a
+ * session and looks out by itself, and what a call is asked or says as nobody is at the shelf. Who comes to a mark has its chat there, and no card.
  */
 import type { ReactNode } from 'react'
 
 import type { Edge } from '../lib/screen-edge.ts'
-import { Told, ToldWhole } from './shelf-card.tsx'
+import { Told } from './shelf-card.tsx'
 import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
-import { CallSays, CallTold } from './shelf-live.tsx'
+import { CallSays } from './shelf-live.tsx'
 import type { Mark } from './shelf-mark.tsx'
 import { ACTS, CALL, callMarks, openMark, sessionMark } from './shelf-mark.tsx'
 import type { PaneCard } from './shelf-pane.tsx'
@@ -52,30 +52,10 @@ export function marksOf(
 
 const sizeFor = (edge: Edge, item: ShelfItem) => cardOf(edge, item.answers === undefined ? 0 : 1)
 
-/** A session's card. By itself it only says what is asked; all of it unfolds to who comes to it. */
-function sessionCard(item: ShelfItem, { edge, pick }: Of, isPeeking: boolean): PaneCard {
+/** What looks out by itself, of the session it has come of. */
+function newsCard(item: ShelfItem, { edge, pick }: Of): PaneCard {
   const { id } = item
-  const size = sizeFor(edge, item)
-  const goes = () => pick(id)
-  return item.asks !== undefined && !isPeeking
-    ? { id, ...size, isNatural: true, draws: <ToldWhole item={item} press={goes} /> }
-    : { id, ...size, draws: <Told item={item} press={goes} /> }
-}
-
-/** The card of that mark: a session's, or the call's; null, it has none. */
-function cardAt(
-  { id, press }: Mark,
-  props: Of,
-  shown: readonly ShelfItem[],
-  isPeeking: boolean,
-): PaneCard | null {
-  const { edge, call = null } = props
-  const onCall = id === CALL ? call : null
-  const asked = onCall?.item?.is === 'asks' ? onCall.item : undefined
-  const item = asked ?? shown.find((each) => each.id === id)
-  if (item !== undefined) return sessionCard(item, props, isPeeking)
-  if (onCall === null) return null
-  return { id, ...cardOf(edge, 0), draws: <CallTold call={onCall} press={press} /> }
+  return { id, ...sizeFor(edge, item), draws: <Told item={item} press={() => pick(id)} /> }
 }
 
 /** What a call shows by the bar itself as nobody is at it: what its agent asks, which the voice may answer, before what is said. */
@@ -115,8 +95,9 @@ export function besideOf(
     marks.findIndex((mark) => mark.id === pointed),
   )
   if (stage === 'card') {
-    const mark = marks[at] ?? openMark(props.open, false)
-    return { card: cardAt(mark, props, shown, isPeeking), at, marked: at }
+    // Who comes to a mark has its chat; only what looks out by itself is a card.
+    const item = isPeeking ? shown.find(({ id }) => id === pointed) : undefined
+    return { card: item === undefined ? null : newsCard(item, props), at, marked: at }
   }
   const card = stage === 'rest' && call !== null ? callCard(props, call, words) : null
   return { card, at: card === null ? at : -1, marked: null }

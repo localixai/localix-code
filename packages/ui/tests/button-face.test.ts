@@ -20,7 +20,9 @@ function sheets(dir: string): string[] {
     if (entry.name === 'node_modules' || entry.name === 'dist') return []
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return sheets(path)
-    return /\.(css|html)$/.test(entry.name) ? [path] : []
+    // A sheet another test puts there for a moment (`styles-ratchet.integration.test.ts`) is none of them.
+    const isProbe = entry.name.startsWith('ratchet-probe')
+    return /\.(css|html)$/.test(entry.name) && !isProbe ? [path] : []
   })
 }
 

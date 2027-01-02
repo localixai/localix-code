@@ -4,11 +4,12 @@
 
 - Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, or Open in Small Window at the foot of the sidebar, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
   another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
-- The small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to it and it opens; rest on a session and its chat pours out of the shelf,
-  and goes back as you leave. Press it and it stays, with your caret in it. ⌥Space has the chat you are at come out the same way. An answer looks out for a few seconds with its words and opens nothing over what you are at.
+- The small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to a session and its chat pours out of the shelf,
+  and goes back as you leave; write in it and it stays. Press the session and Localix Code shows it. ⌥Space has the chat you are at come out the same way, on every desktop.
+  Bring a file or a picture to the shelf: it opens to it, and dropped there it is in your message. An answer looks out for a few seconds with its words and opens nothing over what you are at.
   Drag the shelf along the edge or to another one. It took the place of the button in the corner. Settings › Small Window has it there only while something goes on, if you like that better.
-- Answer your agent on the shelf. A short question looks out with Don't and Allow; a longer one unfolds as you come to it, with the whole command, the answers to choose from and a field for your own, and no chat opens over your work.
-- On a call the shelf is a little bar with the voice and the clock, over whatever you are in. What is said is read beside it, and so is what your agent asks: say yes or no, or press. Hold and Hang Up are on it, and a press on the voice has the chat.
+- Answer your agent on the shelf. A short question looks out with Don't and Allow; come to a longer one and its chat is there, with the whole command, the answers to choose from and a field for your own.
+- On a call the shelf is a little bar with the voice and the clock, over whatever you are in. What is said is read beside it, and so is what your agent asks: say yes or no, or press. Hold and Hang Up are on it, and the voice has the chat come out. A call begun in an open chat leaves it open. What you say while your agent works is read there too; it was heard and not shown.
 - Working in your Mac's apps moves out of Localix Code into a plugin of its own, `computer-use`. Add it to your agent if you want it to read the screen, press, type and ask your apps for things. What the small window did with a text or a page by itself (Fix,
   Translate, Summarize, Insert, an app's own commands by name) is gone, and so are the ideas kept for a project. Localix Code no longer uses Accessibility, Screen Recording or Automation; you can take them back in System Settings › Privacy & Security.
 - A session is shown by its agent's mark everywhere, also one you began over another app. Localix Code no longer keeps which app that was, nor shows it on your other devices.
@@ -27,7 +28,7 @@
 - In the chat and the small window, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
 
 - The same call follows you between the small window and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call, loses a change to Hold or cuts a spoken answer short.
-- On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
+- On a call your computer now hears whether you have finished. A finished phrase goes a second after you fall silent, and while you are still thinking it waits three, whatever your last word was. It does so in English,
   Russian, Ukrainian, Spanish, Italian and Portuguese.
 - Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. The small window keeps the newest words in view as you speak.
 - On a call you hear an answer begin while your agent is still writing the rest of it. A long one used to be silent until its last word.

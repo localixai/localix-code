@@ -1,7 +1,6 @@
 /**
  * The window over other apps as a person uses it, in a browser that draws it: an answer is asked for
- * where the field was, under the line that has Stop; at work it is one line, which a press unfolds and
- * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another session is a mark of
+ * where the field was, under a head that has Stop, and the talk over it; a long answer opens at its top; another project is a press away; a question from another session is a mark of
  * the shelf; the sessions before are a press away; left, the chat goes back into the shelf; a picture opened large goes
  * back to the talk.
  */
@@ -17,7 +16,7 @@ const opened = async (page: Page, state: string): Promise<void> => {
 const markOf = (page: Page, name: string | RegExp) =>
   page.locator('.lx-shelf').getByRole('button', { name }).locator('.lx-shelf-mark')
 
-test('a question stands in the field’s place at once, under the line that can stop the work', async ({
+test('a question stands in the field’s place at once, under a head that can stop the work', async ({
   page,
 }) => {
   await opened(page, 'runs')
@@ -26,23 +25,15 @@ test('a question stands in the field’s place at once, under the line that can 
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
 })
 
-test('over a question the talk is a press on the line away', async ({ page }) => {
+test('over a question the whole talk stands, as it does while the agent works', async ({
+  page,
+}) => {
   await opened(page, 'runs')
-  const said = page.locator('.lx-log').getByText('The rounding is one now')
-  await expect(said).toHaveCount(0)
-  await page.getByTitle('Show the session').click()
-  await expect(said).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
-})
-
-test('at work the window is one line, and typing gives it its field back', async ({ page }) => {
+  await expect(page.locator('.lx-log').getByText('The rounding is one now')).toBeVisible()
   await opened(page, 'working')
-  const field = page.locator('.lx-composer-input')
-  await expect(page.getByText('I read how the cart')).toBeVisible()
-  await expect(field).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(1)
-  await page.keyboard.type('and the address')
-  await expect(field).toHaveText('and the address')
+  await expect(page.locator('.lx-log').getByText('I read how the cart')).toBeVisible()
+  await expect(page.locator('.lx-composer-input')).toBeVisible()
+  await expect(page.locator('.lx-spot').getByRole('button', { name: /^Stop/ })).toHaveCount(1)
 })
 
 test('all of the talk is there to scroll, and an answer is read from its beginning', async ({
@@ -66,18 +57,7 @@ test('what was said before stands over the last answer', async ({ page }) => {
   await expect(page.locator('.lx-composer-input')).toBeVisible()
 })
 
-test('another session asks by its mark, whose press has its question here, answered by a press', async ({
-  page,
-}) => {
-  await opened(page, 'works-open-asks')
-  // The window is as it was, with its field.
-  await expect(page.locator('.lx-composer-input')).toBeVisible()
-  await markOf(page, 'Why does the total differ?: Asks you').click()
-  await expect(page.locator('.lx-composer-input')).toHaveCount(0)
-  await expect(page.locator('.lx-spot').getByRole('button', { name: /^Allow/ })).toBeVisible()
-})
-
-test('a question is whole in its card as the pointer comes, and stays for who crosses over to it', async ({
+test('another session asks by its mark, and who comes to that has its chat with the question', async ({
   page,
 }) => {
   await opened(page, 'works-open-asks')
@@ -89,10 +69,11 @@ test('a question is whole in its card as the pointer comes, and stays for who cr
   await page.mouse.move(x + width - 3, y + height / 2)
   await expect(shelf).toHaveAttribute('data-stage', 'marks')
   await markOf(page, 'Why does the total differ?: Asks you').hover()
-  const ask = shelf.getByRole('region', { name: /asks you$/ })
-  await expect(ask.locator('.lx-ask')).toBeVisible()
-  await ask.hover()
-  await expect(ask.getByRole('button', { name: /^Allow/ })).toBeVisible()
+  const chat = page.locator('.lx-shelf-chat')
+  await expect(chat.getByRole('button', { name: /^Allow/ })).toBeVisible()
+  // It stays for who crosses over to it.
+  await chat.getByRole('button', { name: /^Allow/ }).hover()
+  await expect(chat).toBeVisible()
 })
 
 test('resting on a session has its chat beside the shelf, and leaving takes it back', async ({

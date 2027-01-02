@@ -9,7 +9,7 @@ import { Shelf } from '@localix-code/ui/catalog'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { useAsking } from './shelf-asks.tsx'
+import { useAsking } from './shelf-asks.ts'
 import { useActedCall } from './shelf-call.tsx'
 
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']

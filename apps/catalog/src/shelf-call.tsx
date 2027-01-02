@@ -91,6 +91,7 @@ export function useActedCall(asked: string | null, of: ShelfItem | undefined): O
     says,
     isHeard,
     item: of,
+    asks: of?.is === 'asks' ? of : undefined,
     hold: () => setHeld((was) => !was),
     end: () => setOver(true),
     loud,

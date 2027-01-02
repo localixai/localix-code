@@ -21,12 +21,11 @@ const LONG: ShelfItem = {
   is: 'asks',
   says: 'Run a command of 9 lines?',
   led,
-  asks: <p>All nine lines</p>,
+  isAsked: true,
 }
 const SHORT: ShelfItem = {
   ...LONG,
   says: 'Push to main?',
-  asks: undefined,
   answers: { yes: 'Allow', say: (is) => void did.push(is ? 'yes' : 'no') },
 }
 
@@ -56,15 +55,44 @@ async function shelf(props: Partial<ComponentProps<typeof Shelf>>) {
 const says = (words: string) =>
   document.querySelector('.lx-shelf-card')?.textContent?.includes(words)
 
-test('a long question looks out with its gist, and is there whole once somebody comes to it', async () => {
-  const ends = await shelf({ items: [LONG], news: { id: 'a', asks: true } })
-  expect(says('Run a command of 9 lines?')).toBe(true)
-  expect(says('All nine lines')).toBe(false)
-  await act(async () => {
-    const mark = document.querySelector('.lx-shelf-one')
-    mark?.dispatchEvent(new page.MouseEvent('pointerover', { bubbles: true }) as unknown as Event)
+const comes = (to: string) =>
+  act(async () => {
+    const at = document.querySelector(to)
+    at?.dispatchEvent(new page.MouseEvent('pointerover', { bubbles: true }) as unknown as Event)
   })
-  expect(says('All nine lines')).toBe(true)
+
+test('a long question looks out with its gist, and who comes to it has its chat', async () => {
+  const wanted: unknown[] = []
+  const news = { id: 'a', asks: true }
+  const ends = await shelf({ items: [LONG], news, dwells: (id) => wanted.push(id) })
+  expect(says('Run a command of 9 lines?')).toBe(true)
+  await comes('.lx-shelf-says-in')
+  expect(wanted).toEqual(['a'])
+  await ends()
+})
+
+test('a question of two buttons stays under the hand that comes to answer it', async () => {
+  const wanted: unknown[] = []
+  const news = { id: 'a', asks: true }
+  const ends = await shelf({ items: [SHORT], news, dwells: (id) => wanted.push(id) })
+  await comes('.lx-shelf-says-in')
+  expect([says('Push to main?'), wanted]).toEqual([true, []])
+  await ends()
+})
+
+test('the one a call’s bar asks stays there too', async () => {
+  const ends = await shelf({ items: [SHORT], call: call(SHORT) })
+  await comes('.lx-shelf-says-in')
+  await act(async () => Bun.sleep(150))
+  expect(says('Push to main?')).toBe(true)
+  await ends()
+})
+
+test('a file that is brought to it has it open with the chat there is, and taken away it shuts', async () => {
+  const wanted: unknown[] = []
+  const ends = await shelf({ items: [SHORT], isBrought: true, dwells: (id) => wanted.push(id) })
+  expect(document.querySelector('.lx-shelf')?.getAttribute('data-stage')).toBe('card')
+  expect(wanted).toEqual([null])
   await ends()
 })
 

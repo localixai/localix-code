@@ -34,14 +34,14 @@ test('put away, or with notices off, nothing comes unasked', () => {
   expect(othersAsking(off, { ...talk.state(), away: false })).toEqual([])
 })
 
-test('one that is to be written to opens over the app in front, with the keys and its question', () => {
+test('one that is pressed at the shelf is in Localix Code from then on, and here too', () => {
   const { tell, talk, lists, opens, tells, called } = begun()
   lists([waits])
   opens('far')
   tells('far', { ...turn('running'), ...asksOf('4') })
   tell({ kind: 'now', now: NOW })
-  talk.pick('far')
-  expect(called.at(-1)).toBe('open')
+  talk.goesTo('far')
+  expect(called.at(-1)).toBe('home far /w/atlas front')
   tell(opened(3))
   expect([String(talk.state().session), talk.state().now?.folder]).toEqual(['far', '/w/atlas'])
 })

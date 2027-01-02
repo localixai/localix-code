@@ -16,7 +16,6 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { MOTION } from '../motion/transitions.ts'
-import { typingIn } from '../lib/caret.ts'
 import type { Edge } from '../lib/screen-edge.ts'
 import type { Now } from './shelf-beside.tsx'
 import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
@@ -33,12 +32,6 @@ import { ShelfStage } from './shelf-stage.ts'
 /** The keys are at it. A web view puts the focus on its first button as its window is shown, though that has no keys and nobody asked. */
 const isByKeys = ({ target }: { readonly target: Element }): boolean =>
   document.hasFocus() && target.matches(':focus-visible')
-
-/** An answer is being written in it: the pointer may go. */
-const isWriting = (shelf: HTMLElement | null): boolean =>
-  document.hasFocus() &&
-  shelf?.contains(document.activeElement) === true &&
-  typingIn(document.activeElement)
 
 /** In so much time a card or a chat is back in it, for the most part. */
 const TAKEN_S = 0.13
@@ -96,18 +89,19 @@ function useStage(held: Stage | undefined, news: News | null, dwells: (id: strin
     by,
     pointed,
     isPeeking,
-    /** The pointer is over it, or over what stands beside it. */
+    /** The pointer is over its body: what looked out by itself gives way to the marks. */
     comes: () => {
       setPeeks(false)
       by.comes()
     },
+    /** It is over what stands beside that, which stays for as long. */
+    holds: () => by.comes(),
     points: (id: string) => () => {
       setPeeks(false)
       setPointed(id)
       by.stays()
     },
-    /** At rest it is too narrow to press one of them: a press opens it. Else it stays as it is: the chat comes out of the card that was
-     *  pressed, and the shelf goes with it. */
+    /** At rest it is too narrow to press one of them: a press opens it. */
     goes: (act: () => void) => () => (now === 'rest' ? by.opens() : act()),
   }
 }
@@ -138,9 +132,9 @@ function Body({ open, live, edge, full, room, enter }: BodyProps) {
 export interface ShelfProps {
   readonly items: readonly ShelfItem[]
   readonly edge: Edge
-  /** Goes to that session, over the app in front. */
+  /** That session is pressed. */
   readonly pick: (id: string) => void
-  /** Opens the chat that is open now. */
+  /** The way to the chat that is open now is pressed. */
   readonly open: () => void
   /** The call they are on; null, none. */
   readonly call?: OnCall | null
@@ -148,8 +142,10 @@ export interface ShelfProps {
   readonly news?: News | null
   /** The chat that is open beside it, of that session, null the one that is no session yet; absent, none is. */
   readonly chat?: { readonly of: string | null; readonly draws: ReactNode } | null
-  /** The pointer has stayed on that session's card: its chat is wanted. */
-  readonly dwells?: (id: string) => void
+  /** The pointer rests on that session's mark, or, null, on the way to the chat that is open now: that chat is to be beside it. */
+  readonly dwells?: (id: string | null) => void
+  /** A file is being brought to it: it opens to that by itself, with the chat that is open now. */
+  readonly isBrought?: boolean
   /** The pointer has gone from it and from the open chat. */
   readonly left?: () => void
   /** The place it stands in, and where along the edge its middle is; absent, as large as a card needs, and the middle of that. */
@@ -160,18 +156,17 @@ export interface ShelfProps {
   readonly held?: Stage
 }
 
-/** The stage it is at, with the open chat as a card that stays; who rests on a card wants its chat, and who leaves lets go of it. */
+/** The stage it is at, with the open chat as what stays there; who rests on a mark has its chat, and who leaves lets go of it. */
 function useStays(props: ShelfProps) {
-  const { items, held, news = null, chat = null, call = null, dwells, left } = props
+  const { items, held, news = null, chat = null, call = null, dwells, left, isBrought } = props
   const isOpen = chat !== null
-  const stays = useStage(isOpen ? 'card' : held, news, (id) => {
-    // What asks is answered in its card, and the way to the chat is pressed.
-    const isAsking = items.some((item) => item.id === id && item.is === 'asks')
-    if (isAsking || id === chat?.of || id === OPEN || isAct(id)) return
+  const wants = (id: string) => {
+    if (isAct(id)) return
     // The voice of a call is its chat's.
-    const of = id === CALL ? (call?.of ?? null) : id
-    if (of !== null && of !== chat?.of) dwells?.(of)
-  })
+    const of = id === CALL ? (call?.of ?? null) : id === OPEN ? null : id
+    if (chat === null || of !== chat.of) dwells?.(of)
+  }
+  const stays = useStage(isOpen ? 'card' : held, news, wants)
   const { isLeft } = stays
   const wasAt = useRef(false)
   const wasOpen = useRef(isOpen)
@@ -183,11 +178,31 @@ function useStays(props: ShelfProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
   useEffect(() => {
+    if (isBrought === undefined) return
+    if (!isBrought) return by.leaves()
+    by.opens()
+    dwells?.(null)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBrought])
+  useEffect(() => {
     if (isOpen && isLeft && wasAt.current) left?.()
     wasAt.current = !isLeft
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isLeft])
-  return stays
+  const { isPeeking, pointed } = stays
+  return {
+    ...stays,
+    /** A question of two buttons is answered there; of anything else the hand that comes to it has the chat. Beside a call's bar, words stay. */
+    enters: () => {
+      const isBar = stays.stage === 'rest'
+      if (!isBar) stays.holds()
+      const came = isPeeking && !isOpen ? items.find(({ id }) => id === pointed) : undefined
+      const item = isBar ? call?.asks : came
+      if (item === undefined || item.answers !== undefined) return
+      if (isBar) by.opens()
+      wants(item.id)
+    },
+  }
 }
 
 /** Tells what is drawn in its room, each time that changes. */
@@ -224,7 +239,7 @@ function useLaid(props: ShelfProps, now: Now) {
 
 export function Shelf(props: ShelfProps) {
   const { edge, call = null, chat = null } = props
-  const { stage, by, pointed, isPeeking, comes, points, goes } = useStays(props)
+  const { stage, by, pointed, isPeeking, comes, enters, points, goes } = useStays(props)
   const { marks, room, full, beside, at, isAsked } = useLaid(props, { stage, pointed, isPeeking })
   const [pane, setPane] = useState<Pane | null>(null)
   const open = useGrown(stage !== 'rest', pane !== null)
@@ -243,7 +258,7 @@ export function Shelf(props: ShelfProps) {
       style={
         { ...sizeOf(edge, room), '--lx-shelf-tall': `${tallOf(edge, room)}px` } as CSSProperties
       }
-      onPointerLeave={() => (isWriting(box.current) ? undefined : by.leaves())}
+      onPointerLeave={by.leaves}
       onFocus={(event) => (isByKeys(event) ? by.focused() : undefined)}
       onBlur={(event) =>
         event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()
@@ -254,11 +269,12 @@ export function Shelf(props: ShelfProps) {
       <ShelfPane
         card={beside.card}
         chat={chat?.draws ?? null}
+        by={`${chat?.of} ${room.middle}`}
         at={at}
         from={isBar ? FROM.live : FROM.open}
         edge={edge}
         room={room}
-        enter={comes}
+        enter={enters}
         stands={setPane}
       />
       {call === null ? null : (

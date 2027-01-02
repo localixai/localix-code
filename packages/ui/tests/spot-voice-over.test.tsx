@@ -40,11 +40,13 @@ const VOICE: VoiceView = {
 }
 
 /** The small window with its chat on a call, whose microphone is open. */
-async function onCall() {
-  const at = await drawnSpot('idle', VOICE)
+async function onCall(turn: 'idle' | 'running' = 'idle') {
+  const at = await drawnSpot(turn, VOICE)
   ;({ stop } = at)
   await at.calls(1)
   await act(async () => beginCall(known('s1')))
+  // It is the bar that asks of another session.
+  await act(async () => at.talk.leave())
   const voice = () => at.posted.flatMap((it) => (it.type === 'voice.start' ? [it.id] : [])).at(-1)
   const tells = (said: object) =>
     act(async () => at.store.receive({ type: 'voice', id: voice() ?? '', said } as never))
@@ -83,6 +85,12 @@ test('what is no answer to it, and what was begun before it came, is of the call
   await begins('Rename')
   await ends('Rename the file.')
   expect(asked()).toBe(true)
+})
+
+test('what they say over an agent at work is read beside the bar as it is heard', async () => {
+  const { begins } = await onCall('running')
+  await begins('Not that')
+  expect(document.querySelector('.lx-shelf-caption')?.textContent).toContain('Not that')
 })
 
 test('on a call whose answers are heard the agent is told how to begin one, and else nothing of it', async () => {

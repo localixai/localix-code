@@ -18,7 +18,6 @@ const CROSSED_MS = 2500
 
 const BY: { readonly [B in SpotOpened['by']]: SpotState['by'] } = {
   called: 'person',
-  pressed: 'person',
   pointed: 'pointer',
   along: 'itself',
 }

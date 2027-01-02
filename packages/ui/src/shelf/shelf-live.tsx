@@ -78,27 +78,6 @@ export function Live(props: {
   )
 }
 
-/** The card of the call: with whom, what it is at and how long it lasts, and what is said. */
-export const CallTold = ({
-  call,
-  press,
-}: {
-  readonly call: OnCall
-  readonly press: () => void
-}) => (
-  <div className="lx-shelf-told">
-    <button type="button" className="lx-shelf-words" tabIndex={-1} onClick={press}>
-      <span className="lx-shelf-name">{call.name}</span>
-      <span className="lx-shelf-is" data-is={call.phase === 'listens' ? 'said' : 'works'}>
-        {CALL_WORDS[call.phase]} {call.clock}
-      </span>
-      <span className="lx-shelf-says" data-heard={call.isHeard || undefined}>
-        {call.says || 'Say what to do next'}
-      </span>
-    </button>
-  </div>
-)
-
 /** What is said, alone. */
 export const CallSays = ({ call, says }: { readonly call: OnCall; readonly says: string }) => (
   <p className="lx-shelf-caption" data-heard={call.isHeard || undefined} dir="auto">

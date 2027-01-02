@@ -31,7 +31,7 @@ const now: Decoder<SpotNow> = fields({
 
 const opened = fields({
   opening: number,
-  by: oneOf(['called', 'pressed', 'pointed', 'along'] as const),
+  by: oneOf(['called', 'pointed', 'along'] as const),
   now,
 })
 const place = fields({ deep: number, long: number, middle: number, dock: number })

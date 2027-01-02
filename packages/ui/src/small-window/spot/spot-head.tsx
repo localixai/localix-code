@@ -19,18 +19,21 @@ export function SpotHead(props: {
   readonly asked: string | null
   readonly sessions: readonly Session[]
   readonly ask: MenuAsk | null
+  /** Ends the work of an agent that asks: its question has the place of the field, and of Stop with that. */
+  readonly stop: (() => void) | null
 }) {
-  const { talk, busy, asked, sessions, ask } = props
+  const { talk, busy, asked, sessions, ask, stop } = props
   return (
     <div className="lx-spot-head">
       <SpotSessions
         all={sessions}
         pick={talk.pick}
-        mark={busy ? 'spinner' : null}
+        mark={stop === null ? (busy ? 'spinner' : null) : 'warn'}
         title={asked || NEW_SESSION}
         ask={ask}
       />
       <span className="lx-spot-gap" />
+      {stop === null ? null : <IconButton icon="stop" size="sm" label="Stop" onClick={stop} />}
       {asked !== null ? (
         <IconButton
           icon="plus"

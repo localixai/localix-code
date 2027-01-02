@@ -1,14 +1,14 @@
 /**
- * How far the shelf is open, by the pointer alone: it opens as the pointer rests on it and not as it goes past, shows a card once it stays
- * on a mark, opens the chat itself once it stays longer, and folds after a moment away, so that a hand may cross a gap. Folded just now under the pointer, it is not wanted back. Pure but for the timers it is given.
+ * How far the shelf is open, by the pointer alone: it opens as the pointer rests on it and not as it goes past, has the chat of a mark come out once it stays
+ * on that, and folds after a moment away, so that a hand may cross a gap. Folded just now under the pointer, it is not wanted back. Pure but for the timers it is given.
  */
 import type { Stage } from './shelf-item.ts'
 
 const COMES_MS = 90
-const STAYS_MS = 160
+const STAYS_MS = 130
 const GOES_MS = 450
-/** So long on one card it is the chat itself they want. */
-const DWELLS_MS = 620
+/** So long on another mark, and its chat takes the place of the one that is there. */
+const TURNS_MS = 130
 const LEFT_MS = 600
 /** So long it shows by itself what has come, unless the pointer comes to it meanwhile; a question, which an agent waits with, for longer. */
 export const NEWS_MS = { said: 5000, asks: 14_000 } as const
@@ -52,7 +52,7 @@ export class ShelfStage {
     if (this.stage === 'card') return this.waits()
     this.stop = this.wait(() => {
       this.goes('card')
-      this.waits()
+      this.dwells()
     }, STAYS_MS)
   }
 
@@ -83,7 +83,7 @@ export class ShelfStage {
   readonly ends = (): void => this.stop()
 
   private waits(): void {
-    this.stop = this.wait(this.dwells, DWELLS_MS)
+    this.stop = this.wait(this.dwells, TURNS_MS)
   }
 
   private goes(stage: Stage): void {

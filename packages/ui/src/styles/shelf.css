@@ -353,27 +353,6 @@
   color: var(--lx-fg);
 }
 
-/* A whole question: as the chat asks it, under who asks, on the shelf's own black. */
-.lx-shelf-natural {
-  width: max-content;
-  pointer-events: auto;
-}
-
-.lx-shelf-asks {
-  box-sizing: border-box;
-  width: calc(var(--lx-pop-width) + var(--lx-well-sm) / 2);
-  padding: var(--lx-space-5) var(--lx-space-2) var(--lx-space-3);
-}
-
-.lx-shelf-asks > .lx-shelf-words {
-  box-sizing: border-box;
-  padding: 0 var(--lx-space-4);
-}
-
-.lx-shelf-asks .lx-ask-head {
-  display: none;
-}
-
 /* A call at rest: a little bar with the voice, as loud as it is, and the clock. The voice runs along the edge. */
 .lx-shelf-live {
   position: absolute;

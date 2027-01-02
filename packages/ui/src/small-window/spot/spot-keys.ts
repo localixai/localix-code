@@ -1,8 +1,7 @@
 /**
  * The keys of the window over other apps, before the composer hears them: Command with N begins a new
  * session, and with Shift and A lists those there are. Escape leaves the window once nothing in it
- * (a menu, a list) wanted it, and Command and W leaves it whatever is open. A letter typed at a window that is one
- * line shows its field and stands in it. An agent at work goes on: only its Stop ends it.
+ * (a menu, a list) wanted it, and Command and W leaves it whatever is open.  An agent at work goes on: only its Stop ends it.
  * While a voice is heard Return ends it and Escape drops it, whatever has the focus.
  */
 import { isComposed } from '../../lib/composing.ts'
@@ -13,8 +12,6 @@ import type { Spoken } from './spot-voice.ts'
 interface SpotKeyActs {
   /** The voice that is heard; null, nobody speaks. */
   readonly voice: () => Spoken | null
-  /** Shows the field with the caret in it; null, it is there. */
-  readonly write: (() => void) | null
   readonly anew: () => void
   /** Lists the sessions there are. */
   readonly list: () => void
@@ -67,8 +64,6 @@ export function spotKeys(mac: boolean, acts: SpotKeyActs): () => void {
     if (isTaken(event)) return undefined
     // Before the composer, whose Escape would stop the agent.
     if (key === 'Escape') return takes(acts.leave)
-    // The field has the caret by the time the letter is typed.
-    if (key.length === 1 && key !== ' ') acts.write?.()
     return undefined
   }
   const last = (event: KeyboardEvent) => {

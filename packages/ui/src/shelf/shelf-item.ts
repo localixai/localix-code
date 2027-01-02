@@ -13,10 +13,10 @@ export interface ShelfItem {
   /** What it asks, or said last; until it has, what it is at. */
   readonly says: string
   readonly led: Pick<SessionMarkProps, 'of' | 'svg'>
-  /** A question that a yes or a no answers, here, over whatever they are at; absent, it is answered in its chat. */
+  /** A question that a yes or a no answers, here, over whatever they are at; absent, it is answered in its chat, which comes out as they come to it. */
   readonly answers?: { readonly yes: string; readonly say: (is: boolean) => void }
-  /** All of a question that has more to it, as the chat asks it: it unfolds in the card once somebody is at that. */
-  readonly asks?: ReactNode
+  /** What it asks is known here; until it is, there is nothing to put. */
+  readonly isAsked?: true
   /** Ends its work. */
   readonly stop?: () => void
 }
@@ -45,7 +45,7 @@ export interface OnCall {
   readonly loud?: (tell: (level: number) => void) => () => void
 }
 
-/** At rest a strip; the sessions' marks, as the pointer comes to it; and the card of one, as it stays there. */
+/** At rest a strip; the sessions' marks, as the pointer comes to it; and what is beside one, as it stays there. */
 export type Stage = 'rest' | 'marks' | 'card'
 
 export const WORDS: { readonly [S in Standing]: string } = {

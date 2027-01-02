@@ -28,8 +28,7 @@ pub(crate) fn spot_leave(state: State<'_, Spot>, opening: Option<u64>, how: Leav
     state.with(|on| on.leave(opening, how));
 }
 
-/// It opens over the app in front, as `how` says. But for a press nothing comes of it where it is open already, and nothing ever where
-/// Localix Code is in front.
+/// It opens over the app in front, as `how` says. Nothing comes of it where it is open already, nor where Localix Code is in front.
 #[tauri::command]
 pub(crate) fn spot_open(state: State<'_, Spot>, how: Opens) {
     state.with(|on| on.open(how));

@@ -30,6 +30,11 @@ export class SpotHere {
     return { ...now, ...this.chosen }
   }
 
+  /** The same, as far as it was told: what stands in `now` where nothing was. */
+  at(now: SpotNow): SpotNow {
+    return { ...now, ...this.open, ...this.chosen }
+  }
+
   goes(to: Partial<SpotNow>): void {
     this.chosen = { ...this.chosen, ...to }
   }

@@ -31,8 +31,6 @@ const GONE = { ...MOTION.out, duration: 0.09 }
 /** A card: whose it is, how deep and how long, its tip with it, and what is in it. */
 export interface PaneCard {
   readonly id: string
-  /** It is as large as what is in it, and those are only until that is laid out. */
-  readonly isNatural?: boolean
   readonly deep: number
   readonly long: number
   readonly draws: ReactNode
@@ -45,6 +43,8 @@ interface PaneProps {
   readonly chat: ReactNode
   /** Where along the edge the mark is that it is of. */
   readonly at: number
+  /** Which chat it is, and where the shelf is: as long as that is the same, the chat keeps its foot, though the marks come to stand otherwise. */
+  readonly by: string
   /** Where its tip is, inward from the edge. */
   readonly from: number
   readonly edge: Edge
@@ -54,7 +54,7 @@ interface PaneProps {
   readonly stands: (pane: Pane | null) => void
 }
 
-/** The chat's own size, as it is laid out. */
+/** The chat's own size, as it is laid out; `of` null, there is none. */
 function useSize(of: string | null) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ readonly width: number; readonly height: number } | null>(null)
@@ -75,15 +75,14 @@ function useSize(of: string | null) {
 
 /** Where it is to stand: level with its mark, and a chat that has settled by its foot. */
 function useTarget(
-  { card, chat, at, from, edge, room }: PaneProps,
+  { card, chat, at, from, edge, room, by }: PaneProps,
   size: ReturnType<typeof useSize>['size'],
 ) {
-  const foot = useRef<{ readonly since: number; at: number; by: number } | null>(null)
+  const foot = useRef<{ readonly since: number; at: number; readonly by: string } | null>(null)
   const was = useRef<Pane | null>(null)
   // A chat that is not laid out yet has the place of the card it pours out of.
-  const isNatural = chat !== null || card?.isNatural === true
   if (chat !== null && size === null) return was.current
-  if (size === null || !isNatural) {
+  if (chat === null || size === null) {
     foot.current = null
     was.current = null
     if (card === null) return null
@@ -92,9 +91,9 @@ function useTarget(
     return was.current
   }
   const { deep, long } = chatPane(edge, size)
-  foot.current ??= { since: Date.now(), at: 0, by: at }
-  // Dragged, the shelf takes the chat along.
-  if (foot.current.by !== at) foot.current = { since: Date.now(), at: 0, by: at }
+  foot.current ??= { since: Date.now(), at: 0, by }
+  // Dragged, the shelf takes the chat along; and another chat is level with its own mark.
+  if (foot.current.by !== by) foot.current = { since: Date.now(), at: 0, by }
   const isSettled = Date.now() - foot.current.since > SETTLES_MS
   const middle = chatMiddle(at, {
     long,
@@ -216,18 +215,11 @@ function Inside({
   ...lies
 }: LiesAt &
   Pick<PaneProps, 'card' | 'chat'> & { readonly laid: RefObject<HTMLDivElement | null> }) {
-  const isNatural = card?.isNatural === true
   return (
     <AnimatePresence initial={false}>
       {card === null || chat !== null ? null : (
-        <Lies key={`${card.id} ${isNatural}`} {...lies}>
-          {isNatural ? (
-            <div ref={laid} className="lx-shelf-natural">
-              {card.draws}
-            </div>
-          ) : (
-            card.draws
-          )}
+        <Lies key={card.id} {...lies}>
+          {card.draws}
         </Lies>
       )}
       {chat === null ? null : (
@@ -241,15 +233,9 @@ function Inside({
   )
 }
 
-/** What its size is measured of: the chat, or a card as large as what is in it; null, it is given. */
-const measured = (card: PaneCard | null, chat: ReactNode): string | null => {
-  if (chat !== null) return card?.id ?? 'chat'
-  return card?.isNatural === true ? card.id : null
-}
-
 export function ShelfPane(props: PaneProps) {
   const { card, chat, edge, room, enter, at, from, stands } = props
-  const { box: laid, size } = useSize(measured(card, chat))
+  const { box: laid, size } = useSize(chat === null ? null : 'chat')
   const target = useTarget(props, size)
   const { path, outline, box } = useDrawn(useSprings(at, from, target), edge, room)
   const isThere = target !== null

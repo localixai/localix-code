@@ -1,7 +1,6 @@
 /**
- * What the window over other apps is drawn as at each moment (`spot-open.tsx`): a field, one line
- * while the agent works, its question, an answer to read. The line says what the agent is at in its
- * own words; read, the talk is all there, from the beginning of its last answer. The projects it can be asked in are here too. Pure.
+ * What the chat of the window over other apps is drawn as at each moment (`spot-open.tsx`): a field, the talk over it, or a question in its place; and what a
+ * session says in a line of its own, at the shelf. The projects it can be asked in are here too. Pure.
  */
 import type { Item, SessionRow } from '@localix-code/contracts'
 
@@ -10,22 +9,15 @@ import { basename, dirname, isTemporary } from '../../lib/paths.ts'
 import { serverTool } from '../../lib/tool-words.ts'
 import { windowTitle } from '../../lib/window-face.ts'
 
-/** `works` is one line; the others are as tall as what they hold. */
-export type Face = 'fresh' | 'works' | 'asks' | 'answer'
+/** Nothing was asked yet; the agent asks; or the talk. */
+export type Face = 'fresh' | 'asks' | 'answer'
 
-export function faceOf(at: {
+export const faceOf = (at: {
   /** The agent waits for the person. */
   readonly asks: boolean
-  readonly busy: boolean
-  /** Something was asked here. */
-  readonly asked: boolean
-  /** There is more to read than a line, or the person unfolded the talk. */
-  readonly open: boolean
-}): Face {
-  if (at.asks) return 'asks'
-  if (at.busy) return at.open ? 'answer' : 'works'
-  return at.asked ? 'answer' : 'fresh'
-}
+  /** Something was asked here, or the agent works. */
+  readonly talks: boolean
+}): Face => (at.asks ? 'asks' : at.talks ? 'answer' : 'fresh')
 
 /** A line of Markdown as plain words: a status has no room for marks. */
 const plain = (line: string): string =>
@@ -67,12 +59,6 @@ export function repliedIn(items: readonly Item[]): string | null {
   const words = answer.split('\n').map(plain).filter(Boolean).join(' ')
   return words === '' ? null : words
 }
-
-/** More words than a line or two hold. */
-const LINE_MOST = 160
-
-export const isLong = (words: string): boolean =>
-  words.length > LINE_MOST || /\n\s*\n/.test(words.trim())
 
 /** The talk as it is read. The question it began with is what the window's first line says, until there
  *  is another. */

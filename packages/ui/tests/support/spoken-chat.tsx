@@ -24,7 +24,7 @@ import { VoiceProvider } from '../../src/voice/voice-context.tsx'
 import { openPage } from './page.ts'
 
 /** A little longer than the pause that ends an utterance. */
-export const PAUSE_MS = 1400
+export const PAUSE_MS = 2000
 
 let root: Root | null = null
 const said: string[] = []

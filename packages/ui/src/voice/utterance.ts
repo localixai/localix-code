@@ -8,18 +8,18 @@
 import { isStop } from './spoken-words.ts'
 
 /** Silent for so long after a word, they are done; after one that is left open, so long. */
-const DONE_MS = 1200
-const OPEN_MS = 2500
+const DONE_MS = 1800
+const OPEN_MS = 3200
 /** For a sentence with a clear end, let the last words settle while the room goes quiet. */
-const STABLE_MS = 350
-const QUIET_MS = 650
+const STABLE_MS = 450
+const QUIET_MS = 1100
 /** Told by the computer: at least so likely, they have finished, and a shorter silence is enough; less than the other, they are
  *  thinking. Measured on people's recordings in six languages: the first is said of 92 to 100 ends in a hundred and of 10 breaks
  *  in the middle of a thought at the most, the other of 3 ends at the most. */
 const FINISHED = 0.5
 const THINKING = 0.25
-const SOON_MS = 650
-const SETTLED_MS = 200
+const SOON_MS = 1100
+const SETTLED_MS = 300
 /** So long the voice may still be heard with no word come of it: past it, that is the room. */
 const ROOM_MS = 2500
 /** Silent for so long, it is not a breath between two sounds. */

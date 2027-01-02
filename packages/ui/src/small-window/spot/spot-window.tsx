@@ -4,12 +4,12 @@
  * opens and moves there is drawn here. On a call the chat goes on behind the shelf's bar, out of sight: its composer is the microphone.
  */
 import type { SessionView, ViewState } from '@localix-code/contracts'
-import type { PointerEvent, ReactNode, RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
+import { usableDrag } from '../../composer/drop-data.ts'
 import { Asks } from '../../dock/asks.tsx'
-import { typingIn } from '../../lib/caret.ts'
 import { usePreferences } from '../../lib/preferences.ts'
 import type { OnCall, ShelfItem } from '../../shelf/shelf-item.ts'
 import { MOST } from '../../shelf/shelf-item.ts'
@@ -26,19 +26,28 @@ import type { SpotState } from './spot-state.ts'
 import { useLasting, useLate } from './spot-stays.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
-/** An answer is written in a card of the shelf, which has the keys for that long: from the press in its field until that is gone or the person is. */
-function useWrites(view: ViewState, isOpen: boolean) {
-  const [writes, setWrites] = useState(false)
+/** Whether something the chat takes is dragged over the page, which the shell lets come near the shelf too; undefined, nothing has been yet. Dropped, or
+ *  taken away, it is no more. */
+function useBrought(): boolean | undefined {
+  const [is, set] = useState<boolean | undefined>(undefined)
   useEffect(() => {
-    if (!typingIn(document.activeElement)) setWrites(false)
-  }, [view, isOpen])
-  useEffect(() => {
-    const leaves = () => setWrites(false)
-    window.addEventListener('blur', leaves)
-    return () => window.removeEventListener('blur', leaves)
+    const comes = ({ dataTransfer }: DragEvent) => {
+      if (dataTransfer !== null && usableDrag([...dataTransfer.types])) set(true)
+    }
+    // Within the page it goes from one element to another; out of it, to none.
+    const leaves = ({ relatedTarget }: DragEvent) =>
+      relatedTarget === null ? set((was) => was && false) : undefined
+    const drops = () => set((was) => was && false)
+    window.addEventListener('dragenter', comes, true)
+    window.addEventListener('dragleave', leaves, true)
+    window.addEventListener('drop', drops, true)
+    return () => {
+      window.removeEventListener('dragenter', comes, true)
+      window.removeEventListener('dragleave', leaves, true)
+      window.removeEventListener('drop', drops, true)
+    }
   }, [])
-  const presses = (event: PointerEvent) => (typingIn(event.target) ? setWrites(true) : undefined)
-  return { writes: writes && !isOpen, presses }
+  return is
 }
 
 /** Tells the shell what is drawn, each time that changes; null, nothing is to be seen. */
@@ -154,22 +163,21 @@ function useDrawn(
   { by, away }: SpotState,
   items: readonly ShelfItem[],
   { isOpen, isBar, shown }: Pick<ReturnType<typeof useChat>, 'isOpen' | 'isBar' | 'shown'>,
-  { writes, isEmpty }: { readonly writes: boolean; readonly isEmpty: boolean },
+  isEmpty: boolean,
 ): SpotDrawn | null {
   const { smallCorner, smallEdge: edge } = usePreferences()
   const quiet = items.every(({ is }) => is === 'rests')
   if (shown === null && (away || isEmpty || (quiet && !smallCorner))) return null
   const span = spanOf(edge, Math.min(items.length, MOST) + 1)
-  const keys = writes || (isOpen && by === 'person' && !isBar)
+  const keys = isOpen && by === 'person' && !isBar
   return { edge, deep: deepOf(edge), span, open: isOpen, keys, quiet }
 }
 
-/** A press in the chat makes it the person's, and one in a card's field has the keys come there. */
-const pressesIn =
-  (talk: SpotTalk, presses: (event: PointerEvent) => void) =>
-  (event: PointerEvent): void => {
-    presses(event)
-    if (event.target instanceof Element && event.target.closest('.lx-spot') !== null) talk.stay()
+/** What is pressed or dropped in the chat makes it the person's. */
+const staysIn =
+  (talk: SpotTalk) =>
+  ({ target }: { readonly target: EventTarget }): void => {
+    if (target instanceof Element && target.closest('.lx-spot') !== null) talk.stay()
   }
 
 export function SpotWindow(props: {
@@ -181,12 +189,11 @@ export function SpotWindow(props: {
   const state = useSyncExternalStore(talk.subscribe, talk.state)
   const { smallEdge: edge } = usePreferences()
   const at = useChat(state, view, talk.leave)
-  const { isOpen, isShown, shown } = at
+  const { isShown, shown } = at
   const items = useItems(view, state)
   const call = useOnCall(view, talk, items)
-  const { writes, presses } = useWrites(view, isShown)
   const [over, setOver] = useState<VoiceAsks | null>(null)
-  const drawn = useDrawn(state, items, at, { writes, isEmpty: view.sessions.length === 0 })
+  const drawn = useDrawn(state, items, at, view.sessions.length === 0)
   useStands(port, state.turn, drawn)
   const held = useHeld(
     shown === null ? null : (
@@ -196,15 +203,19 @@ export function SpotWindow(props: {
     ),
   )
   const news = useNews(view, state, call)
-  const pick = (id: string) => {
-    if (id === call?.of) shrinkCall(false)
-    talk.pick(id)
+  const isBrought = useBrought()
+  const stays = staysIn(talk)
+  const peeks = (id: string | null) => {
+    if (!at.isBar || (id !== null && id !== call?.of)) return talk.peeks(id)
+    talk.looks()
+    shrinkCall(false)
   }
   return (
     <div
       className="lx-spot-room"
       data-edge={edge}
-      onPointerDownCapture={pressesIn(talk, presses)}
+      onPointerDownCapture={stays}
+      onDropCapture={stays}
       onKeyDownCapture={talk.stay}
     >
       {held.behind}
@@ -216,13 +227,14 @@ export function SpotWindow(props: {
           edge={edge}
           room={state.place}
           draws={port.parts}
-          pick={pick}
-          open={() => (isOpen ? talk.stay() : port.open('pressed'))}
+          pick={talk.goesTo}
+          open={talk.goesHome}
           call={call}
           news={news}
           chat={isShown ? { of: state.session, draws: held.draws } : null}
-          dwells={talk.peeks}
+          dwells={peeks}
           left={talk.unpeeks}
+          {...(isBrought === undefined ? {} : { isBrought })}
         />
       )}
     </div>

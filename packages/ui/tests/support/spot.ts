@@ -130,7 +130,6 @@ export function machine() {
 }
 
 const OPENS: { readonly [K in SpotOpens]: string } = {
-  pressed: 'open',
   pointed: 'open to look',
   along: 'open unasked',
 }

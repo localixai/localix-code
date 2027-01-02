@@ -26,18 +26,19 @@ function shelf() {
   return { by, seen, passes }
 }
 
-test('one that stays on a card wants the chat itself, and one that leaves it first does not', () => {
+test('one that stays on a mark has its chat at once, and on another one that one’s', () => {
   const { by, seen, passes } = shelf()
   by.comes()
   passes(90)
   by.stays()
-  passes(160)
-  by.leaves()
-  passes(300)
-  by.stays()
-  expect(seen).toEqual(['marks', 'card'])
-  passes(620)
+  passes(130)
   expect(seen).toEqual(['marks', 'card', 'chat'])
+  // The hand goes past a mark on its way to the next.
+  by.stays()
+  passes(60)
+  by.stays()
+  passes(130)
+  expect(seen).toEqual(['marks', 'card', 'chat', 'chat'])
 })
 
 test('one that only goes past opens nothing', () => {
@@ -49,7 +50,7 @@ test('one that only goes past opens nothing', () => {
   expect(seen).toEqual([])
 })
 
-test('one that rests sees the marks, and staying on one, its card; a moment away keeps it', () => {
+test('one that rests sees the marks, and staying on one, its chat; a moment away keeps it', () => {
   const { by, seen, passes } = shelf()
   by.comes()
   by.stays()
@@ -57,12 +58,12 @@ test('one that rests sees the marks, and staying on one, its card; a moment away
   expect(seen).toEqual(['marks'])
   by.stays()
   passes(300)
-  expect(seen).toEqual(['marks', 'card'])
+  expect(seen).toEqual(['marks', 'card', 'chat'])
   by.leaves()
   passes(200)
   by.comes()
   passes(1000)
-  expect(seen).toEqual(['marks', 'card'])
+  expect(seen).toEqual(['marks', 'card', 'chat'])
   by.leaves()
   passes(500)
   expect(seen.at(-1)).toBe('rest')

@@ -8,7 +8,7 @@ use objc2_app_kit::NSEvent;
 use objc2_foundation::NSPoint;
 
 use super::pointer::{in_page, is_pressed};
-use super::{Frame, Held, clear, with};
+use super::{Frame, Held, carried, clear, with};
 
 thread_local! {
     static DRAWN: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
@@ -16,6 +16,20 @@ thread_local! {
 
 fn holds(part: &Frame, (x, y): (f64, f64)) -> bool {
     (part.x..part.x + part.width).contains(&x) && (part.y..part.y + part.height).contains(&y)
+}
+
+/// So near the shelf a thing that is dragged is for it.
+const NEAR: f64 = 170.0;
+
+/// Whether that is near the body of the shelf, on any side of it.
+fn is_near(body: &Frame, at: (f64, f64)) -> bool {
+    let around = Frame {
+        x: body.x - NEAR,
+        y: body.y - NEAR,
+        width: 2.0f64.mul_add(NEAR, body.width),
+        height: 2.0f64.mul_add(NEAR, body.height),
+    };
+    holds(&around, at)
 }
 
 /// The page has drawn these, each from its top left.
@@ -42,8 +56,11 @@ pub(super) fn minds(held: &Held) {
         return;
     }
     let at = pointed(held);
-    let takes =
-        !clear::is_going() && DRAWN.with_borrow(|drawn| drawn.iter().any(|part| holds(part, at)));
+    let takes = !clear::is_going()
+        && DRAWN.with_borrow(|drawn| {
+            let near = carried::is_on() && drawn.first().is_some_and(|body| is_near(body, at));
+            near || drawn.iter().any(|part| holds(part, at))
+        });
     if held.panel.ignoresMouseEvents() == takes {
         held.panel.setIgnoresMouseEvents(!takes);
     }
@@ -63,5 +80,17 @@ mod tests {
         };
         assert!(holds(&part, (578.0, 300.0)) && holds(&part, (639.5, 419.0)));
         assert!(!holds(&part, (640.0, 310.0)) && !holds(&part, (577.0, 310.0)));
+    }
+
+    #[test]
+    fn a_thing_that_is_dragged_is_for_the_shelf_from_a_little_way_off() {
+        let body = Frame {
+            x: 591.0,
+            y: 400.0,
+            width: 9.0,
+            height: 60.0,
+        };
+        assert!(is_near(&body, (440.0, 300.0)) && is_near(&body, (595.0, 600.0)));
+        assert!(!is_near(&body, (400.0, 420.0)) && !is_near(&body, (595.0, 700.0)));
     }
 }

@@ -10,7 +10,6 @@ import {
   answeredIn,
   askedIn,
   faceOf,
-  isLong,
   projectsOf,
   repliedIn,
   saysOf,
@@ -24,26 +23,15 @@ const thought = (markdown: string) =>
   ({ kind: 'thought', markdown, startedAt: 1, subagent: null }) as unknown as Item
 const tool = (title: string) => ({ kind: 'tool', tool: 'read', title }) as unknown as Item
 
-const at = { asks: false, busy: false, asked: true, open: false }
-
 describe('the face', () => {
-  test('nothing asked yet, it is a field; asked, a line, and then the answer', () => {
-    expect(faceOf({ ...at, asked: false })).toBe('fresh')
-    expect(faceOf({ ...at, busy: true })).toBe('works')
-    expect(faceOf(at)).toBe('answer')
+  test('nothing asked yet, it is a field; then the talk, also while the agent works', () => {
+    expect(faceOf({ asks: false, talks: false })).toBe('fresh')
+    expect(faceOf({ asks: false, talks: true })).toBe('answer')
   })
 
-  test('a question comes before all else, whether the talk is unfolded or not', () => {
-    expect(faceOf({ ...at, busy: true, asks: true })).toBe('asks')
-    expect(faceOf({ ...at, busy: true, asks: true, open: true })).toBe('asks')
-  })
-
-  test('unfolded, the talk is read while the agent works on', () => {
-    expect(faceOf({ ...at, busy: true, open: true })).toBe('answer')
-  })
-
-  test('an agent begun by another device works in a window where nothing was asked', () => {
-    expect(faceOf({ ...at, asked: false, busy: true })).toBe('works')
+  test('a question comes before all else', () => {
+    expect(faceOf({ asks: true, talks: true })).toBe('asks')
+    expect(faceOf({ asks: true, talks: false })).toBe('asks')
   })
 })
 
@@ -75,12 +63,6 @@ describe('the line', () => {
   test('a thought is not said, nor what was said to an older question', () => {
     expect(saysOf([user('a'), text('Old.'), user('b')])).toBeNull()
     expect(saysOf([user('a'), thought('hm')])).toBeNull()
-  })
-
-  test('words past a line or two are read as an answer', () => {
-    expect(isLong('Done.')).toBe(false)
-    expect(isLong('One paragraph.\n\nAnother.')).toBe(true)
-    expect(isLong('word '.repeat(60))).toBe(true)
   })
 })
 

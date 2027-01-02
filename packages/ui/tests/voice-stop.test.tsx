@@ -1,11 +1,14 @@
 /**
  * On a call, while the agent works, whoever speaks is heard: the work ends, and the agent is told what they said.
  */
-import { expect, test } from 'bun:test'
+import { expect, test, setDefaultTimeout } from 'bun:test'
 import { act } from 'react'
 
 import { endCall, holdCall } from '../src/voice/call.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
+
+// Each pause is waited for as it is, and some of these have three.
+setDefaultTimeout(12_000)
 
 const { said, fell, small, press, composer } = openSpokenChat()
 

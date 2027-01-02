@@ -7,51 +7,35 @@ import type { SessionView } from '@localix-code/contracts'
 import type { MenuAsk } from '../../controls/menu.tsx'
 import { useHost } from '../../host.tsx'
 import { stopWords } from '../../lib/session-facts.ts'
-import type { AnswerNow, useRead } from './spot-answer.ts'
+import type { AnswerNow } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
 import { SpotSays } from './spot-foot.tsx'
 import { SpotHead } from './spot-head.tsx'
-import { SpotLine } from './spot-line.tsx'
 import type { Session } from './spot-sessions.tsx'
 import { titleOf } from './spot-shown.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
-/** The window's first line. At work and asking it is all there is of the talk; else it is the head, over a field that is
- *  the chat's own and holds nothing but what is written. A chat in which something was said names itself there. */
+/** The chat's first line, over a field that is its own and holds nothing but what is written. A chat in which something was said names itself there. */
 export function First(props: {
   readonly open: { readonly talk: SpotTalk }
   readonly session: SessionView
   readonly answer: AnswerNow
-  readonly read: ReturnType<typeof useRead>
   readonly face: Face
   readonly sessions: readonly Session[]
   /** The list of them is asked for by the keys. */
   readonly ask: MenuAsk | null
 }) {
-  const { open, session, answer, read, face, sessions, ask } = props
-  const { talk } = open
+  const { open, session, answer, face, sessions, ask } = props
   const host = useHost()
-  if (face === 'works' || face === 'asks')
-    return (
-      <SpotLine
-        sessions={sessions}
-        mark={face === 'asks' ? 'warn' : 'spinner'}
-        says={answer.says}
-        talk={talk}
-        unfold={read.unfold}
-        session={session.id}
-        ask={ask}
-        stop={() => host.post({ type: 'cancel', session: session.id })}
-      />
-    )
   return (
     <SpotHead
-      talk={talk}
+      talk={open.talk}
       busy={answer.busy}
       // A question the agent did not take is in none of its turns, and still waits over the field.
       asked={session.items.length === 0 && face === 'fresh' ? null : titleOf(session)}
       sessions={sessions}
       ask={ask}
+      stop={face === 'asks' ? () => host.post({ type: 'cancel', session: session.id }) : null}
     />
   )
 }

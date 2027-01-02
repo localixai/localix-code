@@ -18,9 +18,9 @@ export interface SpotNow {
   readonly options: readonly { readonly option: string; readonly value: string }[]
 }
 
-/** By what the window opens from its page: a press on the shelf; the pointer that rests there, which has a look at the chat and gives it no
- *  keys; or something the person speaks to, which goes along with them. */
-export type SpotOpens = 'pressed' | 'pointed' | 'along'
+/** By what the window opens from its page: the pointer that rests on the shelf, which has a look at the chat and gives it no keys; or something the
+ *  person speaks to, which goes along with them. */
+export type SpotOpens = 'pointed' | 'along'
 
 /** The room the shelf has in the window, and where its middle is in that. */
 export interface SpotPlace extends Room {

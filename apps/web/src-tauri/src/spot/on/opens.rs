@@ -13,8 +13,6 @@ use super::{Leaves, On};
 pub(crate) enum Opens {
     /// The person called it by its shortcut, or from Localix Code.
     Called,
-    /// They pressed the shelf.
-    Pressed,
     /// Their pointer rests on the shelf: it opens to be looked at, and has no keys until they press it.
     Pointed,
     /// It goes along with what they speak to. It has no keys.
@@ -24,12 +22,12 @@ pub(crate) enum Opens {
 impl Opens {
     /// Whatever stands open, it opens anew and with the keys.
     const fn takes(self) -> bool {
-        matches!(self, Self::Called | Self::Pressed)
+        matches!(self, Self::Called)
     }
 
     /// It is opened from the shelf, and stays at the screen of that.
     const fn stays(self) -> bool {
-        matches!(self, Self::Pressed | Self::Pointed)
+        matches!(self, Self::Pointed)
     }
 }
 

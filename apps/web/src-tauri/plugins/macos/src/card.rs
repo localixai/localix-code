@@ -7,6 +7,7 @@
 //! (TERM-203), and none of them comes in front, is hidden or hears a key by what is done in the card. All of it on the main
 //! thread.
 
+mod carried;
 mod clear;
 mod drawn;
 mod full;
@@ -184,10 +185,12 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     let panel = Panel::new(main, hears);
     panel.setDelegate(Some(ProtocolObject::from_ref(&*panel)));
     panel.setLevel(LEVEL);
+    // Stationary, and not transient: on a desktop with no other window the system would take the app for the one that is there, bring it in
+    // front and go to the desktop its own window is on.
     panel.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary
-            | NSWindowCollectionBehavior::Transient,
+            | NSWindowCollectionBehavior::Stationary,
     );
     panel.setOpaque(false);
     panel.setBackgroundColor(Some(&NSColor::clearColor()));
@@ -220,6 +223,7 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     });
     under::follow_front();
     pointer::drags();
+    carried::follow();
     full::watch();
     true
 }
@@ -305,7 +309,14 @@ fn listen(on: bool) {
     }
     if on {
         let heard = RcBlock::new(|_: NonNull<NSEvent>| {
-            steady(|| with(|held| (held.panel.ivars())(Told::Touched)));
+            steady(|| {
+                with(|held| {
+                    // Let go over the card, what was dragged there is for the card, though the press was another app's.
+                    if held.panel.ignoresMouseEvents() {
+                        (held.panel.ivars())(Told::Touched);
+                    }
+                });
+            });
         });
         HEARS.set(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
             NSEventMask::LeftMouseUp,
@@ -356,6 +367,7 @@ fn out(held: &Held) {
 pub fn gone() {
     under::gone();
     pointer::gone();
+    carried::gone();
     full::gone();
     if let Some(held) = CARD.take() {
         held.from.setContentView(Some(&held.page));

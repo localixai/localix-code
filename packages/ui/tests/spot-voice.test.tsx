@@ -129,7 +129,6 @@ test('Return and Escape are the voice’s while one is heard', () => {
   let speaks: Spoken | null = voice
   const stop = spotKeys(true, {
     voice: () => speaks,
-    write: null,
     anew: () => void did.push('anew'),
     list: () => void did.push('list'),
     leave: () => void did.push('leave'),
@@ -149,7 +148,6 @@ test('the keys of an open menu are its own: Return picks there, and Escape shuts
   const { did } = voiced()
   const stop = spotKeys(true, {
     voice: () => null,
-    write: null,
     anew: () => undefined,
     list: () => undefined,
     leave: () => void did.push('leave'),

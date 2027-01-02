@@ -280,10 +280,11 @@ export function takeCall(next: Call): void {
   put(next)
 }
 
+/** It begins in its open chat, and that stays as it is: it is a bar once they have left that. */
 export function beginCall(session: SessionId): void {
   const now = Date.now()
   takesOver()
-  takeCall({ session, begun: now, since: now, spent: 0, held: false, small: true })
+  takeCall({ session, begun: now, since: now, spent: 0, held: false, small: false })
 }
 
 /** Offers it to the window the person is at now. A second departure supersedes the first. */

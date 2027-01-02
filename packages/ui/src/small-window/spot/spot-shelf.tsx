@@ -1,13 +1,12 @@
 /**
  * The sessions of this computer as the shelf at the edge of the screen has them (`shelf/shelf.tsx`). Those that are at work, ask, or have an answer nobody
  * has read stand there, and the chat the person is at. What an agent asks leave for is answered by two buttons where all of it can be read beside them; any other
- * question unfolds as its chat asks it, and is answered there and then.
+ * says what it is about, and has its chat come out as they come to it.
  */
 import type { Ask, SessionRow, SessionView, ViewState } from '@localix-code/contracts'
 import { useMemo } from 'react'
 
 import { svgOf } from '../../controls/session-mark.tsx'
-import { Asks } from '../../dock/asks.tsx'
 import { useHost } from '../../host.tsx'
 import type { UiHost } from '../../host.tsx'
 import { askWords } from '../../lib/ask-words.ts'
@@ -24,21 +23,21 @@ const WHOLE = 72
 
 type Leave = Extract<Ask, { kind: 'permission' }>
 
-/** What the card says of a question, and the answers to it, where all it asks is seen there; else the question whole. */
+/** What the card says of a question, and the answers to it, where all it asks is seen there. */
 function askedIn(
   session: SessionView,
   ask: Ask,
   host: UiHost,
-): Pick<ShelfItem, 'says' | 'answers' | 'asks'> {
-  const asks = <Asks session={session} />
-  if (!('options' in ask)) return { says: 'message' in ask ? ask.message : 'A question', asks }
+): Pick<ShelfItem, 'says' | 'answers' | 'isAsked'> {
+  if (!('options' in ask))
+    return { says: 'message' in ask ? ask.message : 'A question', isAsked: true }
   const { title, body, files, complete } = askWords(session, ask)
   const says = [title, body].filter((words) => words !== '').join(' ')
   const choice = (of: Leave['options'][number]['choice']) =>
     ask.options.find((option) => option.choice === of)
   const [yes, no] = [choice('allow_once'), choice('reject_once')]
   const isWhole = complete && files.length === 0 && says.length <= WHOLE && !says.includes('\n')
-  if (!isWhole || yes === undefined) return { says, asks }
+  if (!isWhole || yes === undefined) return { says, isAsked: true }
   const say = (is: boolean) => {
     const option = is ? yes : no
     const answer =
@@ -47,7 +46,7 @@ function askedIn(
         : ({ kind: 'option', option: option.id } as const)
     host.post({ type: 'answer', session: session.id, ask: ask.id, answer })
   }
-  return { says, answers: { yes: 'Allow', say } }
+  return { says, isAsked: true, answers: { yes: 'Allow', say } }
 }
 
 const standingOf = ({ id, turn }: SessionRow, unread: ReadonlySet<string>): Standing =>

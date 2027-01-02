@@ -47,9 +47,7 @@ test('Escape drops the voice and leaves the window open', async ({ page }) => {
   await expect(page.locator('.lx-composer-input')).toBeVisible()
 })
 
-test('spoken to while its agent works, the line opens, also before the agent has said a word', async ({
-  page,
-}) => {
+test('spoken to while its agent works, the words stand in its field', async ({ page }) => {
   await page.goto('/?spot=speaks-working')
   await expect(page.locator('.lx-spot-open')).toHaveAttribute('data-face', 'answer')
   await expect(page.getByRole('button', { name: 'Done (Enter)' })).toBeVisible()
@@ -88,8 +86,8 @@ test('a call is a bar that says what is said, opens to its own buttons, and has 
   await expect(shelf).toHaveAttribute('data-stage', 'marks')
   await markOf(page, /^Hold/).click()
   await markOf(page, /^Go On/).click()
-  // The voice leads to the session, which has the call in it.
-  await page.locator('.lx-shelf-mark').first().click()
+  // The voice has the chat come out, which has the call in it.
+  await page.locator('.lx-shelf-mark').first().hover()
   await expect(page.locator('.lx-composer')).toBeVisible()
   const call = page.getByRole('group', { name: 'Call' })
   await call.getByRole('button', { name: 'Hold the Call' }).click()
