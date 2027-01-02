@@ -11,7 +11,7 @@ import { edgeOf } from '../lib/screen-edge.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { Picture } from '../welcome/pictures.tsx'
 import { useGrown } from './shelf-grown.ts'
-import { bodyAt, FROM, markAt, SEED } from './shelf-room.ts'
+import { bodyAt, digestAt, FROM, markAt, SEED } from './shelf-room.ts'
 import { bodyPath, cardPath, LAID, placed, TIP } from './shelf-shape.ts'
 
 /** A screen of that size in the picture, with its menu bar; `share`: of the shelf's own size. */
@@ -32,8 +32,8 @@ const COUNT = 3
 function roomIn(place: ShelfPlace, { x, y, width, height, bar, share }: Screen) {
   const edge = edgeOf(place)
   const isUpright = edge === 'left' || edge === 'right'
-  // The notch is a little deeper than the bar, and up to the very edge.
-  const notch = place === 'notch' ? { deep: (bar + 1) / share, long: 74 } : null
+  // The notch is as deep as the bar is, and up to the very edge.
+  const notch = place === 'notch' ? { deep: (bar * 0.8) / share, long: 84 } : null
   const top = notch === null ? bar : 0
   const [wide, high] = [width / share, (height - top) / share]
   return {
@@ -65,7 +65,7 @@ function laidIn(place: ShelfPlace, screen: Screen) {
 }
 type Laid = ReturnType<typeof laidIn>
 
-/** One of its marks, which comes out of the middle as the body opens, each a little after the one before. */
+/** One of its marks, which comes out of the middle as the body opens, each a little after the one before; at a notch there is one on each side. */
 function Mark({
   laid,
   open,
@@ -79,8 +79,10 @@ function Mark({
   readonly size: number
   readonly look: string
 }) {
+  const { edge, middle, notch, full } = laid
   const spot = (value: number) => {
-    const { across, along } = markAt(value, index, laid.full)
+    const beside = notch === null ? undefined : digestAt(edge, middle, notch)[index]
+    const { across, along } = beside ?? markAt(value, index, full)
     return laid.at(across, along)
   }
   const cx = useTransform(open, (value) => spot(value).x)
@@ -113,16 +115,26 @@ function Shelf({
 }) {
   const { edge, notch, middle, at, lay, full } = laid
   const least = folds ? 0 : TILE_SHUT
-  const outline = useTransform(open, (value) =>
-    bodyPath(bodyAt(least + (1 - least) * value, full, { edge })),
-  )
+  // At the notch it is drawn as it is seen there nearly always: no deeper than that, on both sides of it.
+  const body = (value: number) =>
+    notch === null
+      ? bodyAt(least + (1 - least) * value, full, { edge })
+      : bodyAt(0, full, { edge, busy: folds ? value : 0.4 + 0.6 * value })
+  const outline = useTransform(open, (value) => bodyPath(body(value)))
   const { x, y } = at((notch?.deep ?? 0) / 2, middle)
   return (
     <>
       <motion.path className="lx-pic-mark" d={outline} transform={lay} />
       {notch === null ? null : <circle className="lx-pic-lens" cx={x} cy={y} r={lens} />}
-      {Array.from({ length: COUNT }, (_, index) => (
-        <Mark key={index} laid={laid} open={open} index={index} size={size} look={look} />
+      {Array.from({ length: notch === null ? COUNT : 2 }, (_, index) => (
+        <Mark
+          key={index}
+          laid={laid}
+          open={open}
+          index={index}
+          size={notch === null ? size : size * 0.75}
+          look={look}
+        />
       ))}
     </>
   )
@@ -132,7 +144,7 @@ function Shelf({
 function Chat({ laid, out }: { readonly laid: Laid; readonly out: MotionValue<number> }) {
   const { edge, notch, middle, at, lay } = laid
   const size = isFlat(edge) ? { deep: 104, long: 210 } : { deep: 184, long: 96 }
-  const from = FROM.open + (notch?.deep ?? 0)
+  const from = notch === null ? FROM.open : notch.deep + 4
   const outline = useTransform(out, (value) =>
     cardPath({
       points: middle,
