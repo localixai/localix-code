@@ -42,7 +42,11 @@ test('one that mends what is not safe cannot be put off', () => {
 
 test('one that did not go is tried again; a look that failed is Settings’', () => {
   const failed = says(at({ state: 'failed', to: '0.23.0', why: 'no room' }))
-  expect([failed?.tone, failed?.action?.label]).toEqual(['warning', 'Try Again'])
+  expect([failed?.tone, failed?.aside, failed?.action?.label]).toEqual([
+    'warning',
+    'no room',
+    'Try Again',
+  ])
   expect(says(at({ state: 'failed', to: null, why: 'offline' }))).toBeNull()
 })
 

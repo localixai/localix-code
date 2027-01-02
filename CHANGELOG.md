@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A Localix Code you built yourself on your Mac no longer offers the releases' updates: it could not take one, and said "did not update" at each try. An update that fails says why over the composer.
+
 ## 0.24.0
 
 - Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick

@@ -27,6 +27,20 @@ pub(crate) fn bundle_of(exe: &Path) -> Option<&Path> {
     .then_some(app)
 }
 
+/// Whether a release made `app`: it carries the ticket Apple gave it (a release is not published
+/// without one, `release.yml`), which a build made on a person's own Mac never has. Read by one
+/// look at the disk, so it is known before anything is offered; what an update is put in the
+/// place of is still held to [`trusted`].
+pub(crate) fn released(app: &Path) -> bool {
+    TEST_BUILD || app.join("Contents/CodeResources").is_file()
+}
+
+/// Whether this app takes the releases' updates: one a release made.
+pub(crate) fn takes_updates() -> bool {
+    let exe = std::env::current_exe().and_then(std::fs::canonicalize);
+    exe.is_ok_and(|exe| bundle_of(&exe).is_some_and(released))
+}
+
 /// Whether `app` is in a place that does not last: a mounted disk image, or where the system moves
 /// a downloaded app it does not trust yet.
 pub(crate) fn temporary(app: &Path) -> bool {

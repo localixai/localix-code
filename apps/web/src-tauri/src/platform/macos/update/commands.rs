@@ -19,17 +19,22 @@ use super::{Given, Updater, place};
 /// The event the page hears each change by.
 const EVENT: &str = "update://state";
 
-/// The updater of this app: its version, its own folder, the channel's address and key.
+/// The updater of this app: its version, its own folder, the channel's address and key. An app no
+/// release made is given no key, so it offers no update it would then refuse to put in its place.
 pub(crate) fn of_this_app(app: &AppHandle<Wry>) -> Updater {
     let dir = app
         .path()
         .app_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("localix-code"));
+    let key = match place::takes_updates() {
+        true => trust::RELEASE_KEY,
+        false => "",
+    };
     Updater::new(Given {
         current: app.package_info().version.to_string(),
         dir: dir.join("update"),
         url: trust::MANIFEST_URL.to_owned(),
-        key: trust::RELEASE_KEY.to_owned(),
+        key: key.to_owned(),
         plain_http: trust::TEST_BUILD,
         platform: localix_code_update::this_platform(),
         place: place::of_this_app,

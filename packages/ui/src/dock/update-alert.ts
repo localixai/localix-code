@@ -1,6 +1,6 @@
 /**
  * The app's own update over the composer, where the person looks: one that waits for them, with the one press that finishes it
- * (a restart into it, the system's installer), and one that did not go, with another try. What goes on by itself, a
+ * (a restart into it, the system's installer), and one that did not go, with why and another try. What goes on by itself, a
  * look or a download, is the Event Center's and Settings' (`home/app-updates.ts`). × puts it off in every chat until the app starts
  * again or a newer one comes; one that mends what is not safe cannot be put off.
  */
@@ -72,8 +72,8 @@ const SAYS: Says = {
     ),
   // The system's own question stands before them.
   asked: () => null,
-  failed: ({ to }) =>
-    to === null ? null : said('warning', `${APP} did not update to ${to}`, null, 'Try Again'),
+  failed: ({ to, why }) =>
+    to === null ? null : said('warning', `${APP} did not update to ${to}`, why, 'Try Again'),
 }
 
 /** What the composer says of the update now; null, nothing. */

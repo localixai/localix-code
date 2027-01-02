@@ -21,6 +21,20 @@ fn the_bundle_is_read_from_its_program_path() {
     assert!(!temporary(Path::new("/Applications/Localix Code.app")));
 }
 
+/// A build signed on a person's own Mac looked like a release until the update was put in its
+/// place, and then said that it did not update, again at each try.
+#[test]
+fn only_an_app_with_the_ticket_of_a_release_takes_its_updates() {
+    let app = folder("place-released").join("Localix Code.app");
+    std::fs::create_dir_all(app.join("Contents/_CodeSignature")).unwrap();
+    std::fs::write(app.join("Contents/_CodeSignature/CodeResources"), "").unwrap();
+    assert!(!released(&app), "signed, and no release");
+    std::fs::write(app.join("Contents/CodeResources"), "ticket").unwrap();
+    assert!(released(&app));
+    assert!(!takes_updates(), "the tests' own program is in no bundle");
+    std::fs::remove_dir_all(app.parent().unwrap()).unwrap();
+}
+
 #[test]
 fn an_update_takes_the_place_whole_and_the_old_waits_aside() {
     let dir = folder("place-swap");

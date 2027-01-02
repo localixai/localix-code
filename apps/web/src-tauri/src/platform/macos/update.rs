@@ -36,7 +36,7 @@ pub(crate) struct Given {
     pub(crate) dir: PathBuf,
     /// Where the manifest is; its signature is beside it with `.sig` added.
     pub(crate) url: String,
-    /// The key it trusts, as an SSH public key line; empty in a build that takes no update.
+    /// The key it trusts, as an SSH public key line; empty in an app that takes no update.
     pub(crate) key: String,
     /// Whether plain `http` is read (a dev build's Mac).
     pub(crate) plain_http: bool,
