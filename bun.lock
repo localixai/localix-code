@@ -120,7 +120,7 @@
     },
     "apps/vscode/extension": {
       "name": "localix-code",
-      "version": "0.23.0",
+      "version": "0.24.0",
       "devDependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -153,7 +153,7 @@
     },
     "apps/web": {
       "name": "@localix-code/web",
-      "version": "0.23.0",
+      "version": "0.24.0",
       "dependencies": {
         "@localix-code/contracts": "workspace:*",
         "@localix-code/hands": "workspace:*",
@@ -598,7 +598,6 @@
     "@localix-code/obsidian": ["@localix-code/obsidian@workspace:apps/obsidian"],
 
     "@localix-code/patch": ["@localix-code/patch@workspace:packages/patch"],
-
 
     "@localix-code/runtime": ["@localix-code/runtime@workspace:packages/runtime"],
 

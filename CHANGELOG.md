@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
 
 - Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
   another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.

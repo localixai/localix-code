@@ -4,7 +4,7 @@ Every change a person who runs localixd would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.23.0] - 2027-01-02
 
 ### Added
 
