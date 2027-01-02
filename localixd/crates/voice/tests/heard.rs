@@ -9,126 +9,15 @@
     reason = "test code: a broken expectation is the test's failure"
 )]
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, sync_channel};
-use std::time::Duration;
+use std::path::Path;
 
-use localixd_contracts::ext::voice::{LanguageCode, VoiceEnd, VoiceSource};
-use localixd_contracts::hearing::{Asked, Hearing as _, Order, Said, Spoken};
-use localixd_voice::Voices;
+use localixd_contracts::ext::voice::VoiceEnd;
+use localixd_contracts::hearing::{Hearing as _, Order, Said};
 
-/// Far longer than any word takes, on a busy machine and with nothing optimised.
-const WITHIN: Duration = Duration::from_secs(120);
-const PACK: &str = "en-ru-uk.tzf";
+#[path = "heard/rig.rs"]
+mod rig;
 
-struct Rig {
-    voices: Voices,
-    said: Receiver<Said>,
-    trouble: Receiver<String>,
-}
-
-/// The files, where they are.
-fn files() -> Option<PathBuf> {
-    let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/voice-files");
-    let here = files.join(PACK).is_file();
-    if !here {
-        eprintln!("left out: no models here (scripts/voice-files brings them)");
-    }
-    here.then_some(files)
-}
-
-fn sentence(files: &Path, name: &str) -> Vec<u8> {
-    std::fs::read(files.join(format!("{name}.pcm"))).unwrap()
-}
-
-fn asked(voice: u32, codes: &[&str], file: &str) -> Order {
-    let languages = codes.iter().map(|code| Spoken {
-        code: LanguageCode::try_from((*code).to_owned()).unwrap(),
-        file: file.to_owned(),
-    });
-    Order::Start(Asked {
-        voice,
-        source: VoiceSource::Client,
-        languages: languages.collect(),
-        phrases: Vec::new(),
-    })
-}
-
-/// One that is likely to say one of `phrases`, as to a question.
-fn expecting(voice: u32, codes: &[&str], phrases: &[&str]) -> Order {
-    let Order::Start(mut start) = asked(voice, codes, PACK) else {
-        panic!("a voice begins")
-    };
-    let phrases = phrases.iter().map(|said| (*said).to_owned().try_into());
-    start.phrases = phrases.collect::<Result<_, _>>().unwrap();
-    Order::Start(start)
-}
-
-const fn of(said: &Said) -> u32 {
-    match said {
-        Said::Heard { voice, .. } | Said::Finished { voice, .. } | Said::Ended { voice, .. } => {
-            *voice
-        }
-    }
-}
-
-impl Rig {
-    fn over(folder: &Path) -> Self {
-        Self::taken(folder, 10_000)
-    }
-
-    /// One whose voices wait once `most` of what they said was not taken.
-    fn taken(folder: &Path, most: usize) -> Self {
-        let (say, said) = sync_channel(most);
-        let (tell, trouble) = sync_channel(100);
-        let voices = Voices::new(
-            folder.to_owned(),
-            move |said| drop(say.send(said)),
-            move |trouble| drop(tell.send(trouble)),
-        );
-        Self {
-            voices,
-            said,
-            trouble,
-        }
-    }
-
-    fn order(&mut self, order: Order) {
-        self.voices.order(order).unwrap();
-    }
-
-    /// Gives a voice its sound a tenth of a second at a time, as a client does.
-    fn sound(&mut self, voice: u32, sound: &[u8]) {
-        for part in sound.chunks(3_200) {
-            let samples = part.to_vec().into();
-            self.order(Order::Sound { voice, samples });
-        }
-    }
-
-    /// The last word on `voice`, and every one before it.
-    fn last(&self, voice: u32) -> (Said, Vec<Said>) {
-        let mut before = Vec::new();
-        loop {
-            let said = self.said.recv_timeout(WITHIN).unwrap();
-            if of(&said) != voice {
-                continue;
-            }
-            match said {
-                Said::Heard { .. } => before.push(said),
-                Said::Finished { .. } | Said::Ended { .. } => return (said, before),
-            }
-        }
-    }
-
-    fn finished(&self, voice: u32) -> (String, Option<String>) {
-        match self.last(voice).0 {
-            Said::Finished { text, language, .. } => {
-                (text, language.map(|code| code.as_str().to_owned()))
-            }
-            other @ (Said::Heard { .. } | Said::Ended { .. }) => panic!("{other:?}"),
-        }
-    }
-}
+use rig::{PACK, Rig, WITHIN, asked, expecting, files, of, sentence};
 
 #[test]
 fn a_missing_model_ends_its_voice_alone_and_says_which_file() {
@@ -243,6 +132,34 @@ fn one_short_word_is_heard_once_it_is_followed_by_silence() {
     }
 }
 
+/// However its sound is cut into packets and however long nobody speaks after it, a word an eighth of a second long is the text.
+#[test]
+fn a_word_too_brief_for_a_pause_is_heard_at_the_end_whatever_came_after_it() {
+    let Some(files) = files() else { return };
+    let mut rig = Rig::over(&files);
+    let yes = sentence(&files, "yes");
+    let loud = |two: &[u8]| i16::from_le_bytes([two[0], two[1]]).unsigned_abs() > 655;
+    let begins = 2 * yes.chunks(2).position(loud).unwrap();
+    let word = &yes[begins..begins + 3 * 1_280];
+    let mut voice = 0;
+    for packet in [1_024, 3_200, 32_768] {
+        for silence in [0, 32_000, 80_000, 96_000] {
+            voice += 1;
+            rig.order(asked(voice, &["en", "ru"], PACK));
+            for sound in [word, &vec![0; silence]].concat().chunks(packet) {
+                rig.order(Order::Sound {
+                    voice,
+                    samples: sound.to_vec().into(),
+                });
+            }
+            rig.order(Order::Finish(voice));
+            let heard = rig.finished(voice);
+            let yes = ("Yes.".to_owned(), Some("en".to_owned()));
+            assert_eq!(heard, yes, "{silence} after it, {packet} at a time");
+        }
+    }
+}
+
 /// The recogniser shows a lone "да" and takes it back as the voice ends: heard once more by itself, it
 /// is the text.
 #[test]
@@ -257,7 +174,59 @@ fn a_lone_word_that_was_taken_back_is_heard_once_more() {
     let Said::Finished { text, .. } = rig.last(1).0 else {
         panic!("it is finished")
     };
-    assert_eq!(text, "Да");
+    assert_eq!(text.trim_end_matches('.'), "Да");
+}
+
+/// English in the one pack and Russian in another, `other`, deleted once the voice is heard or before.
+fn with_another(rig: &mut Rig, voice: u32, other: &Path, before: bool) {
+    let name = other.file_name().unwrap().to_str().unwrap();
+    let Order::Start(mut start) = asked(voice, &["en", "ru"], PACK) else {
+        panic!("a voice begins")
+    };
+    name.clone_into(&mut start.languages[1].file);
+    if before {
+        std::fs::remove_file(other).unwrap();
+    }
+    rig.order(Order::Start(start));
+    rig.sound(voice, &[0; 3_200]);
+    while of(&rig.said.recv_timeout(WITHIN).unwrap()) != voice {}
+    if !before {
+        std::fs::remove_file(other).unwrap();
+    }
+}
+
+/// Who takes a language away breaks no voice that may be spoken in it: it hears with what there was as it began, and where that is
+/// not to be read, another language's word stands.
+#[test]
+fn a_pack_that_is_gone_breaks_no_voice_that_is_heard_in_another() {
+    let Some(files) = files() else { return };
+    let folder = std::env::temp_dir().join(format!("voices-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in [PACK, "silero_vad.onnx", "tinylid.bin"] {
+        std::fs::copy(files.join(name), folder.join(name)).unwrap();
+    }
+    let other = folder.join("ru.tzf");
+    let mut rig = Rig::over(&folder);
+    for (voice, name, before, heard) in [
+        (1, "yes", true, ("Yes", "en")),
+        (2, "yes", false, ("Yes", "en")),
+        (3, "da", false, ("Да", "ru")),
+    ] {
+        std::fs::copy(files.join(PACK), &other).unwrap();
+        // None of them is in memory.
+        rig.order(Order::LetGo);
+        with_another(&mut rig, voice, &other, before);
+        rig.sound(voice, &[sentence(&files, name), vec![0; 24_000]].concat());
+        rig.order(Order::Finish(voice));
+        let (text, spoken) = rig.finished(voice);
+        let text = text.trim_end_matches('.');
+        assert_eq!(
+            (text, spoken.as_deref()),
+            (heard.0, Some(heard.1)),
+            "{voice}"
+        );
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]
@@ -314,4 +283,40 @@ fn a_cancelled_voice_says_nothing_more_and_the_next_is_heard_after_the_models_we
         }
     }
     assert!(matches!(last, Some(Said::Finished { .. })), "{last:?}");
+}
+
+/// How likely the speaker was said to have finished, the last time that was told of `sound` and a silence after it.
+fn done(rig: &mut Rig, voice: u32, code: &str, sound: Vec<u8>) -> Option<f64> {
+    rig.order(asked(voice, &[code], PACK));
+    rig.sound(voice, &[sound, vec![0; 19_200]].concat());
+    rig.order(Order::Finish(voice));
+    let told = rig
+        .last(voice)
+        .1
+        .into_iter()
+        .rev()
+        .find_map(|said| match said {
+            Said::Heard { done, .. } => done,
+            Said::Finished { .. } | Said::Ended { .. } => None,
+        });
+    told.map(|share| serde_json::to_value(share).unwrap().as_f64().unwrap())
+}
+
+#[test]
+fn who_has_finished_is_told_from_who_is_thinking() {
+    let Some(files) = files() else { return };
+    let mut rig = Rig::over(&files);
+    let sentences = [("en", "en", 70_000), ("ru", "ru", 90_000)];
+    for (voice, (name, code, cut)) in (1..).step_by(2).zip(sentences) {
+        let whole = sentence(&files, name);
+        let half = whole[..cut].to_vec();
+        let (whole, half) = (
+            done(&mut rig, voice, code, whole),
+            done(&mut rig, voice + 1, code, half),
+        );
+        let (Some(whole), Some(half)) = (whole, half) else {
+            panic!("{name}: {whole:?} {half:?}")
+        };
+        assert!(half < 0.3 && whole > half + 0.2, "{name}: {whole} {half}");
+    }
 }

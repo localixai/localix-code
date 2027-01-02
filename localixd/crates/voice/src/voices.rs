@@ -3,13 +3,13 @@
 //! for the whole of its line stands still, and is ended.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::thread::{Builder, JoinHandle};
 
 use localixd_contracts::ext::voice::{VoiceEnd, VoiceSource};
 use localixd_contracts::hearing::{Asked, Hearing, Order, Said};
+use localixd_nets::files::Files;
 
 use crate::fault::{Fell, VOICE, guarded};
 use crate::hearing::{Over, Part, Voice};
@@ -63,15 +63,15 @@ impl std::fmt::Debug for Voices {
 }
 
 impl Voices {
-    /// Hears with the models in `folder`, none of them read yet. What is said goes to `say` and why
+    /// Hears with the models of `files`, none of them read yet. What is said goes to `say` and why
     /// a voice fell to `trouble`, each called on that voice's thread.
     pub fn new(
-        folder: PathBuf,
+        files: impl Files + 'static,
         say: impl Fn(Said) + Send + Sync + 'static,
         trouble: impl Fn(String) + Send + Sync + 'static,
     ) -> Self {
         Self {
-            shelf: Shelf::new(folder),
+            shelf: Shelf::new(Arc::new(files)),
             lines: BTreeMap::new(),
             running: Arc::new(()),
             answered: Answered::default(),
@@ -177,9 +177,10 @@ impl Heard {
     }
 
     fn hear(&self, parts: &Receiver<Part>) -> Result<(), Fell> {
+        let models = self.models.clone().leased();
         let voice = Voice {
             asked: &self.asked,
-            models: &self.models,
+            models: &models,
             parts,
             over: &self.over,
             answered: &self.answered,
@@ -215,6 +216,7 @@ impl Heard {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::SyncSender;
 
@@ -252,7 +254,7 @@ mod tests {
                 languages: Vec::new(),
                 phrases: Vec::new(),
             },
-            models: Models::default(),
+            models: Models::new(Arc::new(PathBuf::new())),
             closer,
             over: Over::default(),
             answered: Answered::default(),

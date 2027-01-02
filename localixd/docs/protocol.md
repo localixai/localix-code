@@ -208,7 +208,7 @@ and a new value of an enum a client receives (every one is open) raise no number
 client must follow raises it, the daemon keeps serving the clients of the release before, and the
 daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `queue/changed`, `voice/changed`, `voice/heard`, `voice/ended`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `queue/changed`, `voice/changed`, `voice/heard`, `voice/ended`, `voice/spoke`, `voice/spoken`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -1934,7 +1934,7 @@ What the program refuses is `-32600` with its own words as the reason; a daemon 
 (`acp --embedded`) answers `-32603`. Each start and stop is told as
 `_ai.localix/screens/changed` ([below](#notifications-of-the-extension)).
 
-### `_ai.localix/voice/read`, `voice/add`, `voice/remove`, `voice/languages`, `voice/start`, `voice/finish`, `voice/cancel`
+### `_ai.localix/voice/read`, `voice/add`, `voice/remove`, `voice/languages`, `voice/start`, `voice/finish`, `voice/cancel`, `voice/speech`, `voice/say`
 
 Speaking in place of typing. The daemon itself turns the sound into words, with packs of languages
 downloaded when a client adds one, and nothing before. No sound and no word leaves the machine, is
@@ -1943,7 +1943,8 @@ written to a file or to the log.
 - `read` answers where speaking stands, and tells the connection each change of it from then on
   (`voice/changed`, [below](#notifications-of-the-extension)): `engine`, the files every pack
   needs, and each of `packs`, each `absent`, `coming` (`got` of `size` bytes), `ready` or
-  `failed` with `why`: `offline`, `damaged` (what came is not what was pinned), `space`, `unsupported`
+  `failed` with `why`: `offline`, `damaged` (what came is not what was pinned, or a file here
+  is not as it was installed any more: asked for again, what is missing is downloaded), `space`, `unsupported`
   (this daemon was built without hearing) or `broken`. `packs` has every pack there is, with its
   languages and its `size` to download. `languages` are the codes the person speaks, always of packs
   that are ready, and none while `engine` is not, for nothing is heard without it: those chosen are told
@@ -1965,7 +1966,20 @@ written to a file or to the log.
 - `finish` ends a voice and answers its final words, `text`, and the `language` they were taken for,
   `null` where it could not be told; the client puts them where the person was typing. A word that was
   heard and then taken back is not among them.
-- `cancel` forgets a voice; one that is over already is no error. `finish` and `cancel` are free: only
+- `speech` brings what the machine speaks with (`on`), one download of some 400 MB, or deletes it, and
+  answers at once. While a pack is on its way it waits for that, so the first word can be spoken soonest. The machine makes it small as it comes and keeps some 70 MB. Where it stands is `speech` of the state, with
+  its `size` to download and the `languages` it speaks well; a daemon built without
+  speaking has none, and brings nothing. It needs `daemon.update`.
+- `hears` of the state, and `model` of its `speech`, say what the packs and the voice are: a `name`, their `maker`, the
+  `license` and the `page` they are given out at. Every file is downloaded from that page, at a revision and a digest this build
+  has pinned; localixd gives out none of them.
+- `say` has the machine say a `text` of at most 2000 characters, in plain words, by the `speaker` `female`
+  or `male`, in a `language`, and answers its id. The sound is worked out on the machine and told as
+  `voice/spoke`, a sentence at a time and faster than it lasts: the client plays the pieces one after
+  another. `voice/spoken` is the last of it. A connection is said one text at a time, a new one in place of the
+  one before. It needs `sessions.prompt`, and is `-32600` while `speech` is not `ready`. A text that is said as `speech` is
+  switched off ends with `why` `broken`.
+- `cancel` forgets a voice, or says a text no further; one that is over already is no error. `finish` and `cancel` are free: only
   the connection that began a voice can name it.
 
 ```jsonl acp-v2
@@ -2692,12 +2706,22 @@ most four times a second.
 
 `_ai.localix/voice/heard`: what was heard of a voice so far, to its connection alone. `settled` is what
 will not change any more, and only grows; `open` is what is still being decided; `level` is how loud
-it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known.
+it is, from 0 to 1; `language` is the one it is taken for, `null` until that is known. `done`, where it is
+there, is how likely who speaks has finished what they say, from 0 to 1: it is told a quarter of a second into the
+silence after them and once more after half a second, from the sound and the words, and is left out again as they
+go on. From a half on it is likelier than not, in every language it is told in: English, Russian, Ukrainian, Spanish,
+Italian and Portuguese (`crates/localixd/src/voice/manifest.json`, `ends`). Near 1 there is nothing to wait for; under a quarter they are thinking.
 
 `_ai.localix/voice/ended`: a voice ended by itself, to its connection alone, with `why`: `silent`,
 `too-long`, `microphone-refused` (the system lets the daemon record nothing), `no-microphone`, or `broken`: it
 could not be heard further, which ends that voice alone. No more is told of it, and what was heard so far is the
 client's to keep. A voice its client finished or cancelled is not told.
+
+`_ai.localix/voice/spoke`: the next sound of a text its connection asked to be said: `data` is base64 of mono
+16-bit little-endian samples at 44.1 kHz, whole ones and at most 32 KiB of them.
+
+`_ai.localix/voice/spoken`: all of that text was sent; or it ended before, with `why` as of `voice/ended`, and `null`
+otherwise. Nothing is told of a text that was cancelled or gave way to another.
 
 `_ai.localix/computer/changed`: where using the computer stands changed, as `computer/status`
 answers it; only to a client that named the computer protocol.

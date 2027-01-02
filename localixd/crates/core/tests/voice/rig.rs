@@ -40,6 +40,7 @@ fn pack(id: &str, codes: &[(&str, &str)], here: bool) -> VoicePackFound {
     VoicePackFound {
         id: VoicePackId::try_from(id.to_owned()).unwrap(),
         languages: languages.collect(),
+        ends: BTreeMap::from([(LanguageCode::try_from("es".to_owned()).unwrap(), 85)]),
         size: 90,
         here,
     }
@@ -57,6 +58,8 @@ pub(crate) fn found(shared: Option<VoicePiece>, languages: &[&str]) -> VoiceFoun
             .map(|code| LanguageCode::try_from((*code).to_owned()).unwrap())
             .collect(),
         microphone: true,
+        speech: None,
+        hears: None,
     }
 }
 
@@ -217,7 +220,10 @@ impl Rig {
         asked
             .filter_map(|call| match call {
                 VoiceCall::Hear(order) => Some(order),
-                VoiceCall::Bring { .. } | VoiceCall::Drop(_) | VoiceCall::Keep(_) => None,
+                VoiceCall::Bring { .. }
+                | VoiceCall::Drop(_)
+                | VoiceCall::Keep(_)
+                | VoiceCall::Say(_) => None,
             })
             .collect()
     }
@@ -235,6 +241,7 @@ impl Rig {
             open: String::new(),
             level: Share::capped(0.5),
             language: None,
+            done: None,
         });
     }
 

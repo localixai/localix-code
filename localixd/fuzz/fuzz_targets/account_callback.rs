@@ -24,6 +24,7 @@ fuzz_target!(|data: &[u8]| {
         issuer,
         wall_ms: 1_795_996_800_000,
         relay: Some("https://code.localix.ai/relay".to_owned()),
+        run: Seed([9; 32]),
     };
     let mut account = Account::new(settings, Ok(None), Now::from_millis(0));
     let mut out = Vec::new();

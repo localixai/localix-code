@@ -1,0 +1,25 @@
+#!/bin/sh
+# What the test of a voice speaks with (crates/speech/tests/spoken.rs): the nets of Supertonic 3 and its two voices at the
+# revision below, each held to its SHA-256, written to target/speech-files (400 MB). Without them that test says that it was
+# left out. Needs the network once.
+set -eu
+cd "$(dirname "$0")/.."
+into=target/speech-files
+at=https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323
+mkdir -p "$into"
+
+# The file $1 of the folder $2, whose digest is $3.
+bring() {
+  [ -f "$into/$1" ] && return 0
+  curl -fsSL "$at/$2/$1" -o "$into/$1.part"
+  echo "$3  $into/$1.part" | shasum -a 256 -c - >/dev/null
+  mv "$into/$1.part" "$into/$1"
+}
+
+bring duration_predictor.onnx onnx c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db
+bring text_encoder.onnx onnx c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff
+bring vector_estimator.onnx onnx 883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c
+bring vocoder.onnx onnx 085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba
+bring unicode_indexer.json onnx 9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f
+bring F1.json voice_styles bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2
+bring M1.json voice_styles e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b

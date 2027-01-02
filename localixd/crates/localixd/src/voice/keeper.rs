@@ -1,19 +1,19 @@
 //! The one task that changes the daemon's folder `voice/`. The shell never waits for it: what is
 //! wanted is one value, the newest standing for all before it, and the task brings the folder to it
 //! an item at a time. An item brought is moved into place here alone and only while it is still
-//! wanted by the same bring, so a pack removed while it comes never appears after. The disk is waited
+//! wanted by the same bring, so a pack removed while it comes never appears after. What hears comes before
+//! what speaks, which is ten times as large: the first word is waited for. The disk is waited
 //! for on a thread that may wait ([`Keeper::on_disk`]), never on the runtime's own.
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::voice::{LanguageCode, VoiceFault};
 use localixd_core::{Level, Log, VoiceEvent, VoiceItem};
-use localixd_os::RemoveOnDrop;
 use tokio::sync::{mpsc, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
 use super::Lines;
-use super::bring::{NotBrought, bring};
+use super::bring::{Incoming, NotBrought, bring};
 use super::folder::{Folder, Plan};
 
 /// Where an item is to be.
@@ -48,13 +48,15 @@ struct Keeper {
     /// What was done of what is wanted.
     done: Wanted,
     coming: Vec<Coming>,
-    tasks: JoinSet<Result<RemoveOnDrop, NotBrought>>,
+    /// What speaks is wanted under this number, and waits until nothing that hears is on its way.
+    waits: Option<u32>,
+    tasks: JoinSet<Result<Incoming, NotBrought>>,
 }
 
-/// Keeps `folder` as `wanted` says until nobody can want anything more.
+/// Keeps `folder` as `wanted` says until nobody can want anything more, and looks at each file that is said to be `spoilt`.
 pub(super) async fn keep(
     folder: Folder,
-    mut wanted: watch::Receiver<Wanted>,
+    (mut wanted, mut spoilt): (watch::Receiver<Wanted>, mpsc::Receiver<String>),
     events: mpsc::Sender<VoiceEvent>,
     log: Lines,
 ) {
@@ -64,6 +66,7 @@ pub(super) async fn keep(
         log,
         done: Wanted::default(),
         coming: Vec::new(),
+        waits: None,
         tasks: JoinSet::new(),
     };
     let _swept = keeper.on_disk(Folder::sweep).await;
@@ -76,6 +79,7 @@ pub(super) async fn keep(
                 let now = wanted.borrow_and_update().clone();
                 keeper.follow(now).await;
             }
+            Some(name) = spoilt.recv() => keeper.spoilt(name).await,
             Some(ended) = keeper.tasks.join_next_with_id() => {
                 let (id, ended) = match ended {
                     Ok((id, ended)) => (id, ended),
@@ -88,6 +92,7 @@ pub(super) async fn keep(
                 if let Some(at) = keeper.coming.iter().position(|it| it.task.id() == id) {
                     let coming = keeper.coming.swap_remove(at);
                     keeper.ended(coming, ended).await;
+                    keeper.speech().await;
                 }
             }
         }
@@ -131,9 +136,11 @@ impl Keeper {
                     let item = item.clone();
                     let _gone = self.on_disk(move |folder| folder.delete(&item)).await;
                 }
+                Want::Here(job) if *item == VoiceItem::Speech => self.waits = Some(job),
                 Want::Here(job) => self.start(item.clone(), job).await,
             }
         }
+        self.speech().await;
         if let Some(languages) = &wanted.languages
             && *languages != self.folder.kept().languages
         {
@@ -143,8 +150,20 @@ impl Keeper {
         self.done = wanted;
     }
 
+    /// Begins with what speaks, where it is wanted and nothing that hears is on its way.
+    async fn speech(&mut self) {
+        if self.coming.is_empty()
+            && let Some(job) = self.waits.take()
+        {
+            self.start(VoiceItem::Speech, job).await;
+        }
+    }
+
     /// Stops an item that comes: its task's end is nobody's, and its folder goes with it.
     fn let_go(&mut self, item: &VoiceItem) {
+        if *item == VoiceItem::Speech {
+            self.waits = None;
+        }
         self.coming.retain(|coming| {
             let other = coming.item != *item;
             if !other {
@@ -171,7 +190,7 @@ impl Keeper {
         });
     }
 
-    async fn ended(&mut self, coming: Coming, ended: Result<RemoveOnDrop, NotBrought>) {
+    async fn ended(&mut self, coming: Coming, ended: Result<Incoming, NotBrought>) {
         let Coming { job, plan, .. } = coming;
         let ended = match ended {
             // The folder it came in is removed there too, as the change is over.
@@ -194,6 +213,15 @@ impl Keeper {
             }
         };
         self.say(event).await;
+    }
+
+    /// A file could not be read: where it is not what was installed, the core is told once it is here no more.
+    async fn spoilt(&mut self, name: String) {
+        let file = name.clone();
+        if let Some(Some((item, size))) = self.on_disk(move |folder| folder.spoilt(&file)).await {
+            (self.log).write(&Log::new(Level::Warn, "voice.spoilt").with("file", name));
+            self.say(VoiceEvent::Spoilt { item, size }).await;
+        }
     }
 
     async fn say(&self, event: VoiceEvent) {
@@ -234,7 +262,9 @@ mod tests {
         let folder = Folder::open(home.path().to_owned(), list, failed);
         let (wanted, wants) = watch::channel(Wanted::default());
         let (events, _heard) = mpsc::channel(1);
-        let keeper = tokio::spawn(keep(folder, wants, events, Lines::new(|_| {})));
+        let (_nobody, spoilt) = mpsc::channel(1);
+        let keep = keep(folder, (wants, spoilt), events, Lines::new(|_| {}));
+        let keeper = tokio::spawn(keep);
         wanted.send_modify(|wanted| {
             let pack = VoiceItem::Pack("en-ru-uk".to_owned().try_into().unwrap());
             wanted.items.insert(pack, Want::Gone);

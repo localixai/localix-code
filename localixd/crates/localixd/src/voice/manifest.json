@@ -1,4 +1,16 @@
 {
+  "hears": {
+    "name": "TinyASR",
+    "maker": "Telegram",
+    "license": "Apache 2.0",
+    "page": "https://huggingface.co/TelegramMessenger/TinyASR"
+  },
+  "speaks": {
+    "name": "Supertonic 3",
+    "maker": "Supertone",
+    "license": "OpenRAIL-M",
+    "page": "https://huggingface.co/Supertone/supertonic-3"
+  },
   "shared": [
     {
       "file": "silero_vad.onnx",
@@ -30,6 +42,7 @@
           "name": "Ukrainian"
         }
       ],
+      "ends": { "en": 70, "ru": 70, "uk": 70 },
       "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-ru-uk.tzf.gz",
       "size": 33400935,
       "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"
@@ -54,6 +67,7 @@
           "name": "Portuguese"
         }
       ],
+      "ends": { "en": 70, "es": 85, "it": 70, "pt": 70 },
       "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/en-es-it-pt.tzf.gz",
       "size": 32201841,
       "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"
@@ -629,6 +643,54 @@
       "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/vi.tzf.gz",
       "size": 36794068,
       "sha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
+    }
+  ],
+  "speech": [
+    {
+      "file": "duration_predictor.onnx",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/duration_predictor.onnx",
+      "size": 3700147,
+      "sha256": "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+      "bits": "four"
+    },
+    {
+      "file": "text_encoder.onnx",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/text_encoder.onnx",
+      "size": 36416150,
+      "sha256": "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+      "bits": "four"
+    },
+    {
+      "file": "vector_estimator.onnx",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/vector_estimator.onnx",
+      "size": 256534781,
+      "sha256": "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c",
+      "bits": "four"
+    },
+    {
+      "file": "vocoder.onnx",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/vocoder.onnx",
+      "size": 101424195,
+      "sha256": "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba",
+      "bits": "eight"
+    },
+    {
+      "file": "unicode_indexer.json",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/unicode_indexer.json",
+      "size": 277676,
+      "sha256": "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"
+    },
+    {
+      "file": "F1.json",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F1.json",
+      "size": 292046,
+      "sha256": "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"
+    },
+    {
+      "file": "M1.json",
+      "url": "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M1.json",
+      "size": 291748,
+      "sha256": "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"
     }
   ]
 }

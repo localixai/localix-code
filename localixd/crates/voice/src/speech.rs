@@ -1,11 +1,8 @@
 //! Where in a voice somebody speaks, told as its sound comes: each piece of it is listened to once,
-//! whatever came before. The stretches are those the recogniser's own detection of a whole sound
-//! finds, by the same thresholds; a test holds the two together.
+//! whatever came before.
 
-use tinyasr::{Vad, VadState};
+use crate::pauses::{CHUNK, Heard, Pauses};
 
-/// Samples the detection hears at a time.
-const CHUNK: usize = 512;
 /// Speech begins above this likelihood and goes on until it is at or below the lower one.
 const BEGINS: f32 = 0.5;
 const GOES_ON: f32 = 0.35;
@@ -27,6 +24,8 @@ struct Stretches {
     quiet: Option<usize>,
     /// Those that are over, in order.
     over: Vec<(usize, usize)>,
+    /// Where those began that were over too soon to be speech, though one may be a word.
+    brief: Vec<usize>,
 }
 
 impl Stretches {
@@ -46,7 +45,10 @@ impl Stretches {
         }
         let quiet = *self.quiet.get_or_insert(from);
         if self.at - quiet >= APART {
-            self.over.extend(long(begun, quiet));
+            match long(begun, quiet) {
+                Some(stretch) => self.over.push(stretch),
+                None => self.brief.push(begun),
+            }
             (self.begun, self.quiet) = (None, None);
         }
     }
@@ -76,6 +78,10 @@ impl Stretches {
         for (from, to) in &mut self.over {
             (*from, *to) = (place(*from), place(*to));
         }
+        self.brief.retain(|from| *from >= gone);
+        for from in &mut self.brief {
+            *from = place(*from);
+        }
     }
 }
 
@@ -87,7 +93,7 @@ fn long(from: usize, to: usize) -> Option<(usize, usize)> {
 /// What listens to one voice for speech.
 #[derive(Default)]
 pub(crate) struct Speech {
-    state: VadState,
+    state: Heard,
     /// Sound that is no whole chunk yet.
     rest: Vec<f32>,
     stretches: Stretches,
@@ -95,11 +101,11 @@ pub(crate) struct Speech {
 
 impl Speech {
     /// Listens to what the sound grew by.
-    pub(crate) fn hear(&mut self, vad: &Vad, sound: &[f32]) {
+    pub(crate) fn hear(&mut self, pauses: &Pauses, sound: &[f32]) {
         self.rest.extend_from_slice(sound);
         let (chunks, _) = self.rest.as_chunks::<CHUNK>();
         for chunk in chunks {
-            self.stretches.chunk(vad.chunk(&mut self.state, chunk));
+            self.stretches.chunk(pauses.speech(&mut self.state, chunk));
         }
         let heard = chunks.len() * CHUNK;
         self.rest.drain(..heard);
@@ -114,6 +120,24 @@ impl Speech {
     pub(crate) fn len(&self, len: usize) -> usize {
         let all = self.stretches.all(len);
         all.iter().map(|(from, to)| to - from).sum()
+    }
+
+    /// From where the first speech in a sound of `len` begins to where the last ends; none, there is none.
+    pub(crate) fn span(&self, len: usize) -> Option<(usize, usize)> {
+        let all = self.stretches.all(len);
+        Some((all.first()?.0, all.last()?.1))
+    }
+
+    /// Where the first sound began that was like speech and over too soon to be taken for it, its edge with it.
+    pub(crate) fn brief(&self) -> Option<usize> {
+        let first = self.stretches.brief.first();
+        first.map(|from| from.saturating_sub(EDGE))
+    }
+
+    /// The next chunk of a test's sound is speech as likely as `likely`.
+    #[cfg(test)]
+    pub(crate) fn told(&mut self, likely: f32) {
+        self.stretches.chunk(likely);
     }
 
     /// The speech of `sound` alone, end to end.
@@ -151,6 +175,11 @@ mod tests {
         let two = told(&[0, 20, 10, 30, 10]).all(whole(70));
         let second = (whole(60) - EDGE, whole(70));
         assert_eq!(two, [(whole(20) - EDGE, whole(30) + EDGE), second]);
+        // Where a click began is known, for it may have been a word.
+        let mut clicks = told(&[0, 9, 4, 20, 10, 20, 7, 20]);
+        assert_eq!(clicks.brief, [whole(9), whole(63)]);
+        clicks.moved(whole(10), 5);
+        assert_eq!(clicks.brief, [whole(53) + 5]);
     }
 
     #[test]
@@ -171,7 +200,7 @@ mod tests {
         assert_eq!(stretches.all(next.1), [left, next]);
     }
 
-    /// The recogniser's own detection of the whole sound finds the same, however it was cut.
+    /// However it was cut, a sound has the stretches it has when it is heard at once.
     #[test]
     fn a_sound_heard_in_pieces_has_the_stretches_of_the_whole() {
         let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/voice-files");
@@ -179,24 +208,26 @@ mod tests {
             eprintln!("left out: no models here (scripts/voice-files brings them)");
             return;
         };
-        let vad = Vad::from_onnx(&pauses).unwrap();
-        let mut model = tinyasr::lid::Model::from_file(files.join("tinylid.bin")).unwrap();
-        model.set_vad(&pauses).unwrap();
+        let pauses = Pauses::read(&pauses).unwrap();
         let silence = || vec![0.0; 12_345];
         let words = ["da", "yes", "ru", "no", "en"].map(|name| {
             let sound = std::fs::read(files.join(format!("{name}.pcm"))).unwrap();
             [crate::voices::samples(&sound), silence()].concat()
         });
         let sound = [silence(), words.concat()].concat();
-        let mut speech = Speech::default();
+        let (mut speech, mut whole) = (Speech::default(), Speech::default());
+        whole.hear(&pauses, &sound);
         let (mut at, mut size) = (0, 1);
         while at < sound.len() {
             let to = (at + size).min(sound.len());
-            speech.hear(&vad, &sound[at..to]);
+            speech.hear(&pauses, &sound[at..to]);
             (at, size) = (to, size * 7 % 40_009);
-            let whole = model.speech(&sound[..at]).unwrap();
-            assert_eq!(speech.len(at), whole.len(), "of {at}");
-            assert!(speech.of(&sound[..at]) == whole, "of {at}");
         }
+        let stretches = whole.stretches.all(sound.len());
+        assert_eq!(speech.stretches.all(sound.len()), stretches);
+        // Two short words are one stretch or two, and each sentence has its own pauses; all the silences between are none.
+        assert!((4..12).contains(&stretches.len()), "{stretches:?}");
+        assert!(speech.len(sound.len()) < sound.len() - 3 * 12_345);
+        assert_eq!(speech.of(&sound), whole.of(&sound));
     }
 }

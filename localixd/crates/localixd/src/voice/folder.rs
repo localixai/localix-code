@@ -5,31 +5,26 @@
 //! change is the keeper's alone (`keeper.rs`), one at a time, so there is nothing to lock; each waits
 //! for the disk, so it is made where waiting is allowed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use localixd_contracts::ext::voice::LanguageCode;
-use localixd_core::{Level, Log, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
+use localixd_core::{
+    Level, Log, VoiceFound, VoiceItem, VoicePackFound, VoicePiece, VoiceSpeechFound,
+};
 use localixd_fs::builds;
-use serde::{Deserialize, Serialize};
+
+mod kept;
+
+pub(super) use kept::made;
+use kept::{KEPT, Kept};
 
 use super::Lines;
-use super::manifest::{Manifest, Release};
+use super::installed::Made;
+use super::manifest::{Bits, Manifest, Pack, Release, Shared};
 
-/// What the folder holds and was chosen.
-const KEPT: &str = "kept.json";
 /// How a folder something is being brought into begins its name.
 pub(super) const COMING: &str = ".coming-";
-
-/// What `kept.json` says.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Kept {
-    /// Each file by its name, with the SHA-256 it came with.
-    #[serde(default)]
-    pub(super) files: BTreeMap<String, String>,
-    #[serde(default)]
-    pub(super) languages: Vec<LanguageCode>,
-}
 
 /// The folder.
 #[derive(Debug, Clone)]
@@ -37,42 +32,49 @@ pub(super) struct Folder {
     root: PathBuf,
     manifest: Manifest,
     kept: Kept,
+    /// Whether that is what is on the disk: it could not be read otherwise, and says nothing of the files there.
+    known: bool,
     log: Lines,
 }
 
-/// The files an item is brought as, by their names in the folder.
+/// A file an item is brought as.
+#[derive(Debug, Clone)]
+pub(super) struct Part {
+    /// Its name in the folder.
+    pub(super) name: String,
+    pub(super) release: Release,
+    /// It is a net to be kept in so few bits.
+    pub(super) bits: Option<Bits>,
+}
+
+impl From<&Shared> for Part {
+    fn from(shared: &Shared) -> Self {
+        Self {
+            name: shared.file.clone(),
+            release: shared.release.clone(),
+            bits: shared.bits,
+        }
+    }
+}
+
+/// The files an item is brought as.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Plan(pub(super) Vec<(String, Release)>);
+pub(super) struct Plan(pub(super) Vec<Part>);
 
 impl Plan {
     /// The bytes to download.
     pub(super) fn size(&self) -> u64 {
-        self.0.iter().map(|(_, release)| release.size).sum()
+        self.0.iter().map(|part| part.release.size).sum()
     }
-}
-
-/// `kept.json` in `root`; one there is not, or that does not read, says nothing.
-fn read(root: &Path, log: &Lines) -> Kept {
-    let file = root.join(KEPT);
-    let read = localixd_fs::read_text(&file).map_err(|error| error.to_string());
-    let read = read.and_then(|text| {
-        text.map_or_else(
-            || Ok(Kept::default()),
-            |text| serde_json::from_str(&text).map_err(|error| error.to_string()),
-        )
-    });
-    read.unwrap_or_else(|error| {
-        let line = Log::new(Level::Warn, "voice.kept_unread").with("file", file.display());
-        log.write(&line.with("error", error));
-        Kept::default()
-    })
 }
 
 impl Folder {
     /// The folder at `root`, as it is on the disk.
     pub(super) fn open(root: PathBuf, manifest: Manifest, log: Lines) -> Self {
+        let kept = kept::read(&root, &log);
         Self {
-            kept: read(&root, &log),
+            known: kept.is_some(),
+            kept: kept.unwrap_or_default(),
             root,
             manifest,
             log,
@@ -99,19 +101,27 @@ impl Folder {
             VoiceItem::Shared => {
                 let shared = self.manifest.shared.iter();
                 let files = shared.filter(|shared| !self.has(&shared.file, &shared.release));
-                let files = files.map(|shared| (shared.file.clone(), shared.release.clone()));
-                Some(Plan(files.collect()))
+                Some(Plan(files.map(Part::from).collect()))
             }
             VoiceItem::Pack(id) => {
                 let pack = self.manifest.packs.iter().find(|pack| pack.id == *id)?;
-                Some(Plan(vec![(pack.file(), pack.release.clone())]))
+                Some(Plan(vec![Part {
+                    name: pack.file(),
+                    release: pack.release.clone(),
+                    bits: None,
+                }]))
+            }
+            VoiceItem::Speech => {
+                let speech = self.manifest.speech.iter();
+                let files = speech.filter(|one| !self.has(&one.file, &one.release));
+                Some(Plan(files.map(Part::from).collect()))
             }
         }
     }
 
     /// What the core starts with, where a voice can be heard; `microphone`, whether this machine
-    /// records one itself.
-    pub(super) fn found(&self, microphone: bool) -> VoiceFound {
+    /// records one itself; `speaks`, the languages a text can be said in, where one can.
+    pub(super) fn found(&self, microphone: bool, speaks: Option<Vec<LanguageCode>>) -> VoiceFound {
         let shared = self.plan(&VoiceItem::Shared).map(|plan| {
             if plan.0.is_empty() {
                 VoicePiece::Here
@@ -122,14 +132,26 @@ impl Folder {
         let packs = self.manifest.packs.iter().map(|pack| VoicePackFound {
             id: pack.id.clone(),
             languages: pack.languages.clone(),
+            ends: pack.ends.clone(),
             size: pack.release.size,
             here: self.has(&pack.file(), &pack.release),
         });
+        let files = &self.manifest.speech;
+        let size = files.iter().map(|one| one.release.size).sum();
+        let speaks = speaks.filter(|_| !files.is_empty());
+        let here = files.iter().all(|one| self.has(&one.file, &one.release));
         VoiceFound {
             shared,
             packs: packs.collect(),
             languages: self.kept.languages.clone(),
             microphone,
+            speech: speaks.map(|languages| VoiceSpeechFound {
+                size,
+                here,
+                languages,
+                model: self.manifest.speaks.clone(),
+            }),
+            hears: self.manifest.hears.clone(),
         }
     }
 
@@ -138,7 +160,7 @@ impl Folder {
         if next != self.kept {
             let text = serde_json::to_vec_pretty(&next).unwrap_or_default();
             builds::replace_private(&self.root.join(KEPT), &text)?;
-            self.kept = next;
+            (self.kept, self.known) = (next, true);
         }
         Ok(())
     }
@@ -150,30 +172,91 @@ impl Folder {
     /// [`builds::Unpacked::Io`]: nothing more of it is here than was.
     pub(super) fn put(&mut self, plan: &Plan, from: &Path) -> Result<(), builds::Unpacked> {
         let mut next = self.kept.clone();
-        for (name, release) in &plan.0 {
-            let to = self.root.join(name);
-            std::fs::rename(from.join(name), &to)
-                .map_err(|source| builds::Unpacked::Io { path: to, source })?;
+        let mut moved = Vec::new();
+        let all = plan.0.iter().try_for_each(|Part { name, release, .. }| {
+            let (from, to) = (from.join(name), self.root.join(name));
+            let io = |source| builds::Unpacked::Io {
+                path: to.clone(),
+                source,
+            };
+            let made = Made::of(&from).map_err(io)?;
+            std::fs::rename(from, &to).map_err(io)?;
+            moved.push(name);
+            next.made.insert(name.clone(), made);
             next.files
                 .insert(name.clone(), release.sha256.as_hex().to_owned());
+            Ok(())
+        });
+        let put = all.and_then(|()| self.keep(next));
+        if put.is_err() {
+            // No file is here that nothing says is.
+            for name in moved {
+                self.remove(name);
+            }
         }
-        self.keep(next)
+        put
     }
 
     /// Deletes a pack's file, forgotten first so that one half deleted is not here.
     pub(super) fn delete(&mut self, item: &VoiceItem) {
-        let VoiceItem::Pack(id) = item else {
+        let names: Vec<String> = match item {
+            VoiceItem::Shared => Vec::new(),
+            VoiceItem::Pack(id) => {
+                let packs = self.manifest.packs.iter();
+                packs
+                    .filter(|pack| pack.id == *id)
+                    .map(Pack::file)
+                    .collect()
+            }
+            VoiceItem::Speech => {
+                let speech = self.manifest.speech.iter();
+                speech.map(|one| one.file.clone()).collect()
+            }
+        };
+        let Some(first) = names.first() else {
             return;
         };
-        let Some(pack) = self.manifest.packs.iter().find(|pack| pack.id == *id) else {
-            return;
-        };
-        let name = pack.file();
         let mut next = self.kept.clone();
-        next.files.remove(&name);
+        next.forget(|name| names.contains(name));
         let kept = self.keep(next);
-        self.said(&name, kept.map_err(|error| error.to_string()));
-        self.remove(&name);
+        self.said(first, kept.map_err(|error| error.to_string()));
+        for name in names {
+            self.remove(&name);
+        }
+    }
+
+    /// The file `name` could not be read, or was nothing to hear or speak with. Where it is not what was installed it is here no
+    /// more, and its item is to be brought again: that item, and the bytes to download.
+    pub(super) fn spoilt(&mut self, name: &str) -> Option<(VoiceItem, u64)> {
+        let has = |files: &[Shared]| files.iter().any(|shared| shared.file == name);
+        let pack = (self.manifest.packs.iter()).find(|pack| pack.file() == name);
+        let item = match pack {
+            Some(pack) => VoiceItem::Pack(pack.id.clone()),
+            None if has(&self.manifest.shared) => VoiceItem::Shared,
+            None if has(&self.manifest.speech) => VoiceItem::Speech,
+            None => return None,
+        };
+        let is = match Made::of(&self.root.join(name)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                // It is not known what it is: another time it may be read.
+                self.said(name, Err(error.to_string()));
+                return None;
+            }
+            is => is.ok(),
+        };
+        // Of one whose size and digest nobody kept, that it could not be read is all that is known.
+        if !self.kept.files.contains_key(name)
+            || is.is_some() && is.as_ref() == self.kept.made.get(name)
+        {
+            return None;
+        }
+        let mut next = self.kept.clone();
+        next.forget(|one| one == name);
+        let kept = self.keep(next);
+        self.said(name, kept.map_err(|error| error.to_string()));
+        self.remove(name);
+        let size = self.plan(&item)?.size();
+        Some((item, size))
     }
 
     /// Keeps the languages the person chose.
@@ -186,7 +269,8 @@ impl Folder {
         self.said(KEPT, kept.map_err(|error| error.to_string()));
     }
 
-    /// Deletes what a daemon that ended first left half brought, and the files of an earlier list.
+    /// Deletes what a daemon that ended first left half brought, and the files of an earlier list: of this one's, those nothing says
+    /// are here, for it ended as they were moved to their place.
     pub(super) fn sweep(&mut self) {
         let entries = std::fs::read_dir(&self.root)
             .into_iter()
@@ -197,16 +281,17 @@ impl Folder {
                 builds::remove_all(&entry.path());
             }
         }
-        let shared = self.manifest.shared.iter();
+        let shared = self.manifest.shared.iter().chain(&self.manifest.speech);
         let listed: BTreeMap<String, String> = shared
             .map(|shared| (shared.file.clone(), &shared.release))
             .chain((self.manifest.packs.iter()).map(|pack| (pack.file(), &pack.release)))
             .map(|(name, release)| (name, release.sha256.as_hex().to_owned()))
             .collect();
         let mut next = self.kept.clone();
-        (next.files).retain(|name, digest| listed.get(name) == Some(digest));
+        next.forget(|name| listed.get(name) != self.kept.files.get(name));
         let before = self.kept.files.keys();
-        let gone: Vec<String> = before
+        let unsaid = listed.keys().filter(|_| self.known);
+        let gone: BTreeSet<String> = (before.chain(unsaid))
             .filter(|name| !next.files.contains_key(*name))
             .cloned()
             .collect();
@@ -238,3 +323,10 @@ impl Folder {
         }
     }
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken expectation is the test's failure"
+)]
+mod tests;

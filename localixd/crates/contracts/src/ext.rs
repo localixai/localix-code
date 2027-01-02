@@ -44,6 +44,7 @@ mod search;
 pub mod sessions;
 pub mod setups;
 pub mod sign_in;
+pub mod speech;
 pub mod terminal_events;
 pub mod terminal_frame;
 pub mod terminal_input;

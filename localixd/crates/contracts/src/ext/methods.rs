@@ -62,6 +62,7 @@ use crate::ext::sessions::{
     SessionStepResult, SessionsSinceParams, SessionsSinceResult,
 };
 use crate::ext::setups::{ScreensMendParams, ScreensSetupParams};
+use crate::ext::speech::{VoiceSayParams, VoiceSpeechParams};
 use crate::ext::terminal_input::TerminalsInputParams;
 use crate::ext::terminal_read::{
     TerminalsSnapshotResult, TerminalsTextParams, TerminalsTextResult, TerminalsWaitParams,
@@ -396,6 +397,10 @@ methods! {
     VoiceStart = "_ai.localix/voice/start": VoiceStartParams => VoiceStartResult;
     /// Ends a voice; answers its final words.
     VoiceFinish = "_ai.localix/voice/finish": VoiceParams => VoiceFinishResult;
-    /// Forgets a voice.
+    /// Forgets a voice, or says a text no further.
     VoiceCancel = "_ai.localix/voice/cancel": VoiceParams => Bare;
+    /// Brings what the machine speaks with, or deletes it.
+    VoiceSpeechSet = "_ai.localix/voice/speech": VoiceSpeechParams => VoiceState;
+    /// Says a text to this connection, in place of any it is being said.
+    VoiceSay = "_ai.localix/voice/say": VoiceSayParams => VoiceStartResult;
 }

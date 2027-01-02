@@ -1,12 +1,13 @@
 //! Speaking in place of typing (`docs/protocol.md`, "`_ai.localix/voice/*`"): the packs of
 //! languages brought to this machine, and a voice heard word by word. The files and what hears are
 //! the shell's ([`Effect::Voice`], [`Input::Voice`]); what stays here is what is brought and which
-//! languages are spoken (`shelf.rs`), and who speaks (`speaking.rs`).
+//! languages are spoken (`shelf.rs`), who speaks (`speaking.rs`), and what the machine says
+//! back (`saying.rs`).
 //!
 //! A voice is its connection's: only it gives the sound, hears the words, ends it, and it ends with
 //! the connection. One a connection, [`VOICES`] a machine, ten minutes each. The models the first
 //! voice reads stay in memory for the next and are let go [`KEPT_MS`] after the last, one due
-//! moment armed as the last ends and forgotten as another begins (E5). A voice's final words have a
+//! moment armed as the last ends and forgotten as another begins (E5); so are the nets a text is said with. A voice's final words have a
 //! deadline ([`LAST_MS`]); past it that voice alone ends. The log says that a voice ended and why,
 //! never a word or a sound of it (S7).
 //!
@@ -15,6 +16,7 @@
 
 mod call;
 mod said;
+mod saying;
 mod shelf;
 mod speaking;
 
@@ -27,12 +29,13 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, Effect, HarnessConn, Level, Log, World};
 
 pub use call::{Call, Note};
+use saying::Text;
 use shelf::Shelf;
 use speaking::Speaking;
 
 /// The most voices heard on a machine at once.
 pub const VOICES: usize = 4;
-/// How long the models stay in memory after the last voice.
+/// How long the models stay in memory after the last voice, and what speaks after the last text.
 pub const KEPT_MS: u64 = 60_000;
 /// How long a voice's final words may take.
 pub const LAST_MS: u64 = 30_000;
@@ -42,6 +45,8 @@ pub const LAST_MS: u64 = 30_000;
 pub enum Due {
     /// The models were kept long enough after the last voice.
     Idle,
+    /// What speaks was kept long enough after the last text.
+    Silent,
     /// A voice is as long as one may be.
     Long(u32),
     /// A voice's final words did not come.
@@ -58,7 +63,9 @@ pub struct Voice {
     readers: BTreeSet<ConnId>,
     /// The voices heard now, by the number what hears knows them by.
     voices: BTreeMap<u32, Speaking>,
-    /// The last number given to a bring or a voice.
+    /// The texts being said, by the number what speaks knows them by.
+    texts: BTreeMap<u32, Text>,
+    /// The last number given to a bring, a voice or a text.
     last: u32,
 }
 
@@ -73,10 +80,10 @@ impl Voice {
         }
     }
 
-    /// Whether a voice is heard now, which a daemon whose program was replaced waits for.
+    /// Whether a voice is heard or a text said now, which a daemon whose program was replaced waits for.
     #[must_use]
     pub fn speaks(&self) -> bool {
-        !self.voices.is_empty()
+        !self.voices.is_empty() || !self.texts.is_empty()
     }
 
     fn number(&mut self) -> u32 {
@@ -94,7 +101,14 @@ impl Voice {
             }
             VoiceEvent::Brought { job } => self.brought(world, job, Ok(())),
             VoiceEvent::NotBrought { job, why } => self.brought(world, job, Err(why)),
+            VoiceEvent::Spoilt { item, size } => {
+                if self.shelf.spoilt(&item, size) {
+                    world.log(Log::new(Level::Warn, "voice.spoilt"));
+                    self.tell(world);
+                }
+            }
             VoiceEvent::Said(said) => self.said(world, said),
+            VoiceEvent::Spoke(spoke) => self.spoke(world, spoke),
         }
     }
 
@@ -147,7 +161,22 @@ impl Machine for Voice {
             }
             Call::Start(asked) => self.start(world, from, asked),
             Call::Finish(asked) => self.finish(world, from, &asked.voice),
-            Call::Cancel(asked) => self.cancel(world, from, &asked.voice),
+            Call::Cancel(asked) => {
+                self.hush(world, from.conn, &asked.voice);
+                self.cancel(world, from, &asked.voice);
+            }
+            Call::Speech(asked) => {
+                if !asked.on {
+                    self.speechless(world);
+                }
+                let Self { shelf, last, .. } = self;
+                let calls = shelf.speak(asked.on, || {
+                    *last = last.wrapping_add(1);
+                    *last
+                });
+                self.changed(world, from, Ok(calls));
+            }
+            Call::Say(asked) => self.say(world, from, asked),
         }
     }
 
@@ -171,5 +200,6 @@ impl Machine for Voice {
     fn closed(&mut self, world: &mut World, conn: ConnId) {
         self.readers.remove(&conn);
         self.left(world, conn);
+        self.unheard(world, conn);
     }
 }

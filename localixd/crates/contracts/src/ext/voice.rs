@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::ext::speech::{VoiceModel, VoiceSpeech};
 use crate::ids::VoiceId;
 use crate::wire::base64::{decode, encode};
 use crate::wire::{
@@ -163,6 +164,14 @@ pub struct VoiceState {
     pub languages: Vec<LanguageCode>,
     /// Whether this machine can record the voice itself (`machine`).
     pub microphone: bool,
+    /// What it speaks with, where it can speak: absent from a daemon that cannot.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speech: Option<VoiceSpeech>,
+    /// What the packs are of.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hears: Option<VoiceModel>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -362,6 +371,12 @@ pub struct VoiceHeard {
     /// The language it is heard in, once it is known.
     #[serde(deserialize_with = "nullable")]
     pub language: Option<LanguageCode>,
+    /// How likely who speaks has finished what they say, told in the silence after it: from a half on it
+    /// is likelier than not, in every language. Left out while they speak, and for a language it was not
+    /// measured in.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<Share>,
 }
 
 /// `_ai.localix/voice/ended`: a voice ended before the client finished or cancelled it.

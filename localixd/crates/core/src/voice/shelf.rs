@@ -7,6 +7,9 @@
 //! has it, so removing a pack takes away the ones no other has. It is told and heard only while the
 //! shared files are here as well ([`Shelf::ready`]), and is kept chosen until they are.
 
+use std::collections::BTreeMap;
+
+use localixd_contracts::ext::speech::VoiceModel;
 use localixd_contracts::ext::voice::{
     LanguageCode, VoiceFault, VoiceLanguage, VoicePack, VoicePackId, VoiceStand,
 };
@@ -14,6 +17,10 @@ use localixd_contracts::hearing::{Order, Spoken};
 use localixd_contracts::wire::{Count, Open};
 
 use crate::io::{VoiceCall, VoiceFound, VoiceItem, VoicePiece};
+
+mod speech;
+
+use speech::Speech;
 
 /// Why a call cannot be done: its params name what is not here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +73,7 @@ impl At {
 struct Pack {
     id: VoicePackId,
     languages: Vec<VoiceLanguage>,
+    ends: BTreeMap<LanguageCode, u8>,
     size: u64,
     at: At,
     /// The languages to turn on once it is here.
@@ -92,6 +100,10 @@ pub(super) struct Shelf {
     shared: Option<Shared>,
     packs: Vec<Pack>,
     languages: Vec<LanguageCode>,
+    /// What the machine speaks with, all its bytes; none, this daemon was built without speaking.
+    speech: Option<Speech>,
+    /// What the packs are of.
+    hears: Option<VoiceModel>,
 }
 
 /// Adds the codes `to` does not have yet; whether it had not all of them.
@@ -115,6 +127,7 @@ impl Shelf {
         let packs = found.packs.into_iter().map(|pack| Pack {
             id: pack.id,
             languages: pack.languages,
+            ends: pack.ends,
             size: pack.size,
             at: At::found(pack.here),
             wanted: Vec::new(),
@@ -123,6 +136,8 @@ impl Shelf {
             shared: shared.map(|(size, at)| Shared { size, at }),
             packs: packs.collect(),
             languages: Vec::new(),
+            speech: found.speech.map(Speech::found),
+            hears: found.hears,
         };
         let mut chosen = found.languages;
         chosen.retain(|code| shelf.is_here(code));
@@ -168,7 +183,6 @@ impl Shelf {
             }
             At::Coming { .. } => {}
             At::Absent | At::Failed(_) => {
-                pack.wanted.clear();
                 calls.push(bring(&mut pack.at, pack.size, VoiceItem::Pack(id.clone())));
             }
         }
@@ -222,6 +236,11 @@ impl Shelf {
         Ok(vec![self.keep()])
     }
 
+    /// What the packs are of.
+    pub(super) const fn hears(&self) -> Option<&VoiceModel> {
+        self.hears.as_ref()
+    }
+
     fn keep(&self) -> VoiceCall {
         VoiceCall::Keep(self.languages.clone())
     }
@@ -230,7 +249,8 @@ impl Shelf {
     fn of_job(&mut self, job: u32) -> Option<&mut At> {
         let packs = self.packs.iter_mut().map(|pack| &mut pack.at);
         let shared = self.shared.iter_mut().map(|shared| &mut shared.at);
-        packs.chain(shared).find(|at| at.is_job(job))
+        let speech = self.speech.iter_mut().map(|speech| &mut speech.at);
+        packs.chain(shared).chain(speech).find(|at| at.is_job(job))
     }
 
     /// Bytes of a bring came; whether that is news.
@@ -246,12 +266,46 @@ impl Shelf {
         job: u32,
         ended: Result<(), VoiceFault>,
     ) -> Option<Vec<VoiceCall>> {
+        if ended.is_err() {
+            // Asked for again, it is with the languages it is asked for with.
+            let fell = self.packs.iter_mut().filter(|pack| pack.at.is_job(job));
+            fell.for_each(|pack| pack.wanted.clear());
+        }
         *self.of_job(job)? = ended.map_or_else(At::Failed, |()| At::Ready);
         let mut chosen = false;
         for pack in self.packs.iter_mut().filter(|pack| pack.at == At::Ready) {
             chosen |= join(&mut self.languages, std::mem::take(&mut pack.wanted));
         }
         Some(chosen.then(|| self.keep()).into_iter().collect())
+    }
+
+    /// An item that is here is not as it was installed, and is to be brought again at the next word for it, all `size` bytes; whether
+    /// that is news. The languages that were on are on once it is here.
+    pub(super) fn spoilt(&mut self, item: &VoiceItem, size: u64) -> bool {
+        let at = match item {
+            VoiceItem::Shared => self.shared.as_mut().map(|shared| {
+                shared.size = size;
+                &mut shared.at
+            }),
+            VoiceItem::Pack(id) => {
+                let pack = self.packs.iter_mut().find(|pack| pack.id == *id);
+                pack.map(|pack| &mut pack.at)
+            }
+            VoiceItem::Speech => self.speech.as_mut().map(|speech| &mut speech.at),
+        };
+        let Some(at) = at.filter(|at| **at == At::Ready) else {
+            return false;
+        };
+        *at = At::Failed(VoiceFault::Damaged);
+        let was = std::mem::take(&mut self.languages);
+        let (on, off) = was.into_iter().partition(|code| self.is_here(code));
+        self.languages = on;
+        if let VoiceItem::Pack(id) = item
+            && let Some(pack) = self.packs.iter_mut().find(|pack| pack.id == *id)
+        {
+            pack.wanted = off;
+        }
+        true
     }
 
     /// What may be spoken now, each language by the pack that has the most of the chosen ones (the
@@ -268,6 +322,7 @@ impl Shelf {
                 Some(Spoken {
                     code: code.clone(),
                     file: format!("{}.tzf", pack.id),
+                    ends: pack.ends.get(code).copied(),
                 })
             })
             .collect();

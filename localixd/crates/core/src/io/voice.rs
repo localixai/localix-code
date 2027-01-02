@@ -3,8 +3,12 @@
 //! (`localixd_contracts::hearing`). A bring and a voice are numbered by the core, so a word about
 //! one that was let go is known for what it is and passed by.
 
+use std::collections::BTreeMap;
+
+use localixd_contracts::ext::speech::VoiceModel;
 use localixd_contracts::ext::voice::{LanguageCode, VoiceFault, VoiceLanguage, VoicePackId};
 use localixd_contracts::hearing::{Order, Said};
+use localixd_contracts::saying::{SayOrder, Spoke};
 
 /// What the shell found of speaking on this machine at start.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -17,6 +21,23 @@ pub struct VoiceFound {
     pub languages: Vec<LanguageCode>,
     /// Whether this machine can record a voice itself.
     pub microphone: bool,
+    /// What it speaks with; none, this daemon was built without speaking.
+    pub speech: Option<VoiceSpeechFound>,
+    /// What the packs are of.
+    pub hears: Option<VoiceModel>,
+}
+
+/// What the machine speaks with, as the shell found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceSpeechFound {
+    /// How many bytes it is to download, here or not.
+    pub size: u64,
+    /// Whether it is here.
+    pub here: bool,
+    /// The languages it speaks well.
+    pub languages: Vec<LanguageCode>,
+    /// What it is.
+    pub model: Option<VoiceModel>,
 }
 
 /// Whether something is on this machine.
@@ -38,6 +59,8 @@ pub struct VoicePackFound {
     pub id: VoicePackId,
     /// Its languages.
     pub languages: Vec<VoiceLanguage>,
+    /// Those it can be asked of whether who speaks has finished ([`Spoken::ends`](localixd_contracts::hearing::Spoken)).
+    pub ends: BTreeMap<LanguageCode, u8>,
     /// How many bytes it is to download, here or not.
     pub size: u64,
     /// Whether it is here.
@@ -51,6 +74,8 @@ pub enum VoiceItem {
     Shared,
     /// A pack of languages.
     Pack(VoicePackId),
+    /// What the machine speaks with.
+    Speech,
 }
 
 /// What the core asks of the shell.
@@ -63,12 +88,14 @@ pub enum VoiceCall {
         /// What.
         item: VoiceItem,
     },
-    /// Bring an item no further; a pack's file is deleted.
+    /// Bring an item no further; a pack's file and what speaks are deleted.
     Drop(VoiceItem),
     /// Keep the languages the person chose.
     Keep(Vec<LanguageCode>),
     /// Ask it of what hears.
     Hear(Order),
+    /// Ask it of what speaks.
+    Say(SayOrder),
 }
 
 /// What the shell tells the core.
@@ -95,6 +122,15 @@ pub enum VoiceEvent {
         /// Why.
         why: VoiceFault,
     },
+    /// What is here was not as it was installed: its item has to be brought again.
+    Spoilt {
+        /// What.
+        item: VoiceItem,
+        /// The bytes to download for it.
+        size: u64,
+    },
     /// Something was said of a voice.
     Said(Said),
+    /// Something came of a text that is being said.
+    Spoke(Spoke),
 }

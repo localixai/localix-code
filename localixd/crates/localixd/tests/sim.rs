@@ -136,7 +136,7 @@ async fn run(seed: u64) -> (Log, Duration, bool) {
 #[tokio::test(start_paused = true)]
 async fn the_shell_on_a_paused_clock_runs_one_seed_one_way() {
     for seed in 0..16 {
-        let (first, took, exited) = run(seed).await;
+        let (first, took, exited) = Box::pin(run(seed)).await;
         assert!(
             exited,
             "seed {seed}: the shell ended before the core's exit"
@@ -156,7 +156,7 @@ async fn the_shell_on_a_paused_clock_runs_one_seed_one_way() {
             took >= Duration::from_secs(1),
             "seed {seed}: the virtual clock moved ({took:?})"
         );
-        let (again, took_again, _) = run(seed).await;
+        let (again, took_again, _) = Box::pin(run(seed)).await;
         assert_eq!(first, again, "seed {seed}: the same seed gave another run");
         assert_eq!(took, took_again);
     }

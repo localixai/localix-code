@@ -4,6 +4,7 @@
 
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::notifications::{Notify as _, VoiceAudioNote};
+use localixd_contracts::ext::speech::{VoiceSayParams, VoiceSpeechParams};
 use localixd_contracts::ext::voice::{
     VoiceAddParams, VoiceAudio, VoiceLanguagesParams, VoiceParams, VoiceRemoveParams,
     VoiceStartParams,
@@ -30,6 +31,10 @@ pub enum Call {
     Finish(VoiceParams),
     /// `_ai.localix/voice/cancel`.
     Cancel(VoiceParams),
+    /// `_ai.localix/voice/speech`.
+    Speech(VoiceSpeechParams),
+    /// `_ai.localix/voice/say`.
+    Say(VoiceSayParams),
 }
 
 impl Family for Call {
@@ -42,6 +47,8 @@ impl Family for Call {
             "_ai.localix/voice/start" => params(asked).map(Self::Start),
             "_ai.localix/voice/finish" => params(asked).map(Self::Finish),
             "_ai.localix/voice/cancel" => params(asked).map(Self::Cancel),
+            "_ai.localix/voice/speech" => params(asked).map(Self::Speech),
+            "_ai.localix/voice/say" => params(asked).map(Self::Say),
             _ => return Parsed::Other(asked),
         })
     }
@@ -55,6 +62,8 @@ impl Family for Call {
             Self::Start(_) => "_ai.localix/voice/start",
             Self::Finish(_) => "_ai.localix/voice/finish",
             Self::Cancel(_) => "_ai.localix/voice/cancel",
+            Self::Speech(_) => "_ai.localix/voice/speech",
+            Self::Say(_) => "_ai.localix/voice/say",
         }
     }
 }
@@ -68,7 +77,9 @@ impl Touches for Call {
             | Self::Languages(_)
             | Self::Start(_)
             | Self::Finish(_)
-            | Self::Cancel(_) => Touched::NOTHING,
+            | Self::Cancel(_)
+            | Self::Speech(_)
+            | Self::Say(_) => Touched::NOTHING,
         }
     }
 }

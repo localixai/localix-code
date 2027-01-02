@@ -4,6 +4,47 @@ Every change a person who runs localixd would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2027-01-02
+
+### Added
+
+- localixd can speak. A client has it say a text, by a woman's or a man's voice, and gets the sound back a
+  sentence at a time (`_ai.localix/voice/say`). It is worked out on this machine, in some thirty languages:
+  what it needs is one download of 398 MB from its makers, which localixd makes small on your machine and keeps
+  as 70 MB, brought and removed when you choose (`voice/speech`). On a Mac the first word is ready in two to
+  three tenths of a second: a long first sentence is begun before all of it is worked out, and what speaks stays in
+  memory for a minute after the last text. No text leaves the machine for it or is kept.
+- Where speaking stands also says what each model is, who made it, its licence and the page it comes from
+  (`voice/read`), and which languages the machine speaks.
+- In the silence after somebody has spoken localixd tells how likely they have finished (`done` of `voice/heard`), by
+  the sound and the words. A client can then send at once what is finished and wait for who is thinking. It does so in
+  English, Russian, Ukrainian, Spanish, Italian and Portuguese.
+- A language and the voice that speaks, asked for together, come one after the other: the language first, a tenth of
+  the download, so that you can speak while the rest is on its way.
+
+### Changed
+
+- localixd hears a voice with an engine of its own, the one it speaks with. On a Mac the words come with less
+  than half the processor's work, and the last of them are there as you stop. As you speak they change less than
+  half as often in Russian, Spanish and Swedish, and as often as before in English. The packs of languages are the
+  same files. A single word such as "yes" is no longer missed after a silence.
+- The localixd executable is under the MIT License again, as its code is: nothing in it is under the GPL. There is
+  one build of localixd, and it hears: the feature `voice` is gone.
+
+### Fixed
+
+- On Linux with an x86-64 processor a text took many times as long to be spoken as it had to.
+- Speaking for long without a pause no longer loses a word or writes it twice every twenty seconds, and a word of
+  a tenth of a second is heard, whether you stop at once after it or wait.
+- Whether you have finished is told of all your words. It could be told while the last of them were still to come,
+  and a client that sends what is finished sent it without them.
+- A pack or voice given up while it was made small could leave tens of megabytes in localixd's folder until the next start,
+  and one that could not be put in its place, or whose install the daemon's end cut short, left them for good.
+- A pack or voice whose file was cut short or changed on the disk stayed "ready" and never worked again. Each file is held
+  to what was installed as it is read; one that is not so is shown as damaged, and asked for again it alone is downloaded.
+- Removing a language while somebody speaks no longer ends what they are saying.
+- A download that failed no longer leaves the signed address it was sent on to in the log.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added

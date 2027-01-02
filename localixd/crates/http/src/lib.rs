@@ -19,7 +19,7 @@ pub use fetch::{Client, Seen};
 
 use std::path::PathBuf;
 
-/// Why a fetch failed. Each names the address, for the person to read.
+/// Why a fetch failed. Each names the address, for the person to read, without what it may be signed with.
 #[derive(Debug, thiserror::Error)]
 pub enum HttpError {
     /// Not an address that may be fetched.

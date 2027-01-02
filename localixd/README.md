@@ -154,7 +154,8 @@ localixd acp --machine <device>
   holds no place, and one past the limit is refused saying so (`-32015`).
 - **Speak in place of typing.** A client sends what its microphone hears, or asks for the one of the
   machine, and gets the words back as you say them. They are heard on the machine, by localixd itself, with
-  packs of languages you add; no sound and no word leaves it or is kept
+  packs of languages you add; no sound and no word leaves it or is kept. It can answer aloud too, by a
+  woman's or a man's voice, in some thirty languages, worked out on the machine
   ([docs/protocol.md](docs/protocol.md)).
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
   and every agent that takes `http` MCP servers reaches it as a server on this machine (one that
@@ -282,11 +283,6 @@ says what it runs and how a release is made. Changes are listed in [CHANGELOG.md
 
 ## License
 
-The code here is under the MIT License, [LICENSE](LICENSE), and so are the client SDKs. The
-executable we release is under the GNU General Public License, version 3 or later
-([LICENSE-GPL](LICENSE-GPL)): it links [tinyasr](https://github.com/dkaraush/tinyasr), which hears a
-voice and is under that licence. Its source is this folder at the version's tag
-(`localixd-v<version>`). A build without it,
-`cargo build --release -p localixd --no-default-features`, links none of that code and hears no
-voice. The licences of all the code the executable links are in `THIRD_PARTY_NOTICES.txt` and printed
-by `localixd licenses`. Made by [Localix Lab](https://localix.ai).
+MIT, [LICENSE](LICENSE): the code here, the executable we release and the client SDKs. The licences of
+all the code the executable links are in `THIRD_PARTY_NOTICES.txt` and printed by `localixd licenses`;
+none of them asks more than that its notice goes along. Made by [Localix Lab](https://localix.ai).

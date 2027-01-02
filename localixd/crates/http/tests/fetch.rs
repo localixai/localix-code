@@ -101,6 +101,50 @@ async fn follows_a_redirect_on_this_machine_and_refuses_one_to_another() {
     );
 }
 
+/// C7: what an address is signed with is as good as a password, and where it failed is read in the log without it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failure_never_says_what_its_address_was_signed_with() {
+    let to = |location: &str| Reply {
+        status: 302,
+        headers: vec![("location".to_owned(), location.to_owned())],
+        body: Vec::new(),
+        delay: Duration::ZERO,
+    };
+    let routes = [
+        ("/large", to("/build?X-Amz-Signature=5ec2e7#part")),
+        ("/build?X-Amz-Signature=5ec2e7", ok("x".repeat(100))),
+        // Nobody listens there.
+        (
+            "/gone",
+            to("http://me:5ec2e7@127.0.0.1:1/build?X-Amz-Signature=5ec2e7"),
+        ),
+        (
+            "/away",
+            to("http://example.com/build?X-Amz-Signature=5ec2e7"),
+        ),
+    ];
+    let base = serve(routes.into()).await.base;
+    for (path, says) in [
+        ("/large", format!("{base}/build is larger than")),
+        ("/gone", "http://127.0.0.1:1/build: ".to_owned()),
+        (
+            "/away",
+            "http://example.com/build is not an address".to_owned(),
+        ),
+        (
+            "/none?X-Amz-Signature=5ec2e7",
+            format!("{base}/none answered 404"),
+        ),
+    ] {
+        let fell = client()
+            .get(&format!("{base}{path}"), 64)
+            .await
+            .unwrap_err();
+        assert!(fell.to_string().starts_with(&says), "{fell}");
+        assert!(!format!("{fell:?}").contains("5ec2e7"), "{fell:?}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_download_matching_its_pin_is_kept_one_that_does_not_leaves_nothing() {
     let build = b"#!/bin/sh\necho installed-agent\n".to_vec();

@@ -16,6 +16,7 @@ use localixd_contracts::ids::VoiceId;
 use localixd_contracts::wire::Open;
 
 use super::said::refused;
+use super::saying::let_go;
 use super::{Due, KEPT_MS, LAST_MS, VOICES, Voice, ask};
 use crate::access::refusal;
 use crate::io::VoiceCall;
@@ -167,6 +168,7 @@ impl Voice {
         for number in over {
             self.stop(world, number, VoiceEnd::Broken);
         }
+        self.regranted_texts(world);
     }
 
     /// What was said of a voice; of one that was let go, it is nobody's.
@@ -178,6 +180,7 @@ impl Voice {
                 open,
                 level,
                 language,
+                done,
             } => {
                 if let Some(voice) = self.voices.get(&voice) {
                     let heard = VoiceHeard {
@@ -186,6 +189,7 @@ impl Voice {
                         open,
                         level,
                         language,
+                        done,
                     };
                     world.tell([voice.conn], VoiceHeardNote::NAME, &heard);
                 }
@@ -219,6 +223,7 @@ impl Voice {
                 order(world, Order::LetGo);
                 world.log(Log::new(Level::Info, "voice.models_let_go"));
             }
+            Due::Silent => let_go(world),
             Due::Long(number) => self.stop(world, number, VoiceEnd::TooLong),
             Due::Last(number) => self.stop(world, number, VoiceEnd::Broken),
         }
@@ -277,7 +282,7 @@ fn order(world: &mut World, order: Order) {
     ask(world, [VoiceCall::Hear(order)]);
 }
 
-fn arm(world: &mut World, after_ms: u64, due: Due) {
+pub(super) fn arm(world: &mut World, after_ms: u64, due: Due) {
     let at = world.now().after(Duration::from_millis(after_ms));
     world.arm(at, machine::Due::Voice(due));
 }

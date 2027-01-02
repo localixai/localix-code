@@ -198,13 +198,139 @@ async fn a_pack_removed_while_it_comes_never_appears() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_daemon_built_without_hearing_says_so_and_brings_nothing() {
-    let rig = Rig::deaf().await;
+async fn what_speaks_is_brought_whole_says_a_text_and_is_deleted() {
+    let mut rig = Rig::start().await;
     let mut me = rig.client().await;
-    let add = json!({ "pack": "en-ru", "languages": ["en"] });
-    let state = ask(&mut me, "add", add).await;
-    let unsupported = json!({ "at": "failed", "why": "unsupported" });
-    assert_eq!(state["engine"], unsupported);
-    assert_eq!(pack(&state), &json!({ "at": "absent" }));
-    assert_eq!(rig.files(), Vec::<String>::new());
+    let state = ask(&mut me, "speech", json!({ "on": true })).await;
+    assert_eq!(state["speech"]["state"]["at"], "coming");
+    let ready = json!({ "at": "ready" });
+    until(&mut me, |state| state["speech"]["state"] == ready).await;
+    rig.holds(&["kept.json", "one.onnx", "two.json"]).await;
+
+    let words = |text: &str| json!({ "text": text, "speaker": "male", "language": "en" });
+    let voice = ask(&mut me, "say", words("ab")).await["voice"].clone();
+    let sound = me.told("_ai.localix/voice/spoke").await;
+    assert_eq!(sound, json!({ "voice": voice, "data": "YWI=" }));
+    let over = me.told("_ai.localix/voice/spoken").await;
+    assert_eq!(over, json!({ "voice": voice, "why": null }));
+    ask(&mut me, "say", words("mute")).await;
+    assert_eq!(me.told("_ai.localix/voice/spoken").await["why"], "broken");
+
+    // It is still here after a restart, and gone once it is not wanted.
+    rig.restart().await;
+    let mut me = rig.client().await;
+    let state = ask(&mut me, "read", json!({})).await;
+    assert_eq!(state["speech"]["state"], ready);
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    rig.holds(&["kept.json"]).await;
+}
+
+/// The first word is waited for, and what hears it is a tenth of what speaks: the line is its own till it is here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_hears_is_brought_before_what_speaks() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    rig.server.hold(true);
+    let add = json!({ "pack": "en-ru", "languages": ["ru"] });
+    ask(&mut me, "add", add).await;
+    let state = ask(&mut me, "speech", json!({ "on": true })).await;
+    assert_eq!(state["speech"]["state"]["at"], "coming", "it is on its way");
+    let coming = |state: &Value| pack(state)["got"].as_u64().is_some_and(|got| got > 0);
+    until(&mut me, coming).await;
+    let speech = "/one.onnx.gz".to_owned();
+    assert!(!rig.server.asked().contains(&speech));
+    rig.server.hold(false);
+    let ready = json!({ "at": "ready" });
+    until(&mut me, |state| state["speech"]["state"] == ready).await;
+    assert!(rig.server.asked().contains(&speech));
+
+    // One that is let go while it waits is not brought after all.
+    ask(&mut me, "remove", json!({ "pack": "en-ru" })).await;
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    let before = rig.server.asked().len();
+    rig.server.hold(true);
+    ask(
+        &mut me,
+        "add",
+        json!({ "pack": "en-ru", "languages": ["ru"] }),
+    )
+    .await;
+    ask(&mut me, "speech", json!({ "on": true })).await;
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    rig.server.hold(false);
+    until(&mut me, |state| *pack(state) == ready).await;
+    rig.nothing_coming().await;
+    assert!(!rig.server.asked()[before..].contains(&speech));
+}
+
+/// A file that is cut short, changed or gone is not spoken with: it is brought again, it alone, at the next word for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_speaks_and_is_not_as_it_was_installed_is_brought_again_when_asked() {
+    let mut rig = Rig::start().await;
+    let mut me = rig.client().await;
+    let speech = |on: bool| json!({ "on": on });
+    let ready = json!({ "at": "ready" });
+    ask(&mut me, "speech", speech(true)).await;
+    until(&mut me, |state| state["speech"]["state"] == ready).await;
+    let mut other = server::PACK.to_vec();
+    other[7] ^= 1;
+    for old in [false, true] {
+        if old {
+            // As one before it kept it, with no word of what was installed.
+            rig.holds(&["kept.json", "one.onnx", "two.json"]).await;
+            let mut kept: Value = serde_json::from_slice(&rig.file("kept.json")).unwrap();
+            kept.as_object_mut().unwrap().remove("made").unwrap();
+            rig.spoil("kept.json", Some(kept.to_string().as_bytes()));
+            rig.restart().await;
+            me = rig.client().await;
+            let state = ask(&mut me, "read", json!({})).await;
+            assert_eq!(state["speech"]["state"], ready);
+            assert_eq!(rig.read("one.onnx").await.unwrap(), server::PACK);
+        }
+        for spoilt in [Some(&b""[..]), Some(&server::PACK[..9]), Some(&other), None] {
+            rig.spoil("one.onnx", spoilt);
+            // Where it is not known what it was, it is read, and is no net.
+            let unknown = spoilt.filter(|all| old && all.is_empty());
+            assert_eq!(rig.read("one.onnx").await.as_deref(), unknown);
+            if unknown.is_some() {
+                rig.damaged("one.onnx").await;
+            }
+            let failed = json!({ "at": "failed", "why": "damaged" });
+            until(&mut me, |state| state["speech"]["state"] == failed).await;
+            assert!(!rig.files().contains(&"one.onnx".to_owned()));
+            let before = rig.server.asked().len();
+            ask(&mut me, "speech", speech(true)).await;
+            until(&mut me, |state| state["speech"]["state"] == ready).await;
+            assert_eq!(rig.server.asked()[before..], ["/one.onnx.gz"]);
+            assert_eq!(rig.read("one.onnx").await.unwrap(), server::PACK);
+        }
+    }
+}
+
+/// The languages that were on are on once the pack is here again, and a file that is as it was is left alone, whatever was said of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pack_that_is_not_as_it_was_installed_is_brought_again_with_its_languages() {
+    let rig = Rig::start().await;
+    let mut me = rig.client().await;
+    bring(&mut me).await;
+    rig.damaged("shared.bin").await;
+    rig.spoil("en-ru.tzf", Some(b"no pack"));
+    assert_eq!(rig.read("en-ru.tzf").await, None);
+    let failed = json!({ "at": "failed", "why": "damaged" });
+    let state = until(&mut me, |state| *pack(state) == failed).await;
+    assert_eq!(state["engine"], json!({ "at": "ready" }));
+    assert_eq!(state["languages"], json!([]));
+    let again = json!({ "pack": "en-ru", "languages": ["ru"] });
+    ask(&mut me, "add", again.clone()).await;
+    let on = json!(["en", "ru"]);
+    until(&mut me, |state| state["languages"] == on).await;
+    assert_eq!(rig.read("en-ru.tzf").await.unwrap(), server::PACK);
+
+    // What every pack needs comes at a word for any of them.
+    rig.spoil("shared.bin", None);
+    assert_eq!(rig.read("shared.bin").await, None);
+    until(&mut me, |state| state["engine"] == failed).await;
+    ask(&mut me, "add", again).await;
+    until(&mut me, |state| state["languages"] == on).await;
+    assert!(rig.read("shared.bin").await.is_some());
 }

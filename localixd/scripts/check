@@ -79,14 +79,6 @@ if [ "$clean" = yes ] && [ -d target/debug ]; then
   fi
 fi
 
-# A daemon built without hearing links none of the GPL code (README.md, "License"): the licences of
-# its graph, each crate with its own, name no GPL but as one of a choice (`MIT OR ... OR LGPL`).
-without_voice() {
-  graph=$(cargo tree --locked -p localixd --no-default-features -e normal --target all \
-    --prefix none --format '{p} {l}') || return 1
-  ! printf '%s\n' "$graph" | grep -E 'GPL|tinyasr|localixd-voice' | grep -v ' OR '
-}
-
 for check in $checks; do
   case $check in
     # install.sh and every script here (shellcheck is PATH's).
@@ -98,11 +90,7 @@ for check in $checks; do
       run shell shellcheck install.sh $(find scripts -type f | LC_ALL=C sort)
       ;;
     fmt) run fmt cargo fmt --all --check ;;
-    # And the daemon without its one feature, which nothing else builds.
-    clippy)
-      run clippy cargo clippy --workspace --all-targets --locked -- -D warnings
-      run clippy cargo clippy -p localixd --no-default-features --locked -- -D warnings
-      ;;
+    clippy) run clippy cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     # The layer rules alone: R1-R5, P1, D1 (crates/localixd/tests/layers.rs).
     layers) run layers cargo test --locked -p localixd --test layers ;;
     test)
@@ -129,7 +117,6 @@ for check in $checks; do
       [ "$have" = "cargo-deny $deny_version" ] ||
         echo "check: the gate is written for cargo-deny $deny_version; this is ${have:-no cargo-deny}" >&2
       run deny cargo deny --locked check
-      run deny-mit without_voice
       ;;
     # THIRD_PARTY_NOTICES.txt is what Cargo.lock gives (scripts/notices, cargo-about).
     notices) run notices scripts/notices --check ;;

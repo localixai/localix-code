@@ -4,16 +4,16 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
-use std::path::Path;
 use std::time::Duration;
 
 use localixd::adapters::{Accepted, Adapters, Mailbox};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::{Queues, StoreLink};
-use localixd::voice::{Ears, Lines, Say, Voice};
+use localixd::voice::{Ears, Installed, Lines, Say, Tell, Voice};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{Came, Core, Input};
+use localixd_nets::files::{Files as _, Source};
 use localixd_store::SqliteStore;
 use localixd_testkit::boot;
 use serde_json::{Value, json};
@@ -22,15 +22,16 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use super::WITHIN;
-use super::fake::Fake;
+use super::fake::{Fake, Parrot};
 use super::server::{PACK, PACK_PATH, Server};
 use super::wire::Client;
 
 pub(crate) struct Rig {
     home: tempfile::TempDir,
     list: String,
-    hears: bool,
     shell: Option<(Mailbox, JoinHandle<()>)>,
+    /// Its files, as what hears and speaks reads them.
+    installed: Option<Installed>,
     pub(crate) server: Server,
 }
 
@@ -60,22 +61,18 @@ fn with(mut entry: Value, more: &Value) -> Value {
     entry
 }
 
+/// A file that is not zipped where it is.
+const PLAIN: &[u8] = b"as its authors have it";
+
 impl Rig {
     /// A daemon that hears with the fake.
     pub(crate) async fn start() -> Self {
-        Self::hearing(true).await
-    }
-
-    /// One built without hearing.
-    pub(crate) async fn deaf() -> Self {
-        Self::hearing(false).await
-    }
-
-    async fn hearing(hears: bool) -> Self {
         let (pack, shared) = (gzipped(PACK), gzipped(b"what every pack needs"));
         let routes = BTreeMap::from([
             (PACK_PATH.to_owned(), pack.clone()),
             ("/shared.bin.gz".to_owned(), shared.clone()),
+            ("/one.onnx.gz".to_owned(), pack.clone()),
+            ("/two.json".to_owned(), PLAIN.to_vec()),
         ]);
         let server = Server::start(routes).await;
         let base = &server.base;
@@ -84,12 +81,14 @@ impl Rig {
         let list = json!({
             "shared": [with(listed(base, "/shared.bin.gz", &shared), &json!({ "file": "shared.bin" }))],
             "packs": [with(listed(base, PACK_PATH, &pack), &json!({ "id": "en-ru", "languages": languages }))],
+            "speech": [with(listed(base, "/one.onnx.gz", &pack), &json!({ "file": "one.onnx" })),
+                       with(listed(base, "/two.json", PLAIN), &json!({ "file": "two.json" }))],
         });
         let mut rig = Self {
             home: tempfile::tempdir().unwrap(),
             list: list.to_string(),
-            hears,
             shell: None,
+            installed: None,
             server,
         };
         rig.serve();
@@ -102,12 +101,14 @@ impl Rig {
         let store = SqliteStore::open(&home.join("daemon.db")).unwrap();
         let store = StoreLink::start(store, Queues::Kept);
         let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
-        let hears = self.hears;
-        let ears = |_: &Path, say: Say, _: Lines| {
-            hears.then(|| Ears {
+        let given = &mut self.installed;
+        let ears = |files: Installed, (say, tell): (Say, Tell), _: Lines| {
+            *given = Some(files);
+            Ears {
                 hearing: Box::new(Fake::start(say)),
                 microphone: false,
-            })
+                saying: Some(Box::new(Parrot(tell))),
+            }
         };
         adapters.serve_voice(|events| {
             Voice::start((home, &self.list, Lines::new(|_| {})), ears, events)
@@ -162,6 +163,32 @@ impl Rig {
 
     pub(crate) fn file(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.home.path().join("voice").join(name)).unwrap()
+    }
+
+    /// Puts other bytes in the place of a file's; none, it is deleted.
+    pub(crate) fn spoil(&self, name: &str, bytes: Option<&[u8]>) {
+        let file = self.home.path().join("voice").join(name);
+        match bytes {
+            Some(bytes) => std::fs::write(file, bytes).unwrap(),
+            None => std::fs::remove_file(file).unwrap(),
+        }
+    }
+
+    /// A file as what speaks reads it, which says so where it cannot; none then.
+    pub(crate) async fn read(&self, name: &'static str) -> Option<Vec<u8>> {
+        let files = self.installed.clone().unwrap();
+        let read = tokio::task::spawn_blocking(move || {
+            let read = files.open(name).and_then(Source::whole);
+            read.inspect_err(|_| files.damaged(name)).ok()
+        });
+        read.await.unwrap()
+    }
+
+    /// What speaks says that it cannot read a file.
+    pub(crate) async fn damaged(&self, name: &'static str) {
+        let files = self.installed.clone().unwrap();
+        let said = tokio::task::spawn_blocking(move || files.damaged(name));
+        said.await.unwrap();
     }
 
     /// Who may enter the folder.

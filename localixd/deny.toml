@@ -51,11 +51,6 @@ allow = [
   # that an altered source say so, no more than BSD-3-Clause asks.
   "bzip2-1.0.6",
 ]
-# The recogniser alone (`localixd-voice`, 2026-12-29), and by its name, so no other crate brings the
-# licence in unseen: the executable that links it is given away under GPL-3.0-or-later whole
-# (README.md, "License"). A build without the feature `voice` has none of it, which `scripts/check`'s
-# `deny` holds.
-exceptions = [{ crate = "tinyasr", allow = ["GPL-3.0-or-later"] }]
 
 [bans]
 multiple-versions = "warn"
@@ -66,8 +61,5 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The lab's own crates, and the recogniser, which has no release on crates.io (pinned by revision).
-allow-git = [
-  "https://github.com/localixai/flowschema",
-  "https://github.com/dkaraush/tinyasr",
-]
+# The lab's own crates.
+allow-git = ["https://github.com/localixai/flowschema"]

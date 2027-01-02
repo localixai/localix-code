@@ -34,9 +34,6 @@ ignore-dev-dependencies = true
 # Our own crates (`publish = false`) are the daemon, not a third party.
 private = { ignore = true }
 
-# The one crate deny.toml lets in by an exception of its own (`[licenses] exceptions`).
-tinyasr.accepted = ["GPL-3.0-or-later"]
-
 # ghostty-vt-sys (Apache-2.0) links libghostty-vt into the binary statically, and that library is
 # MIT under its own copyright (`LICENSE-GHOSTTY` in the crate): both texts ship.
 [ghostty-vt-sys.clarify]

@@ -318,7 +318,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "code-server"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1900,7 +1900,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "ed25519-dalek",
  "relay-domain",
@@ -1909,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "relay-crypto"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1926,7 +1926,7 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "ed25519-dalek",
  "hkdf",
@@ -1937,7 +1937,7 @@ dependencies = [
 
 [[package]]
 name = "relay-http"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1959,7 +1959,7 @@ dependencies = [
 
 [[package]]
 name = "relay-issuer"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "relay-application",
  "reqwest 0.12.28",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "relay-loadgen"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1986,7 +1986,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1994,7 +1994,7 @@ dependencies = [
 
 [[package]]
 name = "relay-postgres"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -2006,7 +2006,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "p256",
@@ -2019,7 +2019,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -2497,7 +2497,7 @@ dependencies = [
 
 [[package]]
 name = "server-rules"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2509,14 +2509,14 @@ dependencies = [
 
 [[package]]
 name = "session-application"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "session-domain",
 ]
 
 [[package]]
 name = "session-crypto"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2528,11 +2528,11 @@ dependencies = [
 
 [[package]]
 name = "session-domain"
-version = "0.8.1"
+version = "0.8.2"
 
 [[package]]
 name = "session-http"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "axum",
  "hyper",
@@ -2547,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "session-memory"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2556,7 +2556,7 @@ dependencies = [
 
 [[package]]
 name = "session-postgres"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2568,7 +2568,7 @@ dependencies = [
 
 [[package]]
 name = "session-upstream"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "reqwest 0.12.28",
@@ -2585,7 +2585,7 @@ dependencies = [
 
 [[package]]
 name = "session-wire"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -2626,7 +2626,7 @@ dependencies = [
 
 [[package]]
 name = "shared-jws"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64 0.23.1",
  "rsa",
@@ -2635,7 +2635,7 @@ dependencies = [
 
 [[package]]
 name = "shared-postgres"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "sqlx",
 ]

@@ -87,7 +87,7 @@ impl Adapters {
         &mut self,
         start: impl FnOnce(
             tokio::sync::mpsc::Sender<localixd_core::VoiceEvent>,
-        ) -> (Option<crate::voice::Voice>, localixd_core::VoiceFound),
+        ) -> (crate::voice::Voice, localixd_core::VoiceFound),
     ) {
         self.voice.serve(start);
     }

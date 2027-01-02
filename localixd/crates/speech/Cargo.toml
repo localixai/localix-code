@@ -1,0 +1,26 @@
+[package]
+name = "localixd-speech"
+description = "A text spoken on this machine: the nets of a voice, computed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+localixd-nets = { path = "../nets" }
+bytemuck.workspace = true
+memmap2.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[[test]]
+name = "spoken"
+path = "tests/spoken.rs"
+
+[lints]
+workspace = true

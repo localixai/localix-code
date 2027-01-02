@@ -9,6 +9,8 @@
     reason = "test code: a broken expectation is the test's failure"
 )]
 
+#[path = "voice/aloud.rs"]
+mod aloud;
 #[path = "voice/ends.rs"]
 mod ends;
 #[path = "voice/packs.rs"]

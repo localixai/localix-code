@@ -32,6 +32,18 @@ pub(super) const VOICE: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/voice/cancel",
-        done("nothing kept; one that is gone is no error"),
+        done("nothing kept; one that is gone is no error; a text too"),
+    ),
+    (
+        "_ai.localix/voice/speech",
+        done(
+            "answered at once; the files the daemon's own list pins, `voice/changed` as they come",
+        ),
+    ),
+    (
+        "_ai.localix/voice/say",
+        done(
+            "one a connection, the one before ended; `voice/spoke` a sentence at a time, then `voice/spoken`",
+        ),
     ),
 ];

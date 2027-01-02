@@ -170,7 +170,7 @@ impl Client {
                     .and_then(|request| agent.run(request)),
             };
             let response = answered.map_err(|source| HttpError::Transport {
-                url: url.clone(),
+                url: address.shown(),
                 source: Box::new(source),
             })?;
             let status = response.status().as_u16();

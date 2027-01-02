@@ -4,9 +4,9 @@
 use std::sync::{Arc, OnceLock};
 
 use localixd_contracts::ext::voice::VoiceEnd;
-use tinyasr::Vad;
 
 use crate::fault::Fell;
+use crate::pauses::Pauses;
 use crate::speech::Speech;
 
 /// Samples in a second of what the models hear.
@@ -31,13 +31,6 @@ const ASKED: usize = 30 * SECOND;
 #[derive(Clone, Default)]
 pub(crate) struct Answered(Arc<OnceLock<()>>);
 
-/// `word` with as much silence before it as the recogniser needs to hear one word.
-pub(crate) fn after_silence(word: &[f32]) -> Vec<f32> {
-    let mut sound = vec![0.0; BEFORE];
-    sound.extend_from_slice(word);
-    sound
-}
-
 /// What a voice began with.
 pub(crate) struct Start {
     /// Its sound, kept until the language is sure.
@@ -47,10 +40,6 @@ pub(crate) struct Start {
     pub(crate) finishing: bool,
     /// The speech in it.
     heard: Speech,
-    /// How much speech was in it when there was last more, and how much sound had come by then.
-    speech: (usize, usize),
-    /// Where the speech began.
-    begins: usize,
     /// The exact zeros this machine's microphone began with; none once it gave a sound, or for a
     /// voice its client records.
     zeros: Option<usize>,
@@ -66,8 +55,6 @@ impl Start {
             sure,
             finishing: false,
             heard: Speech::default(),
-            speech: (0, 0),
-            begins: 0,
             zeros: recorded.then_some(0),
             answered: answered.clone(),
         }
@@ -77,7 +64,6 @@ impl Start {
     pub(crate) fn anew(&mut self) {
         self.sound.clear();
         self.heard = Speech::default();
-        (self.speech, self.begins) = ((0, 0), 0);
     }
 
     pub(crate) fn hold(&mut self, sound: &[f32]) -> Result<(), Fell> {
@@ -94,8 +80,8 @@ impl Start {
     }
 
     /// Listens for speech in what the sound grew by.
-    pub(crate) fn listen(&mut self, vad: &Vad, sound: &[f32]) {
-        self.heard.hear(vad, sound);
+    pub(crate) fn listen(&mut self, pauses: &Pauses, sound: &[f32]) {
+        self.heard.hear(pauses, sound);
     }
 
     /// How much of the sound is speech.
@@ -120,30 +106,34 @@ impl Start {
         Ok(())
     }
 
-    /// Whether somebody has spoken, `speech` of it all, and is silent now.
-    pub(crate) const fn paused(&mut self, speech: usize) -> bool {
-        if self.speech.0 == 0 {
-            self.begins = self.sound.len().saturating_sub(speech);
-        }
-        if speech > self.speech.0 {
-            self.speech = (speech, self.sound.len());
-        }
-        self.speech.0 > 0 && self.sound.len() >= self.speech.1 + PAUSE
+    /// Whether somebody has spoken and is silent now.
+    pub(crate) fn paused(&self) -> bool {
+        let len = self.sound.len();
+        let spoke = self.heard.span(len);
+        spoke.is_some_and(|(_, ended)| len >= ended + PAUSE)
     }
 
-    /// Lets go of sound nobody has spoken in, but for what a word may have begun in.
+    /// Lets go of sound nobody has spoken in, but for what a word may have begun in, and for one that was too brief to be sure of.
     pub(crate) fn rest(&mut self) {
-        if self.speech.0 == 0 {
-            self.lose(self.sound.len().saturating_sub(QUIET));
+        let len = self.sound.len();
+        if self.heard.span(len).is_none() {
+            let word = self
+                .heard
+                .brief()
+                .map_or(len, |from| from.saturating_sub(BEFORE));
+            self.lose(len.saturating_sub(QUIET).min(word));
         }
     }
 
     /// Leaves of the silence before a short start as much as the recogniser needs to hear one word:
     /// with less it mostly hears nothing, and what is missing is added.
     pub(crate) fn short(&mut self) {
-        let old = self.begins.saturating_sub(BEFORE);
+        // Where no speech was made out, a word too short for that may be anywhere in it.
+        let spoke = self.heard.span(self.sound.len()).map(|(begins, _)| begins);
+        let begins = spoke.or_else(|| self.heard.brief()).unwrap_or(0);
+        let old = begins.saturating_sub(BEFORE);
         self.lose(old);
-        let missing = BEFORE.saturating_sub(self.begins);
+        let missing = BEFORE.saturating_sub(begins);
         self.heard.moved(0, missing);
         self.sound.splice(..0, std::iter::repeat_n(0.0, missing));
     }
@@ -171,6 +161,7 @@ impl Start {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pauses::CHUNK;
 
     fn refused(start: &mut Start, seconds: usize) -> Result<(), VoiceEnd> {
         let refused = start.refused(&vec![0.0; seconds * SECOND]);
@@ -222,36 +213,89 @@ mod tests {
         assert_eq!(client.finish(), Ok(()));
     }
 
+    /// More of a start, of which each chunk is as likely speech as `likely`, its samples `likely` too.
+    fn more(start: &mut Start, chunks: usize, likely: f32) {
+        start.hold(&vec![likely; chunks * CHUNK]).unwrap();
+        (0..chunks).for_each(|_| start.heard.told(likely));
+        start.rest();
+    }
+
+    /// Chunks in so much sound, no fewer.
+    const fn chunks(samples: usize) -> usize {
+        samples.div_ceil(CHUNK)
+    }
+
+    fn start() -> Start {
+        Start::new(false, false, &Answered::default())
+    }
+
     #[test]
     fn a_short_start_is_over_once_the_silence_after_it_is_a_pause() {
-        let mut start = Start::new(false, false, &Answered::default());
-        let mut paused = |sound, speech| {
-            start.hold(&vec![0.1; sound]).unwrap();
-            start.paused(speech)
+        let mut start = start();
+        let mut paused = |samples, likely| {
+            more(&mut start, chunks(samples), likely);
+            start.paused()
         };
-        assert!(!paused(5 * SECOND, 0), "nobody has spoken");
-        assert!(!paused(SECOND / 4, SECOND / 4));
-        assert!(!paused(PAUSE - 1, SECOND / 4));
-        assert!(!paused(SECOND / 4, SECOND / 2), "they go on");
-        assert!(paused(PAUSE, SECOND / 2));
+        assert!(!paused(5 * SECOND, 0.0), "nobody has spoken");
+        assert!(!paused(SECOND / 2, 0.9));
+        assert!(!paused(PAUSE, 0.0), "a word's edge is no silence yet");
+        assert!(!paused(SECOND / 2, 0.9), "they go on");
+        assert!(!paused(PAUSE, 0.0));
+        assert!(paused(PAUSE, 0.0));
         start.short();
-        assert_eq!(start.sound.len(), BEFORE + SECOND / 2 + 2 * PAUSE - 1);
+        let spoken = 2 * chunks(SECOND / 2) + 3 * chunks(PAUSE);
+        assert!(
+            start.sound[BEFORE + 3_200..][..SECOND / 2]
+                .iter()
+                .all(|one| *one > 0.0)
+        );
+        assert_eq!(start.sound.len(), BEFORE + 3_200 + spoken * CHUNK);
+    }
+
+    /// The detection makes out no speech shorter than a quarter of a second, and "no" may be one.
+    #[test]
+    fn a_word_too_short_to_be_made_out_is_kept_whatever_came_after_it() {
+        for silence in 0..=20 {
+            let mut start = start();
+            more(&mut start, 80, 0.0);
+            more(&mut start, 4, 0.9);
+            (0..silence).for_each(|_| more(&mut start, 8, 0.0));
+            assert!(!start.paused());
+            start.short();
+            let word = start.sound.iter().position(|one| *one > 0.0).unwrap();
+            assert!(word >= BEFORE, "{silence}: {word}");
+            let all = start.sound[word..].iter().filter(|one| **one > 0.0);
+            assert_eq!(all.count(), 4 * CHUNK, "{silence}");
+        }
+    }
+
+    /// A packet may hold a word and the silence after it: where it began is where it began, not where the packet ended.
+    #[test]
+    fn a_word_keeps_its_beginning_however_much_came_at_once() {
+        for at_once in [1, 3, 32] {
+            let mut start = start();
+            let word = [[0.9; 8].as_slice(), &[0.0; 24]].concat();
+            for packet in word.chunks(at_once) {
+                let sound = packet.iter().flat_map(|likely| [*likely; CHUNK]);
+                start.hold(&sound.collect::<Vec<_>>()).unwrap();
+                for likely in packet {
+                    start.heard.told(*likely);
+                }
+                start.rest();
+            }
+            start.short();
+            let all = start.sound[BEFORE..].iter().take_while(|one| **one > 0.0);
+            assert_eq!(all.count(), 8 * CHUNK, "{at_once}");
+            assert_eq!(start.sound.len(), BEFORE + 32 * CHUNK);
+        }
     }
 
     #[test]
     fn little_is_held_until_somebody_speaks_and_then_all_of_it() {
-        let mut start = Start::new(false, false, &Answered::default());
-        for _ in 0..20 {
-            start.hold(&vec![0.0; SECOND]).unwrap();
-            assert!(!start.paused(0));
-            start.rest();
-        }
+        let mut start = start();
+        (0..20).for_each(|_| more(&mut start, 32, 0.0));
         assert_eq!(start.sound.len(), QUIET);
-        for spoken in 1..=4 {
-            start.hold(&vec![0.1; SECOND]).unwrap();
-            start.paused(spoken * SECOND);
-            start.rest();
-        }
-        assert_eq!(start.sound.len(), QUIET + 4 * SECOND);
+        (0..4).for_each(|_| more(&mut start, 32, 0.9));
+        assert_eq!(start.sound.len(), QUIET + 4 * 32 * CHUNK);
     }
 }
