@@ -5,10 +5,17 @@
  */
 import type { SpotPort, SpotTold } from '@localix-code/ui'
 import { mountSpot, setSmallWindow, SpotTalk, UiScope } from '@localix-code/ui'
-import { beginCall, setPreference, shrinkCall, SmallWindowSection } from '@localix-code/ui/catalog'
+import {
+  beginCall,
+  edgeOf,
+  setPreference,
+  shrinkCall,
+  SmallWindowSection,
+} from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
+import { NOTCH } from './shelf-frame.tsx'
 import { asksToRun, machineOf } from './spot-machine.ts'
 import type { SettingsFrame } from './spot-settings.ts'
 import { NO_SHELL, SETTINGS } from './spot-settings.ts'
@@ -150,11 +157,13 @@ export function drawSpot(root: HTMLElement, name: string): void {
     stands: ({ deep, edge }) => {
       const isUpright = edge === 'left' || edge === 'right'
       const long = isUpright ? innerHeight : innerWidth
+      const notch = edge === 'notch' ? NOTCH : null
       const said = `${deep} ${long}`
       if (said === placed) return
       placed = said
+      root.dataset['at'] = edgeOf(edge)
       queueMicrotask(() =>
-        tell({ kind: 'place', place: { deep, long, middle: long / 2, dock: 0 } }),
+        tell({ kind: 'place', place: { deep, long, middle: long / 2, dock: 0, notch } }),
       )
     },
     open: (how) => queueMicrotask(() => tell(opened((opening += 1), how))),

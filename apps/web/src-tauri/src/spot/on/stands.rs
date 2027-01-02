@@ -84,7 +84,13 @@ impl On {
 
     fn screens(&self) -> Vec<Screen> {
         let monitors = self.app.available_monitors().unwrap_or_default();
-        monitors.iter().map(screen).collect()
+        let notch = self.system.notch;
+        (monitors.iter().map(screen))
+            .map(|one| Screen {
+                notch: notch(one.whole),
+                ..one
+            })
+            .collect()
     }
 
     /// The screen it stood on last, or the first where that is there no more.
@@ -232,6 +238,7 @@ fn screen(monitor: &tauri::Monitor) -> Screen {
     Screen {
         whole: rect(*monitor.position(), *monitor.size()),
         room: rect(room.position, room.size),
+        notch: None,
     }
 }
 

@@ -22,8 +22,8 @@ import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
 import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
 import { Live, useLoud, useWords } from './shelf-live.tsx'
-import { CALL, One, OPEN } from './shelf-mark.tsx'
-import { ShelfPane } from './shelf-pane.tsx'
+import { CALL, One } from './shelf-mark.tsx'
+import { PANE, ShelfPane } from './shelf-pane.tsx'
 import type { Full, Pane, Part, Room } from './shelf-room.ts'
 import { bodyAt, FROM, markAt, partsOf, PITCH, roomOf, sizeOf, tallOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
@@ -141,15 +141,15 @@ export interface ShelfProps {
   readonly edge: Edge
   /** That session is pressed. */
   readonly pick: (id: string) => void
-  /** The way to the chat that is open now is pressed. */
-  readonly open: () => void
+  /** The way to a new session is pressed. */
+  readonly begin: () => void
   /** The call they are on; null, none. */
   readonly call?: OnCall | null
   /** The session something has just come of that is for the person: it looks out with that by itself, once for each that is given. */
   readonly news?: News | null
   /** The chat that is open beside it, of that session, null the one that is no session yet; absent, none is. */
   readonly chat?: { readonly of: string | null; readonly draws: ReactNode } | null
-  /** The pointer rests on that session's mark, or, null, on the way to the chat that is open now: that chat is to be beside it. */
+  /** The pointer rests on that session's mark, or on the way to a new one (`NEW`): that chat is to be beside it. Null, the one the person is at, which a file is brought to. */
   readonly dwells?: (id: string | null) => void
   /** A file is being brought to it: it opens to that by itself, with the chat that is open now. */
   readonly isBrought?: boolean
@@ -170,7 +170,7 @@ function useStays(props: ShelfProps) {
   const wants = (id: string) => {
     if (isAct(id)) return
     // The voice of a call is its chat's.
-    const of = id === CALL ? (call?.of ?? null) : id === OPEN ? null : id
+    const of = id === CALL ? (call?.of ?? null) : id
     if (chat === null || of !== chat.of) dwells?.(of)
   }
   const stays = useStage({ held, isOpen }, news, wants)
@@ -187,8 +187,11 @@ function useStays(props: ShelfProps) {
   useEffect(() => {
     if (isBrought === undefined) return
     if (!isBrought) return by.leaves()
+    const isOnMark = by.isTaken()
     by.opens()
-    dwells?.(null)
+    // Brought straight to a mark, it is for that one's chat.
+    if (isOnMark) by.stays()
+    else dwells?.(null)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isBrought])
   useEffect(() => {
@@ -217,14 +220,14 @@ function useStays(props: ShelfProps) {
 function useDraws(
   { edge, draws }: Pick<ShelfProps, 'edge' | 'draws'>,
   now: { readonly stage: Stage; readonly pane: Pane | null; readonly live: boolean },
-  { count, specks, middle, first }: Full,
+  { count, specks, middle, first, notch = null }: Full,
   { deep, long }: Room,
 ): void {
   const { stage, pane, live } = now
   useEffect(() => {
-    const full = { count, specks, middle, first: first ?? 0 }
+    const full = { count, specks, middle, first: first ?? 0, notch }
     draws?.(partsOf(edge, { stage, pane, live }, full, { deep, long }))
-  }, [draws, edge, stage, pane, live, count, specks, first, deep, long, middle])
+  }, [draws, edge, stage, pane, live, count, specks, first, deep, long, middle, notch])
 }
 
 /** What stands on it, and where. */
@@ -241,12 +244,19 @@ function useLaid(props: ShelfProps, now: Now) {
   const first = call === null ? 0 : marks.length - shown.length - 1
   // What has come since it was opened makes it longer at that end alone.
   const middle = room.middle - (came * PITCH) / 2
-  const full = { count: marks.length, specks, middle, first }
+  const { notch = null } = room
+  const full = { count: marks.length, specks, middle, first, notch }
   const beside = besideOf(props, shown, marks, { ...now, words })
   // What is said stands by the bar itself, and not by a mark.
   const at = beside.at < 0 ? room.middle : markAt(1, beside.at, full).along
   const isAsked = shown.some(({ is }) => is === 'asks')
   return { marks, room, full, beside, at, isAsked }
+}
+
+/** What was let go on a mark is for its chat, whose own place for that takes it. */
+function puts(shelf: HTMLElement | null, dataTransfer: DataTransfer): void {
+  const place = shelf?.querySelector(`${PANE} .lx-drop-zone`)
+  place?.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
 }
 
 export function Shelf(props: ShelfProps) {
@@ -283,7 +293,7 @@ export function Shelf(props: ShelfProps) {
         chat={chat?.draws ?? null}
         by={`${chat?.of} ${room.middle}`}
         at={at}
-        from={isBar ? FROM.live : FROM.open}
+        from={(room.notch?.deep ?? 0) + (isBar ? FROM.live : FROM.open)}
         edge={edge}
         room={room}
         stands={setPane}
@@ -295,7 +305,7 @@ export function Shelf(props: ShelfProps) {
           live={live}
           edge={edge}
           middle={room.middle}
-          deep={room.deep}
+          room={room}
           isAsked={isAsked}
         />
       )}
@@ -311,6 +321,11 @@ export function Shelf(props: ShelfProps) {
           isPointed={index === beside.marked}
           points={points(mark.id)}
           press={goes(mark.press)}
+          takes={
+            chat !== null && index === beside.marked
+              ? (brought) => puts(box.current, brought)
+              : null
+          }
         />
       ))}
     </nav>

@@ -1,11 +1,11 @@
 /**
- * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. With the chat beside it, it is the window's own (`?spot=<state>`). Under it a
+ * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge or notch>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. With the chat beside it, it is the window's own (`?spot=<state>`). Under it a
  * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come, `&on=<number>` the card of that one, which looks out by itself where the
  * frame is not held, `&call=<phase|acted>` a call (`shelf-call.tsx`), and `&none` no session.
  */
 import { listState } from '@localix-code/fixtures'
 import type { Edge, ShelfItem, Stage } from '@localix-code/ui/catalog'
-import { Shelf } from '@localix-code/ui/catalog'
+import { edgeOf, Shelf, SHELF_PLACES } from '@localix-code/ui/catalog'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -13,7 +13,8 @@ import { useAsking } from './shelf-asks.ts'
 import { useActedCall } from './shelf-call.tsx'
 
 const STAGES: readonly Stage[] = ['rest', 'marks', 'card']
-const EDGES: readonly Edge[] = ['right', 'left', 'top', 'bottom']
+/** The notch of a laptop, drawn here as the screen has it there. */
+export const NOTCH = { deep: 32, long: 185 } as const
 const none = () => undefined
 
 const SAYS = [
@@ -55,10 +56,10 @@ function useNews(items: readonly ShelfItem[], on: string | null) {
 }
 
 /** The whole of that edge, as the window over other apps has it: a question unfolds there. */
-function roomOf(edge: Edge) {
+function roomOf(edge: Edge, notch: typeof NOTCH | null) {
   const isUpright = edge === 'left' || edge === 'right'
-  const [deep, long] = isUpright ? [600, innerHeight] : [760, innerWidth]
-  return { deep, long, middle: long / 2 }
+  const [deep, long] = isUpright ? [600, innerHeight] : [800, innerWidth]
+  return { deep, long, middle: long / 2, notch }
 }
 
 function Frame({
@@ -70,7 +71,9 @@ function Frame({
 }) {
   const [plain] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
   const items = useAsking(plain, query.get('asks'))
-  const edge = EDGES.find((each) => each === query.get('edge')) ?? 'right'
+  const place = SHELF_PLACES.find((each) => each === query.get('edge')) ?? 'right'
+  const edge = edgeOf(place)
+  const notch = place === 'notch' ? NOTCH : null
   const call = useActedCall(query.get('call'), query.has('asks') ? items[1] : items[2])
   const news = useNews(items, query.get('on'))
   return (
@@ -79,10 +82,11 @@ function Frame({
         items={items}
         edge={edge}
         pick={none}
-        open={none}
+        begin={none}
         call={call}
         news={news}
-        {...(stage === undefined ? { room: roomOf(edge) } : { held: stage })}
+        {...(stage === undefined || notch !== null ? { room: roomOf(edge, notch) } : {})}
+        {...(stage === undefined ? {} : { held: stage })}
       />
     </div>
   )

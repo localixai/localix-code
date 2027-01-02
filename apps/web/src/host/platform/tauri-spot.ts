@@ -6,7 +6,7 @@
 import { array, boolean, fields, number, oneOf, orNull, string } from '@localix-code/contracts'
 import type { Decoder } from '@localix-code/contracts'
 import type { SpotNow, SpotPort, SpotTold } from '@localix-code/ui'
-import { EDGES } from '@localix-code/ui'
+import { SHELF_PLACES } from '@localix-code/ui'
 
 import type { ShellCalls } from './port.ts'
 import { hearUntil } from './tauri-hear.ts'
@@ -34,9 +34,15 @@ const opened = fields({
   by: oneOf(['called', 'pointed', 'along'] as const),
   now,
 })
-const place = fields({ deep: number, long: number, middle: number, dock: number })
+const place = fields({
+  deep: number,
+  long: number,
+  middle: number,
+  dock: number,
+  notch: orNull(fields({ deep: number, long: number })),
+})
 const touched = fields({ opening: number })
-const edge = fields({ edge: oneOf(EDGES) })
+const edge = fields({ edge: oneOf(SHELF_PLACES) })
 const points = fields({ at: orNull(fields({ x: number, y: number })) })
 const held = fields({ is: boolean })
 

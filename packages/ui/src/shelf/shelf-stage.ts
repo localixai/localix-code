@@ -70,6 +70,9 @@ export class ShelfStage {
     this.stop = this.wait(() => this.goes('rest'), GOES_MS)
   }
 
+  /** A hand is at it. */
+  readonly isTaken = (): boolean => this.isAt
+
   /** The keys came to it. Just put away they come by themselves: the system gives them to the first button there is. */
   readonly focused = (): void => (this.isLeft ? undefined : this.opens())
 

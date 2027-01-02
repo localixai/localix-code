@@ -20,7 +20,7 @@ export const known = (of: string) => {
 }
 
 /** A strip along the right edge of a screen. */
-export const PLACE: SpotPlace = { deep: 600, long: 800, middle: 400, dock: 0 }
+export const PLACE: SpotPlace = { deep: 600, long: 800, middle: 400, dock: 0, notch: null }
 
 /** What another chat asks leave for. */
 const LEAVE: SessionView['asks'] = [

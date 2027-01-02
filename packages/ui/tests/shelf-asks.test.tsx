@@ -47,7 +47,7 @@ async function shelf(props: Partial<ComponentProps<typeof Shelf>>) {
   document.body.innerHTML = '<div></div>'
   const root = createRoot(document.body.firstElementChild as Element)
   await act(async () =>
-    root.render(<Shelf items={[]} edge="right" pick={() => {}} open={() => {}} {...props} />),
+    root.render(<Shelf items={[]} edge="right" pick={() => {}} begin={() => {}} {...props} />),
   )
   return () => act(async () => root.unmount())
 }

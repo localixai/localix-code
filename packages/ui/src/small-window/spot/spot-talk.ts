@@ -23,8 +23,10 @@ import { shrinks, SpotVoice } from './spot-voice.ts'
 
 export class SpotTalk {
   private now = NOTHING
-  /** The chat the pointer has a look at. */
-  private peeked: string | null = null
+  /** The chat the pointer has a look at; null, the one they are at. */
+  private peeked: Partial<SpotNow> | null = null
+  /** A new one was pressed for before the window was there: it is theirs as that comes. */
+  private isWanted = false
   /** The pointer is at the shelf, and what it asked for is for it. */
   private isLooking = false
   /** They write or speak in it, or have called it: it stays, wherever the pointer goes. */
@@ -66,6 +68,7 @@ export class SpotTalk {
         if (this.sessions.used()) this.fresh.sent()
         // Nothing is half written any more.
         this.isHeld = !this.isPointed
+        this.set({ current: this.now.session })
         // Localix Code goes to it too, as the person does.
         this.here.goes({ session: this.now.session })
       },
@@ -145,17 +148,41 @@ export class SpotTalk {
     this.port.home(session, this.sessions.homeOf(session, this.now.now), true)
   }
 
-  /** The pointer rests on that chat's mark, or, null, on the way to the one they are at: they have a look at it, and are still where they
+  /** The pointer rests on that chat's mark, or, null, a file is brought to the one they are at: they have a look at it, and are still where they
    *  were. One that is open stays. */
   readonly peeks = (session: string | null): void => {
-    const { now, session: own, stage, by } = this.now
+    if (session === null || session !== this.now.session)
+      this.looksAt(session === null ? null : this.sessions.placed(session))
+  }
+
+  /** It rests on the way to a new one, which is of the agent and the model they have now. */
+  readonly peeksNew = (): void => {
+    const { session, current } = this.now
+    if (session !== null && this.sessions.isNew(session)) return
+    const like = this.sessions.like((current ?? session) as SessionId | null)
+    this.looksAt({ ...like, session: null })
+  }
+
+  /** That is pressed: the new one is theirs, here, with the keys. */
+  readonly goesNew = (): void => {
+    this.isWanted = true
+    this.peeksNew()
+    this.wanted()
+  }
+
+  private wanted(): void {
+    if (!this.isWanted || this.now.stage !== 'open') return
+    this.isWanted = false
+    this.stay()
+  }
+
+  private looksAt(peeked: Partial<SpotNow> | null): void {
+    const { now, stage, by } = this.now
     this.isLooking = true
-    const isTheirs = stage === 'open' && (this.isHeld || by === 'itself')
-    if ((session !== null && session === own) || isTheirs) return
-    this.peeked = session
+    if (stage === 'open' && (this.isHeld || by === 'itself')) return
+    this.peeked = peeked
     if (now === null) return this.port.open('pointed')
-    const placed = session === null ? this.here.at(now) : this.sessions.placed(session)
-    this.stands({ ...now, ...placed }, { ...this.stood(), by: 'pointer' })
+    this.stands({ ...now, ...(peeked ?? this.here.at(now)) }, { ...this.stood(), by: 'pointer' })
   }
 
   /** The chat that goes on behind a call's bar is looked at. */
@@ -167,6 +194,7 @@ export class SpotTalk {
   /** The pointer has gone: what it had come out goes back into the shelf, whatever was pressed there, unless they write or speak in it. */
   readonly unpeeks = (): void => {
     this.isLooking = false
+    this.isWanted = false
     const { stage, by } = this.now
     if (stage !== 'open' || by === 'itself' || this.isHeld) return
     // On a call it goes on behind the bar.
@@ -185,10 +213,17 @@ export class SpotTalk {
     const { stage, by, session } = this.now
     if (stage !== 'open' || by === 'person') return
     if (by === 'pointer' && session !== null) {
-      if (!this.sessions.isNew(session)) this.here.goes(this.sessions.placed(session))
-      this.set({ current: session })
+      const isNew = this.sessions.isNew(session)
+      this.here.goes(isNew ? { session: null } : this.sessions.placed(session))
+      this.set({ current: this.lastOf(session) })
     }
     this.set({ by: 'person' })
+  }
+
+  /** The chat they were at last, which the shelf keeps: a new one is none to come back to until something is asked in it. */
+  private lastOf(session: string | null): string | null {
+    const isNone = session === null || this.sessions.isNew(session as SessionId)
+    return isNone ? this.now.current : session
   }
 
   private stood(): Pick<SpotState, 'opening' | 'stage' | 'by'> {
@@ -261,8 +296,8 @@ export class SpotTalk {
     const there = this.here.now(told)
     const by = this.coming.opened(how)
     const asks = how === 'called' ? this.unread.asking(this.store.snapshot().view) : null
-    const other = by === 'pointer' ? this.peeked : asks
-    const placed = other === null ? {} : this.sessions.placed(other)
+    const other = asks === null ? null : this.sessions.placed(asks)
+    const placed = (by === 'pointer' ? this.peeked : other) ?? {}
     if (asks !== null) this.here.goes(placed)
     // Called on a call, it is for the session itself.
     if (by === 'person') shrinkCall(false)
@@ -274,6 +309,7 @@ export class SpotTalk {
     const { held } = this.now
     this.stands(now, { stage: 'open', by, opening, held, ...stays })
     this.call.opened(this.now.session)
+    this.wanted()
   }
 
   /** The window as it stands with that chat, or a new one. */
@@ -287,7 +323,7 @@ export class SpotTalk {
     const { current } = this.now
     this.set({
       ...this.bare(),
-      current: next.by === 'pointer' ? current : (session ?? now.session),
+      current: next.by === 'pointer' ? current : this.lastOf(session ?? now.session),
       drawn: turn,
       ...next,
       turn,
@@ -303,7 +339,7 @@ export class SpotTalk {
     now: ({ now }) => {
       const there = this.here.now(now)
       this.sessions.now(there)
-      this.set({ current: there.session })
+      this.set({ current: this.lastOf(there.session) })
       const { stage, session } = this.now
       // A chat that stands here stays, whatever is opened in Localix Code meanwhile.
       if (stage === 'open' && (session === null || this.sessions.isNew(session)))

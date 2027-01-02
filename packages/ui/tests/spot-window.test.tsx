@@ -83,10 +83,11 @@ const goes = async (from: Element | null, to: Element | null) => {
 }
 
 test('the chat stays for as long as the pointer is on it, with nothing pressed, and goes as that leaves', async () => {
-  const { tells } = await drawn()
+  const { tells, asks } = await drawn()
   const body = document.querySelector('.lx-shelf-body > path')
   await goes(null, body)
-  const way = mark('Open Chat') ?? null
+  await asks()
+  const way = mark('Dogs') ?? null
   await goes(body, way)
   await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
   expect(isChat()).toBe(true)
@@ -100,9 +101,10 @@ test('the chat stays for as long as the pointer is on it, with nothing pressed, 
 })
 
 test('what was under the pointer is drawn anew, and the chat goes as that leaves all the same', async () => {
-  const { tells } = await drawn()
+  const { tells, asks } = await drawn()
   const body = document.querySelector('.lx-shelf-body > path')
-  const way = mark('Open Chat') ?? null
+  await asks()
+  const way = mark('Dogs') ?? null
   await goes(null, body)
   await goes(body, way)
   await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
@@ -112,6 +114,33 @@ test('what was under the pointer is drawn anew, and the chat goes as that leaves
   // Nothing says that it was left: only what the pointer is over now does.
   await goes(null, document.querySelector('.lx-spot-room'))
   expect(isChat()).toBe(false)
+})
+
+/** A file is dragged there. */
+const drag = (type: string) =>
+  Object.assign(
+    new page.MouseEvent(type, { bubbles: true, cancelable: true }) as unknown as Event,
+    { dataTransfer: { types: ['Files'], files: [], getData: () => '' } },
+  )
+
+test('a file brought over a mark has that one’s chat come out, and let go on the mark it is in that chat', async () => {
+  const { tells, talk, called, asks } = await drawn()
+  await asks()
+  const dogs = mark('Dogs')
+  const body = document.querySelector('.lx-shelf-body > path')
+  await goes(null, body)
+  await act(async () => void dogs?.dispatchEvent(drag('dragenter')))
+  await act(async () => Bun.sleep(300))
+  expect(called.at(-1)).toBe('open to look')
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
+  expect(String(talk.state().now?.session)).toBe('s2')
+  // What is over the mark may be let go there from now on.
+  const taken = drag('dragover')
+  await act(async () => void mark('Dogs')?.dispatchEvent(taken))
+  expect(taken.defaultPrevented).toBe(true)
+  const other = drag('dragover')
+  await act(async () => void mark('New Session')?.dispatchEvent(other))
+  expect(other.defaultPrevented).toBe(false)
 })
 
 test('a button pressed in it does not hold it, and its field does', async () => {

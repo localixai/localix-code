@@ -5,22 +5,22 @@ import { MOST } from './shelf-item.ts'
 import { CHAT_AIR, placed, TIP } from './shelf-shape.ts'
 
 /** From one mark to the next. `count` below is of them all, the way to the chat with them. */
-export const PITCH = 52
+export const PITCH = 38
 const PITCH_REST = 14
 /** From an end of the body to the first of them, the shoulder with it. */
-const END = 46
+const END = 35
 const END_REST = 26
 
-const DEPTH = 62
-const DEPTH_REST = 9
+const DEPTH = 44
+const DEPTH_REST = 7
 /** On a call it is a little bar at rest as well, with the voice and the clock in it. */
 const DEPTH_LIVE = 30
 const LONG_LIVE = { upright: 118, flat: 136 } as const
 /** Between the call's own marks and the sessions. */
-const APART = 18
+const APART = 14
 /** The marks stand a little nearer to the edge than to the body's own side, as their weight is seen. */
-const ACROSS = 30
-const ACROSS_REST = 4.5
+const ACROSS = 21
+const ACROSS_REST = 3.5
 
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share
 
@@ -71,20 +71,32 @@ export const sizeOf = (
 ): { readonly width: number; readonly height: number } =>
   isUpright(edge) ? { width: deep, height: long } : { width: long, height: deep }
 
+/** A notch in the middle of the edge: how deep it is, and how long along that. It is as black as the shelf, which goes on from it. */
+export interface Notch {
+  readonly deep: number
+  readonly long: number
+}
+
+/** So much longer than the notch the body is, its shoulders with it, so that none of the notch's own outline is seen beside it. */
+const ROUND_NOTCH = 50
+
 /** How long and how deep the place is that the shelf stands in. */
 export interface Room {
   readonly deep: number
   readonly long: number
   /** So much at the far end is another's, and an open chat leaves it clear. */
   readonly dock?: number
+  readonly notch?: Notch | null
 }
 
 /** So deep a room has place for an open chat on that edge, with what a spring runs past its end and the shadow. */
-export const deepOf = (edge: Edge): number => (isUpright(edge) ? 600 : 760)
+export const deepOf = (edge: Edge): number => (isUpright(edge) ? 600 : 800)
 
 /** As tall as an open chat may be there. */
-export const tallOf = (edge: Edge, { deep, long, dock = 0 }: Room): number =>
-  isUpright(edge) ? long - dock - 2 * CHAT_AIR : deep - FROM.open - TIP - CHAT_AIR
+export const tallOf = (edge: Edge, { deep, long, dock = 0, notch }: Room): number =>
+  isUpright(edge)
+    ? long - dock - 2 * CHAT_AIR
+    : deep - (notch?.deep ?? 0) - FROM.open - TIP - CHAT_AIR
 
 /** All there is on it: how many marks, how many of them are told at rest, and where along the edge its middle is. */
 export interface Full {
@@ -93,20 +105,21 @@ export interface Full {
   readonly middle: number
   /** So many of the first are a call's own. */
   readonly first?: number
+  /** All of it begins past that. */
+  readonly notch?: Notch | null
 }
 
 /** The body as it is `open`, 0 at rest and 1 open, and as much of it a call's bar at rest as it is `live`; a spring may take it past either. */
 export const bodyAt = (
   open: number,
-  { count, specks, middle, first }: Full,
+  { count, specks, middle, first, notch }: Full,
   { live = 0, edge = 'right' }: { readonly live?: number; readonly edge?: Edge } = {},
 ) => {
   const bar = isUpright(edge) ? LONG_LIVE.upright : LONG_LIVE.flat
-  return {
-    middle,
-    length: mix(mix(2 * END_REST + specks * PITCH_REST, bar, live), ownOf(count, first), open),
-    depth: Math.max(0, mix(mix(DEPTH_REST, DEPTH_LIVE, live), DEPTH, open)),
-  }
+  const length = mix(mix(2 * END_REST + specks * PITCH_REST, bar, live), ownOf(count, first), open)
+  const depth = Math.max(0, mix(mix(DEPTH_REST, DEPTH_LIVE, live), DEPTH, open))
+  if (notch === undefined || notch === null) return { middle, length, depth }
+  return { middle, length: Math.max(length, notch.long + ROUND_NOTCH), depth: notch.deep + depth }
 }
 
 /** The middle of the bar that a call is at rest. */
@@ -184,7 +197,11 @@ export function partsOf(
 }
 
 /** The middle of the mark `at`, along the edge and inward from it. */
-export const markAt = (open: number, at: number, { count, specks, middle, first = 0 }: Full) => ({
+export const markAt = (
+  open: number,
+  at: number,
+  { count, specks, middle, first = 0, notch }: Full,
+) => ({
   // At rest only those with a speck are seen, and stand in the middle.
   along: mix(
     middle + (at - (specks - 1) / 2) * PITCH_REST,
@@ -193,5 +210,5 @@ export const markAt = (open: number, at: number, { count, specks, middle, first 
       (first > 0 ? (at < first ? -APART / 2 : APART / 2) : 0),
     open,
   ),
-  across: mix(ACROSS_REST, ACROSS, open),
+  across: (notch?.deep ?? 0) + mix(ACROSS_REST, ACROSS, open),
 })

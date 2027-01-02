@@ -4,7 +4,8 @@
  * (`apps/web` `tauri-spot.ts`).
  */
 
-import type { Edge } from '../../lib/screen-edge.ts'
+import type { ShelfPlace } from '../../lib/screen-edge.ts'
+import type { Notch } from '../../shelf/shelf-room.ts'
 import type { Part, Room } from '../../shelf/shelf-room.ts'
 
 /** What is open in Localix Code: the chat, its own folder, and what a new one starts with to be of the
@@ -27,6 +28,8 @@ export interface SpotPlace extends Room {
   readonly middle: number
   /** So much at the far end is the Dock's, which the chat leaves clear. */
   readonly dock: number
+  /** The notch it grows out of; null, there is none where it is. */
+  readonly notch: Notch | null
 }
 
 export type SpotTold =
@@ -43,7 +46,7 @@ export type SpotTold =
   /** The shelf is there from now on: the person drags it, or has gone to another screen. */
   | { readonly kind: 'place'; readonly place: SpotPlace }
   /** The person has dragged the shelf to that edge of the screen. */
-  | { readonly kind: 'edge'; readonly edge: Edge }
+  | { readonly kind: 'edge'; readonly edge: ShelfPlace }
   /** The key that calls the window is held down, or, held, was let go. */
   | { readonly kind: 'held'; readonly is: boolean }
   /** The person has come to Localix Code's own window. */
@@ -64,7 +67,7 @@ export type SpotHears = {
 
 /** What the page draws. */
 export interface SpotDrawn {
-  readonly edge: Edge
+  readonly edge: ShelfPlace
   /** So deep a strip of the screen it needs, inward from the edge. */
   readonly deep: number
   /** So much of the shelf, along the edge, is to stay on the screen. */

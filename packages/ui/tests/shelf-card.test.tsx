@@ -47,7 +47,7 @@ async function card(id: string) {
         held="card"
         news={{ id }}
         pick={(one) => did.push(`pick ${one}`)}
-        open={() => did.push('open')}
+        begin={() => did.push('new')}
       />,
     ),
   )
@@ -66,8 +66,8 @@ test('work is ended from the card, and its words lead to the chat', async () => 
   const ends = await card('a')
   await press('Stop Build')
   await press('BuildTesting')
-  await press('Open Chat')
-  expect(did).toEqual(['stop', 'pick a', 'open'])
+  await press('New Session')
+  expect(did).toEqual(['stop', 'pick a', 'new'])
   await ends()
 })
 
@@ -83,7 +83,7 @@ test('a focus in a window that has no keys opens nothing, and the keys open all 
   const root = createRoot(document.body.firstElementChild as Element)
   const draws = (key: number) =>
     act(async () =>
-      root.render(<Shelf key={key} items={ITEMS} edge="right" pick={() => {}} open={() => {}} />),
+      root.render(<Shelf key={key} items={ITEMS} edge="right" pick={() => {}} begin={() => {}} />),
     )
   await draws(1)
   expect(await focused(false)).toBe('rest')

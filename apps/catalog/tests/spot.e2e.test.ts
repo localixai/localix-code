@@ -163,7 +163,7 @@ test('folded, a shelf has the sessions that go on or wait, and the chat one pres
   await expect(shelf).toHaveAttribute('data-stage', 'rest')
   await expect(shelf.getByRole('button', { name: /: Working$/ })).toHaveCount(1)
   await expect(shelf.getByRole('button', { name: /: Asks you$/ })).toHaveCount(1)
-  await expect(shelf.getByRole('button', { name: 'Open Chat' })).toHaveCount(1)
+  await expect(shelf.getByRole('button', { name: 'New Session' })).toHaveCount(1)
 })
 
 test('an answer that comes looks out by itself with its words, and goes back', async ({ page }) => {

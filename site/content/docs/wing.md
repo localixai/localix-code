@@ -16,10 +16,11 @@ Folded, the window is a thin black shelf at the edge of the screen, on every des
 
 - Point at a mark and its chat comes out of the shelf. It goes back as you leave. While you write or speak in it, it stays.
 - Press a mark and Localix Code shows that chat in its large window.
-- Bring a file or a picture to the shelf. It opens, and what you drop in the chat is in your message.
+- The + at the end begins a new session in the small window.
+- Bring a file or a picture to the shelf. It opens, and over a mark that session's chat comes out. What you drop in a chat is in your message to it.
 - When an answer or a question comes, the shelf looks out with its words and goes back. Nothing opens over what you are at, and your keys stay where you type. A short question has Don't and Allow right there.
 
-Drag the shelf along the edge or to another one, or choose the side in Settings › Small Window.
+Drag the shelf along the edge or to another one, or into your Mac's notch, where it goes on from that. You can choose the place in Settings › Small Window too: right, left, top, bottom or notch. On a screen with no notch it hangs at the top.
 
 ## What it reads
 

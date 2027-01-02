@@ -13,8 +13,8 @@ export interface Body {
 }
 
 /** The shoulders it flows out of the edge by, and its own corners. */
-const SHOULDER = 30
-const CORNER = 26
+const SHOULDER = 22
+const CORNER = 20
 /** How far along a bend its handles are: 0.55 is a circle's, more begins and ends it later and softer. */
 const SOFT = 0.64
 /** The share of its bends' length that even a sliver keeps. */

@@ -13,6 +13,7 @@ import type { Edge } from '../lib/screen-edge.ts'
 import { ripples, VoiceBars } from '../voice/voice-bars.tsx'
 import type { OnCall } from './shelf-item.ts'
 import { CALL_WORDS } from './shelf-item.ts'
+import type { Room } from './shelf-room.ts'
 import { LIVE_ACROSS } from './shelf-room.ts'
 import { placed } from './shelf-shape.ts'
 
@@ -52,12 +53,12 @@ export function Live(props: {
   readonly live: MotionValue<number>
   readonly edge: Edge
   readonly middle: number
-  readonly deep: number
+  readonly room: Room
   /** One of the sessions waits for the person. */
   readonly isAsked: boolean
 }) {
-  const { call, open, live, edge, middle, deep, isAsked } = props
-  const { x, y } = placed[edge](LIVE_ACROSS, middle, deep)
+  const { call, open, live, edge, middle, room, isAsked } = props
+  const { x, y } = placed[edge]((room.notch?.deep ?? 0) + LIVE_ACROSS, middle, room.deep)
   const opacity = useTransform([open, live], ([wide = 0, there = 0]: number[]) =>
     Math.max(0, Math.min(1, there * 1.6 - 0.6) * (1 - wide * 3)),
   )

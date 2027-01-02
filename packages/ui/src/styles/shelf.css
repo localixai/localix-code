@@ -3,6 +3,9 @@
  * how each part is drawn. It is as black as the frame round the screen in either theme, so what stands on it takes the dark values.
  */
 .lx-shelf {
+  /* A mark with its ring. */
+  --lx-shelf-mark: var(--lx-row-md);
+
   position: relative;
   color: var(--lx-fg);
   color-scheme: dark;
@@ -78,8 +81,8 @@
 
 .lx-shelf-mark {
   display: grid;
-  width: calc(var(--lx-row-lg) + var(--lx-space-4));
-  height: calc(var(--lx-row-lg) + var(--lx-space-4));
+  width: calc(var(--lx-shelf-mark) + var(--lx-space-3));
+  height: calc(var(--lx-shelf-mark) + var(--lx-space-3));
   color: var(--lx-fg);
   place-items: center;
 }
@@ -99,11 +102,11 @@
 }
 
 .lx-shelf-ring {
-  width: calc(var(--lx-row-lg) + var(--lx-space-0));
-  height: calc(var(--lx-row-lg) + var(--lx-space-0));
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
   fill: none;
   stroke: var(--lx-veil-3);
-  stroke-width: 3;
+  stroke-width: 2.5;
 }
 
 .lx-shelf-ring > :last-child {
@@ -132,8 +135,8 @@
 /* Under the pointer the mark itself answers, and the press is felt. */
 .lx-shelf-mark::before {
   content: '';
-  width: calc(var(--lx-row-lg) + var(--lx-space-0));
-  height: calc(var(--lx-row-lg) + var(--lx-space-0));
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
   border-radius: var(--lx-radius-round);
   background: transparent;
   grid-area: 1 / 1;
@@ -441,8 +444,8 @@
 /* Its own marks are buttons, round as the sessions' rings are. */
 .lx-shelf-act {
   display: grid;
-  width: calc(var(--lx-row-lg) + var(--lx-space-0));
-  height: calc(var(--lx-row-lg) + var(--lx-space-0));
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
   border-radius: var(--lx-radius-round);
   background: var(--lx-veil-3);
   place-items: center;

@@ -21,7 +21,7 @@ mod under;
 pub use full::is_full;
 pub(crate) use full::{in_order, window_of};
 pub use parts::parts;
-pub use place::Frame;
+pub use place::{Frame, notch_in};
 
 use place::placed;
 use std::cell::{Cell, RefCell};

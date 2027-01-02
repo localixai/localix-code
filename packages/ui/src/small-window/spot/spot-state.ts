@@ -29,7 +29,7 @@ export interface SpotState extends Unread {
   readonly held: boolean
   /** Why a voice ended by itself; null, none did just now. */
   readonly fell: Fell | null
-  /** The chat that is open in Localix Code, or that they went to here: the folded window has it too. */
+  /** The chat that is open in Localix Code, or that they went to here, the last one where a new one is: the folded window has it too. */
   readonly current: string | null
   /** The person put the folded window away, until the next time they open it. */
   readonly away: boolean

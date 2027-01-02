@@ -6,8 +6,8 @@
 import { SettingsSection } from '@localix-code/ui-kit'
 
 import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
-import type { Edge } from '../lib/screen-edge.ts'
-import { EDGES } from '../lib/screen-edge.ts'
+import type { ShelfPlace } from '../lib/screen-edge.ts'
+import { SHELF_PLACES } from '../lib/screen-edge.ts'
 import { switchSmallWindow, useSmallWindow } from '../small-window/switch.ts'
 import { Row, SwitchRow } from '../controls/setting-rows.tsx'
 import { askKeys } from '../workspace/settings-at.ts'
@@ -16,11 +16,12 @@ import { Choice } from './settings-controls.tsx'
 /** What Keyboard's search finds its shortcuts by: the group they stand in. */
 const KEYS = 'small window'
 
-const EDGE_WORDS: { readonly [E in Edge]: string } = {
+const PLACE_WORDS: { readonly [P in ShelfPlace]: string } = {
   right: 'Right',
   left: 'Left',
   top: 'Top',
   bottom: 'Bottom',
+  notch: 'Notch',
 }
 
 export function SmallWindowSection() {
@@ -34,11 +35,11 @@ export function SmallWindowSection() {
         <>
           <Choice
             title="Side of the screen"
-            note="Where the shelf is. Drag it along that side, or to another one."
+            note="Where the shelf is. Drag it along that side, or to another one. On a screen with no notch it hangs at the top."
             value={smallEdge}
             initial={DEFAULTS.smallEdge}
-            choices={EDGES.map((edge) => [edge, EDGE_WORDS[edge]] as const)}
-            set={(edge) => setPreference('smallEdge', edge as Edge)}
+            choices={SHELF_PLACES.map((place) => [place, PLACE_WORDS[place]] as const)}
+            set={(place) => setPreference('smallEdge', place as ShelfPlace)}
           />
           <Row name="Shortcuts" open={() => askKeys(KEYS)} />
           <SwitchRow

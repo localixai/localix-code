@@ -110,6 +110,8 @@ pub(crate) struct System {
     pub(crate) is_front: fn() -> bool,
     /// Where the window of the app in front stands, if it has one; none, Localix Code is in front.
     pub(crate) front: fn() -> Option<Option<Rect>>,
+    /// The camera's housing in the screen that is so placed, if it has one.
+    pub(crate) notch: fn(Rect) -> Option<Rect>,
     /// Tells Localix Code's window in front, or the one that was last, that this chat is to be shown there; with the flag it is
     /// brought in front first.
     pub(crate) home: fn(&AppHandle, Home, bool),

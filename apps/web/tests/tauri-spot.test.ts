@@ -11,7 +11,7 @@ import { tauriSpot } from '../src/host/platform/tauri-spot.ts'
 
 const NOW = { session: null, project: '/w/shop', folder: '/w/shop', harness: null, options: [] }
 const OPENED = { now: NOW, opening: 1, by: 'called' as const }
-const PLACE = { deep: 600, long: 870, middle: 435, dock: 80 }
+const PLACE = { deep: 600, long: 870, middle: 435, dock: 80, notch: null }
 
 function shell(answer: (command: string) => Promise<unknown> = () => Promise.resolve(null)) {
   const asked: (readonly [string, unknown])[] = []

@@ -11,8 +11,10 @@ import { createPortal } from 'react-dom'
 import { usableDrag } from '../../composer/drop-data.ts'
 import { Asks } from '../../dock/asks.tsx'
 import { usePreferences } from '../../lib/preferences.ts'
+import { edgeOf } from '../../lib/screen-edge.ts'
 import type { OnCall, ShelfItem } from '../../shelf/shelf-item.ts'
 import { MOST } from '../../shelf/shelf-item.ts'
+import { NEW } from '../../shelf/shelf-mark.tsx'
 import { deepOf, spanOf } from '../../shelf/shelf-room.ts'
 import { Shelf } from '../../shelf/shelf.tsx'
 import { shrinkCall, useCallOf } from '../../voice/call.ts'
@@ -165,12 +167,13 @@ function useDrawn(
   { isOpen, isBar, shown }: Pick<ReturnType<typeof useChat>, 'isOpen' | 'isBar' | 'shown'>,
   isEmpty: boolean,
 ): SpotDrawn | null {
-  const { smallCorner, smallEdge: edge } = usePreferences()
+  const { smallCorner, smallEdge: place } = usePreferences()
+  const edge = edgeOf(place)
   const quiet = items.every(({ is }) => is === 'rests')
   if (shown === null && (away || isEmpty || (quiet && !smallCorner))) return null
   const span = spanOf(edge, Math.min(items.length, MOST) + 1)
   const keys = isOpen && by === 'person' && !isBar
-  return { edge, deep: deepOf(edge), span, open: isOpen, keys, quiet }
+  return { edge: place, deep: deepOf(edge), span, open: isOpen, keys, quiet }
 }
 
 /** Where one writes: the composer, but not the question that stands in its place. */
@@ -201,7 +204,8 @@ export function SpotWindow(props: {
 }) {
   const { talk, port, view } = props
   const state = useSyncExternalStore(talk.subscribe, talk.state)
-  const { smallEdge: edge } = usePreferences()
+  const { smallEdge: place } = usePreferences()
+  const edge = edgeOf(place)
   const at = useChat(state, view, talk.leave)
   const { isShown, shown } = at
   const items = useItems(view, state)
@@ -220,6 +224,7 @@ export function SpotWindow(props: {
   const isBrought = useBrought()
   const hands = handsOn(talk)
   const peeks = (id: string | null) => {
+    if (id === NEW) return talk.peeksNew()
     if (!at.isBar || (id !== null && id !== call?.of)) return talk.peeks(id)
     talk.looks()
     shrinkCall(false)
@@ -237,13 +242,13 @@ export function SpotWindow(props: {
       <Aloud session={at.isBar ? asksElsewhere(call, view) : undefined} put={setOver} />
       {drawn === null || state.place === null ? null : (
         <Shelf
-          key={edge}
+          key={place}
           items={items}
           edge={edge}
           room={state.place}
           draws={port.parts}
           pick={talk.goesTo}
-          open={talk.goesHome}
+          begin={talk.goesNew}
           call={call}
           news={news}
           chat={isShown ? { of: state.session, draws: held.draws } : null}

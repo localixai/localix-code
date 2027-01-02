@@ -78,7 +78,7 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
     expect(none).toBeUndefined()
     // No deeper than the sliver is, and at the edge itself.
     const { x = 0, y = 0, width = 0, height = 0 } = rest ?? {}
-    expect(Math.min(width, height)).toBe(9)
+    expect(Math.min(width, height)).toBe(7)
     const ends = { right: x + width === room.width, left: x === 0, top: y === 0 }
     expect({ ...ends, bottom: y + height === room.height }[edge]).toBe(true)
     const open = partsOf(
@@ -98,4 +98,19 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
       expect(part.y + part.height).toBeLessThanOrEqual(room.height)
     }
   }
+})
+
+test('at a notch it goes on from that: nothing is drawn where the notch is, and none of its outline is seen', () => {
+  const notch = { deep: 32, long: 185 }
+  const there = { ...FULL, middle: 600, notch }
+  const rest = bodyAt(0, there, { edge: 'top' })
+  expect(rest.depth).toBe(32 + bodyAt(0, { ...there, notch: null }, { edge: 'top' }).depth)
+  expect(rest.length).toBeGreaterThan(185 + 2 * 20)
+  // A speck stands in what is seen under the notch, and a mark under that as it does under an edge.
+  expect(markAt(0, 0, there).across).toBeGreaterThan(32)
+  expect(markAt(1, 0, there).across - markAt(1, 0, { ...there, notch: null }).across).toBe(32)
+  // With many marks it is as long as those need.
+  expect(bodyAt(1, { ...there, count: 9 }, { edge: 'top' }).length).toBe(
+    bodyAt(1, { ...there, count: 9, notch: null }, { edge: 'top' }).length,
+  )
 })

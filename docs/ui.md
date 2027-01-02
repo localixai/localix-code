@@ -1156,13 +1156,13 @@ with its switch, and the shelf is seen from the first chat on, never black and e
   is over next (`shelf-hand.ts`), since what it was on may be drawn anew meanwhile, and a chat that it left before it came is not opened at all. While the shelf is open nothing on it moves (`shelf-settled.ts`): each mark keeps its
   place, whatever its session comes to, and one that comes meanwhile stands before the others, so neither a mark nor the chat goes from under the hand. A press on a mark, or on what looks out, shows that chat in Localix Code's own window.
 - **A file is brought to the shelf** (`card/carried.rs`, `useBrought`): dragged to within 170 points of it, it has the shelf open and the chat of now come out to meet it, and dropped in there it is in the message, with the
-  keys in the field. On a mark it has that one's chat. At rest the shelf is a sliver nobody could hit with a file in the hand, so while a button is down in another app the window takes what comes near too;
+  keys in the field. Over a mark that one's chat comes out, over the + a new one, so a file goes to whichever chat they bring it to: let go in the chat or on its mark (`One`, `puts`). At rest the shelf is a sliver nobody could hit with a file in the hand, so while a button is down in another app the window takes what comes near too;
   what is not dropped there is that app's all along.
 - **It folds, and never closes** (`spot-fold.tsx`): − is the last button of its first line in every face, at the
   same place; Esc, ⌘W and ⌥Space do the same. There is no ×, since nothing is lost: the session goes on.
-- **Folded it is the shelf alone** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver nine points deep with a speck for each session of this computer
+- **Folded it is the shelf alone** (`shelf/shelf.tsx`, `spot-shelf.tsx`): at rest a sliver seven points deep with a speck for each session of this computer
   that is at work, asks, or has an answer nobody has read, and for the chat the person is at. As the pointer rests on it the sliver grows out of the edge into a
-  shelf of their marks. The last mark is the chat the person is at. The pointer that goes past opens nothing.
+  shelf of their marks. The last mark is the way to a new session: the pointer on it has that come out, and a press has it there with the keys, in the small window and not in Localix Code's (`peeksNew`, `goesNew`). The pointer that goes past opens nothing.
   - It is as black as the frame round the screen in both themes (`--lx-shelf-bg`), and its shoulders run into the edge. One spring moves its outline, its marks and how clear they are
     (`MOTION.unfold`), and the card is one that travels along (`MOTION.glide`), its words changed in place. A state is told by its shape as well as its colour: a ring that turns is at work, a whole
     orange one asks, a green one has answered. Under Reduce Motion each stage is there at once.
@@ -1171,9 +1171,11 @@ with its switch, and the shelf is seen from the first chat on, never black and e
   - **A short question is answered on the shelf** (`askedIn`): Don't and Allow stand in the card where the whole of what is asked is read there: a leave of one line, with no files and nothing left out. The card stays under the
     hand that comes to it. Any other question looks out with its gist, and has its chat come out as the pointer comes to it, with the question in the field's place. Answered, the card says how the work goes, with Stop.
   - **It is dragged along its edge, or to another one** of any screen, by any part of its body (`spot/on/stands.rs`), with the chat that is open beside it: it never leaves the edge. At the top it hangs from the menu bar.
+  - **The notch is a place of its own** (`lib/screen-edge.ts`, `Edge::Notch`; owner, 2027-01-02): the shelf goes on from the camera's housing, as black as that, over the menu bar's empty middle. At rest it is a lip of seven points under it with the specks; open,
+    its marks and what stands beside them begin under it (`Full.notch`). It is where the notch is and nowhere along the edge; brought near the notch the shelf goes into it, and pulled well off it comes out. On a screen that has none it hangs in the middle of the top.
   - The window takes the pointer only where something is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
     Since it has no keys the page hears of the pointer from the shell (`tauri-hand.ts`), and marks the button under it (`data-over`).
-  - Settings › Small Window has the side of the screen it is at, as dragging it has. With Always show the shelf off there, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
+  - Settings › Small Window has the side of the screen it is at, the notch among them, as dragging it has. With Always show the shelf off there, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
     opened again.
 - **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: at the shelf, by its mark, whatever is open beside that. While a chat is open
   the mark turns orange and nothing takes the chat's place; a press on it has that chat with its question. Answered elsewhere it is gone. With Notices off, or the small window put away, none comes. What the small

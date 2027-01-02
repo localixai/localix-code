@@ -9,7 +9,7 @@ import { Told } from './shelf-card.tsx'
 import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { CallSays } from './shelf-live.tsx'
 import type { Mark } from './shelf-mark.tsx'
-import { ACTS, CALL, callMarks, openMark, sessionMark } from './shelf-mark.tsx'
+import { ACTS, CALL, callMarks, newMark, sessionMark } from './shelf-mark.tsx'
 import type { PaneCard } from './shelf-pane.tsx'
 import { cardOf, wordsOf } from './shelf-room.ts'
 
@@ -17,7 +17,7 @@ import { cardOf, wordsOf } from './shelf-room.ts'
 interface Of {
   readonly edge: Edge
   readonly pick: (id: string) => void
-  readonly open: () => void
+  readonly begin: () => void
   readonly call?: OnCall | null
   readonly chat?: { readonly of: string | null; readonly draws: ReactNode } | null
 }
@@ -38,16 +38,16 @@ interface Beside {
 
 export const isAct = (id: string): boolean => ACTS.some((act) => act === id)
 
-/** The marks there are, in their order: a call's own first, then the sessions but for the one it is with, and the way to the chat. */
+/** The marks there are, in their order: a call's own first, then the sessions but for the one it is with, and the way to a new one. */
 export function marksOf(
-  { pick, open, call = null }: Of,
+  { pick, begin, call = null }: Of,
   shown: readonly ShelfItem[],
 ): readonly Mark[] {
   const sessions = shown.map((item) => sessionMark(item, pick))
-  const way = openMark(open, shown.length === 0)
+  const way = newMark(begin, shown.length === 0)
   if (call === null) return [...sessions, way]
   const { of } = call
-  return [...callMarks(call, () => (of === null ? open() : pick(of))), ...sessions, way]
+  return [...callMarks(call, () => (of === null ? undefined : pick(of))), ...sessions, way]
 }
 
 const sizeFor = (edge: Edge, item: ShelfItem) => cardOf(edge, item.answers === undefined ? 0 : 1)
@@ -70,7 +70,7 @@ function callCard({ edge, pick }: Of, call: OnCall, words: string): PaneCard | n
   return { id: ':words', ...wordsOf(edge), draws: <CallSays call={call} says={words} /> }
 }
 
-/** The mark an open chat is of: one that is on no mark comes out of the way to it, which is the last. */
+/** The mark an open chat is of: one that is on no mark comes out of the way to a new one, which is the last. */
 function chatAt(of: string | null, call: OnCall | null, marks: readonly Mark[]): number {
   const id = call !== null && call.of === of ? CALL : of
   const place = marks.findIndex((mark) => mark.id === id)

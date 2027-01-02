@@ -13,6 +13,7 @@ pub(super) const SYSTEM: System = System {
     over: &Panel,
     is_front: apps::is_front,
     front,
+    notch,
     home: small::home,
     folds: small::folds,
     voices: small::voices,
@@ -21,6 +22,11 @@ pub(super) const SYSTEM: System = System {
 /// Where the window of the app in front stands.
 fn front() -> Option<Option<Rect>> {
     apps::front().map(|at| at.map(rect))
+}
+
+/// The notch of the screen that is so placed.
+fn notch(screen: Rect) -> Option<Rect> {
+    card::notch_in(frame(screen)).map(rect)
 }
 
 struct Panel;

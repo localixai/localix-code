@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { NOW, opened } from './support/spot.ts'
+import { NOW, opened, says } from './support/spot.ts'
 import { begun } from './support/spot-begun.ts'
 
 const ids = (of: Iterable<string>) => Array.from(of, String)
@@ -156,16 +156,56 @@ test('what they write holds it, and sent, the pointer may take it back', () => {
   expect(talk.state().stage).toBe('gone')
 })
 
-test('called by its keys it stays wherever the pointer goes, a message sent or not', () => {
-  const { tell, talk } = begun()
+test('on the way to a new one a new chat is looked at, and the one they are at is theirs still', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.peeksNew()
+  tell(opened(1, 'pointed'))
+  const { session, current, by } = talk.state()
+  expect([session === null || String(session) !== 'far', String(current), by]).toEqual([
+    true,
+    'far',
+    'pointer',
+  ])
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('pressed, the new one is theirs there, with the keys, though the window comes only after', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.goesNew()
+  tell(opened(1, 'pointed'))
+  talk.unpeeks()
+  const { session, by, stage } = talk.state()
+  expect([String(session) === 'far', by, stage]).toEqual([false, 'person', 'open'])
+  expect(called.some((each) => each.startsWith('home'))).toBe(false)
+})
+
+test('with a new one begun the chat they were at last stays on the shelf, until something is asked in that', async () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.goesNew()
+  tell(opened(1, 'pointed'))
+  opens('fresh')
+  expect([String(talk.state().session), String(talk.state().current)]).toEqual(['fresh', 'far'])
+  tell({ kind: 'now', now: NOW })
+  expect(String(talk.state().current)).toBe('far')
+  await says(talk, 'Go on')
+  expect(String(talk.state().current)).toBe('fresh')
+})
+
+test('called by its keys it stays wherever the pointer goes, a message sent or not', async () => {
+  const { tell, talk, opens } = begun()
   tell(opened(1))
-  const { session } = talk.state()
-  talk.post({
-    type: 'prompt',
-    session: session as never,
-    key: 'k' as never,
-    parts: [{ kind: 'text', text: 'Go on' }],
-  })
+  opens('fresh')
+  await says(talk, 'Go on')
   talk.unpeeks()
   expect(talk.state().stage).toBe('open')
 })
