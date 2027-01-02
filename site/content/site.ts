@@ -7,11 +7,11 @@ import { version } from '../../apps/web/package.json';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code, Chrome, Obsidian or Figma. Open source, free, MIT.';
+  'Claude Code, Codex or any ACP agent works on your computer and asks in the app you are in, or on your phone. For Mac, Android, the web, VS Code, Figma. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
-  title: 'Localix Code: Claude Code and Codex from any device',
+  title: 'Localix Code: Claude Code and Codex in the app you are in',
   description: DESCRIPTION,
   url: 'https://localix.ai/code',
   github: GITHUB,
@@ -32,7 +32,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Code, start anywhere and finish anywhere: the app’s window on a shop’s project, the files on the left, the agent’s edit in the centre and its chat on the right',
+    alt: 'Your agent comes to you: the edge of a Mac’s screen with a black shelf at it, and beside it the chat in which Claude Code asks to run the tests',
   },
   bar: {
     brand: { parent: { label: 'Localix', href: 'https://localix.ai' }, label: 'Code' },

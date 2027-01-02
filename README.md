@@ -8,61 +8,77 @@
 <h1 align="center">Localix Code</h1>
 
 <p align="center">
-  <strong>Start anywhere. Finish anywhere.</strong>
+  <strong>Your agent comes to you.</strong>
 </p>
 
 <p align="center">
-  Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac,<br>
-  answer the agent from your phone and review the changes in a browser or in VS Code.
+  Claude Code, Codex or any other coding agent works on your computer.<br>
+  When it needs you, it asks in the app you are in, or on your phone.
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
-  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code%20%C2%B7%20Chrome%20%C2%B7%20Obsidian%20%C2%B7%20Figma-black" alt="Platforms: Mac, Web, Android, VS Code, Chrome, Obsidian, Figma"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
+  <a href="https://localix.ai/code"><strong>Download for Mac</strong></a> ·
+  <a href="https://code.localix.ai">Web</a> ·
+  <a href="https://localix.ai/code/docs/phone">Android</a> ·
+  <a href="https://localix.ai/code/docs/getting-started">Docs</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
-  <a href="https://localix.ai/code">Download for Mac</a> ·
-  <a href="https://code.localix.ai">Open in a browser</a> ·
-  <a href="https://localix.ai/code/docs/getting-started">Documentation</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://localix.ai/code">localix.ai/code</a>
+  <img src="assets/edge.jpg" width="100%" alt="The corner of a Mac's screen: a black shelf at its right edge with a mark for each session, and beside it the chat in which Claude Code asks to run the tests, with the pointer on Allow">
 </p>
+
+A thin shelf stays at the edge of your screen, over every app. It says how long an agent has been at work and how many wait for you. Point at it and the chat comes out: read, answer, drop a file, and go on with what you were doing.
+
+It runs the agents you already use, on the plan you already pay for. Free and open source.
+
+## The whole of it, on your Mac and your phone
 
 <p align="center">
-  <img src="assets/code-dark.jpg" width="860" alt="Localix Code on the Mac: the cart's code, an iPhone with the shop's checkout and the promo code taken off, and the chat where the agent added it"><br>
-  <sub>The code, the app on an iPhone and the agent, in one window</sub>
+  <img src="assets/window.jpg" width="100%" alt="Localix Code on a Mac with a shop's code, its checkout on an iPhone and the agent's chat, and the same chat on a phone: Claude Code asks to run the tests">
 </p>
 
-## Why Localix Code
+## What you get
 
-| Why | What you get |
-| --- | --- |
-| **Your machines** | Agents run where your code is. Projects, terminals and sign-ins stay on that machine: Localix Code has no model of its own and keeps no copy of your code. |
-| **The agents you already use** | Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent, on the plan you already pay for. |
-| **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
-| **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
-| **Emulators in a tab** | An iPhone simulator, an Android emulator or a virtual machine that [twin](https://localix.ai/twin) runs on your computer opens beside the chat: its screen is live, you click and type in it, and your agent checks its work there. What a new one needs comes by itself, once you say yes. |
-| **Over any app on the Mac** | The chat you have open goes on in a small window over whatever you are in: press <kbd>⌥</kbd><kbd>Space</kbd>, or hold the keys and speak. Watch a video, answer your agent, and go on. It asks macOS for no permission but the microphone. |
-| **By voice** | [Speak](https://localix.ai/code/docs/voice) a message anywhere you can type one. The microphone and call button stay beside Send as you type. Your own computer turns it into text, in 78 languages. |
-| **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
-| **Free and open** | MIT-licensed, from a small lab without investors. |
+<table>
+  <tr>
+    <td width="42%">
+      <h3>In the notch, or at any side</h3>
+      Put the shelf on the right, the left, the top or the bottom, or in your Mac's notch. A short question is answered right there.
+      <br><br><a href="https://localix.ai/code/docs/wing">The small window</a>
+    </td>
+    <td><img src="assets/notch.jpg" alt="The shelf in a Mac's notch with the agents' marks, and a question under it with Don't and Allow"></td>
+  </tr>
+  <tr>
+    <td>
+      <h3>Talk to it</h3>
+      Call your agent and go on with your hands free. Your own computer turns speech into text, in 78 languages.
+      <br><br><a href="https://localix.ai/code/docs/voice">Voice</a>
+    </td>
+    <td><img src="assets/call.jpg" alt="A call at the edge of the screen: the voice, the clock, and the agent's words, Done. The totals agree now"></td>
+  </tr>
+  <tr>
+    <td>
+      <h3>See the app it changed</h3>
+      An iPhone simulator, an Android emulator or a virtual machine opens beside the chat. You press in it, and the agent checks its work there.
+      <br><br><a href="https://localix.ai/code/docs/emulators">Emulators</a>
+    </td>
+    <td><img src="assets/phones.jpg" alt="An iPhone and an Android phone side by side in Localix Code, both on a shop's checkout with the promo code taken off"></td>
+  </tr>
+  <tr>
+    <td>
+      <h3>Inside your tools</h3>
+      In VS Code, Chrome, Obsidian and Figma the agent also sees what you have open, and can work on it.
+      <br><br><a href="https://localix.ai/code/docs/vscode">VS Code</a> · <a href="https://localix.ai/code/docs/chrome">Chrome</a> · <a href="https://localix.ai/code/docs/obsidian">Obsidian</a> · <a href="https://localix.ai/code/docs/figma">Figma</a>
+    </td>
+    <td><img src="assets/tools.jpg" alt="Localix Code beside a shop's cart in VS Code"></td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="assets/devices-dark.jpg" width="860" alt="Localix Code on the Mac: an iPhone and an Android phone side by side, both on a coffee shop's checkout with the promo code taken off, beside the chat where the agent added it"><br>
-  <sub>The agent's change on an iPhone and an Android phone, <a href="https://localix.ai/code/docs/emulators">beside the chat</a></sub>
-</p>
-
-## Your chat over every app
-
-Press <kbd>⌥</kbd><kbd>Space</kbd> in any app, and the chat you have open in Localix Code is there at the edge of the screen: the same session, model and files, with what you had half written. Press it again and it folds to a thin shelf at the edge of the screen. <kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd> brings the large window with the same chat.
-
-The shelf has a mark for each session that works, asks or has answered. Point at it to read them, and press one to open it. When an answer or a question comes, it looks out for a moment with the words, and a short question is answered right there. Drag it to whichever edge suits you.
-
-What you are at in that app stays yours: Localix Code does not read it. An agent that is to work in your Mac's apps does it by a plugin you add to it yourself, `computer-use`.
-
-On a call, go from the chat to the small window and back without cutting off a spoken answer. Press Stop Speaking to skip just that answer, or mute the speaker to read the rest of the conversation instead.
+- **Your agents.** Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any [ACP](https://agentclientprotocol.com) agent.
+- **Your computer.** Code, terminals and sign-ins stay on it. Localix Code has no model of its own and keeps no copy of your code.
+- **Every device.** The same chats on your phone and in a browser, over end-to-end encryption.
+- **Many at once.** A session per task, each with its files, diffs, terminals and Git.
 
 ## Quick start
 
@@ -81,27 +97,15 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 
 </details>
 
-## Where you can work
+## Get it
 
-| Place | What it is for | Get it |
-| --- | --- | --- |
-| Mac | Agents, terminals, files, diffs, Git and the project board in one window | [Download](https://localix.ai/code) |
-| Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
-| Android | A session on any of your computers, or on the phone itself, set up in one press | [Android](https://localix.ai/code/docs/phone) |
-| VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
-| Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](https://localix.ai/code/docs/obsidian) |
-| Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
-| Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
-
-In every one of them you can speak a message instead of typing it, and answer your agent's questions aloud. Your computer turns the speech into text itself, in the
-languages you downloaded (78 to choose from), and neither the sound nor the words go anywhere else until you press Send. In the
-extensions this works on a Mac for now.
-
-In Obsidian the plugin talks only to `localixd` on your computer, has no telemetry and installs
-nothing. Your agent sends its provider what you attach and what it reads, may work outside the vault as
-it does in a terminal, and usually needs an account with that provider. The
-[plugin's README](apps/obsidian) says it in full. The plugin for Figma reaches `localixd` alone too, by a
-code you type once ([README](apps/figma), [privacy](https://localix.ai/code/figma-privacy)).
+| | |
+| --- | --- |
+| Mac | [Download](https://localix.ai/code) (Apple silicon, macOS 13 or later) |
+| Web | [code.localix.ai](https://code.localix.ai), nothing to install |
+| Android | [The app](https://localix.ai/code/docs/phone), where agents can run on the phone itself too |
+| Linux | `curl -fsSL https://dl.localix.ai/install.sh \| sh -s -- --remote`, then work there from a browser |
+| VS Code, Chrome, Obsidian, Figma | [VS Code](https://localix.ai/code/docs/vscode) · [Chrome](https://localix.ai/code/docs/chrome) · [Obsidian](https://localix.ai/code/docs/obsidian) · [Figma](https://localix.ai/code/docs/figma) |
 
 ## How it works
 

@@ -12,7 +12,7 @@ import { Places } from '@/widgets/places';
 import { Related } from '@/widgets/related';
 import { Releases } from '@/widgets/releases';
 import { Roster } from '@/widgets/roster';
-import { Stage } from '@/widgets/stage';
+import { Pair, Stage } from '@/widgets/stage';
 import { Walk } from '@/widgets/walk';
 import { Wire } from '@/widgets/wire';
 
@@ -27,11 +27,12 @@ export function LandingPage() {
       <Nav />
       <main id="main" ref={main}>
         {LANDING.hero.live ? <Stage /> : <Hero />}
+        <Pair />
+        <Places />
         <Links />
         <Walk />
         <Wire />
         <Facts />
-        <Places />
         <Loop />
         <Roster />
         <Releases />

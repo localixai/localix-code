@@ -12,23 +12,22 @@
     @font-face { font-family: 'Display'; src: url(fonts/dm-sans.woff2) format('woff2'); font-weight: 100 1000; }
     @font-face { font-family: 'Text'; src: url(fonts/inter.woff2) format('woff2'); font-weight: 100 900; }
     @font-face { font-family: 'Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 100 800; }
-    html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #050505; color: #f4f4f2; }
+    html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #eceae6; color: #111110; }
     body { position: relative; }
-    .og-head { position: absolute; left: 80px; top: 56px; }
-    .og-name { font: 600 64px/1 'Display', sans-serif; letter-spacing: -0.04em; }
-    .og-tag { margin-top: 18px; color: #b0b0ad; font: 400 26px/1.35 'Text', sans-serif; letter-spacing: -0.01em; }
-    .og-url { position: absolute; right: 80px; top: 68px; color: #8b8b87; font: 400 20px/1 'Mono', monospace; }
-    /* The app's window as the tour shows it, wider than the card's margins and running off its
-       foot: the top of the window is what is seen. */
-    .og-shot { position: absolute; left: 40px; top: 214px; width: 1120px; border: 1px solid #2a2a28; border-radius: 20px; }
+    .og-head { position: absolute; z-index: 1; left: 64px; top: 64px; }
+    .og-name { width: 440px; font: 600 74px/0.98 'Display', sans-serif; letter-spacing: -0.045em; }
+    .og-tag { width: 380px; margin-top: 26px; color: #4c4a46; font: 400 24px/1.4 'Text', sans-serif; letter-spacing: -0.01em; }
+    .og-url { position: absolute; left: 64px; bottom: 54px; color: #6a6863; font: 400 20px/1 'Mono', monospace; }
+    /* The edge of a screen with the chat at it, on the card's own light ground. */
+    .og-shot { position: absolute; right: 0; top: 0; height: 630px; }
   </style>
 </head>
 <body>
   <div class="og-head">
-    <div class="og-name">Localix Code</div>
-    <div class="og-tag">Start anywhere. Finish anywhere.</div>
+    <div class="og-name">Your agent comes to you.</div>
+    <div class="og-tag">Localix Code. Claude Code, Codex or any agent, at the edge of your screen</div>
   </div>
   <div class="og-url">localix.ai/code</div>
-  <img class="og-shot" src="shots/window.webp" alt="">
+  <img class="og-shot" src="shots/edge.webp" alt="">
 </body>
 </html>

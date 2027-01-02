@@ -1,14 +1,16 @@
 import { Get } from '@/features/get';
 import { LANDING, SITE, onSite } from '@/shared/config';
 import { rich } from '@/shared/lib/rich';
+import { SectionHead } from '@/shared/ui';
+import { Desk } from './Desk';
 import { Scene } from './Scene';
 import './Stage.css';
 
 /** The first screen of a product that is an app: what it promises in one large line, one sentence,
- *  the ways in, what it works with; under it the product at work, live, on both devices
- *  (`Scene`). */
+ *  the ways in, what it works with; under it the product at work, live: over the apps of a desk (`Desk`),
+ *  or on both devices (`Scene`). */
 export function Stage() {
-  const { title, lede, live, window, works } = LANDING.hero;
+  const { title, lede, live, window, desk, works } = LANDING.hero;
   if (!live || !window) return null;
   return (
     <section className="stage wrap">
@@ -33,7 +35,20 @@ export function Stage() {
           )}
         </div>
       </div>
-      <Scene phone={live} window={window} />
+      {desk ? <Desk desk={desk} /> : <Scene phone={live} window={window} />}
+    </section>
+  );
+}
+
+/** The work on two devices, under the first screen where that is the desk's. */
+export function Pair() {
+  const { hero, pair } = LANDING;
+  if (!pair || !hero.live || !hero.window) return null;
+  return (
+    <section className="pair wrap" aria-labelledby="pair-title">
+      <SectionHead id="pair-title" title={pair.title} />
+      <p className="pair-lede">{pair.lede}</p>
+      <Scene phone={hero.live} window={hero.window} />
     </section>
   );
 }

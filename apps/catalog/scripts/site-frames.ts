@@ -64,7 +64,11 @@ function freeze() {
 
 async function moment(page: Page, base: string, one: Moment, frame: Frame) {
   await page.setViewportSize({ width: frame.width, height: frame.height })
-  const asked = new URLSearchParams({ window: 'chat', story: one.story, appearance: 'dark' })
+  const asked = new URLSearchParams(
+    one.spot
+      ? { spot: one.story, appearance: 'dark' }
+      : { window: 'chat', story: one.story, appearance: 'dark' },
+  )
   if (one.changes) asked.set('changes', '')
   if (one.beside) asked.set('beside', one.beside)
   await page.goto(`${base}?${asked}`)
@@ -78,7 +82,7 @@ async function moment(page: Page, base: string, one: Moment, frame: Frame) {
     await page.getByRole('button', { name }).first().click()
   // Drawn at rest: no pointer over a row, no control in focus, every arrival over.
   await page.mouse.move(0, 0)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(frame.clear ? 2500 : 900)
   return { ...(await page.evaluate(freeze)), css: await stylesOf(page) }
 }
 
@@ -126,8 +130,12 @@ function pageOf(frame: Frame, moments: readonly Awaited<ReturnType<typeof moment
   const rules = new Set(moments.flatMap((each) => each.css.map(beside)))
   // The page is drawn whole at once: a row out of sight is not left for later.
   const own = `*{content-visibility:visible!important}*{overscroll-behavior:auto!important;touch-action:auto!important;user-select:none!important;-webkit-tap-highlight-color:transparent}html,body{margin:0;overflow:hidden;background:#000}.moment{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.moment[data-on]{opacity:1;visibility:visible}.moment :is(button,a,[role=tab],[role=option],[role=menuitem]){cursor:pointer}.hint{border-radius:8px;animation:hint 1.1s ease-out}@keyframes hint{25%{box-shadow:0 0 0 2px #fff}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`
+  // Nothing of the page is behind what stands over another app.
+  const clear = frame.clear
+    ? ':root{color-scheme:dark}html,body,.moment>div{background:transparent!important}'
+    : ''
   const bodies = moments.map((each) => `<div class="moment">${screens(each.html)}</div>`)
-  return `<!doctype html><html lang="en" ${first.marks}><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>${frame.title}</title><style>${[...rules].join('\n')}${icons(moments.map((each) => each.glyphs).join(''))}${own}</style></head><body><div id="root">${bodies.join('')}</div><script>const MOMENTS=${JSON.stringify(frame.moments)}\n${TURN}</script></body></html>`
+  return `<!doctype html><html lang="en" ${first.marks}><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>${frame.title}</title><style>${[...rules].join('\n')}${icons(moments.map((each) => each.glyphs).join(''))}${own}${clear}</style></head><body><div id="root">${bodies.join('')}</div><script>const MOMENTS=${JSON.stringify(frame.moments)}\n${TURN}</script></body></html>`
 }
 
 const server = await createServer({
@@ -143,10 +151,13 @@ try {
   for (const name of SCREENS) copyFileSync(join(APP, 'src', `shop-${name}`), join(OUT, name))
   const page = await browser.newPage({ deviceScaleFactor: 2 })
   // The clock stands still, so a run changes nothing that did not change in the product.
+  const moving = await browser.newPage({ deviceScaleFactor: 2 })
   await page.clock.setFixedTime(new Date('2026-12-21T10:04:00'))
   for (const frame of FRAMES) {
     const moments = []
-    for (const one of frame.moments) moments.push(await moment(page, base, one, frame))
+    // What opens by a spring comes to rest by the clock, which goes on for it.
+    const at = frame.clear ? moving : page
+    for (const one of frame.moments) moments.push(await moment(at, base, one, frame))
     const file = join(OUT, `${frame.name}.html`)
     const html = pageOf(frame, moments)
     // An address of this computer would be nothing on the site.
@@ -157,9 +168,10 @@ try {
     await page.goto(`file://${file}#${frame.still}`)
     await page.waitForTimeout(500)
     await page.screenshot({
-      path: join(OUT, `${frame.name}.jpg`),
-      type: 'jpeg',
-      quality: 60,
+      path: join(OUT, `${frame.name}.${frame.clear ? 'png' : 'jpg'}`),
+      ...(frame.clear
+        ? { type: 'png' as const, omitBackground: true }
+        : { type: 'jpeg' as const, quality: 60 }),
       scale: 'css',
     })
     console.log(
