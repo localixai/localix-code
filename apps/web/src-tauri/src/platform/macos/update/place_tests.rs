@@ -60,6 +60,17 @@ fn an_update_takes_the_place_whole_and_the_old_waits_aside() {
 }
 
 #[test]
+fn an_app_goes_where_there_was_none() {
+    let dir = folder("place-first");
+    let staged = dir.join("staging/Localix Code.app");
+    std::fs::create_dir_all(&staged).unwrap();
+    let place = dir.join("Localix Code.app");
+    swap(&staged, &place).unwrap();
+    assert!(place.is_dir() && !staged.exists() && !aside(&place).exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn an_update_that_is_not_there_leaves_the_app_as_it_was() {
     let dir = folder("place-missing");
     let place = dir.join("Localix Code.app");

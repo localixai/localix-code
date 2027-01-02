@@ -35,23 +35,29 @@ pub(crate) fn released(app: &Path) -> bool {
     TEST_BUILD || app.join("Contents/CodeResources").is_file()
 }
 
+/// The bundle this program runs from; none, it is in no bundle.
+pub(crate) fn here() -> Option<PathBuf> {
+    let exe = std::env::current_exe().and_then(std::fs::canonicalize);
+    Some(bundle_of(&exe.ok()?)?.to_path_buf())
+}
+
 /// Whether this app takes the releases' updates: one a release made.
 pub(crate) fn takes_updates() -> bool {
-    let exe = std::env::current_exe().and_then(std::fs::canonicalize);
-    exe.is_ok_and(|exe| bundle_of(&exe).is_some_and(released))
+    here().is_some_and(|app| released(&app))
 }
 
 /// Whether `app` is in a place that does not last: a mounted disk image, or where the system moves
-/// a downloaded app it does not trust yet.
+/// a downloaded app it does not trust yet. Another disk of the person's, which may be written, is
+/// a place as good as any.
 pub(crate) fn temporary(app: &Path) -> bool {
-    app.starts_with("/Volumes")
-        || app
-            .components()
-            .any(|part| part.as_os_str() == "AppTranslocation")
+    let image = || app.starts_with("/Volumes") && !app.parent().is_some_and(writable);
+    app.components()
+        .any(|part| part.as_os_str() == "AppTranslocation")
+        || image()
 }
 
 /// Whether the person may write in `dir`: a file of the app's own made there and removed.
-fn writable(dir: &Path) -> bool {
+pub(crate) fn writable(dir: &Path) -> bool {
     let probe = dir.join(format!(".localix-code-update-{}", std::process::id()));
     let made = std::fs::write(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
@@ -123,8 +129,8 @@ pub(crate) fn remove(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `staged` put at `place`: what was there is moved [`aside`], and comes back if the new one
-/// cannot be moved in. `staged` is first brought beside `place` (copied, where it lies on
+/// `staged` put at `place`: what was there, if anything, is moved [`aside`], and comes back if the
+/// new one cannot be moved in. `staged` is first brought beside `place` (copied, where it lies on
 /// another volume), so the two moves that matter are within one folder.
 pub(crate) fn swap(staged: &Path, place: &Path) -> Result<(), String> {
     let mut name = place.file_name().unwrap_or_default().to_os_string();
@@ -144,7 +150,9 @@ pub(crate) fn swap(staged: &Path, place: &Path) -> Result<(), String> {
         let _ = remove(&beside);
         format!("{} could not be replaced: {why}", place.display())
     };
-    std::fs::rename(place, &old).map_err(failed)?;
+    if place.exists() {
+        std::fs::rename(place, &old).map_err(failed)?;
+    }
     std::fs::rename(&beside, place).map_err(|why| {
         let _ = std::fs::rename(&old, place);
         failed(why)

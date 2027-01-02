@@ -2,8 +2,8 @@
 //! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), the
 //! system's wake, a display's change and a window out of full screen (`wake`), the fingers on the
 //! trackpad (`trackpad`), the menu of its icon in the Dock (`dock`), the app's registered defaults (`defaults`), and the in-app browser's
-//! pages, each a WebKit view of its own over the window's page (`pages`), the card over other apps (`card`), and a window that fades in as
-//! it comes in front (`fade`).
+//! pages, each a WebKit view of its own over the window's page (`pages`), the card over other apps (`card`), a window that fades in as
+//! it comes in front (`fade`), and a question of the system's over a window (`sheet`).
 //! What the programs of this Mac say to each other is `signals`, which apps run and which is in front `apps`, and whether the microphone may be heard `microphone`. Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
@@ -35,6 +35,9 @@ mod trackpad;
 
 #[cfg(target_os = "macos")]
 pub use trackpad::follow_fingers;
+
+#[cfg(target_os = "macos")]
+pub mod sheet;
 
 #[cfg(target_os = "macos")]
 #[allow(

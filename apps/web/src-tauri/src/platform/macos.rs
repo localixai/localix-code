@@ -233,6 +233,8 @@ fn begin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     localix_macos::follow_fingers(Box::new(move |window, down| {
         told::tell_fingers(&pushed, window, down);
     }));
+    // Opened from the disk image it came in, it offers to move to Applications.
+    update::moving::offer(app);
     Ok(())
 }
 

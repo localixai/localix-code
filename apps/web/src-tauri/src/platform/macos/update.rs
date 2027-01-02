@@ -2,7 +2,8 @@
 //! the signed manifest looked for when the app starts, when it comes back to the front (at most
 //! every six hours) and when the person asks; a newer app for this Mac's platform fetched and made
 //! ready at once, as the person works (`stage.rs`); and on their word put in the app's place
-//! whole, the app started again as it (`place.rs`). Nothing looks on a timer.
+//! whole, the app started again as it (`place.rs`). Opened from where it could not be updated, it
+//! first offers to move to Applications (`moving.rs`). Nothing looks on a timer.
 //!
 //! `Updater` is the one owner of where that stands (the channel's `UpdateView`); the page reads it
 //! through the commands (`commands.rs`) and the `update://state` event. A manifest is taken only
@@ -10,6 +11,7 @@
 //! so an older one is never taken after it, and the last look's time is kept beside it.
 
 pub(crate) mod commands;
+pub(crate) mod moving;
 pub(crate) mod place;
 pub(crate) mod stage;
 

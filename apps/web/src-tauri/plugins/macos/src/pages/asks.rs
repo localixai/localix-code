@@ -5,12 +5,12 @@
 //! has no part in.
 
 use block2::{DynBlock, RcBlock};
+use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::Bool;
-use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSModalResponse, NSModalResponseOK, NSOpenPanel,
-    NSSecureTextField, NSTextField, NSView, NSWindow,
+    NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSecureTextField, NSTextField, NSView,
+    NSWindow,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
@@ -19,6 +19,8 @@ use objc2_foundation::{
     NSURLCredentialPersistence, NSURLSessionAuthChallengeDisposition,
 };
 use objc2_web_kit::{WKFrameInfo, WKOpenPanelParameters, WKWebView};
+
+use crate::sheet::{put, sheet};
 
 /// A field of a sheet, and the space between two.
 const FIELD: CGSize = CGSize {
@@ -44,30 +46,6 @@ fn site(frame: &WKFrameInfo) -> String {
     } else {
         host
     }
-}
-
-/// A sheet with `title`, `message` and its buttons, the first the one Return presses.
-fn sheet(
-    main: MainThreadMarker,
-    title: &str,
-    message: &NSString,
-    buttons: &[&str],
-) -> Retained<NSAlert> {
-    let alert = NSAlert::new(main);
-    alert.setMessageText(&NSString::from_str(title));
-    alert.setInformativeText(message);
-    for button in buttons {
-        alert.addButtonWithTitle(&NSString::from_str(button));
-    }
-    alert
-}
-
-/// Puts `alert` over `window`; `answered` hears whether its first button was pressed.
-fn put(alert: &NSAlert, window: &NSWindow, answered: impl Fn(bool) + 'static) {
-    let done = RcBlock::new(move |answer: NSModalResponse| {
-        answered(answer == NSAlertFirstButtonReturn);
-    });
-    alert.beginSheetModalForWindow_completionHandler(window, Some(&done));
 }
 
 /// Where the field `at` from the bottom stands in a sheet's own view.

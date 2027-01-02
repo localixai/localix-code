@@ -70,6 +70,17 @@ pub fn runs(id: &str) -> bool {
     running.iter().any(|app| !app.isTerminated())
 }
 
+/// Whether another copy of this app, by this id, runs beside this one.
+#[must_use]
+pub fn others_run(id: &str) -> bool {
+    let own = NSRunningApplication::currentApplication().processIdentifier();
+    let id = NSString::from_str(id);
+    let running = NSRunningApplication::runningApplicationsWithBundleIdentifier(&id);
+    running
+        .iter()
+        .any(|app| !app.isTerminated() && app.processIdentifier() != own)
+}
+
 /// What puts the system's own questions up, such as whether a program may hear the microphone.
 const ASKER: &str = "com.apple.UserNotificationCenter";
 

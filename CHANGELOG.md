@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A Localix Code you built yourself on your Mac no longer offers the releases' updates: it could not take one, and said "did not update" at each try. An update that fails says why over the composer.
+- Opened straight from its disk image, or from Downloads before it was moved, Localix Code offers to move to Applications and opens again there. From where it was it worked, and could never update itself. In any folder you put it in yourself, the Desktop too, it updates as it is.
+- The ring on the folded shelf turns smoothly. It jumped twelve times a second.
 
 ## 0.24.0
 
