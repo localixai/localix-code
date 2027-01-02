@@ -5,17 +5,10 @@
  * frame, so nothing arrives before anything else. The window it stands in is as large as it gets (`shelf-room.ts`), and is never resized.
  */
 import type { MotionValue } from 'motion/react'
-import {
-  animate,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-  useTransform,
-} from 'motion/react'
+import { useMotionValueEvent, useTransform } from 'motion/react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import { MOTION } from '../motion/transitions.ts'
 import type { Edge } from '../lib/screen-edge.ts'
 import type { Now } from './shelf-beside.tsx'
 import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
@@ -29,32 +22,13 @@ import type { Full, Pane, Part, Room } from './shelf-room.ts'
 import { bodyAt, FROM, markAt, partsOf, PITCH, roomOf, sizeOf, tallOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
 import { useHand } from './shelf-hand.ts'
+import { useGrown } from './shelf-grown.ts'
 import { useSettled } from './shelf-settled.ts'
 import { ShelfStage } from './shelf-stage.ts'
 
 /** The keys are at it. A web view puts the focus on its first button as its window is shown, though that has no keys and nobody asked. */
 const isByKeys = ({ target }: { readonly target: Element }): boolean =>
   document.hasFocus() && target.matches(':focus-visible')
-
-/** In so much time a card or a chat is back in it, for the most part. */
-const TAKEN_S = 0.13
-
-/** How far it is open, as a spring has it. */
-function useGrown(isOpen: boolean, holds = false): MotionValue<number> {
-  const still = useReducedMotion() ?? false
-  const open = useMotionValue(isOpen ? 1 : 0)
-  // What stands beside it is taken in first.
-  const held = useRef(holds)
-  if (isOpen) held.current = holds
-  useEffect(() => {
-    const to = isOpen ? 1 : 0
-    if (still) return open.jump(to)
-    const delay = !isOpen && held.current ? TAKEN_S : 0
-    const going = animate(open, to, { ...MOTION.unfold, delay })
-    return () => going.stop()
-  }, [open, isOpen, still])
-  return open
-}
 
 interface News {
   readonly id: string

@@ -381,7 +381,6 @@
   width: calc(var(--lx-space-8) * 2 + var(--lx-space-4));
   aspect-ratio: 4 / 3;
   padding: 0;
-  overflow: hidden;
   border: 0;
   border-radius: var(--lx-radius-4);
   background: none;
@@ -395,10 +394,20 @@
   }
 }
 
-.lx-mode[aria-checked='true'] {
-  box-shadow:
-    0 0 0 2px var(--lx-bg),
-    0 0 0 4px var(--lx-fg);
+.lx-mode-in {
+  position: relative;
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.lx-mode-ring {
+  position: absolute;
+  inset: calc(-1 * var(--lx-space-1));
+  border: 2px solid var(--lx-fg);
+  border-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
+  pointer-events: none;
 }
 
 .lx-mode:focus-visible {
@@ -421,7 +430,7 @@
 }
 
 /* As the system is: the light window's left half beside the dark one's right half. */
-.lx-mode[data-choice='system'] > .lx-mini {
+.lx-mode[data-choice='system'] .lx-mini {
   position: absolute;
   inset: 0;
 }

@@ -1,11 +1,12 @@
 /**
- * A choice made by small pictures of what each comes to, side by side, the one in use ringed in the ink: the colour mode, and where the shelf of the small
+ * A choice made by small pictures of what each comes to, side by side, the one in use in a ring that glides to it: the colour mode, and where the shelf of the small
  * window stands. One stop of the Tab key, as a group of choices is: the arrows go through it and choose.
  */
 import type { KeyboardEvent, ReactNode } from 'react'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 
 import { feelTouch } from '../lib/feel.ts'
+import { ChosenMark } from '../motion/chosen-mark.tsx'
 
 const STEP: { readonly [key: string]: number | undefined } = {
   ArrowDown: 1,
@@ -29,6 +30,7 @@ export interface PictureChoiceProps<T extends string> {
 export function PictureChoice<T extends string>(props: PictureChoiceProps<T>) {
   const { label, value, choices, set } = props
   const place = useRef<HTMLSpanElement>(null)
+  const group = useId()
   const choose = (id: T): void => {
     if (id !== value) feelTouch('choice')
     set(id)
@@ -59,7 +61,8 @@ export function PictureChoice<T extends string>(props: PictureChoiceProps<T>) {
           onKeyDown={keys}
           onClick={() => choose(id)}
         >
-          {draws}
+          <span className="lx-mode-in">{draws}</span>
+          {id === value ? <ChosenMark group={group} className="lx-mode-ring" /> : null}
         </button>
       ))}
     </span>

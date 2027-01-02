@@ -1,13 +1,18 @@
 /**
  * A screen in small with somebody's app on it and the shelf at one of its places, drawn by the shelf's own measures (`shelf-room.ts`), so the picture is what
- * is seen there: small to choose a place by, and large in the first steps, where a chat says something beside it. Decorative: the words beside it say it.
+ * is seen there: small to choose a place by, and large in the first steps, where a chat says something beside it. It moves as the real one does: it opens out of its edge, its marks come, and the chat pours out of them. Decorative: the words beside it say it.
  */
+import type { MotionValue } from 'motion/react'
+import { AnimatePresence, motion, usePresence, useReducedMotion, useTransform } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+
 import type { Edge, ShelfPlace } from '../lib/screen-edge.ts'
 import { edgeOf } from '../lib/screen-edge.ts'
-import type { PictureSize } from '../welcome/pictures.tsx'
+import { MOTION } from '../motion/transitions.ts'
 import { Picture } from '../welcome/pictures.tsx'
-import { bodyAt, FROM, markAt } from './shelf-room.ts'
-import { bodyPath, cardPath, LAID, placed } from './shelf-shape.ts'
+import { useGrown } from './shelf-grown.ts'
+import { bodyAt, FROM, markAt, SEED } from './shelf-room.ts'
+import { bodyPath, cardPath, LAID, placed, TIP } from './shelf-shape.ts'
 
 /** A screen of that size in the picture, with its menu bar; `share`: of the shelf's own size. */
 interface Screen {
@@ -42,65 +47,120 @@ function roomIn(place: ShelfPlace, { x, y, width, height, bar, share }: Screen) 
 
 const isFlat = (edge: Edge): boolean => edge === 'top' || edge === 'bottom'
 
-/** The shelf, open with its marks, and, where it `says` something, a chat beside it. */
-function Shelf({
-  place,
-  screen,
-  says,
-}: {
-  readonly place: ShelfPlace
-  readonly screen: Screen
-  readonly says: boolean
-}) {
-  const { share } = screen
+/** So much of a thing is there as `open` goes from the one share to the other. */
+const share = (open: number, from: number, to: number): number =>
+  Math.min(1, Math.max(0, (open - from) / (to - from)))
+
+/** Where a point of the shelf's own measures is in the picture. */
+type At = (across: number, along: number) => { readonly x: number; readonly y: number }
+
+function laidIn(place: ShelfPlace, screen: Screen) {
   const { edge, notch, from, deep, middle } = roomIn(place, screen)
-  const full = { count: COUNT, middle, notch }
-  const inset = notch?.deep ?? 0
-  const pane = isFlat(edge) ? { deep: 104, long: 210 } : { deep: 184, long: 96 }
-  const card = { points: middle, middle, from: FROM.open + inset, ...pane }
-  const at = (across: number, along: number) => {
+  const at: At = (across, along) => {
     const { x, y } = placed[edge](across, along, deep)
-    return { x: from.x + x * share, y: from.y + y * share }
+    return { x: from.x + x * screen.share, y: from.y + y * screen.share }
   }
-  const words = at(card.from + 13 + (pane.deep - 13) / 2, middle)
-  const { x: cx, y: cy } = at(inset / 2, middle)
-  const lens = { cx, cy }
-  const lay = `translate(${from.x} ${from.y}) scale(${share}) ${LAID[edge](deep)}`
+  const lay = `translate(${from.x} ${from.y}) scale(${screen.share}) ${LAID[edge](deep)}`
+  return { edge, notch, middle, at, lay, full: { count: COUNT, middle, notch } }
+}
+type Laid = ReturnType<typeof laidIn>
+
+/** One of its marks, which comes out of the middle as the body opens, each a little after the one before. */
+function Mark({
+  laid,
+  open,
+  index,
+  size,
+  look,
+}: {
+  readonly laid: Laid
+  readonly open: MotionValue<number>
+  readonly index: number
+  readonly size: number
+  readonly look: string
+}) {
+  const spot = (value: number) => {
+    const { across, along } = markAt(value, index, laid.full)
+    return laid.at(across, along)
+  }
+  const cx = useTransform(open, (value) => spot(value).x)
+  const cy = useTransform(open, (value) => spot(value).y)
+  const r = useTransform(
+    open,
+    (value) => size * share(value, 0.35 + index * 0.12, 0.75 + index * 0.12),
+  )
+  return <motion.circle className={look} cx={cx} cy={cy} r={r} />
+}
+
+/** As far as one that is not chosen is open in its tile: enough to be seen there, and with no marks. */
+const TILE_SHUT = 0.55
+
+/** The shelf as far as it is `open`; shut it goes into its edge, or, where it never `folds`, is smaller and has no marks. */
+function Shelf({
+  laid,
+  open,
+  size,
+  look,
+  lens,
+  folds,
+}: {
+  readonly laid: Laid
+  readonly open: MotionValue<number>
+  readonly size: number
+  readonly look: string
+  readonly lens: number
+  readonly folds: boolean
+}) {
+  const { edge, notch, middle, at, lay, full } = laid
+  const least = folds ? 0 : TILE_SHUT
+  const outline = useTransform(open, (value) =>
+    bodyPath(bodyAt(least + (1 - least) * value, full, { edge })),
+  )
+  const { x, y } = at((notch?.deep ?? 0) / 2, middle)
   return (
     <>
-      <g className="lx-pic-row" style={{ ['--row' as string]: 1 }}>
-        <path className="lx-pic-mark" d={bodyPath(bodyAt(1, full, { edge }))} transform={lay} />
-        {notch === null ? null : <circle className="lx-pic-lens" {...lens} r={4 * share} />}
-        {Array.from({ length: COUNT }, (_, index) => {
-          const { across, along } = markAt(1, index, full)
-          const { x, y } = at(across, along)
-          return (
-            <circle
-              key={index}
-              className={says ? 'lx-pic-on' : 'lx-pic-full'}
-              cx={x}
-              cy={y}
-              r={(says ? 11 : 7) * share}
-            />
-          )
-        })}
-      </g>
-      {says ? (
-        <g className="lx-pic-row" style={{ ['--row' as string]: 3 }}>
-          <path className="lx-pic-mark" d={cardPath(card)} transform={lay} />
-          {[22, 36].map((long, index) => (
-            <line
-              key={long}
-              className="lx-pic-said"
-              x1={words.x - 20}
-              x2={words.x - 20 + long}
-              y1={words.y - 5 + index * 10}
-              y2={words.y - 5 + index * 10}
-            />
-          ))}
-        </g>
-      ) : null}
+      <motion.path className="lx-pic-mark" d={outline} transform={lay} />
+      {notch === null ? null : <circle className="lx-pic-lens" cx={x} cy={y} r={lens} />}
+      {Array.from({ length: COUNT }, (_, index) => (
+        <Mark key={index} laid={laid} open={open} index={index} size={size} look={look} />
+      ))}
     </>
+  )
+}
+
+/** The chat beside it, which pours out of the mark in the middle as far as it is `out`, and says something once it is there. */
+function Chat({ laid, out }: { readonly laid: Laid; readonly out: MotionValue<number> }) {
+  const { edge, notch, middle, at, lay } = laid
+  const size = isFlat(edge) ? { deep: 104, long: 210 } : { deep: 184, long: 96 }
+  const from = FROM.open + (notch?.deep ?? 0)
+  const outline = useTransform(out, (value) =>
+    cardPath({
+      points: middle,
+      middle,
+      from,
+      deep: SEED.deep + (size.deep - SEED.deep) * value,
+      long: SEED.long + (size.long - SEED.long) * value,
+    }),
+  )
+  const seen = useTransform(out, (value) => share(value, 0.02, 0.2))
+  const said = useTransform(out, (value) => share(value, 0.6, 0.95))
+  const { x, y } = at(from + TIP + (size.deep - TIP) / 2, middle)
+  return (
+    <motion.g style={{ opacity: seen }}>
+      <motion.path className="lx-pic-mark" d={outline} transform={lay} />
+      <motion.g style={{ opacity: said }}>
+        {[22, 36].map((long, index) => (
+          <line
+            key={long}
+            className="lx-pic-said"
+            x1={x - 20}
+            x2={x - 20 + long}
+            y1={y - 5 + index * 10}
+            y2={y - 5 + index * 10}
+          />
+        ))}
+      </motion.g>
+    </motion.g>
   )
 }
 
@@ -123,43 +183,78 @@ function App(props: {
   const { x, y, width, height, bar } = screen
   const edge = edgeOf(place)
   const [middle, begins] = LINES[says ? 'says' : 'alone'][edge]
-  const from = x + width * (middle - LENGTHS[0] / 2)
-  const lengths = says && isFlat(edge) ? LENGTHS.slice(0, 3) : LENGTHS
+  const isShort = says && isFlat(edge)
+  const moves = useReducedMotion() === true ? { duration: 0 } : MOTION.glide
   return (
     <>
       <line className="lx-pic-faint" x1={x} x2={x + width} y1={y + bar} y2={y + bar} />
-      {lengths.map((long, index) => {
-        const at = y + height * (begins + index * 0.11)
-        return (
+      <motion.g
+        initial={false}
+        animate={{ x: x + width * (middle - LENGTHS[0] / 2), y: y + height * begins }}
+        transition={moves}
+      >
+        {LENGTHS.map((long, index) => (
           <line
             key={long}
             className="lx-pic-code"
-            x1={from}
-            x2={from + width * long}
-            y1={at}
-            y2={at}
+            data-gone={(isShort && index === LENGTHS.length - 1) || undefined}
+            x1={0}
+            x2={width * long}
+            y1={height * index * 0.11}
+            y2={height * index * 0.11}
           />
-        )
-      })}
+        ))}
+      </motion.g>
     </>
   )
 }
 
-/** Large, in the first steps: the whole of it draws itself in as it is first seen, and as another place is chosen only the shelf comes there. */
-export function ShelfScene({
-  place,
-  live,
-}: {
-  readonly place: ShelfPlace
-  readonly live: boolean
-}) {
-  const { x, y, width, height } = LARGE
+/** When what comes begins: the first time after the screen has drawn itself, and then as the last one goes. */
+const BEGINS_MS = { first: 750, next: 130 } as const
+/** The chat comes out once the marks are there. */
+const SAYS_MS = 260
+/** Until then it is back in its edge. */
+const GOES_MS = 380
+
+/** The shelf at one place of the large picture: it grows out of the edge, its marks come and its chat pours out; as another place is chosen it all goes back. */
+function Comes({ place, isFirst }: { readonly place: ShelfPlace; readonly isFirst: boolean }) {
+  const [isThere, goes] = usePresence()
+  const [step, setStep] = useState(0)
+  const [begins] = useState(BEGINS_MS[isFirst ? 'first' : 'next'])
+  useEffect(() => {
+    if (!isThere) {
+      const gone = setTimeout(goes, GOES_MS)
+      return () => clearTimeout(gone)
+    }
+    const timers = [begins, begins + SAYS_MS].map((ms, at) => setTimeout(() => setStep(at + 1), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [isThere, goes, begins])
+  const open = useGrown(isThere && step > 0, true)
+  const out = useGrown(isThere && step > 1)
+  const seen = useTransform(open, (value) => share(value, 0, 0.12))
+  const laid = laidIn(place, LARGE)
+  const size = 11 * LARGE.share
   return (
-    <Picture box={`${x - 2} ${y - 2} ${width + 4} ${height + 4}`} size="hero" live={live}>
+    <motion.g style={{ opacity: seen }}>
+      <Shelf laid={laid} open={open} size={size} look="lx-pic-on" lens={4 * LARGE.share} folds />
+      <Chat laid={laid} out={out} />
+    </motion.g>
+  )
+}
+
+/** Large, in the first steps: the screen draws itself in as it is first seen, and the shelf comes to whichever place is chosen. */
+export function ShelfScene({ place }: { readonly place: ShelfPlace }) {
+  const { x, y, width, height } = LARGE
+  const first = useRef(true)
+  useEffect(() => {
+    first.current = false
+  }, [])
+  return (
+    <Picture box={`${x - 2} ${y - 2} ${width + 4} ${height + 4}`} size="hero" live>
       <App place={place} screen={LARGE} says />
-      <g key={place} className={live ? undefined : 'lx-pic-comes'}>
-        <Shelf place={place} screen={LARGE} says />
-      </g>
+      <AnimatePresence>
+        <Comes key={place} place={place} isFirst={first.current} />
+      </AnimatePresence>
       <rect
         className="lx-pic-frame"
         x={x}
@@ -173,12 +268,28 @@ export function ShelfScene({
   )
 }
 
-const TILE: PictureSize = 'tile'
-
-/** Small, to choose it by: what holds it is its frame. */
-export const ShelfTile = ({ place }: { readonly place: ShelfPlace }) => (
-  <Picture box={`0 0 ${SMALL.width} ${SMALL.height}`} size={TILE}>
-    <App place={place} screen={SMALL} says={false} />
-    <Shelf place={place} screen={SMALL} says={false} />
-  </Picture>
-)
+/** Small, to choose it by: what holds it is its frame. The one that is chosen is open, and the others as they are at rest. */
+export function ShelfTile({
+  place,
+  isChosen,
+}: {
+  readonly place: ShelfPlace
+  readonly isChosen: boolean
+}) {
+  const open = useGrown(isChosen)
+  const laid = laidIn(place, SMALL)
+  const size = 7 * SMALL.share
+  return (
+    <Picture box={`0 0 ${SMALL.width} ${SMALL.height}`} size="tile">
+      <App place={place} screen={SMALL} says={false} />
+      <Shelf
+        laid={laid}
+        open={open}
+        size={size}
+        look="lx-pic-full"
+        lens={4 * SMALL.share}
+        folds={false}
+      />
+    </Picture>
+  )
+}

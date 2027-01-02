@@ -421,6 +421,10 @@
   transform-origin: left center;
 }
 
+.lx-pic-code[data-gone] {
+  opacity: 0;
+}
+
 .lx-pic-dot,
 .lx-pic-tool {
   fill: currentColor;
@@ -468,11 +472,6 @@
 
 .lx-pic-live .lx-pic-row {
   animation: lx-pic-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
-}
-
-/* Another one is chosen: it comes at once, with nothing else of the picture. */
-.lx-pic-comes {
-  animation: lx-fade var(--lx-duration-item) var(--lx-ease-soft) both;
 }
 
 .lx-pic-live .lx-pic-write {

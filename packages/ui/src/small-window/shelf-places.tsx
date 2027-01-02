@@ -31,7 +31,7 @@ export function ShelfPlaces() {
       choices={SHELF_PLACES.map((id) => ({
         id,
         name: WORDS[id],
-        draws: <ShelfTile place={id} />,
+        draws: <ShelfTile place={id} isChosen={id === smallEdge} />,
       }))}
       set={(place) => setPreference('smallEdge', place)}
     />
