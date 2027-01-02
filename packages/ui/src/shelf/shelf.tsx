@@ -12,7 +12,7 @@ import {
   useReducedMotion,
   useTransform,
 } from 'motion/react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { MOTION } from '../motion/transitions.ts'
@@ -23,7 +23,7 @@ import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
 import { Live, useLoud, useWords } from './shelf-live.tsx'
 import { CALL, One, OPEN } from './shelf-mark.tsx'
-import { ShelfPane } from './shelf-pane.tsx'
+import { PANE, ShelfPane } from './shelf-pane.tsx'
 import type { Full, Pane, Part, Room } from './shelf-room.ts'
 import { bodyAt, FROM, markAt, partsOf, roomOf, sizeOf, tallOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
@@ -205,6 +205,35 @@ function useStays(props: ShelfProps) {
   }
 }
 
+const isIn = (at: EventTarget | null, place: Element | null): boolean =>
+  at instanceof Node && place?.contains(at) === true
+
+/** The pointer over what stands beside it, and gone from all of it, by where things are in the page: the chat there is drawn by another part of the ui
+ *  (`small-window/spot/spot-window.tsx`, `useHeld`), and by that the pointer would be told to have left the shelf as it comes to the chat. */
+function useHand(
+  box: RefObject<HTMLElement | null>,
+  acts: { readonly enters: () => void; readonly leaves: () => void },
+): void {
+  const latest = useRef(acts)
+  latest.current = acts
+  useEffect(() => {
+    const shelf = box.current
+    const pane = shelf?.querySelector(PANE) ?? null
+    const over = ({ target, relatedTarget }: PointerEvent) => {
+      if (isIn(target, pane) && !isIn(relatedTarget, pane)) latest.current.enters()
+    }
+    const out = ({ relatedTarget }: PointerEvent) => {
+      if (!isIn(relatedTarget, shelf)) latest.current.leaves()
+    }
+    shelf?.addEventListener('pointerover', over)
+    shelf?.addEventListener('pointerout', out)
+    return () => {
+      shelf?.removeEventListener('pointerover', over)
+      shelf?.removeEventListener('pointerout', out)
+    }
+  }, [box])
+}
+
 /** Tells what is drawn in its room, each time that changes. */
 function useDraws(
   { edge, draws }: Pick<ShelfProps, 'edge' | 'draws'>,
@@ -247,6 +276,7 @@ export function Shelf(props: ShelfProps) {
   const isBar = call !== null && stage === 'rest'
   const box = useRef<HTMLElement>(null)
   useLoud(box, call?.loud)
+  useHand(box, { enters, leaves: by.leaves })
   useDraws(props, { stage, pane, live: call !== null }, full, room)
   return (
     <nav
@@ -258,7 +288,6 @@ export function Shelf(props: ShelfProps) {
       style={
         { ...sizeOf(edge, room), '--lx-shelf-tall': `${tallOf(edge, room)}px` } as CSSProperties
       }
-      onPointerLeave={by.leaves}
       onFocus={(event) => (isByKeys(event) ? by.focused() : undefined)}
       onBlur={(event) =>
         event.currentTarget.contains(event.relatedTarget) ? undefined : by.leaves()
@@ -274,7 +303,6 @@ export function Shelf(props: ShelfProps) {
         from={isBar ? FROM.live : FROM.open}
         edge={edge}
         room={room}
-        enter={enters}
         stands={setPane}
       />
       {call === null ? null : (

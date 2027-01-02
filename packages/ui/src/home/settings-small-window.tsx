@@ -1,7 +1,7 @@
 /**
  * Settings, Small Window: the one switch of the window over other apps (`small-window/switch.ts`), on until the person says otherwise and
- * this device's; a section only where the host has one. While it is on: its shortcuts, which Keyboard alone shows and changes,
- * and the shelf of the sessions that it folds to. What else there is to set is the chat's own.
+ * this device's; a section only where the host has one. While it is on: the side of the screen its
+ * shelf is at, its shortcuts, which Keyboard alone shows and changes, and whether the shelf is always there. What else there is to set is the chat's own.
  */
 import { SettingsSection } from '@localix-code/ui-kit'
 
@@ -32,6 +32,14 @@ export function SmallWindowSection() {
       <SwitchRow name="Small window" on={on} toggle={() => switchSmallWindow(!on)} />
       {on ? (
         <>
+          <Choice
+            title="Side of the screen"
+            note="Where the shelf is. Drag it along that side, or to another one."
+            value={smallEdge}
+            initial={DEFAULTS.smallEdge}
+            choices={EDGES.map((edge) => [edge, EDGE_WORDS[edge]] as const)}
+            set={(edge) => setPreference('smallEdge', edge as Edge)}
+          />
           <Row name="Shortcuts" open={() => askKeys(KEYS)} />
           <SwitchRow
             name="Shortcuts over full screen"
@@ -44,14 +52,6 @@ export function SmallWindowSection() {
             detail="Your sessions at the edge of the screen. Off, it comes only while one works or asks."
             on={smallCorner}
             toggle={() => setPreference('smallCorner', !smallCorner)}
-          />
-          <Choice
-            title="Edge of the screen"
-            note="You can drag the shelf there, too."
-            value={smallEdge}
-            initial={DEFAULTS.smallEdge}
-            choices={EDGES.map((edge) => [edge, EDGE_WORDS[edge]] as const)}
-            set={(edge) => setPreference('smallEdge', edge as Edge)}
           />
         </>
       ) : null}

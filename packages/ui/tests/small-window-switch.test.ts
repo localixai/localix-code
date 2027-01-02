@@ -48,12 +48,10 @@ test('the shell is told the switch at the start and at each change, once', async
   expect(shell.of('on')).toEqual([[false], [true], [false]])
 })
 
-test('opened, it is turned on by that, before it opens', async () => {
+test('opened, it is over the app they were in, and nothing else is changed by that', async () => {
   const shell = await begun()
   openSmallWindow()
-  expect(preferences().smallWindow).toBe(true)
-  // There is no chat on this page for it to come out of.
-  expect(shell.called.map(([name]) => name)).toEqual(['on', 'full', 'on', 'open'])
+  expect(shell.called.map(([name]) => name)).toEqual(['on', 'full', 'open'])
 })
 
 test('whether its keys work over full screen is told as it is chosen', async () => {

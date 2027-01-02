@@ -1,6 +1,6 @@
 /**
  * The small window as this one has it (docs/ui.md "Over other apps"): whether the host's shell has it (`setSmallWindow`), and the
- * person's switch, this device's preference, on until they say otherwise. Off, nothing of it is there but the button that opens it: its shortcut is
+ * person's switch, this device's preference, on until they say otherwise. Off, nothing of it is there: its shortcut is
  * not taken nor listed (`workspace/anywhere.ts`) and nothing is told of what is open (`open-now.ts`).
  */
 import { useSyncExternalStore } from 'react'
@@ -54,12 +54,8 @@ export function setSmallWindow(next: SmallWindowPort): () => void {
 /** The person's switch. */
 export const switchSmallWindow = (on: boolean): void => setPreference('smallWindow', on)
 
-/** Opens it over the app the person was in, with the chat that is open here: turned
- *  on by that, where it was off. */
-export function openSmallWindow(): void {
-  switchSmallWindow(true)
-  port?.open()
-}
+/** Opens it over the app the person was in, with the chat that is open here. */
+export const openSmallWindow = (): void => port?.open()
 
 /** Whether it is there and the person has it on. */
 export const smallWindowOn = (): boolean => now === true

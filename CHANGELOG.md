@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-- Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, or Open in Small Window at the foot of the sidebar, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
+- Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
   another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
 - The small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to a session and its chat pours out of the shelf,
   and goes back as you leave; write in it and it stays. Press the session and Localix Code shows it. ⌥Space has the chat you are at come out the same way, on every desktop.
   Bring a file or a picture to the shelf: it opens to it, and dropped there it is in your message. An answer looks out for a few seconds with its words and opens nothing over what you are at.
-  Drag the shelf along the edge or to another one. It took the place of the button in the corner. Settings › Small Window has it there only while something goes on, if you like that better.
+  Drag the shelf along the edge or to another one, or choose its side in Settings › Small Window. It took the place of the button in the corner. It can be there only while something goes on, if you like that better.
 - Answer your agent on the shelf. A short question looks out with Don't and Allow; come to a longer one and its chat is there, with the whole command, the answers to choose from and a field for your own.
 - On a call the shelf is a little bar with the voice and the clock, over whatever you are in. What is said is read beside it, and so is what your agent asks: say yes or no, or press. Hold and Hang Up are on it, and the voice has the chat come out. A call begun in an open chat leaves it open. What you say while your agent works is read there too; it was heard and not shown.
 - Working in your Mac's apps moves out of Localix Code into a plugin of its own, `computer-use`. Add it to your agent if you want it to read the screen, press, type and ask your apps for things. What the small window did with a text or a page by itself (Fix,

@@ -28,6 +28,9 @@ const SETTLES_MS = 600
 const SEEN = { ...MOTION.fade, duration: 0.24, delay: 0.1 }
 const GONE = { ...MOTION.out, duration: 0.09 }
 
+/** The pane in the page: its outline, and what is in it. */
+export const PANE = '.lx-shelf-card'
+
 /** A card: whose it is, how deep and how long, its tip with it, and what is in it. */
 export interface PaneCard {
   readonly id: string
@@ -49,7 +52,6 @@ interface PaneProps {
   readonly from: number
   readonly edge: Edge
   readonly room: Room
-  readonly enter: () => void
   /** Hears where it stands as it has come to rest; null, nowhere. */
   readonly stands: (pane: Pane | null) => void
 }
@@ -234,7 +236,7 @@ function Inside({
 }
 
 export function ShelfPane(props: PaneProps) {
-  const { card, chat, edge, room, enter, at, from, stands } = props
+  const { card, chat, edge, room, at, from, stands } = props
   const { box: laid, size } = useSize(chat === null ? null : 'chat')
   const target = useTarget(props, size)
   const { path, outline, box } = useDrawn(useSprings(at, from, target), edge, room)
@@ -256,14 +258,9 @@ export function ShelfPane(props: PaneProps) {
       transition={isThere ? { duration: 0.07 } : { duration: 0.06, delay: 0.2 }}
     >
       <svg className="lx-shelf-body" {...whole} aria-hidden="true">
-        <path
-          ref={path}
-          d={outline.get()}
-          transform={LAID[edge](room.deep)}
-          onPointerEnter={enter}
-        />
+        <path ref={path} d={outline.get()} transform={LAID[edge](room.deep)} />
       </svg>
-      <motion.div className="lx-shelf-says-in" style={box} onPointerEnter={enter}>
+      <motion.div className="lx-shelf-says-in" style={box}>
         <Inside card={card} chat={chat} laid={laid} box={box} at={rest} />
       </motion.div>
     </motion.div>

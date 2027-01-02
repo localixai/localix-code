@@ -73,6 +73,32 @@ test('looked at by the pointer it has no keys, and pressed it has', async () => 
   expect(keys()).toBe(true)
 })
 
+const told = (type: string, other: Element | null) =>
+  new page.MouseEvent(type, { bubbles: true, relatedTarget: other as never }) as unknown as Event
+/** The pointer goes from one element to another, null out of the page, and stays there for longer than it takes to leave. */
+const goes = async (from: Element | null, to: Element | null) => {
+  await act(async () => void from?.dispatchEvent(told('pointerout', to)))
+  await act(async () => void to?.dispatchEvent(told('pointerover', from)))
+  await act(async () => Bun.sleep(700))
+}
+
+test('the chat stays for as long as the pointer is on it, with nothing pressed, and goes as that leaves', async () => {
+  const { tells } = await drawn()
+  const body = document.querySelector('.lx-shelf-body > path')
+  await goes(null, body)
+  const way = mark('Open Chat') ?? null
+  await goes(body, way)
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
+  expect(isChat()).toBe(true)
+  const words = document.querySelector('.lx-spot-open .lx-spot-head')
+  await goes(way, words)
+  expect(isChat()).toBe(true)
+  await goes(words, document.querySelector('.lx-spot-open .lx-composer'))
+  expect(isChat()).toBe(true)
+  await goes(document.querySelector('.lx-spot-open .lx-composer'), null)
+  expect(isChat()).toBe(false)
+})
+
 test('a call begun in the open chat leaves it open, and left it is a bar, the chat going on behind it', async () => {
   const { calls, keys, talk } = await drawn()
   await calls(1)

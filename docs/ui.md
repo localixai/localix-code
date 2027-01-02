@@ -1133,10 +1133,8 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
 shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
 notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start; the first steps say what it is,
-with its switch, and the shelf is seen from the first chat on, never black and empty before that; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there but its button: no key taken or listed, nothing told.
+with its switch, and the shelf is seen from the first chat on, never black and empty before that; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there: no key taken or listed, nothing told.
 
-- **Its button is at the sidebar's foot** (`small-window/open-button.tsx`), right after the account's name: Open in Small Window, an icon button like those beside it. A
-  press opens it over the app the person was in, and turns it on where it was off.
 - **One key for each shape, and the same key back.** ⌥Space opens the small window over the app in front, and folds it. In Localix Code it takes the chat
   out into the small window, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
   with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never the small one.
@@ -1172,7 +1170,7 @@ with its switch, and the shelf is seen from the first chat on, never black and e
   - **It is dragged along its edge, or to another one** of any screen, by any part of its body (`spot/on/stands.rs`), with the chat that is open beside it: it never leaves the edge. At the top it hangs from the menu bar.
   - The window takes the pointer only where something is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
     Since it has no keys the page hears of the pointer from the shell (`tauri-hand.ts`), and marks the button under it (`data-over`).
-  - With Always Show the Shelf off in Settings, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
+  - Settings › Small Window has the side of the screen it is at, as dragging it has. With Always show the shelf off there, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
     opened again.
 - **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: at the shelf, by its mark, whatever is open beside that. While a chat is open
   the mark turns orange and nothing takes the chat's place; a press on it has that chat with its question. Answered elsewhere it is gone. With Notices off, or the small window put away, none comes. What the small
