@@ -82,3 +82,54 @@
     font-size: clamp(3.4rem, 8vw, 7.4rem);
   }
 }
+
+/* The work on two devices stands on the desk's own silk, and the window over it is glass, as the app is on a Mac: what is black in the live
+   screen is clear, over a blur of what is behind. */
+.pair .scene-devices {
+  padding: clamp(1rem, 4cqw, 3.5rem) clamp(0.75rem, 3cqw, 2.5rem);
+  border-radius: 20px;
+  background: url('/code/desk/silk.webp') 50% 40% / cover;
+}
+.pair .scene-desk {
+  border-color: rgb(255 255 255 / 22%);
+  background: #05090b url('/code/desk/glass.webp') 50% 50% / cover;
+}
+/* The picture that stands until the screen comes would be seen through it. */
+.pair .scene-desk .live {
+  background: none !important;
+}
+.pair .scene-desk iframe {
+  mix-blend-mode: screen;
+}
+
+/* The phone is a screen in one thin even rim: a hairline of light, a narrow black, corners that share a centre, and nothing else. */
+.scene .scene-phone {
+  --rim: 5px;
+  --round: 2.6rem;
+  padding: var(--rim);
+  border: 0;
+  border-radius: var(--round);
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgb(150 155 158),
+    0 0 0 2px rgb(43 46 48),
+    0 2rem 5rem rgb(2 16 24 / 60%);
+}
+.scene .scene-phone .stage-screen {
+  padding: 1.9rem 0 1.2rem;
+  border-radius: calc(var(--round) - var(--rim));
+  background: #000;
+}
+.scene .scene-phone .stage-screen::before {
+  top: 0.85rem;
+  right: 0;
+  left: 0;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.scene .scene-phone .stage-screen::after {
+  bottom: 0.5rem;
+  width: 30%;
+  height: 4px;
+  background: rgb(255 255 255 / 55%);
+}

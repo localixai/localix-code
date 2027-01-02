@@ -35,7 +35,7 @@ It runs the agents you already use, on the plan you already pay for. Free and op
 ## The whole of it, on your Mac and your phone
 
 <p align="center">
-  <img src="assets/window.jpg" width="100%" alt="Localix Code on a Mac with a shop's code, its checkout on an iPhone and the agent's chat, and the same chat on a phone: Claude Code asks to run the tests">
+  <img src="assets/window.jpg" width="100%" alt="Localix Code on a Mac, its window of glass: the shop's files, the change Claude Code made to the cart and the chat about it, and the same chat on a phone">
 </p>
 
 ## What you get
