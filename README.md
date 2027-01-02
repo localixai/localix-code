@@ -83,7 +83,7 @@ It runs the agents you already use, on the plan you already pay for. Free and op
 ## Quick start
 
 1. [Download Localix Code for Mac](https://localix.ai/code) and open it. It sets up [localixd](localixd/README.md), the daemon that runs your agents on this machine.
-2. Sign in with GitHub or Google, or press Not Now to work on this Mac alone. Pick an agent in the composer's model picker (or add one in Settings › Agents).
+2. Sign in with GitHub or Google, or press Continue Without an Account to work on this Mac alone. Then choose your agent; you can add others in Settings › Agents.
 3. Open a folder (<kbd>⌘</kbd><kbd>O</kbd>) and give the agent a task. Start parallel work sessions with <kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd>.
 
 <details>

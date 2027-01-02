@@ -22,7 +22,7 @@ The Mac app is a window for your work sessions, with this Mac's own localixd beh
 
 ## Download
 
-Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q. The first time it opens, it asks you to sign in to your Localix Account with GitHub or Google, in your browser. Not Now opens the window on this Mac without an account, which you need only to reach this Mac from other devices.
+Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q. The first time it opens, it asks you to sign in to your Localix Account with GitHub or Google, in your browser. Continue Without an Account opens the window on this Mac alone, which you need only to reach this Mac from other devices.
 
 ## Install from a terminal
 

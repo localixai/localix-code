@@ -20,7 +20,7 @@ It is new on Android and has been tried in an emulator more than on real phones.
 
 ## The first start
 
-1. Sign in to your Localix Account, or press Not Now: agents on the phone itself need no account.
+1. Sign in to your Localix Account, or press Continue Without an Account: agents on the phone itself need no account.
 2. With no computer on the account yet, choose your agent and press Continue: the app brings it in with a small Linux to work in, opens the agent's sign-in, then your first chat. Or press Use a Computer Instead and install Localix Code there; it appears by itself.
 3. Choose an agent. Localix CLI is here already; Claude Code, Codex, OpenCode, Pi and the others are a press away, with the download's progress in the row.
 4. Sign in to that agent. The chat opens with it.

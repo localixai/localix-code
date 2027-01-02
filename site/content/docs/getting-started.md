@@ -32,7 +32,7 @@ A computer is where your projects live and agents do their work. It shows up in 
 | [Android](phone.md) | A 64-bit ARM phone. Agents run on a computer of your Localix Account, or [on the phone itself](phone.md#agents-on-the-phone) with no account. |
 | [Web](web.md) | A browser and a Localix Account, with a computer of the account whose Remote Access is on. |
 
-The Android app and the Web sign in to your Localix Account first, with GitHub or Google. The Mac app asks at its first start, and Not Now opens the window on this Mac without an account. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
+The Android app and the Web sign in to your Localix Account first, with GitHub or Google. The Mac app asks at its first start, and Continue Without an Account opens the window on this Mac alone. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
 
 ## Install on a Mac
 
@@ -46,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install
 
 ## Sign in and turn on Remote Access
 
-Open the app and sign in with GitHub or Google, or press Not Now to work on this Mac alone and sign in later in Settings › Localix Account. Once you are signed in, it asks once about Remote Access: Turn On lets your phone and other browsers reach this Mac, and shows the address to open there, code.localix.ai, with a QR code of it. Not Now keeps it off; you can turn it on later in Settings › Computers › your Mac, or with Remote Access in the model picker. On your phone, open code.localix.ai, sign in with the same account and pick the Mac. There is no code to type and nothing to approve.
+Open the app and sign in with GitHub or Google, or press Continue Without an Account to work on this Mac alone and sign in later in Settings › Localix Account. Once you are signed in, it asks once about Remote Access: Turn On lets your phone and other browsers reach this Mac, and shows the address to open there, code.localix.ai, with a QR code of it. Not Now keeps it off; you can turn it on later in Settings › Computers › your Mac, or with Remote Access in the model picker. On your phone, open code.localix.ai, sign in with the same account and pick the Mac. There is no code to type and nothing to approve.
 
 ## On a server, or without the app
 
