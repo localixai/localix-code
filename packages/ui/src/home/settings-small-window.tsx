@@ -16,6 +16,9 @@ import { Choice } from './settings-controls.tsx'
 /** What Keyboard's search finds its shortcuts by: the group they stand in. */
 const KEYS = 'small window'
 
+const PLACE_NOTE = 'Where the shelf is. Drag it along that side, or to another one.'
+const NOTCH_NOTE = 'Where the shelf is. On a screen with no notch it hangs at the top.'
+
 const PLACE_WORDS: { readonly [P in ShelfPlace]: string } = {
   right: 'Right',
   left: 'Left',
@@ -35,7 +38,7 @@ export function SmallWindowSection() {
         <>
           <Choice
             title="Side of the screen"
-            note="Where the shelf is. Drag it along that side, or to another one. On a screen with no notch it hangs at the top."
+            note={smallEdge === 'notch' ? NOTCH_NOTE : PLACE_NOTE}
             value={smallEdge}
             initial={DEFAULTS.smallEdge}
             choices={SHELF_PLACES.map((place) => [place, PLACE_WORDS[place]] as const)}
