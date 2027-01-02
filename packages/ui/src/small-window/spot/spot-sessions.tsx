@@ -1,6 +1,6 @@
 /**
  * The chats, as the window over other apps has them, and the way from one to another: the window's own by its
- * mark, with how it stands; then, where there is something to say of it, what the chat is called, and an arrow down: a press lists
+ * mark; then, where there is something to say of it, what the chat is called, and an arrow down: a press lists
  * Localix Code's chats, the last one first, each by its title, its project and when something was said in
  * it. One that is picked goes on there and then. With one alone there is nothing to press.
  */
@@ -83,7 +83,6 @@ export function useSessions(state: SpotState, view: ViewState): readonly Session
 
 interface SwitchProps {
   readonly all: readonly Session[]
-  readonly mark?: Mark | null
   readonly pick: (session: string) => void
   /** What the window's session is about; none, the line it stands in says something else. */
   readonly title?: string | undefined
@@ -96,12 +95,12 @@ const detailOf = ({ project, last }: Session, now: number): string =>
   [project, last === null ? null : timeLabel(last, now)].filter((each) => each !== null).join(' · ')
 
 export function SpotSessions(props: SwitchProps) {
-  const { all, pick, mark = null, title, ask = null } = props
+  const { all, pick, title, ask = null } = props
   const host = useHost()
   const now = Date.now()
   const words = title === undefined ? null : <span className="lx-spot-note">{title}</span>
   const [own] = all
-  const lead = own === undefined ? null : <SessionIcon {...own.led} mark={mark} />
+  const lead = own === undefined ? null : <SessionIcon {...own.led} mark={null} />
   if (all.length < 2)
     return (
       <span className="lx-spot-switch" title={title}>

@@ -94,7 +94,83 @@ test('where the pointer rests they have a look at that chat, and are at their ow
   expect(called.some((each) => each.startsWith('home'))).toBe(false)
 })
 
-test('pressed, the chat they only looked at is theirs, and the pointer may go', () => {
+test('what has looked out once does not come again as another session goes on', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('own')
+  opens('far')
+  const rows = (own: 'idle' | 'running', far: 'idle' | 'running') =>
+    lists([
+      { id: 'own', turn: own },
+      { id: 'far', turn: far },
+    ])
+  rows('idle', 'running')
+  rows('idle', 'idle')
+  expect(talk.state().came?.id).toBe('far')
+  talk.peeks('own')
+  tell(opened(1, 'pointed'))
+  expect(talk.state().came).toBe(null)
+  talk.unpeeks()
+  rows('running', 'idle')
+  expect([talk.state().came, ids(talk.state().unread)]).toEqual([null, ['far']])
+})
+
+test('a chat the pointer has left before it came is not opened at all', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('far')
+  lists(at('idle'))
+  talk.peeks('far')
+  talk.unpeeks()
+  tell(opened(1, 'pointed'))
+  expect([talk.state().stage, called.at(-1)]).toEqual(['gone', 'folds'])
+})
+
+test('pressed it has the keys, and goes back all the same as the pointer leaves', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: NOW })
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.presses()
+  expect([String(talk.state().current), talk.state().by]).toEqual(['far', 'person'])
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('what they write holds it, and sent, the pointer may take it back', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.stay()
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('open')
+  talk.post({
+    type: 'prompt',
+    session: 'far' as never,
+    key: 'k' as never,
+    parts: [{ kind: 'text', text: 'Go on' }],
+  })
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('called by its keys it stays wherever the pointer goes, a message sent or not', () => {
+  const { tell, talk } = begun()
+  tell(opened(1))
+  const { session } = talk.state()
+  talk.post({
+    type: 'prompt',
+    session: session as never,
+    key: 'k' as never,
+    parts: [{ kind: 'text', text: 'Go on' }],
+  })
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('open')
+})
+
+test('written in, the chat they only looked at is theirs, and the pointer may go', () => {
   const { tell, talk, lists, opens } = begun()
   opens('far')
   lists(at('idle'))

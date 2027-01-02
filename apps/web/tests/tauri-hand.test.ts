@@ -47,11 +47,15 @@ test('it comes to a part, goes to the next and leaves, as a browser tells it', (
   expect(two.hasAttribute('data-over')).toBe(false)
 })
 
-test('a part that is drawn no more is not told that it was left', () => {
+test('a part that is drawn no more is left by what it was in, which is there still', () => {
   const { hand, heard, one } = room()
   hand.moves({ x: 2, y: 0 })
   one.remove()
   heard.length = 0
   hand.moves({ x: 3, y: 0 })
-  expect(heard).toEqual(['pointerover BUTTON none'])
+  expect(heard.splice(0)).toEqual(['pointerout NAV BUTTON', 'pointerover BUTTON NAV'])
+  hand.moves({ x: 3, y: 1 })
+  page.document.querySelector('#two')?.remove()
+  hand.moves(null)
+  expect(heard).toEqual(['pointerout NAV none'])
 })

@@ -11,8 +11,15 @@ interface At {
 const PRESSED = 'button, a, [role="button"]'
 const MARK = 'data-over'
 
+function around(at: Element | null): readonly Element[] {
+  const all: Element[] = []
+  for (let each = at; each !== null; each = each.parentElement) all.push(each)
+  return all
+}
+
 export class Hand {
-  private on: Element | null = null
+  /** What it is on, and all that is in, from the inside out. */
+  private on: readonly Element[] = []
   private button: Element | null = null
 
   constructor(private readonly page: Document) {}
@@ -20,9 +27,10 @@ export class Hand {
   /** Null, it is over none of the window. */
   readonly moves = (at: At | null): void => {
     const to = at === null ? null : this.page.elementFromPoint(at.x, at.y)
-    const from = this.on?.isConnected === true ? this.on : null
+    // What it was on may be drawn no more, as a line of an agent at work: then it goes from what that was in.
+    const from = this.on.find((each) => each.isConnected) ?? null
     if (to !== from) {
-      this.on = to
+      this.on = around(to)
       if (from !== null) this.tells(from, 'pointerout', to, at)
       if (to !== null) this.tells(to, 'pointerover', from, at)
     }

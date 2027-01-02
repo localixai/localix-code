@@ -14,7 +14,7 @@ On a call the shelf is a small bar with the voice and the clock, and goes with y
 
 Folded, the window is a thin black shelf at the edge of the screen, on every desktop. It has a mark for each session that is at work, asks you something or has an answer you have not read. Move the pointer to it and it opens.
 
-- Point at a mark and its chat comes out of the shelf. It goes back as you leave, and stays once you write or press something in it.
+- Point at a mark and its chat comes out of the shelf. It goes back as you leave. While you write or speak in it, it stays.
 - Press a mark and Localix Code shows that chat in its large window.
 - Bring a file or a picture to the shelf. It opens, and what you drop in the chat is in your message.
 - When an answer or a question comes, the shelf looks out with its words and goes back. Nothing opens over what you are at, and your keys stay where you type. A short question has Don't and Allow right there.

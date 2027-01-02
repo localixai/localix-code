@@ -7,7 +7,6 @@ import type { SessionView } from '@localix-code/contracts'
 import type { MenuAsk } from '../../controls/menu.tsx'
 import { useHost } from '../../host.tsx'
 import { stopWords } from '../../lib/session-facts.ts'
-import type { AnswerNow } from './spot-answer.ts'
 import type { Face } from './spot-face.ts'
 import { SpotSays } from './spot-foot.tsx'
 import { SpotHead } from './spot-head.tsx'
@@ -19,18 +18,16 @@ import type { SpotTalk } from './spot-talk.ts'
 export function First(props: {
   readonly open: { readonly talk: SpotTalk }
   readonly session: SessionView
-  readonly answer: AnswerNow
   readonly face: Face
   readonly sessions: readonly Session[]
   /** The list of them is asked for by the keys. */
   readonly ask: MenuAsk | null
 }) {
-  const { open, session, answer, face, sessions, ask } = props
+  const { open, session, face, sessions, ask } = props
   const host = useHost()
   return (
     <SpotHead
       talk={open.talk}
-      busy={answer.busy}
       // A question the agent did not take is in none of its turns, and still waits over the field.
       asked={session.items.length === 0 && face === 'fresh' ? null : titleOf(session)}
       sessions={sessions}

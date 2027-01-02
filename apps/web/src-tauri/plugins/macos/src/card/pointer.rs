@@ -99,11 +99,14 @@ pub(super) fn sight(main: MainThreadMarker) -> Retained<NSView> {
     }
 }
 
-/// The pointer moved there, or, none, has left. In a window that has the keys the page hears of it by itself.
+/// The pointer moved there, or, none, has left. In a window that has the keys the page hears of its moves by itself: that the keys have come is
+/// not told as if the pointer had gone.
 fn over(event: Option<&NSEvent>) {
     with(|held| {
         super::parts::minds(held);
-        let event = event.filter(|_| !held.panel.isKeyWindow());
+        if event.is_some() && held.panel.isKeyWindow() {
+            return;
+        }
         let at = event.map(|event| in_page(event.locationInWindow(), held.sight.bounds().size));
         if OVER.replace(at.is_some()) || at.is_some() {
             (held.panel.ivars())(Told::Points(at));

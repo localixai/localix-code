@@ -5,7 +5,7 @@
 - Your chat has a small window over every app on your Mac, there from the start. Press ⌥Space, and the chat you have open goes on over the app you are in: write, speak, call, answer a question or pick
   another session. What you are at in that app is not read, and macOS is asked for no permission but the microphone. It was called Localix Wing and was off until you turned it on. If you had turned it off it stays off: Settings › Small Window.
 - The small window is a shelf at the edge of the screen, with a mark for each of your sessions: one that works, one that asks, one that has answered. Move the pointer to a session and its chat pours out of the shelf,
-  and goes back as you leave; write in it and it stays. Press the session and Localix Code shows it. ⌥Space has the chat you are at come out the same way, on every desktop.
+  and goes back as you leave, whatever you have pressed there; while you write or speak in it, it stays. Nothing on the shelf moves while you are at it, and what has looked out once does not come again. Press the session and Localix Code shows it. ⌥Space has the chat you are at come out the same way, on every desktop.
   Bring a file or a picture to the shelf: it opens to it, and dropped there it is in your message. An answer looks out for a few seconds with its words and opens nothing over what you are at.
   Drag the shelf along the edge or to another one, or choose its side in Settings › Small Window. It took the place of the button in the corner. It can be there only while something goes on, if you like that better.
 - Answer your agent on the shelf. A short question looks out with Don't and Allow; come to a longer one and its chat is there, with the whole command, the answers to choose from and a field for your own.

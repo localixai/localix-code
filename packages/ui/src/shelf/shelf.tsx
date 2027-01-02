@@ -12,7 +12,7 @@ import {
   useReducedMotion,
   useTransform,
 } from 'motion/react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { MOTION } from '../motion/transitions.ts'
@@ -23,10 +23,12 @@ import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
 import { Live, useLoud, useWords } from './shelf-live.tsx'
 import { CALL, One, OPEN } from './shelf-mark.tsx'
-import { PANE, ShelfPane } from './shelf-pane.tsx'
+import { ShelfPane } from './shelf-pane.tsx'
 import type { Full, Pane, Part, Room } from './shelf-room.ts'
-import { bodyAt, FROM, markAt, partsOf, roomOf, sizeOf, tallOf } from './shelf-room.ts'
+import { bodyAt, FROM, markAt, partsOf, PITCH, roomOf, sizeOf, tallOf } from './shelf-room.ts'
 import { bodyPath, LAID } from './shelf-shape.ts'
+import { useHand } from './shelf-hand.ts'
+import { useSettled } from './shelf-settled.ts'
 import { ShelfStage } from './shelf-stage.ts'
 
 /** The keys are at it. A web view puts the focus on its first button as its window is shown, though that has no keys and nobody asked. */
@@ -60,7 +62,11 @@ interface News {
 }
 
 /** The stage as it is now, which session it is at, and what the pointer, the keys and what comes do to it. */
-function useStage(held: Stage | undefined, news: News | null, dwells: (id: string) => void) {
+function useStage(
+  { held, isOpen }: { readonly held: Stage | undefined; readonly isOpen: boolean },
+  news: News | null,
+  dwells: (id: string) => void,
+) {
   const [stage, setStage] = useState<Stage>('rest')
   const [pointed, setPointed] = useState<string | null>(null)
   /** It looks out by itself, and nobody is at it. */
@@ -76,12 +82,13 @@ function useStage(held: Stage | undefined, news: News | null, dwells: (id: strin
   )
   useEffect(() => by.ends, [by])
   useEffect(() => {
-    if (news === null) return
+    // Beside an open chat its mark says it, and the chat stays as it is.
+    if (news === null || isOpen || !by.peeks(news.asks === true ? 'asks' : 'said')) return
     setPointed(news.id)
     setPeeks(true)
-    by.peeks(news.asks === true ? 'asks' : 'said')
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [news, by])
-  const now = held ?? stage
+  const now = isOpen ? 'card' : (held ?? stage)
   return {
     stage: now,
     /** Nobody is at it: the pointer has gone, and no keys are there. */
@@ -166,7 +173,7 @@ function useStays(props: ShelfProps) {
     const of = id === CALL ? (call?.of ?? null) : id === OPEN ? null : id
     if (chat === null || of !== chat.of) dwells?.(of)
   }
-  const stays = useStage(isOpen ? 'card' : held, news, wants)
+  const stays = useStage({ held, isOpen }, news, wants)
   const { isLeft } = stays
   const wasAt = useRef(false)
   const wasOpen = useRef(isOpen)
@@ -185,10 +192,11 @@ function useStays(props: ShelfProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isBrought])
   useEffect(() => {
-    if (isOpen && isLeft && wasAt.current) left?.()
+    // A chat that is still on its way is let go of as well.
+    if (isLeft && wasAt.current) left?.()
     wasAt.current = !isLeft
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isLeft])
+  }, [isLeft])
   const { isPeeking, pointed } = stays
   return {
     ...stays,
@@ -203,35 +211,6 @@ function useStays(props: ShelfProps) {
       wants(item.id)
     },
   }
-}
-
-const isIn = (at: EventTarget | null, place: Element | null): boolean =>
-  at instanceof Node && place?.contains(at) === true
-
-/** The pointer over what stands beside it, and gone from all of it, by where things are in the page: the chat there is drawn by another part of the ui
- *  (`small-window/spot/spot-window.tsx`, `useHeld`), and by that the pointer would be told to have left the shelf as it comes to the chat. */
-function useHand(
-  box: RefObject<HTMLElement | null>,
-  acts: { readonly enters: () => void; readonly leaves: () => void },
-): void {
-  const latest = useRef(acts)
-  latest.current = acts
-  useEffect(() => {
-    const shelf = box.current
-    const pane = shelf?.querySelector(PANE) ?? null
-    const over = ({ target, relatedTarget }: PointerEvent) => {
-      if (isIn(target, pane) && !isIn(relatedTarget, pane)) latest.current.enters()
-    }
-    const out = ({ relatedTarget }: PointerEvent) => {
-      if (!isIn(relatedTarget, shelf)) latest.current.leaves()
-    }
-    shelf?.addEventListener('pointerover', over)
-    shelf?.addEventListener('pointerout', out)
-    return () => {
-      shelf?.removeEventListener('pointerover', over)
-      shelf?.removeEventListener('pointerout', out)
-    }
-  }, [box])
 }
 
 /** Tells what is drawn in its room, each time that changes. */
@@ -252,13 +231,17 @@ function useDraws(
 function useLaid(props: ShelfProps, now: Now) {
   const { items, edge, call = null, chat = null } = props
   const words = useWords(chat === null ? call : null)
-  const shown = onShelf(items.filter(({ id }) => call === null || id !== call.of))
+  const of = call?.of ?? null
+  const there = onShelf(items.filter(({ id }) => call === null || id !== of))
+  const { shown, came } = useSettled(there, now.stage !== 'rest', of)
   const marks = marksOf(props, shown)
   const own = roomOf(edge)
   const room = props.room ?? { ...own, middle: own.long / 2 }
   const specks = call === null ? Math.max(1, shown.length) : 0
   const first = call === null ? 0 : marks.length - shown.length - 1
-  const full = { count: marks.length, specks, middle: room.middle, first }
+  // What has come since it was opened makes it longer at that end alone.
+  const middle = room.middle - (came * PITCH) / 2
+  const full = { count: marks.length, specks, middle, first }
   const beside = besideOf(props, shown, marks, { ...now, words })
   // What is said stands by the bar itself, and not by a mark.
   const at = beside.at < 0 ? room.middle : markAt(1, beside.at, full).along

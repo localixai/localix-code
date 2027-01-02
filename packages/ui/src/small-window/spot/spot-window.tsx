@@ -173,12 +173,26 @@ function useDrawn(
   return { edge, deep: deepOf(edge), span, open: isOpen, keys, quiet }
 }
 
-/** What is pressed or dropped in the chat makes it the person's. */
-const staysIn =
-  (talk: SpotTalk) =>
-  ({ target }: { readonly target: EventTarget }): void => {
-    if (target instanceof Element && target.closest('.lx-spot') !== null) talk.stay()
-  }
+/** Where one writes: the composer, but not the question that stands in its place. */
+const WRITES = '.lx-composer:not([data-instead]), input, textarea, [contenteditable]'
+
+const isWithin = (target: EventTarget, of: string): boolean =>
+  target instanceof Element && target.closest('.lx-spot')?.contains(target.closest(of)) === true
+
+/** What is pressed in the chat makes it the person's, and where one writes, it stays; what is dropped there is a message begun. */
+const handsOn = (talk: SpotTalk) => ({
+  press: ({ target }: { readonly target: EventTarget }): void => {
+    if (isWithin(target, WRITES)) talk.stay()
+    else if (isWithin(target, '*')) talk.presses()
+  },
+  drop: ({ target }: { readonly target: EventTarget }): void => {
+    if (isWithin(target, '*')) talk.stay()
+  },
+  /** Words that are selected are to be copied, by the keys. */
+  up: (): void => {
+    if (document.getSelection()?.isCollapsed === false) talk.stay()
+  },
+})
 
 export function SpotWindow(props: {
   readonly talk: SpotTalk
@@ -204,7 +218,7 @@ export function SpotWindow(props: {
   )
   const news = useNews(view, state, call)
   const isBrought = useBrought()
-  const stays = staysIn(talk)
+  const hands = handsOn(talk)
   const peeks = (id: string | null) => {
     if (!at.isBar || (id !== null && id !== call?.of)) return talk.peeks(id)
     talk.looks()
@@ -214,8 +228,9 @@ export function SpotWindow(props: {
     <div
       className="lx-spot-room"
       data-edge={edge}
-      onPointerDownCapture={stays}
-      onDropCapture={stays}
+      onPointerDownCapture={hands.press}
+      onPointerUpCapture={hands.up}
+      onDropCapture={hands.drop}
       onKeyDownCapture={talk.stay}
     >
       {held.behind}

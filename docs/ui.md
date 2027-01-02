@@ -1150,8 +1150,11 @@ with its switch, and the shelf is seen from the first chat on, never black and e
   and is uncovered, so no word moves. An open chat is on the shelf's black too. It is level with its mark as it opens; as it grows its foot stays, since that is where the person writes, but never so far
   that its tip leaves it (`chatMiddle`). It leaves the Dock clear. A chat that is still to be fetched is waited for in the card for 0.4 s at most, so no other one is seen first (`spot-stays.ts`).
 - **The pointer has a look, a press goes to Localix Code** (`SpotTalk.peeks`, `goesTo`; owner, 2027-01-02). Who rests on a mark has that session's chat come out of the shelf at once, whole, with no card
-  before it and no keys, and it goes back as the pointer leaves; the chat they were at is theirs still, here and in Localix Code. Something done in the chat, a press, a key or a drop, makes it theirs,
-  with the keys, and it stays; the pointer then opens no other. A press on a mark, or on what looks out, shows that chat in Localix Code's own window.
+  before it and no keys, and it goes back as the pointer leaves; the chat they were at is theirs still, here and in Localix Code. A press in the chat makes it theirs,
+  with the keys, and it still goes back as the pointer leaves: what came by the pointer goes by it. It stays only where that would take something from under their hands: they write or speak in it, have
+  dropped a file there, or have selected words; the message sent, the pointer may take it back again. One they called by ⌥Space stays wherever the pointer goes. That it was left is told by what the pointer
+  is over next (`shelf-hand.ts`), since what it was on may be drawn anew meanwhile, and a chat that it left before it came is not opened at all. While the shelf is open nothing on it moves (`shelf-settled.ts`): each mark keeps its
+  place, whatever its session comes to, and one that comes meanwhile stands before the others, so neither a mark nor the chat goes from under the hand. A press on a mark, or on what looks out, shows that chat in Localix Code's own window.
 - **A file is brought to the shelf** (`card/carried.rs`, `useBrought`): dragged to within 170 points of it, it has the shelf open and the chat of now come out to meet it, and dropped in there it is in the message, with the
   keys in the field. On a mark it has that one's chat. At rest the shelf is a sliver nobody could hit with a file in the hand, so while a button is down in another app the window takes what comes near too;
   what is not dropped there is that app's all along.
@@ -1163,7 +1166,7 @@ with its switch, and the shelf is seen from the first chat on, never black and e
   - It is as black as the frame round the screen in both themes (`--lx-shelf-bg`), and its shoulders run into the edge. One spring moves its outline, its marks and how clear they are
     (`MOTION.unfold`), and the card is one that travels along (`MOTION.glide`), its words changed in place. A state is told by its shape as well as its colour: a ring that turns is at work, a whole
     orange one asks, a green one has answered. Under Reduce Motion each stage is there at once.
-  - **What comes looks out by itself**, once: an answer for five seconds, a question, which an agent waits with, for fourteen. No window opens over what the person is at. The mark stays until they have gone to
+  - **What comes looks out by itself**, once: an answer for five seconds, a question, which an agent waits with, for fourteen. No window opens over what the person is at, and while a hand is at the shelf or a chat is open nothing looks out: the mark alone tells it. What has looked out does not come again. The mark stays until they have gone to
     that chat or come back to Localix Code. With Notices off nothing looks out. ⌥Space pressed while a question looks out has the chat that asks, its question with the keys.
   - **A short question is answered on the shelf** (`askedIn`): Don't and Allow stand in the card where the whole of what is asked is read there: a leave of one line, with no files and nothing left out. The card stays under the
     hand that comes to it. Any other question looks out with its gist, and has its chat come out as the pointer comes to it, with the question in the field's place. Answered, the card says how the work goes, with Stop.

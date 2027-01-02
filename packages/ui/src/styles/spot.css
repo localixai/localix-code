@@ -269,11 +269,6 @@
   color: var(--lx-fg-faint);
 }
 
-/* A mark on the picture's corner stands out of it, and the words stand clear of that. */
-.lx-spot-switch:has(.lx-spot-mark) {
-  gap: var(--lx-space-3);
-}
-
 /* Beside words of another kind it holds its own size. */
 .lx-spot-switch:not(:has(> .lx-spot-note)) {
   flex: none;

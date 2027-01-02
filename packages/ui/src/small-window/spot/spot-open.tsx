@@ -200,14 +200,7 @@ export function SpotOpen(props: OpenProps) {
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (
         <PanelPage value={page}>
-          <First
-            open={props}
-            session={session}
-            answer={answer}
-            face={face}
-            sessions={sessions}
-            ask={ask}
-          />
+          <First open={props} session={session} face={face} sessions={sessions} ask={ask} />
           <Under open={props} session={session} answer={answer} list={list}>
             <SessionScreen state={shown.state} id={session.id} bare={!shown.says} />
           </Under>

@@ -25,6 +25,12 @@ export class SpotTalk {
   private now = NOTHING
   /** The chat the pointer has a look at. */
   private peeked: string | null = null
+  /** The pointer is at the shelf, and what it asked for is for it. */
+  private isLooking = false
+  /** They write or speak in it, or have called it: it stays, wherever the pointer goes. */
+  private isHeld = false
+  /** It was the pointer that had it come out. */
+  private isPointed = false
   private readonly here = new SpotHere()
   private readonly fresh: SpotFresh
   private readonly unread = new SpotUnread()
@@ -58,6 +64,8 @@ export class SpotTalk {
       used: () => {
         // The words of a new chat went with it; those that wait for one stay as another is asked.
         if (this.sessions.used()) this.fresh.sent()
+        // Nothing is half written any more.
+        this.isHeld = !this.isPointed
         // Localix Code goes to it too, as the person does.
         this.here.goes({ session: this.now.session })
       },
@@ -102,7 +110,8 @@ export class SpotTalk {
     // Before it is drawn folded, which the shell shows only once the window is left.
     this.port.leave(this.now.opening, 'folds')
     const { current } = this.now
-    this.set({ ...this.bare(), came: null, current, turn: this.now.turn + 1 })
+    this.unread.passes()
+    this.set({ ...this.bare(), current, turn: this.now.turn + 1 })
     this.sessions.leave()
   }
 
@@ -118,6 +127,7 @@ export class SpotTalk {
   readonly work = (folder: string): void => this.begins({ project: folder, folder })
 
   private begins(of: Partial<SpotNow>): void {
+    this.isHeld = true
     if (this.now.now !== null) this.turnsTo({ ...this.now.now, ...of, session: null })
   }
 
@@ -139,7 +149,9 @@ export class SpotTalk {
    *  were. One that is open stays. */
   readonly peeks = (session: string | null): void => {
     const { now, session: own, stage, by } = this.now
-    if ((session !== null && session === own) || (stage === 'open' && by !== 'pointer')) return
+    this.isLooking = true
+    const isTheirs = stage === 'open' && (this.isHeld || by === 'itself')
+    if ((session !== null && session === own) || isTheirs) return
     this.peeked = session
     if (now === null) return this.port.open('pointed')
     const placed = session === null ? this.here.at(now) : this.sessions.placed(session)
@@ -147,18 +159,29 @@ export class SpotTalk {
   }
 
   /** The chat that goes on behind a call's bar is looked at. */
-  readonly looks = (): void => this.set({ by: 'pointer' })
+  readonly looks = (): void => {
+    this.isHeld = false
+    this.set({ by: 'pointer' })
+  }
 
-  /** The pointer has gone: what it only had a look at goes back into the shelf. */
+  /** The pointer has gone: what it had come out goes back into the shelf, whatever was pressed there, unless they write or speak in it. */
   readonly unpeeks = (): void => {
-    if (this.now.by !== 'pointer') return
+    this.isLooking = false
+    const { stage, by } = this.now
+    if (stage !== 'open' || by === 'itself' || this.isHeld) return
     // On a call it goes on behind the bar.
     if (shrinks(this.now)) this.set({ by: 'itself' })
     else this.folds()
   }
 
-  /** The person does something in the window: whatever had opened it, it is theirs, with the chat that is there. */
+  /** The person writes in the window, or is about to: whatever had opened it, it is theirs, and stays. */
   readonly stay = (): void => {
+    this.isHeld = true
+    this.presses()
+  }
+
+  /** They press something in it: it is theirs, with the chat that is there and the keys, for as long as the pointer is at it. */
+  readonly presses = (): void => {
     const { stage, by, session } = this.now
     if (stage !== 'open' || by === 'person') return
     if (by === 'pointer' && session !== null) {
@@ -231,6 +254,10 @@ export class SpotTalk {
   /** The window opens over an app, and goes on with the talk that is the person's now; called to a question that looks out just then, with
    *  that one's. */
   private open({ opening, by: how, now: told }: SpotOpened): void {
+    // The pointer was gone before it came.
+    if (how === 'pointed' && !this.isLooking) return this.port.leave(opening, 'folds')
+    this.isPointed = how === 'pointed'
+    this.isHeld = !this.isPointed
     const there = this.here.now(told)
     const by = this.coming.opened(how)
     const asks = how === 'called' ? this.unread.asking(this.store.snapshot().view) : null
@@ -256,6 +283,7 @@ export class SpotTalk {
     const turn = this.now.turn + 1
     // It may have to be fetched first, and is before them all the same.
     this.unread.reads(now.session)
+    this.unread.passes()
     const { current } = this.now
     this.set({
       ...this.bare(),

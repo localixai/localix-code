@@ -24,6 +24,10 @@ export class ShelfStage {
   private stage: Stage = 'rest'
   private stop: () => void = () => undefined
   private isLeft = false
+  /** The pointer is over it. */
+  private isAt = false
+  /** It looks out by itself. */
+  private isPeek = false
 
   constructor(
     private readonly shows: (stage: Stage) => void,
@@ -31,23 +35,27 @@ export class ShelfStage {
     private readonly wait: Later = later,
   ) {}
 
-  /** Something has come that is for the person: it looks out with that, and goes back by itself. */
-  readonly peeks = (what: keyof typeof NEWS_MS = 'said'): void => {
+  /** Something has come that is for the person: it looks out with that, and goes back by itself. False where a hand is at it, or has opened it and not let
+   *  go of it yet: what that has before it stays as it is, and its mark alone says what came. */
+  readonly peeks = (what: keyof typeof NEWS_MS = 'said'): boolean => {
+    if (this.isAt || (this.stage !== 'rest' && !this.isPeek)) return false
     this.stop()
     this.goes('card')
+    this.isPeek = true
     this.stop = this.wait(() => this.goes('rest'), NEWS_MS[what])
+    return true
   }
 
   /** The pointer is over it. */
   readonly comes = (): void => {
-    this.stop()
+    this.takes()
     if (this.stage !== 'rest') return
     this.stop = this.wait(() => this.goes('marks'), this.isLeft ? LEFT_MS : COMES_MS)
   }
 
   /** The pointer is on one of the sessions, or the keys are. */
   readonly stays = (): void => {
-    this.stop()
+    this.takes()
     if (this.stage === 'rest') return this.comes()
     if (this.stage === 'card') return this.waits()
     this.stop = this.wait(() => {
@@ -58,6 +66,7 @@ export class ShelfStage {
 
   readonly leaves = (): void => {
     this.stop()
+    this.isAt = false
     this.stop = this.wait(() => this.goes('rest'), GOES_MS)
   }
 
@@ -67,6 +76,7 @@ export class ShelfStage {
   /** All of it is there at once. */
   readonly opens = (): void => {
     this.stop()
+    this.isPeek = false
     this.goes('card')
   }
 
@@ -74,6 +84,7 @@ export class ShelfStage {
   readonly folds = (): void => {
     this.stop()
     this.goes('rest')
+    this.isAt = false
     this.isLeft = true
     this.wait(() => {
       this.isLeft = false
@@ -82,6 +93,13 @@ export class ShelfStage {
 
   readonly ends = (): void => this.stop()
 
+  /** A hand is at it from now on. */
+  private takes(): void {
+    this.stop()
+    this.isAt = true
+    this.isPeek = false
+  }
+
   private waits(): void {
     this.stop = this.wait(this.dwells, TURNS_MS)
   }
@@ -89,6 +107,7 @@ export class ShelfStage {
   private goes(stage: Stage): void {
     if (stage === this.stage) return
     this.stage = stage
+    if (stage === 'rest') this.isPeek = false
     this.shows(stage)
   }
 }

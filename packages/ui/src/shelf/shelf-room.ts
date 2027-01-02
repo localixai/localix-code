@@ -5,7 +5,7 @@ import { MOST } from './shelf-item.ts'
 import { CHAT_AIR, placed, TIP } from './shelf-shape.ts'
 
 /** From one mark to the next. `count` below is of them all, the way to the chat with them. */
-const PITCH = 52
+export const PITCH = 52
 const PITCH_REST = 14
 /** From an end of the body to the first of them, the shoulder with it. */
 const END = 46

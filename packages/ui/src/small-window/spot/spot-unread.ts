@@ -51,6 +51,11 @@ export class SpotUnread {
     if (id !== null && this.now.unread.has(id)) this.put(id, false, false)
   }
 
+  /** What came last has been seen, or a chat is open by now: it looks out once. */
+  passes(): void {
+    if (this.now.came !== null) this.now = { ...this.now, came: null }
+  }
+
   /** They are in Localix Code. */
   readsAll(): void {
     this.now = ALL_READ

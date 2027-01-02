@@ -99,6 +99,56 @@ test('the chat stays for as long as the pointer is on it, with nothing pressed, 
   expect(isChat()).toBe(false)
 })
 
+test('what was under the pointer is drawn anew, and the chat goes as that leaves all the same', async () => {
+  const { tells } = await drawn()
+  const body = document.querySelector('.lx-shelf-body > path')
+  const way = mark('Open Chat') ?? null
+  await goes(null, body)
+  await goes(body, way)
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
+  const line = document.querySelector('.lx-spot')?.appendChild(document.createElement('p')) ?? null
+  await goes(way, line)
+  line?.remove()
+  // Nothing says that it was left: only what the pointer is over now does.
+  await goes(null, document.querySelector('.lx-spot-room'))
+  expect(isChat()).toBe(false)
+})
+
+test('a button pressed in it does not hold it, and its field does', async () => {
+  const { tells, talk } = await drawn()
+  await act(async () => talk.peeks('s1'))
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
+  await press(document.querySelector<HTMLElement>('.lx-spot-head'))
+  await act(async () => talk.unpeeks())
+  expect(isChat()).toBe(false)
+  await act(async () => talk.peeks('s1'))
+  await tells({ ...opened(2, 'pointed'), now: { ...NOW, session: known('s1') } })
+  await press(document.querySelector<HTMLElement>('.lx-spot-open .lx-composer'))
+  await act(async () => talk.unpeeks())
+  expect(isChat()).toBe(true)
+})
+
+test('a question answered in it does not hold it either', async () => {
+  const { tells, talk, asksHere } = await drawn()
+  await act(async () => talk.peeks('s1'))
+  await tells({ ...opened(1, 'pointed'), now: { ...NOW, session: known('s1') } })
+  await asksHere()
+  const allow = [...document.querySelectorAll<HTMLElement>('.lx-spot button')].find((each) =>
+    /Yes|Allow/.test(each.textContent ?? ''),
+  )
+  expect(allow !== undefined).toBe(true)
+  await press(allow)
+  await act(async () => talk.unpeeks())
+  expect(isChat()).toBe(false)
+})
+
+test('the head of a chat at work has no spinner: its ring on the shelf turns, and Stop stands at the field', async () => {
+  const { calls } = await drawn('running')
+  await calls(1)
+  expect(document.querySelector('.lx-spot-head') !== null).toBe(true)
+  expect(document.querySelectorAll('.lx-spot-head .lx-spinner').length).toBe(0)
+})
+
 test('a call begun in the open chat leaves it open, and left it is a bar, the chat going on behind it', async () => {
   const { calls, keys, talk } = await drawn()
   await calls(1)

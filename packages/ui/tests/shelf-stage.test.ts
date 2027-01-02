@@ -130,6 +130,28 @@ test('a question looks out for longer than what is only said', () => {
   expect(seen).toEqual(['card', 'rest'])
 })
 
+test('what comes while a hand is at it, or has just gone, changes nothing of what is open', () => {
+  const { by, seen, passes } = shelf()
+  by.opens()
+  by.comes()
+  expect(by.peeks()).toBe(false)
+  passes(6000)
+  // The hand still rests on the chat.
+  expect(seen).toEqual(['card'])
+  by.leaves()
+  passes(200)
+  expect(by.peeks('asks')).toBe(false)
+  passes(300)
+  expect(seen).toEqual(['card', 'rest'])
+})
+
+test('another thing that comes takes the place of the one that looks out', () => {
+  const { by, seen, passes } = shelf()
+  expect([by.peeks(), by.peeks('asks')]).toEqual([true, true])
+  passes(13_000)
+  expect(seen).toEqual(['card'])
+})
+
 const item = (id: string, is: Standing): ShelfItem => ({
   id,
   name: id,
