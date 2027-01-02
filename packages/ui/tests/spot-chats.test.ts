@@ -6,9 +6,9 @@
 import { expect, test } from 'bun:test'
 
 import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
-import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
-import { inApp, turn } from './support/spot-begun.ts'
+import { SpotTalk } from '../src/small-window/spot/spot-talk.ts'
+import { machine, NOW, opened, says, shell } from './support/spot.ts'
+import { turn } from './support/spot-begun.ts'
 
 const CHATS = [
   { id: 'c1', cwd: '/w/shop' },
@@ -18,11 +18,11 @@ const CHATS = [
 function window() {
   const at = machine()
   const sh = shell()
-  const talk = new SpotTalk(at.store, sh.port, () => ['en'])
+  const talk = new SpotTalk(at.store, sh.port)
   at.lists(CHATS)
   /** Opened, as `session` is open in Localix Code. */
-  const over = (session: string | null, look = LOOK, desk = 1) =>
-    sh.tell({ ...opened(look, desk), now: { ...NOW, session } })
+  const over = (session: string | null, opening = 1) =>
+    sh.tell({ ...opened(opening), now: { ...NOW, session } })
   const now = () => talk.state().session
   return { ...at, ...sh, talk, over, now: () => String(now()) }
 }
@@ -33,8 +33,7 @@ test('it opens with the chat that is open there, and asks in that one', async ()
   expect(now()).toBe('c1')
   expect(of('session.open')).toMatchObject([{ id: 'c1', cwd: '/w/shop' }])
   opens('c1')
-  talk.press('fix')
-  await turns()
+  await says(talk)
   expect(of('prompt')).toMatchObject([{ session: 'c1' }])
 })
 
@@ -54,12 +53,12 @@ test('another chat picked here stays the one, until something else is opened the
   talk.pick('c2')
   expect([now(), talk.state().now?.folder]).toEqual(['c2', '/w/atlas'])
   talk.leave()
-  over('c1', inApp('Slack'), 2)
+  over('c1', 2)
   expect(now()).toBe('c2')
   talk.leave()
-  over('c2', LOOK, 3)
+  over('c2', 3)
   talk.leave()
-  over('c1', LOOK, 4)
+  over('c1', 4)
   expect(now()).toBe('c1')
 })
 
@@ -79,37 +78,13 @@ test('back in Localix Code, it shows the chat they were at, and the window goes 
   const { over, talk, called, tell, tells, opens } = window()
   over('c1')
   opens('c1')
-  talk.press('fix')
-  await turns()
+  await says(talk)
   tells('c1', turn('idle'))
   tell({ kind: 'home' })
   expect(called).toContain('home c1 /w/shop')
   // The shell shuts it once it is there.
   tell({ kind: 'closed' })
   expect(talk.state().stage).toBe('gone')
-})
-
-test('a chat taken back to Localix Code at work is no more of the stack here: it is read there', async () => {
-  const { over, talk, tell, tells, opens } = window()
-  over('c1')
-  opens('c1')
-  talk.press('fix')
-  await turns()
-  tells('c1', turn('running'))
-  tell({ kind: 'home' })
-  tell({ kind: 'closed' })
-  expect(talk.state().works).toEqual([])
-  tells('c1', turn('idle'))
-  // Folded with an agent at work, it is one of the stack, until the person has it there.
-  over('c2')
-  opens('c2')
-  talk.press('fix')
-  await turns()
-  tells('c2', turn('running'))
-  talk.leave()
-  expect(talk.state().works.map(({ session }) => String(session))).toEqual(['c2'])
-  tell({ kind: 'home' })
-  expect(talk.state().works).toEqual([])
 })
 
 test('by its own menu it has Localix Code come in front', () => {
@@ -168,21 +143,18 @@ test('a chat that is deleted there is gone here', () => {
 
 const ELSEWHERE = { ...NOW, project: '/w/atlas', folder: '/w/atlas' }
 
-test('one made for the project before is not asked in: it goes, and one of this project comes', async () => {
-  const { over, now, talk, tell, of, answer } = window()
+test('one made for the project before goes, and one of this project comes', () => {
+  const { over, now, tell, of, answer } = window()
   over(null)
   tell({ kind: 'closed' })
-  tell({ ...opened(LOOK, 2), now: ELSEWHERE })
-  // Pressed while the one on its way is still of the project before.
-  talk.press('fix')
+  tell({ ...opened(2), now: ELSEWHERE })
+  // The one on its way is still of the project before.
   answer()
-  await turns()
-  expect([now(), of('prompt')]).toEqual(['null', []])
+  expect(now()).toBe('null')
   expect(of('session.delete')).toMatchObject([{ id: 's1' }])
   expect(of('session.new').at(-1)).toMatchObject({ cwd: '/w/atlas' })
   answer()
-  await turns()
-  expect([now(), of('prompt').length]).toEqual(['s2', 1])
+  expect(now()).toBe('s2')
 })
 
 test('what is written for a new chat stays as something is asked in another', async () => {
@@ -190,7 +162,6 @@ test('what is written for a new chat stays as something is asked in another', as
   over('c1')
   opens('c1')
   writes(NEW_CHAT_DRAFT, 'an idea for later')
-  talk.press('fix')
-  await turns()
+  await says(talk)
   expect(written(NEW_CHAT_DRAFT)).toBe('an idea for later')
 })

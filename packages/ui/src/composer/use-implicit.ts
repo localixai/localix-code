@@ -10,7 +10,6 @@ import type { ActiveEditor, ContextRef } from '@localix-code/contracts'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useHost } from '../host.tsx'
-import { useSlots } from '../slots.tsx'
 import { refKey } from './draft-parts.ts'
 import { implicitRef } from './ref-face.ts'
 import { listenTo } from './signals.ts'
@@ -25,9 +24,6 @@ export interface Implicit {
 
 /** `command`: the message being written is one of the agent's commands. */
 export function useImplicit(offers: boolean, command: boolean): Implicit {
-  // The small window is about what is under it, whatever the person's chats are given.
-  const { small } = useSlots()
-  const enabled = offers || small !== undefined
   const host = useHost()
   const [editor, setEditor] = useState<ActiveEditor | null>(null)
   const [sight, setSight] = useState<ContextRef | null>(null)
@@ -40,7 +36,7 @@ export function useImplicit(offers: boolean, command: boolean): Implicit {
       }),
     [host],
   )
-  const ref = useMemo(() => (enabled ? implicitRef(editor, sight) : null), [enabled, editor, sight])
+  const ref = useMemo(() => (offers ? implicitRef(editor, sight) : null), [offers, editor, sight])
   const key = ref ? refKey(ref) : null
   const included = key !== null && (chosen?.key === key ? chosen.on : !command)
   const toggle = useCallback(() => {

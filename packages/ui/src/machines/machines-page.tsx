@@ -12,7 +12,7 @@ import type { ViewState } from '@localix-code/contracts'
 import { SettingsSection } from '@localix-code/ui-kit'
 
 import { DaemonPanel } from '../home/daemon-panel.tsx'
-import { askMachine, leaveMachinePage, useSettingsAt } from '../home/settings-at.ts'
+import { askMachine, leaveMachinePage, useSettingsAt } from '../workspace/settings-at.ts'
 import { KeeperRows, KeptCopyRow } from '../home/settings-keeper.tsx'
 import { useKeeper } from '../home/use-keeper.ts'
 import { useSlots } from '../slots.tsx'

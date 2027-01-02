@@ -11,7 +11,8 @@ import { useState } from 'react'
 
 import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
-import { FactRow, Group, Page, Row } from '../home/daemon-rows.tsx'
+import { Page } from '../home/panel-page.tsx'
+import { FactRow, Group, Row } from '../controls/setting-rows.tsx'
 import type { DeviceAct } from './device-roles.ts'
 import { agoOf, isRole, ROLES, SHELLS } from './device-roles.ts'
 

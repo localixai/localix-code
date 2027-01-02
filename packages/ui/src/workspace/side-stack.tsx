@@ -14,7 +14,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
-import { askSettingsFor } from '../home/settings-at.ts'
+import { askSettingsFor } from './settings-at.ts'
 import { chatOf } from './route.ts'
 import { followRoute, goUp, routeHeld, routeNow } from './window-router.ts'
 import { SettingsNav, SettingsPage } from '../home/settings-page.tsx'

@@ -40,30 +40,17 @@ describe('planSteps', () => {
   })
 
   test('the tab the call names is that of its steps, until one names another or opens one', () => {
-    const app = { prefix: '', names: ['app', 'system'] } as const
-    expect(planSteps(['click e6', { click: 'e7' }], app, 'system')).toEqual([
-      { action: 'interact', tab: 'system', click: 'e6' },
-      { action: 'interact', tab: 'system', click: 'e7' },
+    expect(planSteps(['click e6', { click: 'e7' }], '', 'w2')).toEqual([
+      { action: 'interact', tab: 'w2', click: 'e6' },
+      { action: 'interact', tab: 'w2', click: 'e7' },
     ])
-    const tabs = planSteps(['click system Clock', 'read'], app, 'app').map((step) => step['tab'])
-    expect(tabs).toEqual(['system', 'system'])
+    const tabs = planSteps(['click w3 e1', 'read'], '', 'w2').map((step) => step['tab'])
+    expect(tabs).toEqual(['w3', 'w3'])
     expect(planSteps(['open a.example', 'click e1'], undefined, 'w1')).toEqual([
       { action: 'open', url: 'a.example' },
       { action: 'interact', click: 'e1' },
     ])
     expect(planSteps(['click e6'])).toEqual([{ action: 'interact', click: 'e6' }])
-  })
-
-  test('an app that a step opens is a tab for those after it', () => {
-    const app = { prefix: '', names: ['app', 'system'] } as const
-    const given = ['open Activity Monitor', 'click Activity Monitor CPU']
-    expect(planSteps(given, app)[1]).toEqual({
-      action: 'interact',
-      tab: 'Activity Monitor',
-      click: 'CPU',
-    })
-    const named = planSteps([{ action: 'open', app: 'System Settings' }, given[1] ?? ''], app)
-    expect(named[1]?.['tab']).toBeUndefined()
   })
 
   test('refuses what is wrong before any step runs', () => {
@@ -124,14 +111,11 @@ describe('runSteps', () => {
     expect(await failure(run)).toContain('1. w1: Clicked e1.\n2. there is no tab w9')
   })
 
-  test('each step is told whether it is the last, and one that ran late has its page read', async () => {
+  test('each step is told whether it is the last, and one that would start late is not run', async () => {
     const lasts: boolean[] = []
     const run = async (_: unknown, last: boolean): Promise<Done> => {
       lasts.push(last)
-      return done('w1: Clicked.', {
-        state: null,
-        later: async () => done('read', { state: 'the page now' }),
-      })
+      return done('w1: Clicked.')
     }
     await runSteps(planSteps(['click e1', 'click e2']), run)
     expect(lasts).toEqual([false, true])
@@ -139,11 +123,12 @@ describe('runSteps', () => {
     const late = await runSteps(planSteps(['click e1', 'click e2']), run, undefined, () =>
       Number(times.shift()),
     )
-    expect(late.state).toBe('the page now')
+    expect([late.state, late.missed]).toEqual(['page after w1: Clicked.', true])
     expect(late.report).toContain("The call's 60 s ran out")
-    // The person stopped it: nothing more is looked at.
     const left = await runSteps(planSteps(['click e1', 'click e2']), run, personStops)
-    expect([left.state, left.missed]).toEqual([null, true])
+    expect(left.report).toContain('stopped. Stopped at step 1 of 2')
+    expect(left.missed).toBe(true)
+    expect(lasts).toEqual([false, true, false, false])
   })
 
   test('one step answers as itself', async () => {

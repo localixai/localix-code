@@ -12,7 +12,7 @@ test.use({ viewport: { width: 411, height: 914 }, hasTouch: true, isMobile: true
 async function opened(page: Page, at: number) {
   await page.goto('/?window=chat&story=calls&appearance=dark')
   await page.locator('.lx-activity-line').first().click()
-  const step = page.locator('.lx-activity-steps > li').nth(at)
+  const step = page.locator('.lx-step-list li').nth(at)
   await step.locator('.lx-fold-line').click()
   await expect(step.locator('.lx-tool-body')).toBeVisible()
   return step
@@ -71,7 +71,7 @@ test('what was pressed stays under the finger as it opens and folds', async ({ p
   const chain = page.locator('.lx-activity-line').first()
   await chain.tap()
   await place(page, chain)
-  const step = page.locator('.lx-activity-steps > li').nth(1)
+  const step = page.locator('.lx-step-list li').nth(1)
   const line = step.locator('.lx-fold-line')
   const at = await place(page, line)
   await line.tap()

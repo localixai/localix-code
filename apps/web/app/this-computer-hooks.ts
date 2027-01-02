@@ -11,7 +11,8 @@ import {
   followOpenNow,
   followRecents,
   followDraftWay,
-  followWingWay,
+  followCallWay,
+  followSmallWindowWay,
   pageChannel,
   routeChat,
   goTo,
@@ -23,7 +24,7 @@ import { followAppLinks } from '../src/host/app-links.ts'
 import type { machineLocation } from '../src/host/machine-location.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf } from '../src/host/platform/index.ts'
-import { DRAFTS, wingShows } from '../src/host/spot/app-line.ts'
+import { DRAFTS, smallWindowShows } from '../src/host/spot/spot-shown.ts'
 import type { Platform, ThisMachine } from '../src/host/platform/port.ts'
 import { windowOf } from '../src/host/window-place.ts'
 import { followOthers } from './this-computer-list.tsx'
@@ -97,20 +98,20 @@ export function useWindowSubscriptions(
   const linksFollowed = useRef(false)
   useEffect(() => {
     if (platform.notices === null || store === null) return undefined
-    const elsewhere = here && platform.wing !== null ? wingShows() : undefined
+    const elsewhere = here && platform.small !== null ? smallWindowShows() : undefined
     return followEvents(store, platform.notices, { elsewhere })
   }, [platform, store, here])
   useEffect(() => {
     if (platform.recents === null || store === null) return undefined
     return followRecents(store, platform.recents)
   }, [platform.recents, store])
-  // Localix Wing: the chat that is open here is the one it goes on with, and the person comes back with.
+  // The small window: the chat that is open here is the one it goes on with, and the person comes back with.
   useEffect(() => {
-    const { wing } = platform
-    if (wing === null || store === null) return undefined
+    const { small } = platform
+    if (small === null || store === null) return undefined
     const stops = [
-      followOpenNow(store, here, wing.now),
-      followWingWay(store, wing, {
+      followOpenNow(store, here, small.now),
+      followSmallWindowWay(store, small, {
         goes: (chat, folder) => {
           const { at, openProject } = shows.current ?? {}
           const isHere = at === undefined || at.closed || folder === '' || folder === at.folder
@@ -123,8 +124,9 @@ export function useWindowSubscriptions(
     const words = pageChannel(DRAFTS)
     const chat = () => routeChat(store.snapshot().route)
     const alone = followDraftWay(store.host, words, { from: 'code', chat })
+    const calls = followCallWay(store)
     return () => {
-      for (const stop of [...stops, alone]) stop()
+      for (const stop of [...stops, alone, calls]) stop()
       words.close()
     }
   }, [platform, store, here])

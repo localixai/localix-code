@@ -1,30 +1,29 @@
-//! The small window that stands over other apps (`src/anywhere`): a panel of the system's own that has the keys while
+//! The small window that stands over other apps (`src/spot`): a panel of the system's own that has the keys while
 //! the app under it stays in front, on every space and over a full screen. A window cannot be made one after it was
-//! begun, so the panel is the app's own and the page is moved into it, glass under it; the window it came from is never
-//! shown. The page never changes its size: it is drawn a moment after it is told of one, and a corner drawn by it would come
-//! and go. The card is cut out of it here, with its round corners and its line, and glides from one height to the next
-//! (`card/moves.rs`), out of the chat it belongs to and home to it (`card/glides.rs`). The app is one with windows of its own
+//! begun, so the panel is the app's own and the page is moved into it; the window it came from is never shown. It is a clear strip along an
+//! edge of the screen, and its page draws all there is in it: the shelf, and the chat that comes out of that. So nothing of what opens or
+//! moves is the window's own. It takes the pointer only where something is drawn (`card/parts.rs`), and comes and goes clear
+//! (`card/clear.rs`). The app is one with windows of its own
 //! (TERM-203), and none of them comes in front, is hidden or hears a key by what is done in the card. All of it on the main
 //! thread.
 
+mod carried;
+mod clear;
 mod drawn;
 mod full;
-mod glides;
-mod ground;
 mod keys;
-mod moves;
+mod parts;
 mod place;
 mod pointer;
+mod rate;
 mod under;
 
-pub(crate) use full::in_order;
 pub use full::is_full;
-pub use place::Frame;
-pub use pointer::drag;
-pub use under::goes;
+pub(crate) use full::{in_order, window_of};
+pub use parts::parts;
+pub use place::{Frame, notch_in};
 
-use ground::{ground, lined, rounded};
-use place::{Inset as _, MARGIN, PAGE, placed};
+use place::placed;
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
@@ -42,6 +41,12 @@ use objc2_foundation::{NSNotification, NSPoint, NSRect, NSSize};
 
 /// Over the menus of other apps, as the system's own search is.
 const LEVEL: isize = 101;
+/// Its size until it is told one.
+const FIRST: NSSize = NSSize {
+    width: 600.0,
+    height: 800.0,
+};
+
 /// Whether the card has the keys of the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keys {
@@ -49,9 +54,8 @@ pub enum Keys {
     Taken,
     /// They stay where they are.
     Left,
-    /// The app under it has them for a moment, and nothing is heard: another app that comes in front meanwhile comes by what
-    /// is done there, and the card stands over that one after.
-    Lent,
+    /// The card gives them back to the app under it, and hears the clicks there.
+    Given,
     /// It stands over every app, only to be noticed, and a press on it takes none.
     Never,
     /// As [`Keys::Never`], and has nothing to say: it leaves a full screen alone.
@@ -59,7 +63,7 @@ pub enum Keys {
 }
 
 impl Keys {
-    /// It is folded into its corner.
+    /// It is folded to an edge of the screen.
     const fn folded(self) -> bool {
         matches!(self, Self::Never | Self::Quiet)
     }
@@ -74,14 +78,16 @@ pub enum Told {
     Came,
     /// They went from it into the app under it, which has the keys now.
     Went,
-    /// They clicked or typed there. Which key it was is not looked at.
+    /// They clicked there.
     Touched,
-    /// The pointer came to the card, or left it. The page itself hears of none while the card has no keys.
-    Pointed(bool),
-    /// They dragged the card here.
-    Moved(Frame),
-    /// It has come home ([`lands`]).
-    Landed,
+    /// The pointer is at this place of the page, from its top left; none, over none of the card. The page itself hears of none while the card
+    /// has no keys.
+    Points(Option<(f64, f64)>),
+    /// The shelf is dragged: where the pointer took it, and where it is, from the top left of the first screen. Where that goes
+    /// is the app's to say.
+    Slides((f64, f64), (f64, f64)),
+    /// It was let go.
+    Slid,
 }
 
 type Hears = Box<dyn Fn(Told)>;
@@ -90,15 +96,15 @@ type Hears = Box<dyn Fn(Told)>;
 struct Held {
     panel: Retained<Panel>,
     page: Retained<NSView>,
-    /// What cuts the card out of the page.
-    cut: Retained<NSView>,
+    /// What the page lies in, which says where the pointer is.
+    sight: Retained<NSView>,
     /// The window the page came from, which has it back before it is closed.
     from: Retained<NSWindow>,
 }
 
 thread_local! {
     static CARD: RefCell<Option<Held>> = const { RefCell::new(None) };
-    /// What listens to the keys and clicks in other apps, while the card is seen.
+    /// What listens to the clicks in other apps, while the card is seen.
     static HEARS: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
     /// Whether it is fixed to the light or the dark; none, it is as the system is.
     static LOOKS: Cell<Option<bool>> = const { Cell::new(None) };
@@ -156,7 +162,7 @@ impl Panel {
         let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
         // SAFETY: NSWindow's designated initializer, with values of its own types.
         unsafe {
-            msg_send![super(this), initWithContentRect: NSRect::new(NSPoint::ZERO, NSSize::new(4.0 * MARGIN, 4.0 * MARGIN)), styleMask: style,
+            msg_send![super(this), initWithContentRect: NSRect::new(NSPoint::ZERO, FIRST), styleMask: style,
                 backing: NSBackingStoreType::Buffered, defer: true]
         }
     }
@@ -179,52 +185,45 @@ pub fn stand(address: usize, hears: Hears) -> bool {
     let panel = Panel::new(main, hears);
     panel.setDelegate(Some(ProtocolObject::from_ref(&*panel)));
     panel.setLevel(LEVEL);
+    // Stationary, and not transient: on a desktop with no other window the system would take the app for the one that is there, bring it in
+    // front and go to the desktop its own window is on.
     panel.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary
-            | NSWindowCollectionBehavior::Transient,
+            | NSWindowCollectionBehavior::Stationary,
     );
     panel.setOpaque(false);
     panel.setBackgroundColor(Some(&NSColor::clearColor()));
     panel.setHidesOnDeactivate(false);
+    panel.setAcceptsMouseMovedEvents(true);
     // It is of the app in front: Localix Code hidden, or with its last window put away, takes it along nowhere.
     panel.setCanHide(false);
     // SAFETY: it is held here until the app ends.
     unsafe { panel.setReleasedWhenClosed(false) };
+    // The shadow is the page's to draw, round what is there.
+    panel.setHasShadow(false);
     look(&panel);
-    let clear = NSView::new(main);
-    panel.setContentView(Some(&clear));
-    let (ground, shadowed) = ground(main);
-    // Glass has a shadow of its own; the window casts that of what has none.
-    panel.setHasShadow(!shadowed);
-    clear.addSubview(&ground);
-    // Its right edge stays with the card's, as its foot does: the page is drawn in that corner.
-    page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
-    page.setFrame(NSRect::new(NSPoint::ZERO, PAGE));
-    let cut = pointer::sight(main);
-    rounded(&cut);
-    cut.addSubview(&page);
-    clear.addSubview(&cut);
-    // Both follow the panel, on its way to another size too.
-    for part in [&ground, &cut] {
-        part.setFrame(clear.bounds().inset(MARGIN));
-        part.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-    }
+    let sight = pointer::sight(main);
+    panel.setContentView(Some(&sight));
+    page.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    page.setFrame(sight.bounds());
+    sight.addSubview(&page);
+    rate::follows_screen(&page);
     // The window has given its page away, and whoever asks one with no content view for it ends the app.
     from.setContentView(Some(&NSView::new(main)));
     CARD.with(|card| {
         *card.borrow_mut() = Some(Held {
             panel,
             page,
-            cut,
+            sight,
             from,
         });
     });
     under::follow_front();
     pointer::drags();
+    carried::follow();
     full::watch();
     true
 }
@@ -237,12 +236,27 @@ pub fn has_keys() -> bool {
     has
 }
 
-/// Shows it at `frame`, or moves it there: the foot of the page is what stays. `from`: it comes out of a chat that stands
-/// there.
-pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
+/// The keys go to the card and to its page.
+fn takes(held: &Held) {
+    held.panel.makeKeyAndOrderFront(None);
+    held.panel
+        .makeFirstResponder(Some(first(&held.page).as_deref().unwrap_or(&held.page)));
+}
+
+/// Gives the card in sight the keys, as a press on it does.
+pub fn takes_keys() {
     with(|held| {
-        let seen = held.panel.isVisible();
-        if (keys.folded() || keys == Keys::Lent) && held.panel.isKeyWindow() {
+        if held.panel.isVisible() && held.panel.canBecomeKeyWindow() {
+            takes(held);
+        }
+    });
+}
+
+/// Shows it at `frame`, or has it there otherwise than it was. Elsewhere than it stood it is unseen until its page is drawn there.
+pub fn show(frame: Frame, keys: Keys) {
+    with(|held| {
+        let seen = held.panel.isVisible() && !clear::is_going();
+        if (keys.folded() || keys == Keys::Given) && held.panel.isKeyWindow() {
             // Gone and there again within one drawing, it has given the keys to the app in front.
             out(held);
             held.panel.orderFrontRegardless();
@@ -251,49 +265,39 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
         if under::anew(last, keys, seen) {
             under::stands();
         }
-        // Called back on its way home, it comes out again from where it is.
-        let far = from.is_some() || glides::is_home();
-        if let Some(from) = from {
-            glides::stands(&held.panel, placed(glides::within(from, PAGE)));
-        }
-        let room = held.cut.bounds().size.width;
-        (held.page).setFrameOrigin(NSPoint::new(room - PAGE.width, 0.0));
-        lined(held);
-        let to = pointer::held(&held.panel, placed(moves::within(frame, PAGE)));
-        if !far && !glides::follows(&held.panel, to) {
-            let grows = seen && moves::grows(held.panel.frame(), to);
-            moves::bring(&held.panel, to, grows);
+        let to = placed(frame);
+        let comes = !seen || held.panel.frame() != to;
+        if comes {
+            clear::comes(&held.panel, &held.page);
+            held.panel.setFrame_display(to, true);
         }
         if keys == Keys::Taken {
-            held.panel.makeKeyAndOrderFront(None);
-            held.panel
-                .makeFirstResponder(Some(first(&held.page).as_deref().unwrap_or(&held.page)));
+            takes(held);
         } else {
             held.panel.orderFrontRegardless();
         }
-        if from.is_some() {
-            glides::comes(&held.panel, &held.page, to);
-        } else if far {
-            glides::out(&held.panel, to);
-        }
         full::minds(&held.panel);
-        listen(matches!(keys, Keys::Taken | Keys::Left));
+        parts::minds(held);
+        listen(!keys.folded());
     });
 }
 
-/// It goes home to the chat at `at`, or, none, stays where it is, and fades; what hears is told once it is gone, and hides it.
-pub fn lands(at: Option<Frame>) {
-    listen(false);
+/// It fades where it is: its page draws it for another place next.
+pub fn fades() {
+    with(|held| clear::goes(&held.panel, || {}));
+}
+
+/// It fades and is out of sight, if it is not shown again meanwhile.
+pub fn goes() {
     with(|held| {
-        let to = at.map(|at| placed(glides::within(at, PAGE)));
-        glides::home(&held.panel, to, || {
-            with(|held| (held.panel.ivars())(Told::Landed));
-        });
+        if held.panel.isVisible() {
+            clear::goes(&held.panel, hide);
+        }
     });
 }
 
-/// Hears, or no more, the person type and click in the app under the card: as each is let go, since what they choose by it
-/// is chosen then. All the while the card is in sight, though it has the keys: begun by the press that takes them from it,
+/// Hears, or no more, the person click in the app under the card, which needs no leave of the system's, as hearing them type
+/// would. All the while the card is in sight, though it has the keys: begun by the press that takes them from it,
 /// the end of that very press is never told.
 fn listen(on: bool) {
     if on == HEARS.with(|hears| hears.borrow().is_some()) {
@@ -305,11 +309,18 @@ fn listen(on: bool) {
     }
     if on {
         let heard = RcBlock::new(|_: NonNull<NSEvent>| {
-            steady(|| with(|held| (held.panel.ivars())(Told::Touched)));
+            steady(|| {
+                with(|held| {
+                    // Let go over the card, what was dragged there is for the card, though the press was another app's.
+                    if held.panel.ignoresMouseEvents() {
+                        (held.panel.ivars())(Told::Touched);
+                    }
+                });
+            });
         });
-        let mask = NSEventMask::KeyUp | NSEventMask::LeftMouseUp;
         HEARS.set(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(
-            mask, &heard,
+            NSEventMask::LeftMouseUp,
+            &heard,
         ));
     }
 }
@@ -340,7 +351,7 @@ pub fn hide() {
     listen(false);
     with(|held| {
         out(held);
-        glides::ends(&held.panel);
+        clear::ends(&held.panel);
     });
     // Out of sight it has nothing under the pointer, and is told of it anew.
     pointer::lost();
@@ -356,6 +367,7 @@ fn out(held: &Held) {
 pub fn gone() {
     under::gone();
     pointer::gone();
+    carried::gone();
     full::gone();
     if let Some(held) = CARD.take() {
         held.from.setContentView(Some(&held.page));

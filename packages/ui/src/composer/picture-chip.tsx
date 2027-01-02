@@ -1,13 +1,15 @@
 /**
  * A picture attached, as its chip, in the draft and once sent: small beside its name, larger over
  * it while a mouse points at it or the keyboard is on it, and whole on a press. The larger one is
- * the ui's popover in the page's floating layer, so the field it stands in never cuts it.
+ * the ui's popover in the page's floating layer, so the field it stands in never cuts it; where
+ * nothing floats there is the press alone (`in-page.tsx`).
  */
 import type { DraftPart, Intent } from '@localix-code/contracts'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useRef, useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
+import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { useEnlarged } from '../controls/picture-view.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useCoarse } from '../lib/screen.ts'
@@ -37,14 +39,15 @@ export function PictureChip(props: {
   const { large, press } = usePress(part, name, src, post)
   const chip = useRef<HTMLSpanElement>(null)
   const [near, setNear] = useState(false)
+  const pointing = usePointing()
   const away = useCallback(() => setNear(false), [])
+  const at = usePointerAt(() => setNear(true), away)
   return (
     <span
       ref={chip}
       className="lx-chip lx-chip-image"
       // A finger's tap opens the picture whole: only a mouse has a pointing to answer.
-      onPointerEnter={(event) => (event.pointerType === 'mouse' ? setNear(true) : undefined)}
-      onPointerLeave={away}
+      {...at}
       onBlur={away}
     >
       <button
@@ -64,7 +67,14 @@ export function PictureChip(props: {
         <span className="lx-chip-name">{name}</span>
       </button>
       {children}
-      <Popover open={near} close={away} anchor={chip} side="top" fixed className="lx-chip-preview">
+      <Popover
+        open={near && pointing}
+        close={away}
+        anchor={chip}
+        side="top"
+        fixed
+        className="lx-chip-preview"
+      >
         <img src={src} alt="" aria-hidden="true" />
       </Popover>
       {large.view}

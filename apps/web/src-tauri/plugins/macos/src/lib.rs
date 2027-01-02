@@ -4,7 +4,7 @@
 //! trackpad (`trackpad`), the menu of its icon in the Dock (`dock`), the app's registered defaults (`defaults`), and the in-app browser's
 //! pages, each a WebKit view of its own over the window's page (`pages`), the card over other apps (`card`), and a window that fades in as
 //! it comes in front (`fade`).
-//! What the programs of this Mac say to each other is `signals`, and which apps run and which was in front `apps`. Elsewhere nothing.
+//! What the programs of this Mac say to each other is `signals`, which apps run and which is in front `apps`, and whether the microphone may be heard `microphone`. Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -74,7 +74,7 @@ pub mod fade;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
-    reason = "the system's notifications are posted and followed only through `unsafe` calls"
+    reason = "the system's notifications are posted only through `unsafe` calls"
 )]
 pub mod signals;
 
@@ -84,3 +84,10 @@ pub mod signals;
     reason = "following which app is in front requires unsafe AppKit calls"
 )]
 pub mod apps;
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
+    reason = "the system's leave is asked through a block it calls on a thread of its own"
+)]
+pub mod microphone;

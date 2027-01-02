@@ -10,7 +10,7 @@ import { createRoot } from 'react-dom/client'
 import type { Intent } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { askSettings } from '../src/home/settings-at.ts'
+import { askSettings } from '../src/workspace/settings-at.ts'
 import { SettingsPage } from '../src/home/settings-page.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'

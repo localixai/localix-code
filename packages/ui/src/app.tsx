@@ -53,7 +53,8 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
   const reached = useReached(state.connection.phase)
   const face = faceOf(state.connection.phase, reached, state.connection.problem?.passing === true)
   // Once localixd first answers, a product not yet welcomed shows its welcome over the route.
-  if (welcome.show && here !== undefined) return <Welcome here={here} done={welcome.done} />
+  if (welcome.show && here !== undefined)
+    return <Welcome here={here} done={welcome.done} again={welcome.again} />
   if (face === 'connection') return <NoLink connection={state.connection} post={host.post} />
   const View = ROUTES[route.kind] as FC<{ readonly state: ViewState; readonly route: Route }>
   return (

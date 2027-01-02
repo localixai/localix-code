@@ -82,7 +82,7 @@ host that does not read it.
 | `packages/transport-relay` | 2     | The link to a machine through the relay, for a page, and to this computer's own by a pairing code: its formats, the handshakes and the transports; pure but for `browser/`, which holds WebCrypto                                                                                |
 | `packages/editor`          | 2     | The code editor (find and replace, languages, a host's mistakes and hints) and the difference of two texts, for any page of the lab: it knows no session, project or disk. One plain sheet on the kit's tokens, React a peer; packed for apps outside this repository            |
 | `packages/ui`              | 2.2   | React components, motion, flowdown for Markdown; its tokens are the kit's                                                                                                                                                                                                        |
-| `packages/hands`           | 2.5   | A browser's hands with no platform: the in-page probe (built once by `src/build`, a Vite plugin every host's config uses), the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`; Chrome and the Mac's own pages give the ports |
+| `packages/hands`           | 2.5   | An agent's hands in a browser, with no platform: the in-page probe (built once by `src/build`, a Vite plugin every host's config uses), the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`; Chrome and the Mac's own pages give the ports |
 | `packages/fixtures`        | 2.5   | Made-up typed data of the ui's states and the stories that play them: the dev page, the catalogue and tests take it, no product code does                                                                                                                                        |
 | `apps/vscode/extension`    | 3     | The VS Code host: the daemon's process, editors, diff view, webviews                                                                                                                                                                                                             |
 | `apps/vscode/page`         | 3     | The page inside a webview: the bridge to the host, mounting the ui                                                                                                                                                                                                               |
@@ -100,6 +100,8 @@ host that does not read it.
   (lefthook, through `prepare`). Every command below runs there too.
 - `bun run check:static`: every gate and the types, seconds; the pre-push hook runs it.
 - `bun run check`: `check:static`, then the tests: before a change is called done and before a tag.
+  The tests run in five processes at once, so a file stands alone: what it needs of a page it opens
+  itself (`tests/support/page.ts`), and leans on nothing another file left behind.
 - `bun run test:layout`: the shared ui's layout in a browser (`apps/catalog`, Playwright);
   `LAYOUT_CHROME=1` runs it on the installed Chrome instead of Playwright's own. It is run on a
   Mac, whose font is the product's, by the person making the change; `bun run check` needs no

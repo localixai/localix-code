@@ -103,7 +103,7 @@ describe('session actions', () => {
 })
 
 describe('a chat made for another window', () => {
-  test('starts with what it names, goes on by itself, and is a chat as any other', () => {
+  test('starts with what it names, in the mode the person has, and is a chat as any other', () => {
     const driver = new Driver().ready()
     const options = [{ option: 'model', value: 'codex-acp/default' }]
     const { recentModels, recentModes } = driver.view.settings
@@ -124,9 +124,9 @@ describe('a chat made for another window', () => {
     const [model, mode] = NEW_RESULT.configOptions
     const asking = { ...NEW_RESULT, configOptions: [model, { ...mode, currentValue: 'ask' }] }
     driver.answer('session/new', asking)
-    const alone = { configId: 'mode', value: 'code' }
-    expect(driver.last('session/set_config_option')?.params).toMatchObject(alone)
-    // Neither is a choice of the person's; what they pick in it then is.
+    // Its mode is the person's to choose, and nothing here changes it.
+    expect(driver.count('session/set_config_option')).toBe(0)
+    // It is no choice of the person's; what they pick in it then is.
     expect(driver.view.settings).toMatchObject({ recentModels, recentModes })
     driver.intent({ type: 'option', session: SID, option: 'model', value: 'claude-acp/smart' })
     expect(driver.view.settings.recentModels[0]).toBe('claude-acp/smart')

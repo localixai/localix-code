@@ -20,28 +20,51 @@ async function focusFault(page: Page): Promise<string | null> {
   return null
 }
 
+/** What the page keeps of the walk. */
+interface Walk {
+  /** What had the focus at the last stop, and what that stood in, from the inside out. */
+  lastFocus?: Element
+  lastIn?: readonly Element[]
+  /** What had it as Tab was pressed. */
+  tabbedFrom?: Element | null
+  lastPointed?: string
+}
+
+/** Begins to note what Tab takes the focus from. */
+const followTab = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const kept = window as unknown as Walk
+    window.addEventListener(
+      'keydown',
+      ({ key }) => {
+        if (key === 'Tab') kept.tabbedFrom = document.activeElement
+      },
+      true,
+    )
+  })
+
 /**
  * What Tab left unreached as the focus went out of the page, or null when it was past the last
  * control: a control that hides itself as it takes the focus, or a surface shut under it, drops
- * the focus to the page, which looks like the end of the walk.
+ * the focus to the page, which looks like the end of the walk. A card that shuts behind the focus,
+ * once Tab has taken that from its last control, is no such loss, however soon it is gone.
  */
 function leftBehind(): string | null {
-  const last = (window as unknown as { lastFocus?: Element }).lastFocus
+  const { lastFocus: last, lastIn = [], tabbedFrom } = window as unknown as Walk
   const seen = [...document.querySelectorAll<HTMLElement>('body *')].filter(
     (node) =>
       !node.matches(':disabled') &&
       node.closest('[inert]') === null &&
       node.checkVisibility({ visibilityProperty: true }),
   )
-  const lost = last !== undefined && !seen.some((node) => node === last)
-  const missed = lost
-    ? last
-    : seen.find(
-        (node) =>
-          node.tabIndex >= 0 &&
-          (last === undefined ||
-            (last.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0),
-      )
+  const lost = last !== undefined && tabbedFrom !== last && !seen.some((node) => node === last)
+  // One that is gone from the page has no place in it: what it stood in has.
+  const from = last?.isConnected === false ? lastIn.find((node) => node.isConnected) : last
+  const isAfter = (node: Element): boolean =>
+    from === undefined ||
+    ((from.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      !from.contains(node))
+  const missed = lost ? last : seen.find((node) => node.tabIndex >= 0 && isAfter(node))
   if (missed === undefined) return null
   const name = (missed.getAttribute('aria-label') ?? missed.textContent?.trim() ?? '').slice(0, 60)
   return lost ? `lost with "${name}", which went as it had the focus` : `out before "${name}"`
@@ -95,9 +118,9 @@ for (const part of PARTS)
       // A surface opened by the story has the focus already, wherever it stands on the page.
       await page.evaluate(() => {
         const node = document.activeElement
-        if (node !== null && node !== document.body)
-          (window as unknown as { lastFocus?: Element }).lastFocus = node
+        if (node !== null && node !== document.body) (window as unknown as Walk).lastFocus = node
       })
+      await followTab(page)
       let same = 0
       for (let stop = 0; stop < STOPS; stop += 1) {
         await page.keyboard.press('Tab')
@@ -113,11 +136,14 @@ for (const part of PARTS)
             node.getAttribute('aria-activedescendant') ?? '',
             document.querySelector('[data-focused]')?.textContent ?? '',
           ].join('|')
-          const kept = window as unknown as { lastFocus?: Element; lastPointed?: string }
+          const kept = window as unknown as Walk
           const stayed = kept.lastFocus === node
           const again = stayed && kept.lastPointed === pointed
           kept.lastFocus = node
           kept.lastPointed = pointed
+          const around: Element[] = []
+          for (let up = node.parentElement; up !== null; up = up.parentElement) around.push(up)
+          kept.lastIn = around
           return again ? 'again' : stayed ? 'stayed' : 'moved'
         })
         if (where === 'out') {
@@ -183,6 +209,31 @@ test('a control that goes as it takes the focus is no end of the walk', async ({
     goes.style.visibility = 'hidden'
   })
   expect(await page.evaluate(leftBehind)).toContain('lost with "Goes"')
+})
+
+test('a card that shuts behind the focus is the end of the walk only with nothing after it', async ({
+  page,
+}) => {
+  await page.goto('/?story=list&width=380&height=720')
+  await page.locator('#root > *').first().waitFor()
+  await followTab(page)
+  // The card is gone the moment the focus has left it, as on a computer with much to do.
+  const leaves = async (after: string) => {
+    await page.evaluate((markup) => {
+      document.body.innerHTML = `<div class="holds"><div class="card"><button>Last</button></div></div>${markup}`
+      const [holds, card] = ['.holds', '.card'].map((it) => document.querySelector(it))
+      const last = document.querySelector('button')
+      if (!holds || !card || !last) throw new Error('no card')
+      Object.assign(window, { lastFocus: last, lastIn: [card, holds, document.body] })
+      last.addEventListener('blur', () => setTimeout(() => card.remove()))
+      last.focus()
+    }, after)
+    await page.keyboard.press('Tab')
+    await page.locator('.card').waitFor({ state: 'detached' })
+    return page.evaluate(leftBehind)
+  }
+  expect(await leaves('')).toBeNull()
+  expect(await leaves('<button>After</button>')).toContain('out before "After"')
 })
 
 test('a focus that stays is no trap only where a modal has nothing else to step to', async ({

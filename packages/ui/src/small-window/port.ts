@@ -1,0 +1,51 @@
+/**
+ * What a host's shell gives Localix Code's own window for the small window over other apps
+ * (docs/ui.md "Over other apps"): the same app's second window, which goes on with the chat that is open
+ * here. This one turns it on and off, and tells it what is open. What the small window's own page asks of its shell is
+ * `small-window/spot/spot-port.ts`. A host that has no such window gives none, and nothing of it shows.
+ */
+import type { SessionId } from '@localix-code/contracts'
+
+import type { SpotNow } from './spot/spot-port.ts'
+
+/** What is open in the window: the chat, its own folder and agent; nulls where there is none, or it is
+ *  another computer's. */
+export type SmallWindowNow = Omit<SpotNow, 'folder'>
+
+/** How it stood as the app was started. */
+export interface SmallWindowThere {
+  /** It had been on on this computer before. */
+  readonly before: boolean
+}
+
+/** What this window hears of the small window. */
+export type SmallWindowTold =
+  /** The person comes back from the small window with that chat, null a new one: it is shown here. */
+  | { readonly kind: 'home'; readonly session: SessionId | null; readonly folder: string }
+  /** They pressed its key here: the chat goes into the small window, over the app they were in before. */
+  | { readonly kind: 'folds' }
+
+/** What is done about each thing that is told. */
+export type SmallWindowHears = {
+  readonly [K in SmallWindowTold['kind']]?: (what: Extract<SmallWindowTold, { kind: K }>) => void
+}
+
+/** Hears by the kind of what is told, that of the rest being another's. */
+export const hearsSmallWindow =
+  (hears: SmallWindowHears) =>
+  (told: SmallWindowTold): void =>
+    (hears[told.kind] as ((told: SmallWindowTold) => void) | undefined)?.(told)
+
+export interface SmallWindowPort {
+  /** Null where this app has no small window in it. */
+  readonly there: () => Promise<SmallWindowThere | null>
+  /** Hears what is told of it, until the returned call. */
+  readonly hear: (heard: (told: SmallWindowTold) => void) => () => void
+  /** The person's switch: its window is made, or gone. */
+  readonly on: (on: boolean) => void
+  /** Whether its shortcuts work over an app in full screen. */
+  readonly full: (on: boolean) => void
+  /** Opens it over the app the person was in before this one. */
+  readonly open: () => void
+  readonly now: (now: SmallWindowNow) => void
+}

@@ -9,7 +9,7 @@ import { SettingsRow } from '@localix-code/ui-kit'
 import { useState, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { Row } from './daemon-rows.tsx'
+import { Row } from '../controls/setting-rows.tsx'
 import type { Keeper, KeeperTold } from './keeper.ts'
 import { capital, keeperTitle, updatedWords } from './keeper.ts'
 

@@ -26,7 +26,6 @@ import {
 } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { APP_PICTURES } from './app-pictures.ts'
 import { planLimits, SESSION_USAGE } from './fake-usage.ts'
 import { DRAFT_OPTIONS, OPTIONS } from './real-options.ts'
 
@@ -140,12 +139,9 @@ function rows(now: number): SessionRow[] {
       harness: codex,
     }),
     row('s9', 'Rename the config loader', 0.02 * HOUR),
-    row('s10', 'Answer the invoice from the printers', 1.4 * HOUR, {
-      app: { id: 'com.apple.mail', name: 'Mail' },
-    }),
+    row('s10', 'Answer the invoice from the printers', 1.4 * HOUR, {}),
     row('s11', 'Compare the two offers', 2 * HOUR, {
       harness: codex,
-      app: { id: 'com.apple.Safari', name: 'Safari' },
     }),
     row('s3', 'Why does the release build fail on Linux?', 2.5 * HOUR),
     row('s4', 'Add a dark theme to the settings page', 26 * HOUR, { cwd: '/Users/dev/code/site' }),
@@ -172,10 +168,13 @@ export function listState(now: number): ViewState {
       commands: [],
       loading: false,
     },
-    apps: APP_PICTURES,
     favourites: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],
-    // The welcome was seen, as localixd would say: the dev page opens on the list.
-    flags: { 'welcome-seen.vscode': true },
+    // The welcome was seen in every place, as localixd would say: the dev page opens on the list.
+    flags: {
+      'welcome-seen.vscode': true,
+      'welcome-seen.desktop': true,
+      'welcome-seen.mobile': true,
+    },
     settings: {
       ...EMPTY_STATE.settings,
       recentModels: [

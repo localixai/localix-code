@@ -1,10 +1,10 @@
 /**
- * A composer, or the small window's, whose person talks by voice: drawn as its agent works, rests and asks, with a
+ * A composer, or the small window's, whose person is on a call with its agent: drawn as its agent works, rests and asks, with a
  * computer that tells what was heard. A test file opens it once.
  */
-import { afterAll, afterEach, beforeEach, expect } from 'bun:test'
+import { afterAll, afterEach, expect } from 'bun:test'
 import { EditorView } from '@codemirror/view'
-import type { Intent, SessionView, VoiceEnd, VoiceSaid } from '@localix-code/contracts'
+import type { Intent, SessionView, VoiceEnd, VoiceSaid, VoiceView } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
@@ -13,18 +13,18 @@ import { createRoot } from 'react-dom/client'
 import { ComposerField } from '../../src/composer/composer-field.tsx'
 import { useComposer } from '../../src/composer/use-composer.ts'
 import { HostProvider } from '../../src/host.tsx'
-import { setPreference } from '../../src/lib/preferences.ts'
 import type { PageStore } from '../../src/page/store.ts'
 import { createPageStore } from '../../src/page/store.ts'
 import type { Small } from '../../src/slots.tsx'
 import { SlotsProvider } from '../../src/slots.tsx'
+import { beginCall, endCall } from '../../src/voice/call.ts'
 import { useHandsFree } from '../../src/voice/hands-free.ts'
 import { useVoiceAnswer, VoiceAnswerProvider, yesOrNo } from '../../src/voice/voice-answer.ts'
 import { VoiceProvider } from '../../src/voice/voice-context.tsx'
 import { openPage } from './page.ts'
 
 /** A little longer than the pause that ends an utterance. */
-export const PAUSE_MS = 1400
+export const PAUSE_MS = 2000
 
 let root: Root | null = null
 const said: string[] = []
@@ -41,7 +41,13 @@ function Question() {
 }
 
 let composer: ReturnType<typeof useComposer>
-function Chat({ session, asks }: { readonly session: SessionView; readonly asks: string }) {
+function Chat(props: {
+  readonly session: SessionView
+  readonly asks: string
+  readonly fresh: boolean
+  readonly halted: boolean
+}) {
+  const { session, asks, fresh, halted } = props
   composer = useComposer(session, {
     enterSends: true,
     implicitContext: false,
@@ -50,11 +56,15 @@ function Chat({ session, asks }: { readonly session: SessionView; readonly asks:
   const written = composer.draft.text !== ''
   const free = useHandsFree({
     session: session.id,
+    fresh,
     items: session.items,
     ...composer,
     written,
     covered: asks !== '',
-    place: document.body,
+    turn: session.turn,
+    place: null,
+    known: session.open === 'live',
+    halted,
   })
   return asks !== '' ? (
     <VoiceAnswerProvider value={free.setAsks}>
@@ -71,7 +81,8 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
   const starts = () => posted.flatMap((it) => (it.type === 'voice.start' ? [it.id] : []))
   const tells = (words: VoiceSaid, id = starts().at(-1) ?? '') =>
     act(async () => store.receive({ type: 'voice', id, said: words }))
-  const hears = (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 })
+  const hears = (text: string, done: number | null = null) =>
+    tells({ at: 'heard', settled: '', open: text, level: 0.5, done })
   return {
     /** How often the message's own microphone opened: the ear for "stop" is told that word. */
     starts: () =>
@@ -97,14 +108,66 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
       expect(posted.at(-1)?.type).toBe('voice.finish')
       await tells({ at: 'finished', text })
     },
+    /** The texts it was asked to say, and what comes of the last. */
+    said: () => posted.flatMap((it) => (it.type === 'voice.say' ? [it] : [])),
+    utters: (words: VoiceSaid) =>
+      tells(words, posted.flatMap((it) => (it.type === 'voice.say' ? [it.id] : [])).at(-1)),
     comesToNothing: () => tells({ at: 'finished', text: '' }),
     ends: (why: VoiceEnd = 'silent') => tells({ at: 'ended', why }),
   }
 }
 
+/** The small window over other apps, as its composer takes it: what it is told is in `said`, why a voice ended in `fell`. */
+function overApps(): Small {
+  fell.length = 0
+  const window = {
+    fell: (why: string) => void fell.push(why),
+    told: (command: string) => {
+      said.push(command)
+      return true
+    },
+    held: false,
+  }
+  return window as unknown as Small
+}
+
+/** All that was said in a chat: each time the agent begins to work it is on another message, and answers that by "Done.", or by
+ *  what is given. */
+function talkOf() {
+  let before: readonly unknown[] = []
+  let answer: readonly unknown[] = []
+  let was = 'idle'
+  let turns = 0
+  let names = ''
+  const named = (items: readonly unknown[]) =>
+    items.map((item) => ({ ...(item as object), id: names + (item as { id: string }).id }))
+  const now = (
+    state: 'idle' | 'running',
+    markdown?: string | null,
+    after: readonly unknown[] = [],
+  ) => {
+    if (state !== was && (was = state) === 'running') {
+      before = [
+        ...before,
+        ...answer,
+        { echo: 'confirmed', at: turns + 1, id: `k${(turns += 1)}`, parts: [] },
+      ]
+      answer = [{ id: `a${turns}`, markdown: 'Done.', subagent: null }]
+    }
+    if (markdown === null) answer = []
+    else if (markdown !== undefined)
+      answer = [{ id: `a${turns}`, markdown, subagent: null }, ...after]
+    return named([...before, ...answer])
+  }
+  return { now, again: () => void (names += 'again-') }
+}
+
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
-async function small(listens: boolean, isChat = false) {
+/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak;
+ *  'cold', and what was said in it is not here until it is told. */
+async function small(calls = true, isChat = false, fresh = false, aloud: boolean | 'cold' = false) {
+  let open = aloud === 'cold' ? 'opening' : 'live'
   const id = sessionId(`s${(made += 1)}`)
   if (id === null) throw new Error('no id')
   said.length = 0
@@ -120,57 +183,68 @@ async function small(listens: boolean, isChat = false) {
   // One chat at a time: another left on the page would be drawn anew with this one's preferences.
   await act(async () => root?.unmount())
   root = createRoot(node)
-  const told = (command: string) => {
-    if (command !== 'insert') said.push(command)
-    return command !== 'insert'
-  }
-  fell.length = 0
-  let aside = false
-  const windowNow = () => ({ ...window, aside }) as unknown as Small
-  const window = {
-    fell: (why: string) => void fell.push(why),
-    listens,
-    told,
-    held: false,
-    asks: 'Ask',
-    names: [],
-  }
-  const view = {
+  const window = overApps()
+  let view: VoiceView = {
     engine: { at: 'ready' },
     packs: [],
     languages: ['en'],
     microphone: true,
-  } as const
-  let items: readonly unknown[] = []
-  const draws = (state: 'idle' | 'running', asks: boolean | string = '') =>
+    speech:
+      aloud !== false
+        ? { size: 1, state: { at: 'ready' }, languages: ['en', 'ru'], model: null }
+        : null,
+    hears: null,
+  }
+  const talk = talkOf()
+  const draws = (state: 'idle' | 'running', asks: boolean | string = '', halted = false) =>
     act(async () => {
-      if (state === 'running')
-        items = [
-          { echo: 'k', parts: [] },
-          { id: 'a', markdown: 'Done.' },
-        ]
-      const turn = { state, since: 1, stopReason: null }
-      const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView
+      const turn = { state, since: 1, stopReason: halted ? 'cancelled' : null }
+      const items = talk.now(state)
+      const session = { id, open, turn, items, commands: [] } as unknown as SessionView
       root?.render(
         <HostProvider value={store.host}>
           <SlotsProvider
-            value={{ microphone: 'computer', ...(isChat ? {} : { small: windowNow() }) }}
+            value={{
+              microphone: 'computer',
+              ...(isChat ? {} : { small: window }),
+            }}
           >
             <VoiceProvider view={view}>
-              <Chat session={session} asks={asks === true ? 'Shall I?' : asks || ''} />
+              <Chat
+                session={session}
+                fresh={fresh}
+                halted={halted}
+                asks={asks === true ? 'Shall I?' : asks || ''}
+              />
             </VoiceProvider>
           </SlotsProvider>
         </HostProvider>,
       )
     })
+  if (calls) beginCall(id)
   await draws('idle')
   return {
+    id,
     draws,
-    ...computerOf(posted, store),
-    /** The person clicked or typed in the app under the small window, or came back to it; drawn with the next `draws`. */
-    goesAside: (is: boolean) => {
-      aside = is
+    /** The agent has written so much of its answer (null, nothing yet), and `after` it is what came then. */
+    writes: async (
+      markdown: string | null,
+      state: 'idle' | 'running' = 'running',
+      after: readonly unknown[] = [],
+      halted = false,
+    ) => {
+      open = 'live'
+      talk.now(state, markdown, after)
+      await draws(state, '', halted)
     },
+    /** The chat is read anew, and its agent tells all that was said by other names. */
+    retold: () => (talk.again(), draws('idle')),
+    /** The computer is there again after its connection went, and tells anew what it hears. */
+    returns: async (state: 'idle' | 'running') => {
+      view = { ...view }
+      await draws(state)
+    },
+    ...computerOf(posted, store),
     asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
     /** What a paste, a menu or an input method does to the field with no key told. */
     field: () => EditorView.findFromDOM(node),
@@ -182,22 +256,23 @@ export function openSpokenChat() {
   globalThis.cancelAnimationFrame = (at) => page.cancelAnimationFrame(at as never)
   const realMatch = globalThis.matchMedia
   globalThis.matchMedia = page.matchMedia.bind(page) as unknown as typeof matchMedia
-  beforeEach(() => setPreference('talksBy', 'voice'))
   afterEach(async () => {
     await act(async () => root?.unmount())
     root = null
     document.body.innerHTML = ''
-    setPreference('talksBy', 'keyboard')
+    endCall()
   })
   afterAll(async () => {
     globalThis.matchMedia = realMatch
     await page.happyDOM.close()
   })
 
-  const press = (key: string) =>
+  /** `of`: what else the key says of itself; `at`: where it is pressed. */
+  const press = (key: string, of: object = {}, at: Element = document.body) =>
     act(async () => {
       const event = new page.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
-      document.body.dispatchEvent(event as never)
+      for (const [name, value] of Object.entries(of)) Object.defineProperty(event, name, { value })
+      at.dispatchEvent(event as never)
       return event.defaultPrevented
     })
   return { page, said, fell, small, press, composer: () => composer }

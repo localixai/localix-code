@@ -178,7 +178,6 @@ const HANDLERS: Handlers = {
   settings: (state, op) => ({ ...state, settings: op.settings }),
   flags: (state, op) => ({ ...state, flags: op.flags }),
   favourites: (state, op) => ({ ...state, favourites: op.favourites }),
-  app: (state, op) => ({ ...state, apps: { ...state.apps, [op.id]: op.picture } }),
   projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),
   system: (state, op) => ({ ...state, system: op.system }),

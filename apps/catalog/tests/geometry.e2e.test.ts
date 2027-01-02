@@ -46,9 +46,9 @@ const CHECKS = {
 async function open(page: Page, room: Room): Promise<boolean> {
   await page.setViewportSize(room.viewport)
   await page.goto(room.url)
-  // A story, a window or an editor is drawn once it has pressed, pointed at and typed what it
-  // names (`frame.tsx`).
-  const drawn = /[?&](story|window|editor)=/.test(room.url)
+  // A story, a window, an editor or a toast over a story is drawn once it has pressed, pointed at
+  // and typed what it names (`frame.tsx`).
+  const drawn = /[?&](story|window|editor|toast)=/.test(room.url)
     ? 'html[data-pressed]'
     : '#root > *, [role="dialog"], [role="alertdialog"]'
   const there = await page

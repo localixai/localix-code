@@ -18,7 +18,7 @@ import { IconButton } from '../controls/button.tsx'
 import { CopyButton } from '../controls/copy-command.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
-import { Page } from './daemon-rows.tsx'
+import { Page } from './panel-page.tsx'
 import type { LogRow } from './log-lines.ts'
 import { copied, dayName, fieldsText, filtered, localZone, logRows } from './log-lines.ts'
 

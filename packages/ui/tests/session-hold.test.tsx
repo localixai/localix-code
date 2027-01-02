@@ -75,7 +75,6 @@ async function menuOf(turn: TurnState) {
         row={row(turn)}
         now={0}
         svg={null}
-        picture={null}
         open={() => undefined}
         showFolder={false}
         manage={manage}

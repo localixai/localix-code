@@ -18,7 +18,6 @@ test('the agent’s commands come between the chat’s own tips, each with words
   const pool = tipPool({
     commands: [command('review', 'Review the changes.')],
     enterSends: true,
-    agent: true,
   })
   expect(pool[1]).toEqual({
     id: 'command:review',
@@ -29,12 +28,11 @@ test('the agent’s commands come between the chat’s own tips, each with words
 })
 
 test('a command with nothing to say of itself is no tip', () => {
-  const pool = tipPool({ commands: [command('blank', '  ')], enterSends: true, agent: true })
+  const pool = tipPool({ commands: [command('blank', '  ')], enterSends: true })
   expect(pool.some((tip) => tip.id === 'command:blank')).toBe(false)
 })
 
-const ids = (enterSends: boolean) =>
-  tipPool({ commands: [], enterSends, agent: true }).map((tip) => tip.id)
+const ids = (enterSends: boolean) => tipPool({ commands: [], enterSends }).map((tip) => tip.id)
 
 test('the new-line key is told only where Enter sends', () => {
   expect(ids(true)).toContain('line')
@@ -42,17 +40,17 @@ test('the new-line key is told only where Enter sends', () => {
 })
 
 test('under a finger there is no file to drop and no Shift key: neither is told', () => {
-  const pool = tipPool({ commands: [], enterSends: true, agent: true, touch: true })
-  expect(pool.map((tip) => tip.id)).toEqual(['queue', 'implicit'])
+  const pool = tipPool({ commands: [], enterSends: true, touch: true })
+  expect(pool.map((tip) => tip.id)).toEqual(['implicit'])
 })
 
 test('the placeholder’s own words, @ and /, are not repeated as tips', () => {
-  const pool = tipPool({ commands: [], enterSends: true, agent: true })
+  const pool = tipPool({ commands: [], enterSends: true })
   expect(pool.some((tip) => /Type [@/]/.test(tip.text))).toBe(false)
 })
 
 test('the next tip is the least seen, never the one on screen', () => {
-  const pool = tipPool({ commands: [command('review', 'Review.')], enterSends: true, agent: true })
+  const pool = tipPool({ commands: [command('review', 'Review.')], enterSends: true })
   const first = pool[0] ?? null
   expect(pickTip(pool, new Map(), null)).toBe(first)
   expect(pickTip(pool, new Map(), first?.id ?? null)).toBe(pool[1] ?? null)
@@ -64,10 +62,4 @@ test('an empty pool, or one tip already on screen, has nothing next', () => {
   expect(pickTip([], new Map(), null)).toBeNull()
   const one = [{ id: 'a', text: 'A.', insert: null }]
   expect(pickTip(one, new Map(), 'a')).toBeNull()
-})
-
-test('a chat with no agent to work is not told its message waits its turn', () => {
-  const pool = tipPool({ commands: [], enterSends: true, agent: false })
-  expect(pool.map((tip) => tip.id)).not.toContain('queue')
-  expect(pool.length).toBeGreaterThan(0)
 })

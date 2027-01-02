@@ -14,6 +14,12 @@ export interface Known {
   readonly lies: Lies | null
 }
 
+/** What an agent last read of each tab, by its key: kept by a host whose every call has ports of its
+ *  own. */
+export class Reads {
+  known = new Map<string, Known>()
+}
+
 /** A tab the agent has read nothing of. */
 export const NOTHING_READ: Known = { seen: null, issued: null, lies: null }
 

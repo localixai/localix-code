@@ -1,42 +1,24 @@
-/** The states Localix Wing's section of Settings is drawn in, and the first steps it leads through. */
+/** The states the small window's section of Settings is drawn in, and a shell that has such a window and does nothing. */
+import type { setSmallWindow } from '@localix-code/ui'
 
-/** What is set for it, or, by `steps`, the first ones the person is led through, as Wing stands. */
-export interface SettingsFrame {
-  readonly label: string
-  readonly steps?: boolean
-  readonly there: Stands
-  /** How it stands once the steps are up. */
-  readonly later?: Stands
+const none = () => undefined
+
+export const NO_SHELL: Parameters<typeof setSmallWindow>[0] = {
+  there: () => Promise.resolve({ before: false }),
+  hear: () => none,
+  on: none,
+  full: none,
+  open: none,
+  now: none,
 }
 
-interface Stands {
-  readonly runs: boolean
-  readonly reads: boolean
-  readonly sees: boolean
+export interface SettingsFrame {
+  readonly label: string
+  /** It is on, as the person has it. */
+  readonly on: boolean
 }
 
 export const SETTINGS: Readonly<Record<string, SettingsFrame>> = {
-  'steps-first': {
-    label: 'Opened for the first time',
-    steps: true,
-    there: { runs: true, reads: false, sees: false },
-  },
-  'steps-reads': {
-    label: 'Opened for the first time, and allowed to read',
-    steps: true,
-    there: { runs: true, reads: false, sees: false },
-    later: { runs: true, reads: true, sees: false },
-  },
-  'settings-off': {
-    label: 'Settings, Localix Wing',
-    there: { runs: false, reads: false, sees: false },
-  },
-  'settings-asks': {
-    label: 'Settings, Localix Wing, on and not allowed yet',
-    there: { runs: true, reads: false, sees: false },
-  },
-  'settings-on': {
-    label: 'Settings, Localix Wing, on',
-    there: { runs: true, reads: true, sees: true },
-  },
+  'settings-off': { label: 'Settings, the small window off', on: false },
+  'settings-on': { label: 'Settings, the small window', on: true },
 }

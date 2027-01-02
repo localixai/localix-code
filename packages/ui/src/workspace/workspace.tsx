@@ -41,6 +41,7 @@ import { useGitStatus, useProjectMoves } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
 import { agentNeed } from '../first-run/agent-need.ts'
 import { WindowAsks } from './window-asks.tsx'
+import { FirstSteps } from '../first-run/first-steps.tsx'
 import { ShutSide } from './shut-side.tsx'
 import { useSideFold } from './side-fold.ts'
 import { LayerMain, openSettings } from './side-stack.tsx'
@@ -328,7 +329,9 @@ export function Workspace(props: WorkspaceProps) {
               </ChatFrontContext.Provider>
               <LayerMain layer={data.top} store={store} nav={!data.fits} />
             </div>
-            {data.phone ? null : (
+            {data.phone ? (
+              data.picked.settled && <FirstSteps here="mobile" />
+            ) : (
               <WindowAsks view={data.picked} shellOff={data.terminal.shellOff} />
             )}
           </div>

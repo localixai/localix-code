@@ -46,7 +46,6 @@ import { onQueueNow, onQueueRemove, onQueueResume } from './queue-ask.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
-import { onAppIntent } from './apps.ts'
 import { onFavouriteIntent } from './favourites.ts'
 import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onAccountIntent } from './localix-account.ts'
@@ -146,7 +145,6 @@ const INTENTS: Intents = {
   'code.file': hosts,
   'code.terminal': hosts,
   pick: hosts,
-  'session.app': (tx, _view, intent) => onAppIntent(tx, intent),
   'model.favorite': (tx, _view, intent) => onFavouriteIntent(tx, intent),
   'project.pin': (tx, _view, intent) => onPinIntent(tx, intent),
   'project.forget': (tx, _view, intent) => onForgetIntent(tx, intent),
@@ -173,6 +171,9 @@ const INTENTS: Intents = {
   'voice.audio': (tx, view, intent) => onVoiceIntent(tx, view, intent),
   'voice.finish': (tx, view, intent) => onVoiceIntent(tx, view, intent),
   'voice.cancel': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.speech': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.say': (tx, view, intent) => onVoiceIntent(tx, view, intent),
+  'voice.hush': (tx, view, intent) => onVoiceIntent(tx, view, intent),
   'tasks.follow': (tx, _view, intent) => onTaskIntent(tx, intent),
   'tasks.unfollow': (tx, _view, intent) => onTaskIntent(tx, intent),
   'task.create': (tx, _view, intent) => onTaskIntent(tx, intent),

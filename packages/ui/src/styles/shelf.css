@@ -1,0 +1,544 @@
+/*
+ * The chat folded to the edge of the screen (`shelf/shelf.tsx`). Its place and its outline are the script's, from one table; here is only
+ * how each part is drawn. It is as black as the frame round the screen in either theme, so what stands on it takes the dark values.
+ */
+.lx-shelf {
+  /* A mark with its ring. */
+  --lx-shelf-mark: var(--lx-row-md);
+
+  position: relative;
+  color: var(--lx-fg);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lx-shelf-body {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.lx-shelf-body > path {
+  fill: var(--lx-shelf-bg);
+  pointer-events: auto;
+}
+
+/* A little more than itself at rest: a sliver is not to be aimed at. */
+.lx-shelf[data-stage='rest'] .lx-shelf-body > path {
+  stroke: transparent;
+  stroke-width: var(--lx-space-7);
+  pointer-events: all;
+}
+
+.lx-shelf-one {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: grid;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  place-items: center;
+  pointer-events: none;
+}
+
+.lx-shelf-one > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% -50%;
+}
+
+.lx-shelf-speck {
+  width: var(--lx-space-1);
+  height: var(--lx-space-1);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-fg-faint);
+}
+
+.lx-shelf-speck[data-is='asks'] {
+  background: var(--lx-warning);
+}
+
+/* At rest: one sign and one word, one under the other at a side, in a line at the top and the bottom. */
+.lx-shelf-digest {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.lx-shelf-digest > span {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  translate: -50% -50%;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-digest > span {
+  flex-direction: row;
+  gap: var(--lx-space-2);
+}
+
+.lx-shelf-word {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lx-shelf-sign {
+  width: var(--lx-space-4);
+  height: var(--lx-space-4);
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lx-shelf-sign-way {
+  stroke: var(--lx-veil-3);
+}
+
+/* It is there all day: it turns by steps, as every small spinner does. */
+.lx-shelf-sign-turns {
+  stroke: var(--lx-fg);
+  stroke-dasharray: 28 72;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
+}
+
+.lx-shelf-sign-dot {
+  fill: var(--lx-ok);
+}
+
+.lx-shelf-sign[data-is='asks'] > .lx-shelf-sign-dot {
+  fill: var(--lx-warning);
+}
+
+.lx-shelf-mark {
+  display: grid;
+  width: calc(var(--lx-shelf-mark) + var(--lx-space-3));
+  height: calc(var(--lx-shelf-mark) + var(--lx-space-3));
+  color: var(--lx-fg);
+  place-items: center;
+}
+
+.lx-shelf-mark > * {
+  color: inherit;
+  opacity: 1;
+  grid-area: 1 / 1;
+}
+
+.lx-shelf-mark > .lx-harness-mask {
+  background: var(--lx-fg);
+}
+
+.lx-shelf:not([data-stage='rest']) .lx-shelf-mark {
+  pointer-events: auto;
+}
+
+.lx-shelf-ring {
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
+  fill: none;
+  stroke: var(--lx-veil-3);
+  stroke-width: 2.5;
+}
+
+.lx-shelf-ring > :last-child {
+  opacity: 0;
+  stroke: var(--lx-fg);
+  stroke-linecap: round;
+}
+
+.lx-shelf-ring[data-is='works'] > :last-child {
+  opacity: 1;
+  stroke-dasharray: 26 74;
+  transform-origin: center;
+  animation: lx-turn 1.2s linear infinite;
+}
+
+.lx-shelf-ring[data-is='asks'] > :last-child {
+  opacity: 1;
+  stroke: var(--lx-warning);
+}
+
+.lx-shelf-ring[data-is='said'] > :last-child {
+  opacity: 1;
+  stroke: var(--lx-ok);
+}
+
+/* Under the pointer the mark itself answers, and the press is felt. */
+.lx-shelf-mark::before {
+  content: '';
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
+  border-radius: var(--lx-radius-round);
+  background: transparent;
+  grid-area: 1 / 1;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-standard);
+}
+
+.lx-shelf-one[data-pointed] .lx-shelf-mark::before {
+  background: var(--lx-veil-2);
+}
+
+.lx-shelf-one:active .lx-shelf-mark::before {
+  background: var(--lx-veil-4);
+}
+
+.lx-shelf-one:focus-visible {
+  outline: none;
+}
+
+.lx-shelf-one:focus-visible .lx-shelf-mark::before {
+  outline: var(--lx-space-0) solid var(--lx-focus);
+  outline-offset: var(--lx-space-0);
+}
+
+.lx-shelf-card {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lx-shelf-card:not([data-there]) * {
+  pointer-events: none;
+}
+
+.lx-shelf-says-in {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  /* A little rounder than the outline over it (`ROUND`), so that the shadow begins under that. */
+  border-radius: calc(2 * var(--lx-radius-4));
+  /* Of the card without its tip: a filter of all of it is cut off square as the card grows. */
+  box-shadow: 0 var(--lx-space-2) var(--lx-space-5) var(--lx-shelf-shadow);
+  pointer-events: auto;
+}
+
+.lx-shelf-lies {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+/* The open chat is the shelf's own: on its black, in the dark's values, with no ground, line or corners of its own. */
+.lx-shelf-chat {
+  --lx-popover-bg: var(--lx-shelf-bg);
+  --lx-popover-solid: var(--lx-shelf-bg);
+
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  /* As tall as a chat is read in, and never past the ends of its room (`--lx-shelf-tall`): what is long scrolls. */
+  max-height: min(calc(var(--lx-well-lg) + var(--lx-well-lg)), var(--lx-shelf-tall));
+  pointer-events: auto;
+  user-select: text;
+}
+
+:where(.lx-shelf-chat) :where(.lx-spot, .lx-spot-open, .lx-spot-open > .lx-session) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-shelf-chat :is(.lx-spot, .lx-spot-open) > * {
+  flex: none;
+}
+
+.lx-shelf-chat .lx-spot > .lx-spot-open,
+.lx-shelf-chat .lx-spot-open > .lx-session {
+  flex: 0 1 auto;
+}
+
+.lx-shelf-chat .lx-spot {
+  flex: 0 1 auto;
+}
+
+.lx-shelf-told {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--lx-space-5);
+  gap: var(--lx-space-4);
+}
+
+.lx-shelf-words {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--lx-space-3);
+  row-gap: var(--lx-space-1);
+  align-items: baseline;
+}
+
+/* The way to end its work stands where the word for it would. */
+.lx-shelf-gap {
+  width: var(--lx-control-sm);
+}
+
+.lx-shelf-top {
+  position: relative;
+}
+
+.lx-shelf-stop {
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--lx-space-1));
+}
+
+.lx-shelf-answers {
+  display: flex;
+  gap: var(--lx-space-3);
+}
+
+.lx-shelf-answer {
+  flex: 1;
+  height: var(--lx-row-md);
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-standard),
+    scale var(--lx-duration-fast) var(--lx-ease-standard);
+}
+
+.lx-shelf-answer[data-yes] {
+  background: var(--lx-fg);
+  color: var(--lx-shelf-bg);
+  font-weight: var(--lx-weight-strong, 600);
+}
+
+@media (hover: hover) {
+  .lx-shelf-answer:hover {
+    background: var(--lx-veil-4);
+  }
+
+  .lx-shelf-answer[data-yes]:hover {
+    background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-bg));
+  }
+}
+
+/* The window has no keys, and the page hears of its pointer from the shell (`data-over`). */
+.lx-shelf-answer[data-over] {
+  background: var(--lx-veil-4);
+}
+
+.lx-shelf-answer[data-yes][data-over] {
+  background: color-mix(in srgb, var(--lx-fg) 88%, var(--lx-shelf-bg));
+}
+
+.lx-shelf-stop > [data-over] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-shelf-words:active {
+  opacity: 0.7;
+}
+
+.lx-shelf-answer:active {
+  scale: 0.97;
+}
+
+.lx-shelf-name {
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+  font-weight: var(--lx-weight-strong, 600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-shelf-is {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+}
+
+.lx-shelf-is[data-is='asks'] {
+  color: var(--lx-warning);
+}
+
+.lx-shelf-is[data-is='said'] {
+  color: var(--lx-ok);
+}
+
+.lx-shelf-says {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-body);
+  grid-column: 1 / -1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: pretty;
+}
+
+/* What is asked is what the card is for. */
+.lx-shelf-says[data-is='asks'] {
+  color: var(--lx-fg);
+}
+
+/* A call at rest: a little bar with the voice, as loud as it is, and the clock. The voice runs along the edge. */
+.lx-shelf-live {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.lx-shelf-live > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-3);
+  translate: -50% -50%;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-live > span {
+  flex-direction: row;
+}
+
+.lx-shelf-clock {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lx-shelf-wave {
+  --lx-send-glyph: var(--lx-space-6);
+
+  display: grid;
+  width: var(--lx-space-6);
+  height: var(--lx-space-6);
+  color: var(--lx-fg);
+  place-items: center;
+  transition: color var(--lx-duration-item) var(--lx-ease-standard);
+}
+
+.lx-shelf-wave .lx-voice-bars {
+  --lx-bar: var(--lx-space-0);
+}
+
+.lx-shelf-wave .lx-voice-bars > .lx-icon {
+  display: none;
+}
+
+.lx-shelf-live .lx-shelf-wave .lx-voice-bars {
+  rotate: 90deg;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-live .lx-voice-bars {
+  rotate: none;
+}
+
+.lx-shelf-wave[data-phase='listens'] {
+  color: var(--lx-ok);
+}
+
+.lx-shelf-wave:is([data-phase='held'], [data-phase='ready']) {
+  color: var(--lx-fg-soft);
+}
+
+/* Who is heard moves it: the person by how loud they are, the agent by a swell of its own; at work it breathes. */
+.lx-shelf-wave:not([data-phase='listens']) .lx-voice-bars > i {
+  --lx-loud: 0;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i {
+  animation: lx-shelf-voice 0.62s var(--lx-ease-standard) infinite alternate;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i:nth-child(2n) {
+  animation-duration: 0.47s;
+}
+
+.lx-shelf-wave[data-phase='speaks'] .lx-voice-bars > i:nth-child(3) {
+  animation-duration: 0.54s;
+}
+
+.lx-shelf-wave[data-phase='works'] .lx-voice-bars > i {
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+/* Its own marks are buttons, round as the sessions' rings are. */
+.lx-shelf-act {
+  display: grid;
+  width: var(--lx-shelf-mark);
+  height: var(--lx-shelf-mark);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+  place-items: center;
+}
+
+.lx-shelf-act[data-ends] {
+  background: color-mix(in srgb, var(--lx-error) 80%, var(--lx-shelf-bg));
+}
+
+.lx-shelf-act[data-ends] > .lx-icon {
+  rotate: 135deg;
+}
+
+/* What is said, beside the bar: the person's own words in white, the agent's a step softer. */
+.lx-shelf-caption {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--lx-space-5);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-body);
+}
+
+.lx-shelf-caption > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: pretty;
+}
+
+.lx-shelf-caption[data-heard],
+.lx-shelf-says[data-heard] {
+  color: var(--lx-fg);
+}
+
+@keyframes lx-shelf-voice {
+  from {
+    scale: 1 1.6;
+  }
+
+  to {
+    scale: 1 7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-shelf-ring[data-is='works'] > :last-child,
+  .lx-shelf-wave .lx-voice-bars > i {
+    animation: none;
+  }
+}

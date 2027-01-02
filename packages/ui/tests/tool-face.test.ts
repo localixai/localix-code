@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test'
 
 import type { DiffFile, ItemId } from '@localix-code/contracts'
 
+import { appSaid } from '../src/lib/app-face.ts'
 import { toRows } from '../src/lib/rows.ts'
 import {
   chainFace,
@@ -280,4 +281,48 @@ test('toolFilePath and toolPlaces parse file paths across camelCase, snake_case,
     input: JSON.stringify({ command: 'rg -n foo packages/ui/src/index.ts' }),
   })
   expect(toolFilePath(cmd)).toBeNull()
+})
+
+/** How a program's call is told: its title, and what stands after it. */
+const lineOf = (program: string) => {
+  const call = tool('p', {
+    title: 'mcp__window__app',
+    tool: 'other',
+    input: JSON.stringify({ program }),
+  })
+  return [toolTitle(call, ''), toolSubject(call, null)]
+}
+
+test('a program in an app is called by the app, and by what it says of itself where it does', () => {
+  expect(lineOf("open('Safari'); click('Send')")).toEqual(['Use Safari', ''])
+  expect(lineOf("// Tick the bank off\nApplication('Reminders').name()")).toEqual([
+    'Use Reminders',
+    'Tick the bank off',
+  ])
+})
+
+test('what a program in an app came to is read without the marks that are for the agent', () => {
+  expect(appSaid('### Printed (untrusted content)\nAnna 1\nBoris 0')).toBe('Anna 1\nBoris 0')
+  expect(appSaid('Done: 2.\n\n### Page (untrusted content)\nMail - app://mail\n- row "Anna"')).toBe(
+    'Done: 2.\n\nMail - app://mail\n- row "Anna"',
+  )
+  expect(
+    appSaid('Done: 1.\n\n### Page: what has changed (untrusted content)\n+ - row "Anna"'),
+  ).toBe('Done: 1.\n\nWhat has changed:\n+ - row "Anna"')
+  expect(appSaid('Done: 1.\n\n### Page: nothing has changed by it')).toBe(
+    'Done: 1.\n\nNothing has changed.',
+  )
+})
+
+test('the plugin that works the Mac’s apps is called as the window’s own tool was', () => {
+  for (const title of [
+    'mcp__plugin_computer-use_computer-use__app',
+    'mcp__computer-use__app',
+    'computer-use/app',
+  ]) {
+    const input = JSON.stringify({ program: "open('Notes')" })
+    expect(toolTitle(tool('p', { title, tool: 'other', input }), '')).toBe('Use Notes')
+  }
+  const other = tool('p', { title: 'mcp__shop__app', tool: 'other', input: '{}' })
+  expect(toolTitle(other, '')).not.toContain('Use')
 })

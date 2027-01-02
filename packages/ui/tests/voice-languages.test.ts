@@ -15,6 +15,8 @@ const view = (...packs: readonly VoicePack[]): VoiceView => ({
   packs,
   languages: [],
   microphone: false,
+  speech: null,
+  hears: null,
 })
 const ids = (packs: readonly VoicePack[]) => packs.map(({ id }) => id)
 

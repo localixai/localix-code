@@ -3,7 +3,7 @@
  * its options looked at wherever the page draws them, the option's words typed where the dropdown
  * is typed into and does not show it yet, and the option pressed.
  */
-import type { Control } from './controls.ts'
+import type { Control } from './control.ts'
 import type { Acted, PagePort, ProbeAct, Snapshot } from './page.ts'
 
 /** What an option of a list or a menu is, before anything else that says the same words. */

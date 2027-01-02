@@ -6,56 +6,26 @@
  * refusal, or the connection's end. A connection has one voice: the next one waits here until localixd
  * is done with the one before it, and what is said meanwhile waits with it.
  */
-import type { VoiceEnd, VoiceIntent, VoiceSaid, VoiceView, ViewId } from '@localix-code/contracts'
-import { VOICE_ENDS, VOICE_FAULTS } from '@localix-code/contracts'
+import type { VoiceEnd, VoiceIntent, VoiceSaid, ViewId } from '@localix-code/contracts'
+import { VOICE_ENDS } from '@localix-code/contracts'
 
 import type { Answers } from './answers.ts'
+import { refused } from './errors.ts'
 import type { CallError } from './link.ts'
 import { without } from './state.ts'
+import { hush, hushAll, hushPage, say, SAY_ANSWERS } from './saying.ts'
+import { bring, bringsLost, heard, notBrought, SPEECH, takenAway, told } from './voice-brings.ts'
 import type { VoiceRun, VoiceTag } from './voice-types.ts'
+import { voiceOf } from './voice-view.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, log, post, tell } from './tx.ts'
+import { call, log, post, tell } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, list, num, obj, str, strings } from './wire.ts'
+import { num, obj, str } from './wire.ts'
 
 /** Sound held before localixd answers: half a minute at the page's 64 ms a piece. */
 const HELD = 470
 
-/** How a download stands; one a newer localixd says another way is not here. */
-function standOf(value: unknown): VoiceView['engine'] {
-  const said = obj(value)
-  const at = str(said, 'at')
-  const why = str(said, 'why')
-  const read: Readonly<Record<string, VoiceView['engine']>> = {
-    coming: { at: 'coming', got: num(said, 'got') ?? 0, size: num(said, 'size') ?? 1 },
-    ready: { at: 'ready' },
-    failed: { at: 'failed', why: VOICE_FAULTS.find((fault) => fault === why) ?? 'broken' },
-  }
-  return read[at ?? ''] ?? { at: 'absent' }
-}
-
-/** The whole of what localixd says of voice. */
-function voiceOf(body: Obj | null): VoiceView | null {
-  if (body === null || !Array.isArray(body['packs'])) return null
-  return {
-    engine: standOf(body['engine']),
-    packs: list(body, 'packs').flatMap((pack) => {
-      const id = str(pack, 'id')
-      const languages = list(pack, 'languages').flatMap((each) => {
-        const [code, name] = [str(each, 'code'), str(each, 'name')]
-        return code === null || name === null ? [] : [{ code, name }]
-      })
-      const size = num(pack, 'size') ?? 0
-      return id === null ? [] : [{ id, languages, size, state: standOf(pack['state']) }]
-    }),
-    languages: strings(body, 'languages'),
-    microphone: bool(body, 'microphone') === true,
-  }
-}
-
-export function onVoices(tx: Tx, payload: unknown): void {
-  emit(tx, { op: 'voice', voice: voiceOf(obj(payload)) })
-}
+export const onVoices = (tx: Tx, payload: unknown): void => told(tx, voiceOf(obj(payload)))
 
 export const askVoices = (tx: Tx): void =>
   call(tx, '_ai.localix/voice/read', {}, { kind: 'voices' })
@@ -76,6 +46,8 @@ function forget(tx: Tx, id: string, said: VoiceSaid): void {
 
 /** The connection is gone, and every voice on it. */
 export function voicesLost(tx: Tx): void {
+  hushAll(tx)
+  bringsLost(tx)
   for (const id of Object.keys(tx.state.voices)) forget(tx, id, { at: 'ended', why: 'offline' })
 }
 
@@ -114,6 +86,7 @@ function letGo(tx: Tx, id: string): void {
 
 /** A page that is gone speaks no more. */
 export function voicesLeft(tx: Tx, page: ViewId): void {
+  hushPage(tx, page)
   for (const [id, run] of Object.entries(tx.state.voices)) if (run.page === page) letGo(tx, id)
   goOn(tx)
 }
@@ -127,6 +100,9 @@ function endsOthers(tx: Tx): void {
   }
 }
 
+/** A change to what is here: a refusal is told in these words. */
+const changes = (words: string): VoiceTag => ({ kind: 'voiceChange', refused: words })
+
 type Acts = {
   readonly [T in VoiceIntent['type']]: (
     tx: Tx,
@@ -136,15 +112,16 @@ type Acts = {
 }
 
 const ACTS: Acts = {
-  'voice.add': (tx, _page, { pack, languages: [first, ...rest] }) => {
-    if (first === undefined) return
-    call(tx, '_ai.localix/voice/add', { pack, languages: [first, ...rest] }, { kind: 'voices' })
+  'voice.add': (tx, _page, asked) => bring(tx, asked),
+  'voice.remove': (tx, _page, { pack }) => {
+    takenAway(tx, pack)
+    call(tx, '_ai.localix/voice/remove', { pack }, changes('The language could not be removed'))
   },
-  'voice.remove': (tx, _page, { pack }) =>
-    call(tx, '_ai.localix/voice/remove', { pack }, { kind: 'voices' }),
   'voice.languages': (tx, _page, { languages: [first, ...rest] }) => {
     if (first === undefined) return
-    call(tx, '_ai.localix/voice/languages', { languages: [first, ...rest] }, { kind: 'voices' })
+    const languages: [string, ...string[]] = [first, ...rest]
+    const tag = changes('The languages could not be changed')
+    call(tx, '_ai.localix/voice/languages', { languages }, tag)
   },
   'voice.start': (tx, page, start) => {
     endsOthers(tx)
@@ -175,6 +152,13 @@ const ACTS: Acts = {
     letGo(tx, id)
     goOn(tx)
   },
+  'voice.speech': (tx, _page, { on }) => {
+    if (on) return bring(tx, null)
+    takenAway(tx, SPEECH)
+    call(tx, '_ai.localix/voice/speech', { on }, changes('The voice could not be removed'))
+  },
+  'voice.say': say,
+  'voice.hush': (tx, _page, { id }) => hush(tx, id),
 }
 
 export function onVoiceIntent(tx: Tx, page: ViewId, intent: VoiceIntent): void {
@@ -219,6 +203,7 @@ export function onVoiceHeard(tx: Tx, payload: unknown): void {
     settled: str(params, 'settled') ?? '',
     open: str(params, 'open') ?? '',
     level: num(params, 'level') ?? 0,
+    done: num(params, 'done'),
   } as const
   post(tx, run.page, { type: 'voice', id, said })
 }
@@ -236,6 +221,17 @@ export const VOICE_ANSWERS: Pick<Answers, VoiceTag['kind']> = {
     // One before voice has no such method: nothing of it shows.
     fail: (tx, _tag, error) => log(tx, 'info', `voice: ${error.message}`),
   },
+  voiceBring: {
+    ok: (tx, { what }, result) => {
+      heard(tx, what)
+      onVoices(tx, result)
+    },
+    fail: (tx, { what }, error) => notBrought(tx, what, error),
+  },
+  voiceChange: {
+    ok: (tx, _tag, result) => onVoices(tx, result),
+    fail: (tx, tag, error) => refused(tx, tag.refused, null, error),
+  },
   voiceStart: {
     ok: (tx, { id }, result) => onStarted(tx, id, result),
     fail: (tx, { id }, error) => onFailed(tx, id, error),
@@ -246,4 +242,5 @@ export const VOICE_ANSWERS: Pick<Answers, VoiceTag['kind']> = {
     fail: (tx, { id }, error) => onFailed(tx, id, error),
   },
   voiceCancel: { ok: () => undefined, fail: () => undefined },
+  ...SAY_ANSWERS,
 }

@@ -1,7 +1,8 @@
 /**
  * Questions in the composer's place: `questions` (two questions, one a step, the second of
  * several answers, each with a field of the person's own, as the agent's question tool asks), `subagent-ask` (a subagent's step asks leave to run a
- * command while the main turn waits, a second question behind it) and `link-ask` (a sign-in page).
+ * command while the main turn waits, a second question behind it) and `link-ask` (a sign-in page). `asks-elsewhere` has its chat
+ * in front while two others ask, each named by as much as a first message holds.
  */
 import type { Ask, Item, SessionView } from '@localix-code/contracts'
 import { askId } from '@localix-code/contracts'
@@ -219,7 +220,25 @@ function longRunAsk(now: number): SessionView {
   })
 }
 
+/** Names as chats get them from their first message: 200 characters at most, with spaces and with none. */
+const LONG_NAMES: Readonly<Record<string, string>> = {
+  s2: 'Look at the logs of the last build and mend everything that fell, then run the tests again and send me a short report of what has changed in every package and whether the phone still draws',
+  s5: 'https://build.example.com/atlas/atlas-web/actions/runs/20593847561/job/59143847561#step:14:1892/packages/ui/src/follow-events.ts',
+}
+
+/** The chat in front works while others, with such names, wait for the person. */
+function asksElsewhere(now: number): Story {
+  const front = session('s1', [user('u1', 'Make the sync retry back off.', now - 20_000)])
+  const { state, ...rest } = story(now, front)
+  const sessions = state.sessions.map((row) => {
+    const title = LONG_NAMES[row.id]
+    return title === undefined ? row : { ...row, title, turn: 'waiting' as const }
+  })
+  return { ...rest, state: { ...state, sessions } }
+}
+
 export const ASK_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  'asks-elsewhere': asksElsewhere,
   questions: (now) =>
     story(
       now,

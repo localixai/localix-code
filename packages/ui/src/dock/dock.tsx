@@ -1,7 +1,7 @@
 /**
  * Everything under the conversation: suggested prompts between turns, the one line over the
  * composer that says what came of the person's own act (a file not attached, `said-alert.ts`), or
- * what needs them (a sign-in the agent wants, the chat's live failure, a plan limit near:
+ * what needs them (a sign-in the agent wants, the chat's live failure, a plan limit near, an update of the app that waits:
  * `alerts.ts`), or else a tip (`tip-alert.ts`), and the workspace's Git chips, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
  * subagents and commands at work); a question waiting on the person takes the field's place. While a
@@ -39,6 +39,7 @@ import { SubagentFoot } from './subagent-foot.tsx'
 import { WorkStrip } from './work-strip.tsx'
 import { useSubagents } from '../session/subagents/subagents-context.tsx'
 import { GitChips } from './git-chips.tsx'
+import { opensAloud } from '../voice/aloud.ts'
 
 export interface DockProps {
   readonly session: SessionView
@@ -112,11 +113,13 @@ const DOCK_SESSION_KEYS = [
   'background',
 ] as const
 
-/** Compares only the session slices Dock renders so 60fps streaming never redraws the composer. */
+/** Compares only the session slices Dock renders so 60fps streaming never redraws the composer; on a call it is drawn once, as
+ *  the opening of the answer can be said. */
 function sameSessionForDock(a: SessionView, b: SessionView): boolean {
   if (a === b) return true
   if (a.turn.state !== b.turn.state || a.items.length > 0 !== b.items.length > 0) return false
   for (const key of DOCK_SESSION_KEYS) if (a[key] !== b[key]) return false
+  if (opensAloud(a.id, a.items) !== opensAloud(b.id, b.items)) return false
   const idle = !RUNNING[b.turn.state] && b.asks.length === 0
   return !idle || a.items === b.items
 }

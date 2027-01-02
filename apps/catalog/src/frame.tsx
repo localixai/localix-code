@@ -3,7 +3,7 @@
  * frame of the asked width and height (the container's size, not the window's). Intents go
  * nowhere: what is shown is the state itself. A frame may name controls to press once it is drawn
  * (`press=Model: &press=Claude Code`), each by the start of its name, so it shows what they open
- * (a picker, a menu, a sheet), and one to point at (`point=17% context used`), so it shows what a
+ * (a picker, a menu, a sheet), and one to point at (`point=69% context used`), so it shows what a
  * pointer over it opens (a card); then the story's own keys are typed (`keys`, a search that finds
  * nothing). `data-pressed` on the page says all of it was done.
  */
@@ -115,8 +115,9 @@ export async function play(query: URLSearchParams, keys: readonly string[]): Pro
     await drawn()
     const control = await appears(point)
     if (control === undefined) return missing(point)
-    // A pointer coming over it from outside: React hears its entering by this one event.
+    // A mouse coming over it from outside: React hears its entering by the first event, and a card asks that it moved.
     control.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    control.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
   }
   await drawn()
   await playKeys(keys, drawn)

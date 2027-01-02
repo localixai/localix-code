@@ -41,7 +41,7 @@ export const SHOWN: Readonly<Record<string, Shown>> = {
   many: { label: 'Sessions, a thousand', press: ['Session History'] },
   'chats-empty': { label: 'Chats, empty workspace' },
   'chats-no-match': { label: 'Chats, no match' },
-  'plan-silent': { press: ['Usage'] },
+  'plan-silent': { press: ['69% context used'] },
   account: { press: ACCOUNT },
   'account-signed-out': { label: 'Account, signed out', press: ACCOUNT },
   'account-signing-in': { label: 'Account, signing in', press: ACCOUNT },

@@ -100,3 +100,11 @@ export function toolTime(ms: number): string | null {
   if (ms < 1000) return null
   return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : duration(ms)
 }
+
+/** How long it has gone on, in one short word: the minutes, a begun one as one, then the hours, then the days. */
+export function shortSpan(ms: number): string {
+  const minutes = Math.max(1, Math.floor(ms / 60_000))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`
+}

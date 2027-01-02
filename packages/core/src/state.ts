@@ -3,7 +3,7 @@
  * sent and not answered, the connection's own facts, and per open session what the view does not
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
-import type { VoiceRun, VoiceTag } from './voice-types.ts'
+import type { Brings, Saying, VoiceRun, VoiceTag } from './voice-types.ts'
 import type {
   Answer,
   AgentAction,
@@ -60,11 +60,8 @@ export type Tag =
   /** The starred models asked or changed (`favourites.ts`). */
   | { readonly kind: 'favourites' }
   | { readonly kind: 'star' }
-  /** A session's app said, and an app's picture asked (`apps.ts`). */
-  | { readonly kind: 'app' }
   /** This window's tools said for every chat (`serve-tools.ts`). */
   | { readonly kind: 'serve' }
-  | { readonly kind: 'picture'; readonly app: string }
   /** The projects asked (`projects`), one pinned or forgotten (`project`), and this
    *  connection's hold of a workspace folder (`projectOpen`, `projectClose`) (`projects.ts`). */
   | { readonly kind: 'projects' }
@@ -141,8 +138,6 @@ export type Tag =
       readonly served: string
       /** The first prompt to send once it is made, and answer the page with `launch`. */
       readonly launch: Launch | null
-      /** It was started for another window (`ChatStart`), which goes on by itself. */
-      readonly alone: boolean
     }
   | { readonly kind: 'resume'; readonly session: SessionId }
   | { readonly kind: 'history'; readonly session: SessionId }
@@ -387,6 +382,10 @@ export interface CoreState {
   readonly termFlow: Readonly<Record<string, TermFlow>>
   /** The voices pages began, by the pages' own ids (`voice.ts`). */
   readonly voices: Readonly<Record<string, VoiceRun>>
+  /** What there is to speak and to hear with, and what pages asked to be brought (`voice-brings.ts`). */
+  readonly brings: Brings
+  /** What localixd says aloud for a page now (`saying.ts`). */
+  readonly saying: Saying | null
   /** Latest open call sequence per pane, so superseded terminal opens are closed on arrival. */
   readonly paneOpens: Readonly<Record<string, number>>
   /** Resize requested while a pane was opening or recovering, applied once it is running. */

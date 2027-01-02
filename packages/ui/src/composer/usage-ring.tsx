@@ -1,7 +1,7 @@
 /**
  * All usage in one place by the send button: a 14px ring that fills with the context in use, in
- * the warning tone from 75 % and the error tone from 90 %, with no figure beside it (an empty ring
- * when the agent gives no context size, or nothing is used yet). Pointed at or focused, a card
+ * the warning tone from 75 % and the error tone from 90 %, with no figure beside it; under 50 %, or
+ * where the agent gives no context size, there is none. Pointed at or focused, a card
  * shows this chat: `69% context used` over `176K / 256K tokens`, the last turn and this chat's
  * totals, and `Compact Now` when the agent offers that command. Pressed, it opens the usage
  * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open.
@@ -15,8 +15,10 @@ import { motion, useReducedMotion } from 'motion/react'
 import { memo, useCallback, useRef, useState } from 'react'
 
 import { Drawer } from '../controls/drawer.tsx'
+import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
+import { focusLeft } from '../lib/focus-left.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { contextShare } from '../lib/session-facts.ts'
 import { ringLevel } from '@localix-code/view'
@@ -24,6 +26,8 @@ import { MOTION } from '../motion/transitions.ts'
 import { UsageCard } from './usage-card.tsx'
 
 const SIZE = 14
+/** The share of the context in use it is shown from. */
+const TOLD_FROM = 50
 const RADIUS = 6
 const LENGTH = 2 * Math.PI * RADIUS
 
@@ -79,12 +83,13 @@ export interface UsageRingProps {
 
 export const UsageRing = memo(function UsageRing({ usage, compact = null }: UsageRingProps) {
   const finger = useCoarse()
-  const card = useCardOpen(!finger)
+  const pointing = usePointing()
+  const card = useCardOpen(!finger && pointing)
+  const at = usePointerAt(card.enter, card.leave)
   const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
-  const nothing = finger && share === null
-  const label = share === null ? 'Usage' : `${Math.round(share)}% context used`
+  const label = `${Math.round(share ?? 0)}% context used`
   const onCompact = compact
     ? () => {
         card.close()
@@ -97,19 +102,16 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
         showUsage()
       }
     : null
-  // On a phone an empty ring by Send reads as a control that does nothing: it comes with its first
-  // figure, and Plan Usage is in Settings meanwhile.
-  if (nothing) return null
+  // A ring with little in it reads as a control that does nothing: it comes when there is something to
+  // know, and Plan Usage is in Settings meanwhile.
+  if (share === null || share < TOLD_FROM) return null
   return (
     <div
       ref={root}
       className="lx-usage"
-      onMouseEnter={card.enter}
-      onMouseLeave={card.leave}
+      {...at}
       // Tab goes from the ring into its card, which stays for it.
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) card.leave()
-      }}
+      onBlur={focusLeft(card.leave)}
     >
       <button
         type="button"
@@ -117,7 +119,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
         aria-label={label}
         aria-expanded={card.open}
         aria-haspopup="dialog"
-        data-level={share === null ? undefined : ringLevel(share)}
+        data-level={ringLevel(share)}
         onClick={() => {
           // Under a finger there is no hover: tapping opens this session's card with Plan Usage
           // one tap away inside it. With a mouse, hover shows the card and click opens Plan Usage.
@@ -127,7 +129,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
         }}
         onFocus={(event) => (event.target.matches(':focus-visible') ? card.enter() : undefined)}
       >
-        <Ring share={share ?? 0} />
+        <Ring share={share} />
       </button>
       {finger ? (
         // Under a finger the card is the ui's one bottom sheet, its words the phone's roles.

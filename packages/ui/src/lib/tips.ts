@@ -21,8 +21,6 @@ export interface TipFacts {
   readonly commands: readonly CommandView[]
   /** Enter sends (Shift+Enter breaks a line), by the person's setting. */
   readonly enterSends: boolean
-  /** An agent is there to work: only then is a message said to wait its turn behind it. */
-  readonly agent: boolean
   /** Under a finger: no file is dropped and no Shift key is held, so neither is told. */
   readonly touch?: boolean
 }
@@ -31,7 +29,6 @@ export interface TipFacts {
 const MOST_COMMANDS = 8
 
 const CHAT: readonly Tip[] = [
-  { id: 'queue', text: 'Send while the agent works: your message waits its turn.', insert: null },
   { id: 'drop', text: 'Drop a file on the chat, or paste an image, to attach it.', insert: null },
   {
     id: 'implicit',
@@ -57,9 +54,7 @@ export function tipPool(facts: TipFacts): readonly Tip[] {
     .filter((command) => command.description.trim().length > 0)
     .slice(0, MOST_COMMANDS)
     .map(commandTip)
-  const own = CHAT.filter(
-    (tip) => (facts.agent || tip.id !== 'queue') && !(facts.touch === true && tip.id === 'drop'),
-  )
+  const own = CHAT.filter((tip) => !(facts.touch === true && tip.id === 'drop'))
   const chat = [...own, ...(facts.enterSends && facts.touch !== true ? [NEW_LINE] : [])]
   // One of the chat's own, then one of the agent's, so neither waits behind the whole other.
   const longest = Math.max(chat.length, commands.length)

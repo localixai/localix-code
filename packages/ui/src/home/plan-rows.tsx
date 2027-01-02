@@ -19,7 +19,7 @@ import {
 } from '@localix-code/view'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { RollingNumber } from '../motion/rolling-number.tsx'
-import { Group, Words } from './daemon-rows.tsx'
+import { Group, Words } from '../controls/setting-rows.tsx'
 
 /** A share as a whole number of the window, 0 to 100. */
 const whole = (percent: number): number => Math.round(Math.min(100, Math.max(0, percent)))

@@ -3,20 +3,21 @@
  * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), the new chat's folder (when there are
  * several), one chip for the model, its effort and the mode (`model/model-chip.tsx`; its picker holds
  * the agent's other settings and Remote Access too), or in its place, for an agent that reports no
- * model, the control for what options it has (`agent-options.tsx`), then the usage ring (this chat
- * pointed at, every plan pressed) and the one round button that sends, queues or stops.
+ * model, the control for what options it has (`agent-options.tsx`), then the usage ring once half the
+ * context is used (this chat pointed at, every plan pressed) and the one round button that sends, queues or stops.
  * A quiet placeholder stands in while a new chat's options load. Where the row runs out of room
  * the model's name is cut at its end; nothing else gives way. The small window over another app has
  * the same foot, with what is its own before the usage ring (`slots.tsx` `Small`).
  */
 import type { HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 import { useSlots } from '../slots.tsx'
+import { useMeant } from '../lib/meant.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { AddMenu } from './add-menu.tsx'
 import { AgentOptions } from './agent-options.tsx'
@@ -28,6 +29,7 @@ import { SendButton } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import type { Dictate } from '../voice/dictation.ts'
 import { useWaits } from '../voice/dictation.ts'
+import { CallButton } from '../voice/call-button.tsx'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -79,18 +81,33 @@ function useCompact(session: SessionView): (() => void) | null {
 }
 
 /**
- * The one button at the line's end, for what can be done now: the microphone while nothing is
- * written, Send once something is, Done while a voice is heard. A running turn's Stop keeps the
- * microphone beside it, so a message can still be spoken while the agent works.
+ * Two at most: Speak, and after it Send with words, Stop at work; with neither a call stands before it, so that the line ends where Done comes.
+ * While recording, only Done stands at the end of the line.
+ * Send comes as the person writes, and is pressed at once. Stop, and Speak where a button has gone, come up under the hand that has just
+ * sent or stopped, and take no second press of a double click for their own.
  */
-function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) {
+function RoundButton(props: ToolbarProps) {
+  const { session, voice, stop, queues, ready, sent, press } = props
   const { small } = useSlots()
-  if (voice.phase !== 'idle') return <VoiceDone voice={voice} sent={sent} />
+  const last = stop ? 'stop' : ready ? 'send' : null
+  const isMeant = useMeant(String(last))
+  const pressed = useCallback(() => {
+    if (last === 'send' || isMeant()) press()
+  }, [last, isMeant, press])
+  const isSpeakMeant = useCallback(() => last !== null || isMeant(), [last, isMeant])
+  // One that waits is the call's, which has its own buttons over the field.
+  if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      {ready ? null : <VoiceButton voice={voice} title={small?.speak} />}
+      {ready || stop ? null : <CallButton session={session.id} />}
+      <VoiceButton
+        voice={voice}
+        title={small?.speak}
+        restore={props.restore}
+        isMeant={isSpeakMeant}
+      />
       {ready || stop ? (
-        <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
+        <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={pressed} />
       ) : null}
     </>
   )

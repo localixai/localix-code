@@ -6,14 +6,29 @@
  * too (both this device's).
  */
 import type { ViewState } from '@localix-code/contracts'
-import { SettingsSection } from '@localix-code/ui-kit'
+import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 
+import { Button } from '../controls/button.tsx'
+import { goThroughAgain } from '../first-run/again.ts'
 import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
-import { SwitchRow } from './daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { BrowserAlertsSetting, FinishedCommands, NotificationsSetting } from './settings-look.tsx'
 import { StarredModels } from './starred-models.tsx'
+
+/** The first steps once more, all of them. */
+const FirstStepsSection = () => (
+  <SettingsSection title="Introduction">
+    <SettingsRow
+      label="First steps"
+      hint="What Localix Code does here, your agents, your languages and your other devices."
+      inline
+    >
+      <Button onClick={() => goThroughAgain()}>Show Again</Button>
+    </SettingsRow>
+  </SettingsSection>
+)
 
 export function GeneralSection({ state }: { readonly state: ViewState }) {
   const prefs = usePreferences()
@@ -46,6 +61,7 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
       ) : null}
       <StarredModels state={state} />
       <CommitRules text={state.settings.commitInstructions} />
+      <FirstStepsSection />
     </>
   )
 }

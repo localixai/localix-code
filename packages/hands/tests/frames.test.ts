@@ -4,7 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { type ActOp, type Control, named } from '../src/controls.ts'
+import type { ActOp, Control } from '../src/control.ts'
+import { named } from '../src/controls.ts'
 import { hasFrames, joined, placed } from '../src/frames.ts'
 
 const page = (outline: string, epoch: string, ref = 'e1') => ({
@@ -101,7 +102,6 @@ describe('a name both the page and a frame of another site have', () => {
     const close = field({ ref: 'e2', role: 'button', name: 'Close', dialog: true })
     expect(found([close], [[field({ dialog: true })]])).toEqual({
       why: 'no control is named "Card number"; the closest: "Card number" [f15e1]',
-      none: true,
     })
   })
 })

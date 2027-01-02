@@ -23,7 +23,7 @@ import {
 } from '../lib/preferences.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
-import { SwitchRow } from './daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { HapticsRow, TextSizeRow } from './settings-app.tsx'
 import type { Choices } from './settings-controls.tsx'
 import { Choice, ColorMode, FontSize } from './settings-controls.tsx'

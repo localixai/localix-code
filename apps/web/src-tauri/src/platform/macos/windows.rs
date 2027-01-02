@@ -49,10 +49,10 @@ pub(super) fn address(name: &str, carry: &str) -> String {
     }
 }
 
-/// The app's windows a person has; the card over other apps (`crate::anywhere`) is none of them.
+/// The app's windows a person has; the card over other apps (`crate::spot`) is none of them.
 pub(super) fn all(app: &AppHandle) -> impl Iterator<Item = WebviewWindow> + use<> {
     let windows = app.webview_windows().into_values();
-    windows.filter(|window| window.label() != crate::anywhere::CARD)
+    windows.filter(|window| window.label() != crate::spot::CARD)
 }
 
 /// The window in front, if one of the app's is.

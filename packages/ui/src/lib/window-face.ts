@@ -4,7 +4,7 @@
  * in the browser, files, or terminals without opening raw JSON. Its `app` tool's are in
  * `app-face.ts`.
  */
-import { appSubject, appTitle, isAppTool } from './app-face.ts'
+import { appSubject, appTitle, isAppTool, programOf } from './app-face.ts'
 
 type Input = Readonly<Record<string, unknown>>
 
@@ -80,7 +80,10 @@ interface Opening {
 const OPENS: ReadonlyMap<string, Opening> = new Map([
   [
     'terminal',
-    { title: 'Open terminal', subject: (record) => str(record, 'command') ?? 'terminal' },
+    {
+      title: 'Open terminal',
+      subject: (record) => str(record, 'command') ?? 'terminal',
+    },
   ],
   ['file', { title: 'Open file', subject: (record) => str(record, 'path') ?? 'file' }],
 ])
@@ -156,6 +159,12 @@ function windowCall(title: string, input: string | null) {
 /** The input of a call of the `app` tool; null for another tool's. */
 const appCall = (title: string, input: string | null): Input | null =>
   isAppTool(title.trim()) ? (parseInput(input) ?? {}) : null
+
+/** The program a call of the `app` tool runs, to be read as code; null for one that runs none, and for another tool's. */
+export function appProgram(title: string, input: string | null): string | null {
+  const app = appCall(title, input)
+  return app === null ? null : programOf(app)
+}
 
 /** One-line subject for a `window` tool call, or null if the call is not one. */
 export function windowSubject(title: string, input: string | null): string | null {

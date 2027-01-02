@@ -4,13 +4,15 @@
  */
 import type { PageStore } from '@localix-code/ui'
 import {
+  followDrops,
   setComputerFiles,
   setFileSaver,
   setMediaStream,
   setClipboardReader,
   takeAnywhereKeys,
   setTouchPlayer,
-  setWing,
+  setMicrophone,
+  setSmallWindow,
   watchCues,
   watchLinks,
 } from '@localix-code/ui'
@@ -42,6 +44,27 @@ export const browseOf =
   (url: string): Promise<void> =>
     platform.links === null ? Promise.reject(new Error('no browser')) : platform.links.open(url)
 
+/** What is dropped on the page is known by its place on the computer, and brings the window the keys:
+ *  the app's window, and the one over other apps. */
+function takeDrops({ computerFiles }: Pick<Platform, 'computerFiles'>): void {
+  if (computerFiles === null) return
+  setComputerFiles(computerFiles)
+  followDrops(computerFiles)
+}
+
+/** The same for the page of the window over other apps, which is no window of the app: a link opens in the person's browser, a
+ *  file can be dropped, and what the system has not allowed is one press from where it is. */
+export function startCardPlatform(
+  platform: Pick<Platform, 'computerFiles' | 'links' | 'small' | 'microphone'>,
+): void {
+  const { links, small, microphone } = platform
+  if (microphone !== null) setMicrophone(microphone)
+  takeDrops(platform)
+  if (links !== null) watchLinks(links)
+  // The person's switch is told by the app's own window, which this one is made and gone by.
+  if (small !== null) setSmallWindow({ ...small, on: () => undefined, full: () => undefined })
+}
+
 /** Starts each capability `platform` has; the chats' cues once a store is there. */
 export function startPlatform(platform: Platform): {
   readonly cues: (store: PageStore) => () => void
@@ -56,9 +79,10 @@ export function startPlatform(platform: Platform): {
   resume()
   platform.menuBar?.(keeper)
   if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
-  if (platform.wing !== null) setWing(platform.wing)
+  if (platform.small !== null) setSmallWindow(platform.small)
+  if (platform.microphone !== null) setMicrophone(platform.microphone)
   platform.followTitle?.()
-  if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
+  takeDrops(platform)
   setFileSaver(platform.saveFile)
   setDevicePages(platform.pages)
   setDeviceLoopback(platform.loopback)

@@ -1,17 +1,11 @@
 /**
  * The small window over other apps, put together: an ordinary client of this computer's localixd
- * with a store of its own (`machine-window.ts`), its chats Localix Code's; the app each is asked in as
- * its chip's text; the tool `app` of every chat of this computer, done here (`app-line.ts`); and the ui's
- * own page.
+ * with a store of its own (`machine-window.ts`), its chats Localix Code's, and the ui's own page.
  */
-import type { WindowTool } from '@localix-code/runtime'
 import {
-  answerHandsAsk,
   chatsShown,
+  chipText,
   followDraftWay,
-  followHandsAsks,
-  handsAsksNow,
-  isSettings,
   mountSpot,
   pageChannel,
   SpotTalk,
@@ -19,13 +13,9 @@ import {
 
 import { machineWindow } from '../machine-window.ts'
 import type { Reaching } from '../platform/port.ts'
+import { Hand } from '../platform/tauri-hand.ts'
 import type { SpotShell } from '../platform/tauri-spot.ts'
-import type { AppUnder } from './app-known.ts'
-import type { Places } from './app-window.ts'
-import { appsDone, DRAFTS } from './app-line.ts'
-import { appWindow } from './app-window.ts'
-
-type Held = ReturnType<SpotTalk['places']['under']>[number]
+import { DRAFTS, tellsShown } from './spot-shown.ts'
 
 /** Which chat stands here, and what is half written, is kept by nothing: it ends with the page. */
 function ownStorage(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -36,39 +26,7 @@ function ownStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   }
 }
 
-/** The most chats whose tools are kept. */
-const TOOLED = 32
-
-/** Each chat's own tool: what it has read of its app is known at its next call. */
-function toolsBy(make: (chat: string) => WindowTool): (chat: string) => WindowTool {
-  const made = new Map<string, WindowTool>()
-  return (chat) => {
-    const tools = made.get(chat) ?? make(chat)
-    made.set(chat, tools)
-    const [oldest] = made.keys()
-    if (made.size > TOOLED && oldest !== undefined) made.delete(oldest)
-    return tools
-  }
-}
-
-const underOf = ({ desk, app }: Held): AppUnder => ({
-  desk,
-  name: app.name,
-  settings: isSettings(app),
-})
-
 export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching): () => void {
-  const places = (chat: string): Places => ({
-    under: () => talk.places.under(chat).map(underOf),
-    go: async (app) => underOf(await talk.places.go(chat, app)),
-    moved: (desk) => talk.places.moved(chat, desk),
-  })
-  /** Where the person is not at the talk, its agent takes neither their keys nor what is in front, but
-   *  for what they have just said yes to. */
-  const minding = (chat: string): SpotShell => ({
-    ...shell,
-    ask: (desk, what, args) => shell.ask(desk, what, { quiet: !talk.isOpen(chat), ...args }),
-  })
   const machine = machineWindow({
     // Each session names its own folder: the window has no project.
     at: { id: 'this', name: 'This Mac', folder: '', kept: 'lx-spot', closed: true },
@@ -76,35 +34,21 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     acts: null,
     quiet: true,
     storage: ownStorage(),
-    instead: { served: 'elsewhere', view: (at) => talk.view(at) },
+    instead: { served: 'elsewhere', view: chipText },
   })
   const talk = new SpotTalk(machine.store, shell)
-  const toolOf = toolsBy((chat) => appWindow(minding(chat), chat, places(chat)))
-  const line = appsDone({
-    tool: ({ chat, folder, seen }) => ({
-      ends: talk.calls(chat, folder, seen),
-      tool: toolOf(chat),
-    }),
-    asks: handsAsksNow,
-    word: answerHandsAsk,
-    shown: () => chatsShown(machine.store.snapshot().view, talk.state()),
-  })
-  const follows = [
-    followHandsAsks(() => {
-      line.tell()
-      line.shows()
-    }),
-    machine.store.subscribe(line.shows),
-    talk.subscribe(line.shows),
-  ]
+  const told = tellsShown(() => chatsShown(machine.store.snapshot().view, talk.state()))
+  const follows = [machine.store.subscribe(told.shows), talk.subscribe(told.shows)]
   const words = pageChannel(DRAFTS)
-  const alone = followDraftWay(machine.store.host, words, { from: 'wing', chat: talk.chatNow })
+  const alone = followDraftWay(machine.store.host, words, { from: 'small', chat: talk.chatNow })
+  const points = shell.points(new Hand(document).moves)
   const unmount = mountSpot(root, { store: machine.store, talk, port: shell })
   return () => {
     for (const unfollow of follows) unfollow()
     alone()
+    points()
     words.close()
-    line.stop()
+    told.stop()
     unmount()
     talk.stop()
     machine.dispose()

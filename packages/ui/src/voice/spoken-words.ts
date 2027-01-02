@@ -1,10 +1,20 @@
 /**
  * What a whole utterance says to the window and not to the agent: yes or no to a question that stands, how to
  * go on in one of several steps, or one of the few things a window does itself. Only all of it counts: "yes" is an answer, "yes, but
- * first look at the other one" is a message. Pure.
+ * first look at the other one" is a message. The words are English alone, but for those that stop the agent and those that mean
+ * nothing by themselves, which are Russian too; anything else said is for the agent, which knows every language. Pure.
  */
 
-export type SpokenCommand = 'anew' | 'before' | 'fold' | 'insert' | 'stop'
+export type SpokenCommand =
+  | 'anew'
+  | 'before'
+  | 'list'
+  | 'fold'
+  | 'home'
+  | 'copy'
+  | 'rest'
+  | 'end'
+  | 'stop'
 
 /** How a person goes on in a question: over to what comes next, back a step, or past all of it. */
 export type SpokenStep = 'next' | 'back' | 'skip'
@@ -13,78 +23,59 @@ export type SpokenStep = 'next' | 'back' | 'skip'
 export const bare = (text: string): string =>
   text
     .toLowerCase()
-    .replaceAll('ё', 'е')
     .replaceAll(/[^\p{L}\p{N}’' ]/gu, ' ')
     .replaceAll('’', "'")
     .replaceAll(/\s+/g, ' ')
     .trim()
 
-const wordsOf = (...lines: readonly string[]): ReadonlySet<string> =>
-  new Set(lines.flatMap((line) => line.split('|')))
+/** What is only polite before a wish and behind it. */
+const BEFORE =
+  /^(?:(?:please|hey|ok|okay|so|now|can you|could you|would you|will you|i want you to|i need you to|i would like you to|i'd like you to|let's|help me) )+(?=.)/u
+const BEHIND = /(?: (?:please|for me|now|thanks|thank you))+$/u
+
+/** The words of a wish, less what is only polite. */
+const polite = (text: string): string => bare(text).replace(BEFORE, '').replace(BEHIND, '')
+
+const wordsOf = (line: string): ReadonlySet<string> => new Set(line.split('|'))
 
 const YES = wordsOf(
-  "yes|yeah|yep|ok|okay|sure|allow|allow it|go ahead|do it|yes please|yes do it|that's fine",
-  'да|ага|да да|давай|да давай|конечно|хорошо|ок|окей|можно|разрешаю|разреши|подтверждаю|делай|да делай',
-  'дозволяю|добре|звісно|ja|ja bitte|oui|si|sí|claro|sim|tak|evet',
+  "yes|yeah|yep|yup|ok|okay|sure|allow|allow it|approve|go ahead|do it|yes please|yes do it|that's fine|sounds good",
 )
 
-const NO = wordsOf(
-  "no|nope|don't|don't do it|no don't|cancel|not now",
-  'нет|неа|нет не надо|не надо|не нужно|отмена|отмени|не сейчас|запрещаю|нельзя',
-  'ні|не треба|скасуй|nein|non|não|nie|hayır',
-)
+const NO = wordsOf("no|nope|don't|don't do it|no don't|no thanks|deny|cancel|not now")
 
 /** A yes for good, where a question has such an answer. */
 const ALWAYS = wordsOf(
   "always|always allow|yes always|allow always|yes and don't ask again|don't ask again",
-  'всегда|разрешай всегда|всегда разрешай|разрешить всегда|всегда разрешать|да всегда|больше не спрашивай|завжди',
 )
 
 const STEPS: { readonly [S in SpokenStep]: ReadonlySet<string> } = {
-  next: wordsOf(
-    "next|done|send|send it|continue|go on|ready|that's it|that's all|submit",
-    'дальше|далее|готово|отправь|отправляй|отправить|продолжай|продолжить|это все|далі|надішли',
-  ),
-  back: wordsOf('back|go back|previous', 'назад|вернись|вернуться|шаг назад'),
-  skip: wordsOf(
-    'skip|skip it|skip this|cancel|never mind',
-    'пропусти|пропустить|пропускай|отмена|отмени|не надо|неважно|скасуй',
-  ),
+  next: wordsOf("next|done|send|send it|continue|go on|ready|that's it|that's all|submit"),
+  back: wordsOf('back|go back|previous'),
+  skip: wordsOf('skip|skip it|skip this|cancel|never mind'),
 }
 
 const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
-  anew: wordsOf(
-    'new session|new chat|start over',
-    'новая сессия|новый чат|новый разговор|начни заново|начнем заново|нова сесія',
-  ),
+  anew: wordsOf('new session|new chat|start over|start a new session|start a new chat'),
   before: wordsOf(
-    'previous session|last session|go back to the previous session|previous chat',
-    'прошлая сессия|предыдущая сессия|прошлый чат|предыдущий чат|вернись в прошлую сессию|попередня сесія',
+    'previous session|last session|go back to the previous session|previous chat|last chat',
   ),
-  fold: wordsOf(
-    "close|fold|hide|that's all|thanks|thank you",
-    'сверни|свернись|закрой|закройся|скройся|все|это все|спасибо|все спасибо|спасибо все|дякую',
+  list: wordsOf('sessions|show sessions|show the sessions|list sessions|all sessions'),
+  fold: wordsOf("close|fold|hide|minimize|that's all|thanks|thank you"),
+  home: wordsOf('open localix code|open in localix code|open the big window|full window'),
+  copy: wordsOf('copy|copy it|copy that|copy the answer'),
+  rest: wordsOf(
+    "hold the call|put it on hold|stop listening|don't listen|mute|mute the microphone|microphone off|turn off the microphone",
   ),
-  insert: wordsOf(
-    'insert|insert it|put it in|paste it|replace it',
-    'вставь|вставляй|вставь это|вставь его|вставить|замени|заменяй|встав',
-  ),
-  stop: wordsOf('stop|cancel', 'стоп|остановись|останови|хватит|отмена|зупинись'),
+  end: wordsOf('hang up|end the call|end call|goodbye|bye|bye bye'),
+  stop: wordsOf('stop|cancel'),
 }
 
 /** What stops the agent, over a question too. */
-const HALTS = ['stop', 'stop it', 'стоп', 'остановись', 'останови', 'остановите', 'зупинись']
+const HALTS = ['stop', 'stop it', 'стоп', 'остановись', 'хватит', 'прекрати']
 
-/** The same at work, where nothing else is listened for and a "wait" can mean nothing but that. */
-export const STOPS: readonly string[] = [
-  ...HALTS,
-  'wait',
-  'hold on',
-  'подожди',
-  'погоди',
-  'хватит',
-  'прекрати',
-]
+/** The same at work, where a "wait" can mean nothing but that. */
+export const STOPS: readonly string[] = [...HALTS, 'wait', 'hold on', 'подожди', 'погоди', 'постой']
 
 const LONGEST_FIRST = STOPS.toSorted((a, b) => b.length - a.length)
 
@@ -98,8 +89,8 @@ function afterStop(said: string): string | null {
 
 /** What people say right before a command, or after it: no part of what is to be done. */
 const INTERJECTIONS = wordsOf(
-  'no|oh|hey|ok|okay|please|well|so|um|uh|hmm|hm|ah',
-  'нет|ой|эй|ну|так|ок|окей|пожалуйста|а|ах|эм|хм|все|ні',
+  'no|yes|yeah|oh|hey|ok|okay|please|well|so|um|uh|huh|mhm|hmm|hm|ah|thanks|good|great|nice|cool|' +
+    'да|нет|ага|угу|ну|так|эм|э|ой|ах|хм|мм|окей|ок|ладно|хорошо|понятно|ясно|отлично|спасибо|пожалуйста',
 )
 
 const PAUSE = /[.,!?;:—–…-]/u
@@ -113,10 +104,17 @@ function begun(text: string): { readonly said: string; readonly parted: boolean 
   return isLast ? { said: next.said, parted: PAUSE.test(gap) } : next
 }
 
-const isInterjection = (text: string): boolean =>
+/** Nothing but such words: who listens says them too. */
+export const isInterjection = (text: string): boolean =>
   bare(text)
     .split(' ')
     .every((word) => word === '' || INTERJECTIONS.has(word))
+
+/** What is said after those it begins with. */
+export const lessInterjections = (text: string): string => {
+  const { said } = begun(text.trim())
+  return isInterjection(said) ? '' : said
+}
 
 /** Said to a question: not an answer to it, but an end to the work it is asked for. */
 export const isHalt = (text: string): boolean => isAmong(text, HALTS)
@@ -139,10 +137,10 @@ export const isStop = (text: string): boolean => stopIn(text)?.rest === ''
 
 /** Short answers as they are most often said: told to the computer ahead, it hears one word better. */
 export const EXPECTED = {
-  yesOrNo: ['yes', 'no', 'да', 'нет', 'не надо'],
-  always: ['always', 'always allow', 'всегда', 'разрешай всегда'],
-  numbers: ['one', 'two', 'three', 'the second one', 'первый', 'второй', 'третий', 'четвертый'],
-  steps: ['next', 'send', 'skip', 'back', 'дальше', 'готово', 'отправь', 'пропусти', 'назад'],
+  yesOrNo: ['yes', 'no'],
+  always: ['always', 'always allow'],
+  numbers: ['one', 'two', 'three', 'the second one'],
+  steps: ['next', 'send', 'skip', 'back'],
 } as const
 
 /** Null, it is neither. */
@@ -170,5 +168,13 @@ function among<K extends string>(
 /** Null, it is an answer, or nothing of the question's. */
 export const stepIn = (text: string): SpokenStep | null => among(STEPS, text)
 
+/** What is said so far may still become one of the window's own commands. */
+export const isTowardCommand = (text: string): boolean => {
+  const said = polite(text)
+  return Object.values(COMMANDS).some((words) =>
+    [...words].some((command) => command === said || command.startsWith(`${said} `)),
+  )
+}
+
 /** Null, it is for the agent. */
-export const commandIn = (text: string): SpokenCommand | null => among(COMMANDS, text)
+export const commandIn = (text: string): SpokenCommand | null => among(COMMANDS, polite(text))

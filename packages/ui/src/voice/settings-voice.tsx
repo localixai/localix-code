@@ -1,48 +1,32 @@
 /**
- * Settings, Voice: how the person talks to their agents, by the keyboard or by voice; the languages the computer hears, each with its switch; the downloads they came
- * in, with what is on its way; and every other language, found by its name. A language is brought with
- * those that share its download, and the row says so before it is pressed.
+ * Settings, Voice: the languages a person speaks, each with its switch, and the way to add one, which is the first steps' own
+ * (`voice-step.tsx`): a language brings the models it needs. Under them the voice that answers, and what was downloaded, each
+ * with who made it.
  */
-import type { VoiceLanguage, VoiceView } from '@localix-code/contracts'
+import type { VoiceStand, VoiceView } from '@localix-code/contracts'
 import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
-import { SearchField } from '../controls/fields.tsx'
-import { SwitchRow } from '../home/daemon-rows.tsx'
-import { Choice } from '../home/settings-controls.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { useHost } from '../host.tsx'
-import { matchesQuery } from '../lib/paths.ts'
-import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
-import {
-  brought,
-  everyLanguage,
-  heardHere,
-  isComing,
-  isReady,
-  megabytes,
-  named,
-  offered,
-  packsFor,
-} from './languages.ts'
-import { useVoice } from './voice-context.tsx'
-
-const FAULTS = {
-  offline: 'The download stopped: no connection.',
-  damaged: 'The download was damaged.',
-  space: 'There is no room for it on the computer.',
-  unsupported: 'This computer cannot hear speech yet.',
-  broken: 'It could not be set up.',
-} as const
+import { AnswersSection } from './answers-by.tsx'
+import { forgone } from './comes-later.ts'
+import { brought, everyLanguage, heardHere, named } from './languages.ts'
+import { ModelBy } from './step-models.tsx'
+import { useMayBring, useVoice } from './voice-context.tsx'
+import { FAULTS } from './voice-faults.ts'
+import { VoiceDialog } from './voice-step.tsx'
 
 /** The languages that are here, each on or off; at least one stays on, as the microphone hears
  *  nothing without it. */
 function Spoken({ view }: { readonly view: VoiceView }) {
   const host = useHost()
+  const mayBring = useMayBring()
+  const [adds, setAdds] = useState(false)
   const { languages } = view
   const here = heardHere(view)
   const rows = everyLanguage(view).filter(({ code }) => here.has(code))
-  if (rows.length === 0) return null
   const toggle = (code: string): void => {
     const next = languages.includes(code)
       ? languages.filter((it) => it !== code)
@@ -52,7 +36,12 @@ function Spoken({ view }: { readonly view: VoiceView }) {
   return (
     <SettingsSection
       title="Languages You Speak"
-      description="The one you are speaking is found among these, so fewer is surer."
+      description={
+        rows.length === 0
+          ? 'What each one needs is downloaded with it.'
+          : 'The one you are speaking is found among these, so fewer is surer.'
+      }
+      actions={mayBring ? <Button onClick={() => setAdds(true)}>Add a Language…</Button> : null}
     >
       {rows.map(({ code, name }) => (
         <SwitchRow
@@ -62,106 +51,96 @@ function Spoken({ view }: { readonly view: VoiceView }) {
           toggle={() => toggle(code)}
         />
       ))}
+      <VoiceDialog open={adds} close={() => setAdds(false)} />
     </SettingsSection>
   )
 }
 
-/** What was brought to the computer, and what is on its way. */
+/** The order downloads stand in: on their way, stopped, here. */
+const ORDER: { readonly [A in VoiceStand['at']]: number } = {
+  coming: 0,
+  failed: 1,
+  ready: 2,
+  absent: 3,
+}
+
+/** What was brought to the computer, what is on its way, and what did not come. */
 function Downloads({ view }: { readonly view: VoiceView }) {
   const host = useHost()
-  const packs = [...view.packs.filter(isComing), ...view.packs.filter(isReady)]
-  if (packs.length === 0) return null
+  const mayBring = useMayBring()
+  const { speech, hears } = view
+  const all = [
+    ...view.packs.map(({ id, languages, size, state }) => ({
+      key: id,
+      name: named(languages),
+      model: hears,
+      size,
+      state,
+      again: () =>
+        host.post({ type: 'voice.add', pack: id, languages: languages.map(({ code }) => code) }),
+      remove: () => {
+        forgone(languages.map(({ code }) => code))
+        host.post({ type: 'voice.remove', pack: id })
+      },
+    })),
+    ...(speech === null
+      ? []
+      : [
+          {
+            ...speech,
+            key: 'speech',
+            name: 'Voice for Answers',
+            again: () => host.post({ type: 'voice.speech', on: true }),
+            remove: () => host.post({ type: 'voice.speech', on: false }),
+          },
+        ]),
+  ]
+  const shown = all
+    .filter(({ state }) => state.at !== 'absent')
+    .toSorted((a, b) => ORDER[a.state.at] - ORDER[b.state.at])
+  if (shown.length === 0) return null
   return (
     <SettingsSection title="Downloads">
-      {packs.map((pack) => (
-        <SettingsRow key={pack.id} label={named(pack.languages)} hint={brought(pack)} inline>
-          <IconButton
-            icon={isReady(pack) ? 'trash' : 'cross'}
-            label={`${isReady(pack) ? 'Remove' : 'Stop Downloading'} ${named(pack.languages)}`}
-            onClick={() => host.post({ type: 'voice.remove', pack: pack.id })}
-          />
+      {shown.map(({ key, name, model, size, state, again, remove }) => (
+        <SettingsRow
+          key={key}
+          label={name}
+          hint={
+            state.at === 'failed' ? (
+              FAULTS[state.why]
+            ) : state.at === 'coming' ? (
+              brought({ size, state })
+            ) : model === null ? null : (
+              <ModelBy model={model} />
+            )
+          }
+          inline
+        >
+          {!mayBring ? null : state.at === 'failed' ? (
+            <Button aria-label={`Try ${name} Again`} onClick={again}>
+              Try Again
+            </Button>
+          ) : (
+            <IconButton
+              icon={state.at === 'ready' ? 'trash' : 'cross'}
+              label={`${state.at === 'ready' ? 'Remove' : 'Stop Downloading'} ${name}`}
+              onClick={remove}
+            />
+          )}
         </SettingsRow>
       ))}
     </SettingsSection>
   )
 }
 
-/** A language to bring, with what else comes in its download. */
-function Other({ language, view }: { readonly language: VoiceLanguage; readonly view: VoiceView }) {
-  const host = useHost()
-  const pack = packsFor(view, [language.code])[0]
-  if (pack === undefined) return null
-  const { state } = pack
-  const others = pack.languages.filter(({ code }) => code !== language.code)
-  const comes = others.length === 0 ? '' : `with ${named(others)}, `
-  const hint = state.at === 'failed' ? FAULTS[state.why] : `${comes}${megabytes(pack.size)}`
-  return (
-    <SettingsRow label={language.name} hint={hint} inline>
-      <Button
-        aria-label={`Add ${language.name}`}
-        onClick={() => host.post({ type: 'voice.add', pack: pack.id, languages: [language.code] })}
-      >
-        {state.at === 'failed' ? 'Try Again' : 'Add'}
-      </Button>
-    </SettingsRow>
-  )
-}
-
-const TALKS = [
-  ['keyboard', 'Keyboard'],
-  ['voice', 'Voice'],
-] as const
-
-/** In every chat, and in Localix Wing. */
-function TalkRow() {
-  const { talksBy } = usePreferences()
-  return (
-    <SettingsSection>
-      <Choice
-        title="Talk to agents by"
-        note="By voice, a pause sends what you said, and the microphone opens again after the answer."
-        value={talksBy}
-        initial={DEFAULTS.talksBy}
-        choices={TALKS}
-        set={(value) => setPreference('talksBy', value === 'voice' ? 'voice' : 'keyboard')}
-      />
-    </SettingsSection>
-  )
-}
-
 export function VoiceSection() {
   const view = useVoice()?.view ?? null
-  const [query, setQuery] = useState('')
-  const rest = useMemo(() => {
-    if (view === null) return []
-    const here = new Set(
-      view.packs
-        .filter((pack) => isReady(pack) || isComing(pack))
-        .flatMap(({ languages }) => languages.map(({ code }) => code)),
-    )
-    const first = offered(view, navigator.languages)
-    const known = new Set(first.map(({ code }) => code))
-    const all = [...first, ...everyLanguage(view).filter(({ code }) => !known.has(code))]
-    return all.filter(({ code }) => !here.has(code))
-  }, [view])
   if (view === null) return null
-  const shown = rest.filter(({ code, name }) => matchesQuery(query, name, code))
   return (
     <>
-      <TalkRow />
       <Spoken view={view} />
+      <AnswersSection view={view} />
       <Downloads view={view} />
-      <SettingsSection
-        title="Add a Language"
-        actions={
-          <SearchField query={query} set={setQuery} label="Search languages" hint="Search" />
-        }
-      >
-        {shown.map((language) => (
-          <Other key={language.code} language={language} view={view} />
-        ))}
-        {shown.length === 0 ? <p className="lx-quiet">No Matching Languages</p> : null}
-      </SettingsSection>
     </>
   )
 }

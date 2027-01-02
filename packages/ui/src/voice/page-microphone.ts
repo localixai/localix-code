@@ -3,6 +3,8 @@
  * and how loud each piece is. Open only while a voice is heard; closing it puts the system's own
  * sign of recording out at once.
  */
+import { mayHear } from './microphone-leave.ts'
+import { NoSound, runs } from './page-sound.ts'
 
 export interface PageMicrophone {
   readonly close: () => void
@@ -37,11 +39,6 @@ export function encoded(sound: Float32Array): string {
 /** So long a page's sound is waited for: opened with no press of the person's, it may be held back for good. */
 const RUNS_MS = 1000
 
-/** The microphone is there, and nothing of it would be heard. */
-class NoSound extends Error {
-  override readonly name = 'NoSoundError'
-}
-
 const WHY: Readonly<Record<string, MicrophoneRefusal>> = {
   NotFoundError: 'no-microphone',
   OverconstrainedError: 'no-microphone',
@@ -55,23 +52,6 @@ export const refusalOf = (error: unknown): MicrophoneRefusal =>
   (typeof error === 'object' && error !== null && 'name' in error
     ? WHY[String(error.name)]
     : undefined) ?? 'microphone-refused'
-
-const IS_HEARD: { readonly [S in AudioContextState]: boolean } = {
-  running: true,
-  suspended: false,
-  interrupted: false,
-  closed: false,
-}
-
-/** Lets the sound go on where the page holds it back. */
-async function runs(context: AudioContext): Promise<void> {
-  if (IS_HEARD[context.state]) return
-  const { promise, resolve } = Promise.withResolvers<undefined>()
-  const late = setTimeout(resolve, RUNS_MS)
-  await Promise.race([context.resume(), promise])
-  clearTimeout(late)
-  if (!IS_HEARD[context.state]) throw new NoSound('the page may not hear yet')
-}
 
 /** Has `context` tell each piece of `stream`; the call it returns ends that. */
 function joined(
@@ -99,6 +79,8 @@ function joined(
 export async function openMicrophone(
   heard: (data: string, level: number) => void,
 ): Promise<PageMicrophone> {
+  // A Mac app's engine never answers the page where the system keeps the microphone from the app, so the app asks first.
+  if (!(await mayHear())) throw new DOMException('the system keeps it', 'NotAllowedError')
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,
@@ -120,7 +102,7 @@ export async function openMicrophone(
     const context = new AudioContext({ sampleRate: RATE })
     parts.push(() => void context.close())
     parts.push(joined(context, stream, heard))
-    await runs(context)
+    await runs(context, RUNS_MS)
     return { close }
   } catch (error) {
     close()

@@ -48,7 +48,14 @@ const SESSION = {
   turn: { state: 'idle', since: 1, stopReason: null },
   commands: [{ name: 'review', description: '', hint: null, skill: false }],
 } as unknown as SessionView
-const HERE = { engine: { at: 'ready' }, packs: [], languages: ['en'], microphone: true } as const
+const HERE = {
+  engine: { at: 'ready' },
+  packs: [],
+  languages: ['en'],
+  microphone: true,
+  speech: null,
+  hears: null,
+} as const
 const SLOTS = { microphone: 'computer' } as const
 
 const nothing = (): void => undefined
@@ -106,7 +113,13 @@ async function spoken(draft: string, caret: number) {
   }
 }
 
-const hears = (open: string): VoiceSaid => ({ at: 'heard', settled: '', open, level: 0.8 })
+const hears = (open: string): VoiceSaid => ({
+  at: 'heard',
+  settled: '',
+  open,
+  level: 0.8,
+  done: null,
+})
 
 test('what is heard stands at the caret, and is the message once it is final', async () => {
   const chat = await spoken('Fix it please', 6)
@@ -144,7 +157,7 @@ test('another voice’s words are not this one’s', async () => {
   expect(chat.shown()).toBe('')
 })
 
-test('one button at the line’s end for what can be done now, and Stop beside the microphone', async () => {
+test('Speak stands beside the one thing to do now, a call, Send or Stop, and recording leaves only Done', async () => {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
@@ -183,10 +196,10 @@ test('one button at the line’s end for what can be done now, and Stop beside t
     return [...node.querySelectorAll('button')]
       .filter((one) => one.closest('[inert]') === null)
       .map((one) => one.getAttribute('aria-label') ?? '')
-      .filter((name) => /^(Speak|Send|Done|Stop|Cancel)/.test(name))
+      .filter((name) => /^(Call|Speak|Send|Done|Stop|Cancel)/.test(name))
   }
-  expect(await buttons({})).toEqual(['Speak'])
-  expect(await buttons({ ready: true })).toEqual(['Send'])
+  expect(await buttons({})).toEqual(['Call', 'Speak'])
+  expect(await buttons({ ready: true })).toEqual(['Speak', 'Send'])
   expect(await buttons({ phase: 'listening' })).toEqual(['Done (Enter)'])
   expect(await buttons({ stop: true })).toEqual(['Speak', 'Stop (Escape)'])
 })

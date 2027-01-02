@@ -3,7 +3,6 @@
  * chat's corner, where its chat is a panel). A host passes them to `mount`; a place no host
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
-import type { VoiceEnd } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -12,6 +11,8 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
 import type { Dictate } from './voice/dictation.ts'
 import type { SpokenCommand } from './voice/spoken-words.ts'
+import type { VoiceAsks } from './voice/voice-answer.ts'
+import type { Fell } from './voice/voice-ends.ts'
 import type { Welcomed } from './welcome/products.ts'
 
 /** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
@@ -42,12 +43,9 @@ interface HostStart {
  * (Git, tips, what is open), and nothing of the turn under its words, only what needs the person.
  */
 export interface Small {
-  /** What the empty field asks for. */
-  readonly asks: string
   /** What may be said to it, told one after another while it listens. */
   readonly hints: readonly string[]
-  /** A line of its own between the field and the composer's tools: what can be done there, or what
-   *  became of it. */
+  /** A line of its own between the field and the composer's tools: why a voice ended. */
   readonly row: ReactNode
   /** What stands among the composer's tools, before the round button; `restore` gives the keys back to
    *  the field. */
@@ -56,18 +54,14 @@ export interface Small {
   readonly speak: string
   /** The key that calls the window is held down: the microphone listens as long. */
   readonly held: boolean
-  /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */
-  readonly listens: boolean
-  /** The person is at something in the app under it: only once they are back is anything listened after. */
-  readonly aside: boolean
   /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
   readonly told: (command: SpokenCommand) => boolean
+  /** The question of another chat that stands over this one, which a call here answers; null, none does. */
+  readonly over: VoiceAsks | null
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */
-  readonly fell: (why: VoiceEnd) => void
-  /** Names of what stands under the window, likely to be said. */
-  readonly names: readonly string[]
+  readonly fell: (why: Fell) => void
   /** How to speak here, said once the first language has come. */
   readonly ready: string
   /** Opens the app's Settings at the languages that can be spoken. */

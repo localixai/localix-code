@@ -13,6 +13,7 @@ import { useHost } from '../host.tsx'
 import { slashToken, withCommand, withMention } from '../lib/composer-text.ts'
 import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
+import { spaced } from '../voice/words.ts'
 import { draftParts, insertParts } from './draft-parts.ts'
 import type { Placed } from './draft-text.ts'
 import { keyHandler } from './composer-keys.ts'
@@ -30,8 +31,7 @@ import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
-import { useSlots } from '../slots.tsx'
-import type { Said } from '../voice/use-dictation.ts'
+import type { Heeds } from '../voice/use-dictation.ts'
 import { useDictation } from '../voice/use-dictation.ts'
 import { likelyOf } from '../voice/words.ts'
 
@@ -99,10 +99,10 @@ function useReached(key: string, field: FieldRef, send: () => Sent | null): numb
 
 /** The composer's voice; `said` hears each utterance before the message does (`voice/hands-free.ts`). */
 function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftState['update']) {
-  const { small } = useSlots()
-  const said: Said = useRef(() => 'message')
-  const names = () => likelyOf([...(small?.names ?? []), ...commands.map(({ name }) => name)])
-  return { said, voice: useDictation(field, update, names, { said }) }
+  const said: Heeds['said'] = useRef(() => 'message')
+  const fell: Required<Heeds>['fell'] = useRef(() => false)
+  const names = () => likelyOf(commands.map(({ name }) => name))
+  return { said, fell, voice: useDictation(field, update, names, { said, fell }) }
 }
 
 /** ↑ and ↓ through this chat's messages, as they are when it is pressed, and this device's. */
@@ -142,6 +142,17 @@ const restoresIn =
     offerCaret(field.current)
   }
 
+/** On the same line with what stands there. */
+const addsIn =
+  (update: DraftState['update']) =>
+  (text: string): void =>
+    update((now) => ({ ...now, text: now.text + spaced(text, now.text, '') }))
+
+const putsIn = (field: FieldRef, update: DraftState['update']) => ({
+  restore: restoresIn(field, update),
+  adds: addsIn(update),
+})
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const field = useRef<MessageField>(null)
@@ -151,7 +162,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const suggest = useSuggest(session.commands)
   const command = slashToken(draft.text, session.commands) !== null
   const implicit = useImplicit(options.implicitContext, command)
-  const { voice, said } = useSpoken(session, field, update)
+  const { voice, said, fell } = useSpoken(session, field, update)
   const recall = useRecall(session, field, written, suggest)
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
@@ -205,6 +216,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     way,
     voice,
     said,
+    fell,
     send,
     stops,
     sent,
@@ -219,7 +231,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
       suggest.refresh(message.text, at)
     },
     attach,
-    restore: restoresIn(field, update),
+    ...putsIn(field, update),
     ...stable,
   }
 }

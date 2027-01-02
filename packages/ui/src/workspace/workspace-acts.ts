@@ -17,7 +17,6 @@ import type { SessionRow } from '@localix-code/contracts'
 
 import { ASKED } from '../dock/ask-focus.ts'
 import type { PageStore, Snapshot } from '../page/store.ts'
-import { handsAskNow } from '../spot/hands-ask.ts'
 import type { Scope } from '../palette/palette.tsx'
 import type { Finder } from '../lib/finders.ts'
 import { finderInUse } from '../lib/finders.ts'
@@ -90,9 +89,7 @@ const toMessage = ({ current }: ActsOf['root']): void => {
 
 /** The session that waits for the person after the one shown, going round; null, none waits. */
 export function nextAsking({ view, route }: Pick<Snapshot, 'view' | 'route'>): SessionRow | null {
-  const waits = view.sessions.filter(
-    ({ id, turn }) => turn === 'waiting' || handsAskNow(id) !== null,
-  )
+  const waits = view.sessions.filter(({ turn }) => turn === 'waiting')
   const at = waits.findIndex(({ id }) => id === sessionOf(route))
   return waits[(at + 1) % waits.length] ?? null
 }

@@ -10,7 +10,7 @@ import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { askMachine, askSettings, useSectionOver } from '../src/home/settings-at.ts'
+import { askMachine, askSettings, useSectionOver } from '../src/workspace/settings-at.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'

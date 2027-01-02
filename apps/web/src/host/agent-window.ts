@@ -6,18 +6,16 @@
  * its own pages (the Mac's), each chat's agent drives its page tabs too (`hands/window-hands.ts`),
  * and the person's own Chrome beside them while the settings allow it (`browser: "chrome"`),
  * and the person's stop on a page ends what the agent waits on there, until the window lets go
- * of it (`release`, as the window ends; a later window's stop stays). On the computer that has Localix
- * Wing, the agents reach the person's apps too (`spot/app-tool.ts`).
+ * of it (`release`, as the window ends; a later window's stop stays).
  */
 import type { Intent } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
-import type { DocsStore, FilesPort, PageStore, WebPages, WingPort } from '@localix-code/ui'
+import type { DocsStore, FilesPort, PageStore, WebPages } from '@localix-code/ui'
 import { docsWindow, preferences, setPageWorkStop, terminalShot } from '@localix-code/ui'
 
 import { windowPages } from './hands/window-hands.ts'
 import type { PageProbes } from './platform/port.ts'
 import type { MachineWindow } from './window-server.ts'
-import { appTools } from './spot/app-tool.ts'
 
 /** What the window is drawn from: its store, its documents, and how it acts. */
 interface Drawn {
@@ -47,25 +45,17 @@ function folderOf(store: PageStore, chat: string): string | null {
 export function agentWindow(
   { store, docs, files, act }: Drawn,
   own: { readonly pages: WebPages; readonly probes: PageProbes } | null,
-  wing: WingPort | null = null,
 ): AgentWindow {
   const pages = own === null ? null : windowPages({ docs, ...own })
-  const folder = (chat: string) => folderOf(store, chat)
-  const apps = wing === null ? null : appTools({ store, wing, folder })
-  const stops = pages === null ? NOTHING_SET : setPageWorkStop(pages.stop)
   return {
-    release: () => {
-      stops()
-      apps?.release()
-    },
-    ...(apps === null ? {} : { app: apps.tool }),
+    release: pages === null ? NOTHING_SET : setPageWorkStop(pages.stop),
     docs: docsWindow({
       docs,
       files,
       terminals: () => store.snapshot().view.terminals.list,
       relist: () => act({ type: 'term.list' }),
     }),
-    folder,
+    folder: (chat) => folderOf(store, chat),
     allowed: () => preferences().agentAccess,
     picture: terminalShot,
     ...(pages === null ? {} : { hands: pages.hands }),

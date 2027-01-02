@@ -1,0 +1,134 @@
+/*
+ * A call with an agent in its session, over the field (`voice/call-strip.tsx`): that it is on, the voice and the clock, and its buttons. The end is the one
+ * thing in colour.
+ */
+.lx-call {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  position: relative;
+}
+
+/* Over the field, across the composer. */
+.lx-call-strip {
+  overflow: hidden;
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+  border-block-end: 1px solid var(--lx-line-soft);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.lx-call-strip > .lx-call-says {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: 0;
+}
+
+/* The voice as a light from under it, as high as it is loud: seen from the corner of the eye. */
+.lx-call::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    75% 100% at 50% 112%,
+    color-mix(in oklab, var(--lx-ok) 42%, transparent),
+    color-mix(in oklab, var(--lx-ok) 12%, transparent) 55%,
+    transparent 78%
+  );
+  opacity: calc(0.22 + 0.78 * var(--lx-loud-0, 0));
+  transform: scaleY(calc(0.55 + 0.45 * var(--lx-loud-0, 0)));
+  transform-origin: bottom;
+  transition:
+    opacity var(--lx-duration-item) var(--lx-ease-soft),
+    transform var(--lx-duration-item) var(--lx-ease-soft);
+  pointer-events: none;
+}
+
+/* Over the light, which is drawn before them. */
+.lx-call > * {
+  position: relative;
+}
+
+/* Nobody is heard: there is no light. */
+.lx-call:not([data-phase='listens'])::before {
+  opacity: 0;
+}
+
+.lx-call-says {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+  min-width: 0;
+  padding: var(--lx-space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.lx-call-line {
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.lx-call-strip .lx-call-line {
+  -webkit-line-clamp: 1;
+}
+
+.lx-call-under {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-space-4);
+  white-space: nowrap;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-call-under > .lx-voice-bars {
+  height: var(--lx-space-4);
+  color: var(--lx-ok);
+}
+
+.lx-call .lx-call-under .lx-voice-bars > .lx-icon {
+  display: none;
+}
+
+.lx-call-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The microphone is shut: nothing moves. */
+.lx-call:not([data-phase='listens']) .lx-voice-bars > i {
+  --lx-loud: 0;
+}
+
+.lx-call[data-phase='held'] .lx-voice-bars,
+.lx-call[data-phase='held'] .lx-call-line {
+  color: var(--lx-fg-soft);
+}
+
+.lx-call[data-phase='speaks'] .lx-voice-bars > i {
+  animation: lx-voice-swell var(--lx-loop-hint) var(--lx-ease-soft) infinite;
+}
+
+.lx-call[data-phase='works'] .lx-voice-bars > i {
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
+}
+
+/* The handset lies down. */
+.lx-call-end {
+  color: var(--lx-error);
+}
+
+.lx-call-end > .lx-icon {
+  rotate: 135deg;
+}

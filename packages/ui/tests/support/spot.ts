@@ -1,5 +1,5 @@
 /**
- * What the tests of the window over other apps stand on: a place in an app, a machine that makes the
+ * What the tests of the window over other apps stand on: a machine that makes the
  * sessions it is asked for, and a shell that writes down what it is told.
  */
 import type { Intent, SessionRow, SessionView } from '@localix-code/contracts'
@@ -8,7 +8,14 @@ import { EMPTY_STATE } from '@localix-code/view'
 
 import { createDrafts } from '../../src/page/drafts.ts'
 import type { PageStore } from '../../src/page/store.ts'
-import type { Look, SpotNow, SpotPort, SpotPut, SpotTold } from '../../src/spot/spot-port.ts'
+import type { SpotTalk } from '../../src/small-window/spot/spot-talk.ts'
+import type {
+  SpotNow,
+  SpotOpened,
+  SpotOpens,
+  SpotPort,
+  SpotTold,
+} from '../../src/small-window/spot/spot-port.ts'
 
 export const NOW: SpotNow = {
   session: null,
@@ -26,30 +33,14 @@ const MODEL = {
   value: 'codex/large',
   choices: { groups: [] },
 }
-export const LOOK: Look = {
-  text: 'teh cat',
-  window: 'w1',
-  spot: {
-    app: { id: 'com.apple.mail', name: 'Mail' },
-    window: { title: 'Cats', file: null, address: null },
-    path: [{ part: 'text', name: 'Message', value: 'teh cat', can: ['write'] }],
-    chosen: { text: '', editable: true, files: [], rows: 0 },
-    fields: 1,
-  },
-}
-
-/** The window opened over a place, by the shortcut where nothing else is said. */
+/** The window opened over an app, by the shortcut where nothing else is said. */
 export const opened = (
-  look: Look = LOOK,
-  desk = 1,
-  from: number | null = null,
-  asked = true,
+  opening = 1,
+  by: SpotOpened['by'] = 'called',
 ): Extract<SpotTold, { kind: 'opened' }> => ({
   kind: 'opened',
-  desk,
-  from,
-  asked,
-  look,
+  opening,
+  by,
   now: NOW,
 })
 
@@ -99,6 +90,7 @@ export function machine() {
     host: {
       post: (intent: Intent) => posted.push(intent),
       signal: () => undefined,
+      listen: () => () => undefined,
       readDraft: drafts.read,
       writeDraft: drafts.write,
       followDrafts: drafts.follow,
@@ -137,15 +129,12 @@ export function machine() {
   }
 }
 
-/** `again`: what the shell sees as it looks again; `goes`: where it is once an app is opened by its name. */
-export function shell(
-  again: () => Look | null = () => null,
-  goes: (app: string) => { readonly desk: number; readonly look: Look } = () => ({
-    desk: 9,
-    look: LOOK,
-  }),
-  puts: () => SpotPut = () => ({ kind: 'done' }),
-) {
+const OPENS: { readonly [K in SpotOpens]: string } = {
+  pointed: 'open to look',
+  along: 'open unasked',
+}
+
+export function shell() {
   const called: string[] = []
   let heard: ((told: SpotTold) => void) | null = null
   const port: SpotPort = {
@@ -153,47 +142,27 @@ export function shell(
       heard = hears
       return () => undefined
     },
-    around: () => {
-      called.push('around')
-      return Promise.resolve({ before: 'Do you like it?', after: '', page: '' })
-    },
-    again: (desk, any) => {
-      called.push(`again ${desk}${any ? ' any' : ''}`)
-      return Promise.resolve(again())
-    },
-    icon: () => Promise.resolve('data:image/png;base64,aGk='),
-    commands: () => Promise.resolve([]),
-    files: () => Promise.resolve(['prices.md']),
-    shot: () => Promise.resolve({ kind: 'shot', mime: 'image/jpeg', data: 'aGk=' }),
-    put: (_desk, text, how) => {
-      called.push(`put ${how} ${text}`)
-      return Promise.resolve(puts())
-    },
-    size: () => undefined,
-    open: (from, asked) => void called.push(`open ${from}${asked ? '' : ' unasked'}`),
-    go: (app, quiet) => {
-      called.push(`go ${app}${quiet ? ' quiet' : ''}`)
-      return Promise.resolve(goes(app))
-    },
-    where: (desk) => {
-      called.push(`where ${desk}`)
-      return Promise.resolve(goes('').look)
-    },
-    drag: () => void called.push('drag'),
-    leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
-    release: (desk) => void called.push(`release ${desk}`),
-    bring: (desk) => void called.push(`bring ${desk}`),
+    stands: () => undefined,
+    open: (how) => void called.push(OPENS[how]),
+    parts: () => undefined,
+    leave: (_opening, how) => void called.push(how),
     home: (session, folder, front) =>
       void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),
-    allow: () => undefined,
     voices: () => undefined,
-    keep: () => Promise.resolve({ file: '/w/shop/ideas/2026-12/27-a.md', again: false }),
-    unkeep: (file) => void called.push(`unkeep ${file}`),
     warn: (text) => void called.push(`warn ${text}`),
   }
   return { port, called, tell: (told: SpotTold) => heard?.(told) }
 }
 
-export const turns = async () => {
+const turns = async () => {
   for (let at = 0; at < 6; at += 1) await Promise.resolve()
+}
+
+/** The person's own words go from the window. */
+export async function says(talk: SpotTalk, words = 'What is it?'): Promise<void> {
+  const { session } = talk.state()
+  if (session === null) throw new Error('the window has no session')
+  const parts = [{ kind: 'text', text: words }] as const
+  talk.post({ type: 'prompt', session, key: 'k' as never, parts })
+  await turns()
 }

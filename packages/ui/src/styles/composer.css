@@ -136,9 +136,14 @@
   height: 100%;
 }
 
-/* Inside a selection it is selected with the words round it. */
-.lx-in-text[data-picked] .lx-chip {
+/* Inside a selection it is selected with the words round it, in one even stretch with them and for as
+   long as they are, while the field has the keys: the system would paint its name alone, over this. */
+.lx-composer-input:focus .lx-in-text[data-picked] {
   background: var(--lx-selection);
+}
+
+.lx-in-text ::selection {
+  background: transparent;
 }
 
 /* Its × takes the place of its picture while it is pointed at; the keyboard has Backspace. */
@@ -217,6 +222,13 @@
   gap: var(--lx-space-1);
   min-width: 0;
   padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
+}
+
+/* The call and the microphone are as large as Send, which the check of a voice is too: one gives
+   way to another in the same place, and the line keeps its height. */
+.lx-composer-foot > .lx-icon-button-md {
+  width: var(--lx-send-size, var(--lx-control-md));
+  height: var(--lx-send-size, var(--lx-control-md));
 }
 
 .lx-pickers {

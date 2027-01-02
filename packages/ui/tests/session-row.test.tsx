@@ -54,7 +54,6 @@ async function drawn(
   options?: {
     readonly showFolder?: boolean
     readonly work?: { readonly on: boolean }
-    readonly picture?: string
   },
 ) {
   const node = document.createElement('ul')
@@ -66,7 +65,6 @@ async function drawn(
         row={shown}
         now={0}
         svg={null}
-        picture={options?.picture ?? null}
         open={() => undefined}
         showFolder={options?.showFolder ?? true}
         manage={manage}
@@ -105,17 +103,6 @@ test('a chat leads with its agent’s mark whatever its turn does; how it stands
   expect(running.querySelector('.lx-row-state [aria-label="Working"]')).not.toBeNull()
   const side = await drawn(row('running'), undefined, { work: { on: false } })
   expect(side.querySelector('.lx-row-state [aria-label="Working"]')).not.toBeNull()
-})
-
-test('a session asked from an app leads with the app, by its picture or its first letter', async () => {
-  const mail = { ...row('waiting'), app: { id: 'com.apple.mail', name: 'Mail' } }
-  const pictured = await drawn(mail, undefined, { picture: 'iVBORw0KGgo=' })
-  const picture = pictured.querySelector('.lx-row-lead img')
-  expect(picture?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
-  expect(picture?.getAttribute('alt')).toBe('Mail')
-  expect(pictured.querySelector('.lx-row-state[aria-label="Waiting on you"]')).not.toBeNull()
-  const plain = await drawn(mail)
-  expect(plain.querySelector('.lx-row-lead [aria-label="Mail"]')?.textContent).toBe('M')
 })
 
 test('a row with no hands has no menu and no field', async () => {

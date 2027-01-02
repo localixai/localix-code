@@ -9,7 +9,7 @@
  */
 import type { Intent, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
-import type { PageActions, Product } from '@localix-code/runtime'
+import type { PageActions } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type {
   Carry,
@@ -19,7 +19,6 @@ import type {
   RoutePort,
   PageStore,
   WebPages,
-  WingPort,
   WorkspaceAsks,
 } from '@localix-code/ui'
 import {
@@ -68,8 +67,6 @@ export interface WindowAt {
 export interface MachineWay {
   /** A new connection to the machine at each attempt. */
   readonly connect: Reaching
-  /** The product the window is (`MachineHostDeps`). */
-  readonly product?: Product
   /** Makes ready what the next connection starts from; none, nothing is. */
   readonly prepare?: () => Promise<void>
   /** The machine is reached through the relay, not on this computer. */
@@ -118,8 +115,6 @@ export interface MachineWindowDeps extends MachineWay {
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
   readonly quiet?: true
-  /** Localix Wing beside the window of this computer: its chats' agents reach the person's apps. */
-  readonly wing?: WingPort | null
   /** The window is not the workspace's but the one over another app (`spot/spot-window.ts`): its chats
    *  are served by the workspace's, and its chips point at screens of its own. */
   readonly instead?: {
@@ -208,7 +203,6 @@ function openMachineClient(
       post: at.post,
       copy: (text) => navigator.clipboard.writeText(text),
       version: APP_VERSION,
-      ...(deps.product ? { product: deps.product } : {}),
       log: consoleLog,
       workspace: { folder: deps.at.folder, ask: at.asks.ask },
       ...(deps.walk ? { openFolder: () => at.walk.open() } : {}),
@@ -301,7 +295,6 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     const window = agentWindow(
       { store, docs: live.docs, files: () => readers.files, act: (intent) => intents.act(intent) },
       pages && deps.probes && deps.hands ? { pages, probes: deps.probes } : null,
-      deps.wing ?? null,
     )
     releases.push(window.release)
     return window

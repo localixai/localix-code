@@ -16,12 +16,11 @@ import {
 } from 'react'
 
 import { useHost } from '../host.tsx'
-import { useSlots } from '../slots.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
 import type { Dictation } from '../voice/dictation.ts'
-import { useHearsStop } from '../voice/stop-ear.ts'
+import { useHeardNow } from '../voice/stop-ear.ts'
 import type { Chip } from './field/chips.ts'
 import { chipsOf, placeOf } from './field/chips.ts'
 import type { SpokenWords } from './field/field-chips.tsx'
@@ -40,7 +39,8 @@ const PLACEHOLDERS = {
   short: 'Ask anything',
   reply: 'Reply…',
   queue: 'Type to queue…',
-  stop: 'Type to queue, or say “stop”',
+  stop: 'Type to queue, or just speak',
+  hush: 'Reply, or just speak',
 } as const
 
 /** The field's placeholder: a new chat's (`short` on a phone and in a panel too narrow for the
@@ -49,10 +49,12 @@ export function placeholderOf(at: {
   readonly busy: boolean
   readonly underWay: boolean
   readonly short?: boolean
-  /** The microphone is open for that one word (`voice/stop-ear.ts`). */
-  readonly hearsStop?: boolean
+  /** What is heard of the person meanwhile (`voice/stop-ear.ts`); null, nobody listens. */
+  readonly heard?: string | null
 }): string {
-  if (at.hearsStop === true) return PLACEHOLDERS.stop
+  // Its answer is being read aloud where it is not at work.
+  if (typeof at.heard === 'string')
+    return at.heard !== '' ? at.heard : at.busy ? PLACEHOLDERS.stop : PLACEHOLDERS.hush
   if (at.busy) return PLACEHOLDERS.queue
   if (at.underWay) return PLACEHOLDERS.reply
   return at.short === true ? PLACEHOLDERS.short : PLACEHOLDERS.new
@@ -89,17 +91,13 @@ const useVoiceAsks = (dictation: Dictation): string | undefined =>
 /** How the field shows itself now; the same object while nothing of it changed. */
 function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): FieldFace {
   const { c, commands, activeId, underWay } = props
-  const asks = useSlots().small?.asks
   const listed = c.suggest.open !== null
   const { busy } = c
   const asking = useVoiceAsks(c.voice.dictation)
-  const hearsStop = useHearsStop(c.id)
+  const heard = useHeardNow(c.id)
   return useMemo(
     () => ({
-      placeholder:
-        asking ??
-        (hearsStop ? undefined : asks) ??
-        placeholderOf({ busy, underWay, short, hearsStop }),
+      placeholder: asking ?? placeholderOf({ busy, underWay, short, heard }),
       commands,
       attributes: {
         class: 'lx-composer-input',
@@ -114,7 +112,7 @@ function useFace(props: ComposerFieldProps, short: boolean, phone: boolean): Fie
         ...(activeId === undefined ? {} : { 'aria-activedescendant': activeId }),
       },
     }),
-    [asking, hearsStop, busy, underWay, asks, short, phone, commands, listed, activeId],
+    [asking, heard, busy, underWay, short, phone, commands, listed, activeId],
   )
 }
 

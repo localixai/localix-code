@@ -8,10 +8,12 @@ import type { CSSProperties } from 'react'
 
 import type { IconName } from '../lib/icon-names.ts'
 
-/** A glyph the editor has none for, drawn in the same line on the same grid: Localix Wing's, the
- *  mark of its icon. One path each. */
+/** A glyph the editor has none for, drawn in the same line on the same grid: a voice's wave, which begins a call, a telephone's handset, which lies down to end it, and a pause. One
+ *  path each. */
 const DRAWN = {
-  wing: 'M14.5 6.7V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2H6M7.7 8.6h4.8a2 2 0 0 1 2 2v2.9h-2.3a4.5 4.5 0 0 1-4.5-4.5z',
+  call: 'M5.9 2.5H3.6a1.1 1.1 0 0 0-1.1 1.2 10.9 10.9 0 0 0 9.8 9.8 1.1 1.1 0 0 0 1.2-1.1v-2.3a1 1 0 0 0-.8-1l-1.9-.4a1 1 0 0 0-1 .3l-.8 1a8.6 8.6 0 0 1-3-3l1-.8a1 1 0 0 0 .3-1l-.4-1.9a1 1 0 0 0-1-.8z',
+  pause: 'M5.5 3.5v9M10.5 3.5v9',
+  wave: 'M2.4 7.6v.8M5.2 5.8v4.4M8 2.5v11M10.8 5.8v4.4M13.6 7.6v.8',
 } as const
 
 /** Ours → the codicon's name (`codicon-<name>`). */
@@ -86,6 +88,8 @@ const CODICONS: { readonly [N in Exclude<IconName, keyof typeof DRAWN>]: string 
   branch: 'git-branch',
   pulse: 'pulse',
   mic: 'mic',
+  sound: 'unmute',
+  silent: 'mute',
   server: 'server',
   phone: 'device-mobile',
   computer: 'device-desktop',
@@ -100,6 +104,7 @@ const CODICONS: { readonly [N in Exclude<IconName, keyof typeof DRAWN>]: string 
   keyboard: 'keyboard',
   'stop-round': 'stop-circle',
   play: 'play',
+  'small-window': 'multiple-windows',
 }
 
 export interface IconProps {

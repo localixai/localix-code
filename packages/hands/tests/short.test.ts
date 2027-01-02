@@ -79,8 +79,8 @@ describe('stepOf', () => {
   test('what is wrong says how the step is written', () => {
     expect(() => stepOf('fill e4')).toThrow('fill: e4 has no text: fill [TAB] REF TEXT [REF TEXT]…')
     expect(() => stepOf('press Enter --wait')).toThrow('press: no option `--wait`')
-    expect(() => stepOf('press safari Enter', { prefix: '', names: ['app', 'system'] })).toThrow(
-      'press: `safari` is no key and none of the tabs, which are app and system',
+    expect(() => stepOf('press submit Enter')).toThrow(
+      'press: `submit` is no key and none of the tabs',
     )
     expect(stepOf('press down enter')).toEqual({ action: 'interact', keys: ['down', 'enter'] })
     expect(() => stepOf('wait ready --ms soon')).toThrow('`--ms` takes a number, not `soon`')
@@ -93,61 +93,24 @@ describe('stepOf', () => {
   })
 })
 
-const corner = (line: string) => stepOf(line, { prefix: '', names: ['app', 'system'] })
-
-describe('a step in the apps of a Mac', () => {
-  test('an app of several words is a tab, the longest name that fits before a shorter one', () => {
-    const names = ['app', 'system', 'Activity Monitor', 'System Settings', 'System Settings Helper']
-    const step = (line: string) => stepOf(line, { prefix: '', names })
-    const click = { action: 'interact', tab: 'Activity Monitor', click: 'CPU' }
-    expect(step('click Activity Monitor CPU')).toEqual(click)
-    expect(step("click 'activity monitor' CPU")).toEqual({ ...click, tab: 'activity monitor' })
-    expect(step('hover Activity Monitor at 10,20')).toEqual({
-      action: 'interact',
-      tab: 'Activity Monitor',
-      hover: 'at 10,20',
-    })
-    expect(step('click System Settings General')['tab']).toBe('System Settings')
-    expect(step('click System Settings Helper General')['tab']).toBe('System Settings Helper')
-    expect(step('click system Clock')).toEqual({
-      action: 'interact',
-      tab: 'system',
-      click: 'Clock',
-    })
-    expect(step('read System Settings')).toEqual({ action: 'interact', tab: 'System Settings' })
-    // What it is to press is not said: the menu bar is not meant by half of a name.
-    expect(() => step('click System Settings')).toThrow('click: needs more')
-    expect(step('wait -- Activity Monitor')).toEqual({
-      action: 'interact',
-      wait_for: 'Activity Monitor',
-    })
-  })
-
-  test('a corner of the screen is one place', () => {
-    expect(corner('hover system bottom right')['hover']).toBe('bottom right')
-    expect(corner('hover system bottom')['hover']).toBe('bottom')
-    expect(corner('hover app bottom right')['hover']).toEqual(['bottom', 'right'])
-  })
-})
-
 describe('a step under a prefix', () => {
   test('takes a tab keyed with it first, and a bare key too, to be refused by name', () => {
-    expect(stepOf('wait c:w3 ready', { prefix: 'c:' })).toEqual({
+    expect(stepOf('wait c:w3 ready', 'c:')).toEqual({
       action: 'interact',
       tab: 'c:w3',
       wait_for: 'ready',
     })
-    expect(stepOf('click c:w1 e6', { prefix: 'c:' })).toEqual({
+    expect(stepOf('click c:w1 e6', 'c:')).toEqual({
       action: 'interact',
       tab: 'c:w1',
       click: 'e6',
     })
-    expect(stepOf('click w1 e6', { prefix: 'c:' })).toEqual({
+    expect(stepOf('click w1 e6', 'c:')).toEqual({
       action: 'interact',
       tab: 'w1',
       click: 'e6',
     })
-    expect(stepOf('wait c:w3', { prefix: 'c:' })).toEqual({ action: 'interact', wait_for: 'c:w3' })
+    expect(stepOf('wait c:w3', 'c:')).toEqual({ action: 'interact', wait_for: 'c:w3' })
   })
 
   test('with none, a prefixed word is no tab', () => {

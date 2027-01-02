@@ -12,7 +12,7 @@
 import { SettingsNotice } from '@localix-code/ui-kit'
 import { useState } from 'react'
 
-import { Group, Row, SwitchRow } from '../home/daemon-rows.tsx'
+import { Group, Row, SwitchRow } from '../controls/setting-rows.tsx'
 import { NeedsAccount } from '../home/needs-account.tsx'
 import { useSignInPage } from '../home/sign-in-page.ts'
 import { PhoneOpen } from './phone-open.tsx'

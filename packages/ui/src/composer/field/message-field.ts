@@ -54,6 +54,8 @@ export interface MessageField {
    *  change puts the file `arrived` in the place it was awaited in. */
   readonly show: (message: Draft, caret?: number, arrived?: string) => void
   readonly caret: () => { readonly from: number; readonly to: number }
+  /** What is chosen in it is chosen no more: the caret stands where that ended. */
+  readonly letGo: () => void
   /** Where the file `id` is awaited; null when it is not. */
   readonly awaitedAt: (id: string) => number | null
   readonly expect: (ids: readonly string[]) => void
@@ -114,8 +116,11 @@ function pick(view: EditorView): void {
 const standsOther = (update: ViewUpdate): boolean => {
   const [was, is] = [chipsOf(update.startState), chipsOf(update.state)]
   const [went, goes] = [awaitedIn(update.startState), awaitedIn(update.state)]
+  const [spoke, speaks] = [spokenIn(update.startState), spokenIn(update.state)]
   return (
-    spokenIn(update.startState)?.key !== spokenIn(update.state)?.key ||
+    spoke?.key !== speaks?.key ||
+    // What came before a voice's words from another window: they start with a space now.
+    spoke?.at !== speaks?.at ||
     was.length !== is.length ||
     went.length !== goes.length ||
     is.some((chip, at) => chip !== was[at]) ||
@@ -235,6 +240,7 @@ export function openField(args: {
   return {
     ...seatOf(view),
     caret: () => view.state.selection.main,
+    letGo: () => view.dispatch({ selection: { anchor: view.state.selection.main.to } }),
     awaitedAt: (id) => awaitedIn(view.state).find((file) => file.id === id)?.at ?? null,
     expect: (ids) => {
       const now = awaitedIn(view.state)

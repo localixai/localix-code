@@ -1,0 +1,125 @@
+/**
+ * The rows of Settings and of every panel that is laid out as it is, on the ui's one settings row (`.lx-setting`, the
+ * model's settings use it too): a group of rows, the kit's settings section (`SettingsSection`: no card, its title over a
+ * hairline, rows divided by hairlines), with an optional title and words under it; a row that opens something (its name, its
+ * value soft on the right, a chevron); a row that is a switch (the ui's one switch, `SwitchMark`); a row that only says a fact.
+ * One line per thing, no mark per row, the detail one step away. A page inside a panel is `home/panel-page.tsx`.
+ */
+import { SettingsSection } from '@localix-code/ui-kit'
+import type { ReactNode } from 'react'
+
+import { SwitchMark } from './switch.tsx'
+import { Icon } from '../icons/icon.tsx'
+import { feelTouch } from '../lib/feel.ts'
+
+export function Group(props: {
+  readonly head?: ReactNode
+  /** What the group is for, under its title. */
+  readonly note?: ReactNode
+  /** What stands beside its title, on the right (a search over its rows). */
+  readonly actions?: ReactNode
+  readonly children: ReactNode
+}) {
+  return (
+    <SettingsSection
+      {...(props.head === undefined ? {} : { title: props.head })}
+      {...(props.note === undefined ? {} : { description: props.note })}
+      {...(props.actions === undefined ? {} : { actions: props.actions })}
+    >
+      {props.children}
+    </SettingsSection>
+  )
+}
+
+/** A row's name, and under it its softer words where it has them. */
+export function Words(props: { readonly name: string; readonly detail: string | undefined }) {
+  return props.detail === undefined ? (
+    <span className="lx-setting-name">{props.name}</span>
+  ) : (
+    <span className="lx-setting-name lx-setting-stack">
+      <span className="lx-setting-line">{props.name}</span>
+      <span className="lx-setting-detail">{props.detail}</span>
+    </span>
+  )
+}
+
+/** A row that opens something: the whole line is the button. `detail` is a second, softer line
+ *  under its name; `lead` stands before the name (a machine's status dot). */
+export function Row(props: {
+  readonly name: string
+  readonly value?: string
+  readonly detail?: string
+  readonly lead?: ReactNode
+  /** Steps back in soft ink (e.g. an offline computer). */
+  readonly faint?: boolean
+  /** It removes or ends something: its name in the error tone, alone, with no chevron. */
+  readonly danger?: boolean
+  /** It does something here and now (Stop), rather than leading on: no chevron. */
+  readonly act?: boolean
+  readonly open: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="lx-setting"
+      data-danger={props.danger ? '' : undefined}
+      data-faint={props.faint ? '' : undefined}
+      data-two={props.detail === undefined ? undefined : true}
+      onClick={props.open}
+    >
+      {props.lead ?? null}
+      <Words name={props.name} detail={props.detail} />
+      {props.value ? (
+        <span className="lx-setting-value" title={props.value}>
+          {props.value}
+        </span>
+      ) : null}
+      {props.danger || props.act ? null : (
+        <Icon name="chevron-right" className="lx-setting-chevron" />
+      )}
+    </button>
+  )
+}
+
+/** A row that is a switch: the whole line toggles it. */
+export function SwitchRow(props: {
+  readonly name: string
+  /** What it does, under its name. */
+  readonly detail?: string
+  readonly on: boolean
+  readonly toggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={props.on}
+      className="lx-setting"
+      data-two={props.detail === undefined ? undefined : true}
+      onClick={() => {
+        feelTouch('toggle')
+        props.toggle()
+      }}
+    >
+      <Words name={props.name} detail={props.detail} />
+      <SwitchMark on={props.on} />
+    </button>
+  )
+}
+
+/** A row that only says a fact: its name and its value, nothing to press. */
+export function FactRow(props: {
+  readonly name: string
+  readonly value: string
+  /** What the fact is, under its name. */
+  readonly detail?: string
+}) {
+  return (
+    <div className="lx-setting" data-two={props.detail === undefined ? undefined : true}>
+      <Words name={props.name} detail={props.detail} />
+      <span className="lx-setting-value lx-dfact" title={props.value}>
+        {props.value}
+      </span>
+    </div>
+  )
+}

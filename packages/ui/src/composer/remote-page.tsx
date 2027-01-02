@@ -8,7 +8,7 @@
  * the one intent the settings section does; there is no third copy. A device that reached the
  * computer from afar has neither row nor page.
  */
-import { askSettingsFor } from '../home/settings-at.ts'
+import { askSettingsFor } from '../workspace/settings-at.ts'
 import { useShowThisComputer } from '../home/history.tsx'
 import type { RemoteAccess } from '../machines/remote-access.tsx'
 import { REMOTE_WORDS } from '../machines/remote-access.tsx'

@@ -3,7 +3,7 @@
  * needs before anything uses it, so a page that broke the probe, or a probe of another version,
  * is an error that says so, never a value taken on trust.
  */
-import type { Control } from './controls.ts'
+import type { Control } from './control.ts'
 import type { Acted, Snapshot, Sought, Stand } from './page.ts'
 import type { PageText } from './reading.ts'
 
@@ -32,24 +32,21 @@ function control(value: unknown): Control {
     ref: str(value, 'ref'),
     role: str(value, 'role'),
     name: str(value, 'name'),
-    ...(typeof value['says'] === 'string' ? { says: value['says'] } : {}),
     ...(value['dialog'] === true ? { dialog: true } : {}),
-    ...(value['loose'] === true ? { loose: true } : {}),
-    ...(value['leads'] === true ? { leads: true } : {}),
     ...(value['away'] === true ? { away: true } : {}),
+    ...(value['holds'] === true ? { holds: true } : {}),
     ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
     ...(typeof value['to'] === 'string' ? { to: value['to'] } : {}),
   }
 }
 
 /** The `act` call's value: what a dropdown the page drew itself is, when the act was a choice in
- *  one; and what there is to say of an act that was done. */
+ *  one. */
 export function readActed(value: unknown): Acted {
   if (!isObject(value)) return {}
-  const { drawn, adds } = value
-  const told = typeof adds === 'string' ? { adds } : {}
-  if (!isObject(drawn)) return told
-  return { ...told, drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
+  const { drawn } = value
+  if (!isObject(drawn)) return {}
+  return { drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
 }
 
 /** The `scroll` call's value: where the pane stands now, in screens of it. */

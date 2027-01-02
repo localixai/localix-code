@@ -7,17 +7,7 @@ use std::path::Path;
 
 fn main() -> Result<(), String> {
     tauri_build::build();
-    swift();
     needs()
-}
-
-/// What an app with a Swift part (`plugins/desk`) is linked with, which a dependency's build cannot say for it: Swift's
-/// own libraries are the system's, and its tasks are there from macOS 12 on.
-fn swift() {
-    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|system| system == "macos") {
-        println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
-        println!("cargo:rustc-link-arg=-Wl,-weak-lswift_Concurrency");
-    }
 }
 
 /// `localixd_needs.rs` in `OUT_DIR`: `Version(major, minor, patch)` of the SDK's version.

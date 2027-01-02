@@ -71,6 +71,36 @@
   text-wrap: balance;
 }
 
+/* The one setting a step has, as wide as its words. */
+.lx-welcome-places {
+  width: 100%;
+  max-width: 26rem;
+  margin-block-start: var(--lx-space-5);
+}
+
+.lx-welcome-places > .lx-modes {
+  justify-content: center;
+}
+
+.lx-welcome-switch {
+  width: 100%;
+  max-width: 20rem;
+  margin-block-start: var(--lx-space-4);
+}
+
+/* A page of somebody else's, named in a line of small words. */
+.lx-model-by {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .lx-model-by:hover {
+    color: var(--lx-fg);
+  }
+}
+
 .lx-welcome-cards {
   --lx-fade: var(--lx-space-5);
   /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
@@ -197,6 +227,7 @@
    card's "You’re here", so it stands on the line its neighbours' links stand on. */
 @media (pointer: coarse) {
   .lx-welcome .lx-button,
+  .lx-welcome .lx-setting,
   .lx-welcome-offer {
     min-height: var(--lx-touch);
   }
@@ -225,6 +256,96 @@
   }
 }
 
+/* Over a window: one card for every step, so nothing around them moves; a phone's whole screen. */
+.lx-steps-card {
+  --lx-dialog-width: 52rem;
+  height: min(40rem, 100%);
+}
+
+.lx-steps-card > .lx-welcome {
+  border-radius: inherit;
+}
+
+.lx-dialog[data-phone]:has(> .lx-steps-card) {
+  padding: 0;
+}
+
+.lx-dialog[data-phone] > .lx-steps-card {
+  height: 100%;
+  max-height: none;
+  padding-block-start: var(--lx-safe-top);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A window as large as what it holds (the small window's) takes the step's own height: a list there has a height of its own. */
+.lx-spot-page .lx-steps-card {
+  height: auto;
+}
+
+.lx-spot-page .lx-languages-list {
+  flex: none;
+  height: 16rem;
+}
+
+/* The languages: the words and the search stand, the list alone goes under them. */
+.lx-welcome-body[data-step='languages'] {
+  overflow: hidden;
+}
+
+/* Steps that hold a list begin at one height, so the words stay put from one to the next. */
+.lx-welcome-body:is([data-step='agents'], [data-step='languages'], [data-step='models']) {
+  justify-content: flex-start;
+}
+
+.lx-languages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: min(100%, 28rem);
+  min-height: 0;
+  text-align: start;
+}
+
+.lx-languages-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-block: var(--lx-space-1);
+  overflow-y: auto;
+}
+
+.lx-languages-list > .lx-setting {
+  gap: var(--lx-space-3);
+}
+
+.lx-steps-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* In one line with the rows around it, which have no field of their own: a switch ends where their words do. */
+:is(.lx-steps-rows, .lx-voice-group) > .lx-setting {
+  padding-inline: 0;
+}
+
+:is(.lx-steps-rows, .lx-voice-group) > .lx-setting > .lx-switch {
+  margin-right: 0;
+}
+
+.lx-languages,
+.lx-welcome-body > .lx-voice-welcome {
+  margin-block-start: var(--lx-space-3);
+}
+
+.lx-steps-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+}
+
 /* The pictures: two sizes, by height, so every picture of a size is as tall as the others and
    its width follows its own shape; one look wherever a place draws one. */
 .lx-pic {
@@ -245,6 +366,12 @@
   width: auto;
   height: 3.75rem;
   color: var(--lx-fg-soft);
+}
+
+/* As large as what holds it, which is its frame. */
+.lx-pic-tile {
+  width: 100%;
+  height: 100%;
 }
 
 .lx-pic-frame,
@@ -271,7 +398,6 @@
 }
 
 .lx-pic-faint,
-.lx-pic-text,
 .lx-pic-code,
 .lx-pic-write {
   stroke: currentColor;
@@ -281,11 +407,6 @@
 .lx-pic-faint {
   stroke-width: 1;
   opacity: 0.25;
-}
-
-.lx-pic-text {
-  stroke-width: 3;
-  opacity: 0.18;
 }
 
 .lx-pic-code {
@@ -300,6 +421,10 @@
   transform-origin: left center;
 }
 
+.lx-pic-code[data-gone] {
+  opacity: 0;
+}
+
 .lx-pic-dot,
 .lx-pic-tool {
   fill: currentColor;
@@ -310,13 +435,38 @@
   fill: currentColor;
 }
 
+/* What stands on the black of the shelf and its card. */
+.lx-pic-on {
+  fill: none;
+  stroke: var(--lx-on-ink);
+  stroke-width: 1.5;
+}
+
+/* The same in a tile, where a ring would be a blot. */
+.lx-pic-full {
+  fill: var(--lx-on-ink);
+}
+
+/* The camera in the notch. */
+.lx-pic-lens {
+  fill: var(--lx-on-ink);
+  opacity: 0.5;
+}
+
+.lx-pic-said {
+  stroke: var(--lx-on-ink);
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.7;
+}
+
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */
 .lx-pic-live .lx-pic-frame {
   stroke-dasharray: 1;
   animation: lx-pic-draw 900ms var(--lx-ease-soft) both;
 }
 
-.lx-pic-live :is(.lx-pic-faint, .lx-pic-text, .lx-pic-code, .lx-pic-dot, .lx-pic-tool) {
+.lx-pic-live :is(.lx-pic-faint, .lx-pic-code, .lx-pic-dot, .lx-pic-tool) {
   animation: lx-fade 400ms 600ms both;
 }
 

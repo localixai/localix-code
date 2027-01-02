@@ -1,7 +1,7 @@
 /**
- * The tools of this computer's chats, as a server of the page's own over ACP: the window beside each chat
- * and the apps of the person's. One window of the app serves it to every chat of the machine, one started
- * on a phone too; another page of the app says that it is served there.
+ * The tool of this computer's chats, as a server of the page's own over ACP: the window beside each chat.
+ * One window of the app serves it to every chat of the machine, one started on a phone too; another page
+ * of the app says that it is served there.
  */
 import type {
   ChromeParts,
@@ -9,7 +9,6 @@ import type {
   PageClient,
   Toolbox,
   WindowDocs,
-  WindowTool,
 } from '@localix-code/runtime'
 import { chromeBrowser, daemonWindow } from '@localix-code/runtime'
 
@@ -23,9 +22,6 @@ export interface MachineWindow {
   readonly picture?: DaemonWindowParts['picture']
   /** The window's own pages a chat's agent drives (`DaemonWindowParts.hands`), where it has them. */
   readonly hands?: DaemonWindowParts['hands']
-  /** The tool for the apps of the person's in that chat (`spot/app-tool.ts`), read at each call; null, or
-   *  absent: there is none. */
-  readonly app?: (chat: string) => WindowTool | null
   /** The person's settings that offer their own Chrome to the agents (`chromeBrowser`), read at
    *  each call; absent where the window offers no Chrome (its machine is not this computer). */
   readonly chrome?: ChromeParts['access']
@@ -47,23 +43,9 @@ export const SERVED_ELSEWHERE = {
   tools: (): Toolbox => NO_TOOLS,
 }
 
-/** Each chat's tools with the one for the apps of the person's after the window's, while there is one. */
-const withApp =
-  (window: (chat: string) => Toolbox, app: MachineWindow['app']) =>
-  (chat: string): Toolbox => {
-    const own = window(chat)
-    const tool = app?.(chat) ?? null
-    if (tool === null) return own
-    return {
-      ...own,
-      list: () => [...own.list(), tool.info],
-      call: (name, input) => (name === tool.info.name ? tool.call(input) : own.call(name, input)),
-    }
-  }
-
 /** The window served to each chat's agent as a server of this client's own over ACP. */
 export function windowServer(served: MachineWindow, request: PageClient['request']) {
-  const window = daemonWindow({
+  const tools = daemonWindow({
     request,
     docs: served.docs,
     folder: served.folder,
@@ -72,5 +54,5 @@ export function windowServer(served: MachineWindow, request: PageClient['request
     ...(served.hands ? { hands: served.hands } : {}),
     ...(served.chrome ? { chrome: chromeBrowser({ request, access: served.chrome }) } : {}),
   })
-  return { server: WINDOW_SERVER, tools: withApp(window, served.app) }
+  return { server: WINDOW_SERVER, tools }
 }

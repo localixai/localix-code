@@ -3,7 +3,8 @@
  * batch. The scroll event of the move to the end can arrive after the next batch has made the
  * content taller; that is not the person scrolling up, so it must not let go of the end (the chat
  * used to open somewhere above its last message). Only a move up lets go. Given another width (a
- * phone folded), a chat read in its middle keeps the reader's row at the top.
+ * phone folded), a chat read in its middle keeps the reader's row at the top. What the person sends brings
+ * it back to its end.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -79,11 +80,11 @@ async function mount(start?: string, view = 400) {
   const chat = `chat-${(opened += 1)}`
   let follow: Follow | null = null
   let scroller: HTMLElement | null = null
-  const now = { start }
+  const now = { start, sent: undefined as string | undefined }
   function Probe() {
     const outer = useRef<HTMLDivElement>(null)
     const inner = useRef<HTMLDivElement>(null)
-    follow = useFollow(outer, inner, chat, { firstId: 'first', start: now.start })
+    follow = useFollow(outer, inner, chat, { firstId: 'first', ...now })
     return (
       <div
         ref={(node) => {
@@ -121,6 +122,12 @@ async function mount(start?: string, view = 400) {
       now.start = row
       await act(async () => root.render(<Probe />))
     },
+    /** A message of the person's own is shown at the end. */
+    sends: async (key: string) => {
+      now.sent = key
+      sizes.height += 100
+      await act(async () => root.render(<Probe />))
+    },
   }
 }
 
@@ -142,6 +149,54 @@ test('a move up lets go of the end, and the chat stays where the person reads', 
   await chat.grow(2000)
   expect(chat.node().scrollTop).toBe(100)
   expect(chat.follow().away).toBe(true)
+})
+
+for (const start of [undefined, 'r8'])
+  test(`a question taller than the field it takes the place of leaves ${start === undefined ? 'the chat at its end' : 'an answer at its beginning'}`, async () => {
+    const chat = await mount(start)
+    await chat.scrolled()
+    expect(chat.node().scrollTop).toBe(600)
+    // The field is gone before the question is there: the view is taller for a moment, and the browser brings the chat down to fit.
+    chat.sizes.view = 455
+    chat.node().scrollTop += 0
+    chat.sizes.view = 340
+    // The event of that is heard before the new size is.
+    await chat.scrolled()
+    await chat.grow(1000)
+    expect(chat.node().scrollTop).toBe(660)
+    // The person still lets go of it by a move of their own, in one step and right after.
+    chat.node().scrollTop = 300
+    await chat.scrolled()
+    await chat.grow(1200)
+    expect(chat.node().scrollTop).toBe(300)
+  })
+
+test('the person who scrolls up as that question comes is not brought back to the end', async () => {
+  const chat = await mount()
+  await chat.scrolled()
+  chat.sizes.view = 300
+  chat.node().dispatchEvent(new page.WheelEvent('wheel', { deltaY: -120 }) as unknown as Event)
+  chat.node().scrollTop = 480
+  await chat.scrolled()
+  await chat.grow(1000)
+  expect(chat.node().scrollTop).toBe(480)
+})
+
+test('a message sent from above brings the chat to its end, which is followed again', async () => {
+  const chat = await mount()
+  chat.node().scrollTop = 100
+  await chat.scrolled()
+  expect(chat.follow().away).toBe(true)
+  await chat.sends('m1')
+  expect(chat.node().scrollTop).toBe(700)
+  expect(chat.follow().away).toBe(false)
+  await chat.grow(2000)
+  expect(chat.node().scrollTop).toBe(1600)
+  // Read above again, it stays there: that message has brought it already.
+  chat.node().scrollTop = 300
+  await chat.scrolled()
+  await chat.sends('m1')
+  expect(chat.node().scrollTop).toBe(300)
 })
 
 test('a chat given another width keeps the row read at the top, at the same share of it', async () => {

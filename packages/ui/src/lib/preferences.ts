@@ -7,9 +7,12 @@
  * key of its own (`keptSetting`: the terminals' font, the shortcuts' chords, the Git list's mode)
  * is owned here too, so every window follows a change made in another one.
  */
+import type { VoiceSpeaker } from '@localix-code/contracts'
+import { VOICE_SPEAKERS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
-import { isLanguage } from '../wing/language.ts'
+import type { ShelfPlace } from './screen-edge.ts'
+import { SHELF_PLACES } from './screen-edge.ts'
 
 export const THEMES = ['system', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -57,11 +60,6 @@ type GlassLevel = (typeof GLASS_LEVELS)[number]
 export const TEXT_SIZES = ['small', 'default', 'large'] as const
 type TextSize = (typeof TEXT_SIZES)[number]
 
-/** How the person mostly speaks to their agents: by the keys, or aloud, hands free
- *  (`voice/hands-free.ts`). Everywhere there is a field with a microphone. */
-const TALKS_BY = ['keyboard', 'voice'] as const
-type TalksBy = (typeof TALKS_BY)[number]
-
 export interface Preferences {
   readonly theme: Theme
   readonly uiFont: UiFont
@@ -79,18 +77,17 @@ export interface Preferences {
    * localixd), offered as `browser: "chrome"`; off until chosen, and never without `agentAccess`.
    */
   readonly agentChrome: boolean
-  /** Whether Localix Wing, the window over other apps, is there
-   *  (`wing/wing-on.ts`), where the host has one; off until chosen. */
-  readonly wing: boolean
-  /** Folded, it leaves its button in the corner of the screen; else only what is at work shows there. */
-  readonly wingCorner: boolean
+  /** Whether the small window over other apps is there, where the host has one; null, nobody has chosen, and it is
+   *  (`small-window/switch.ts`). */
+  readonly smallWindow: boolean | null
+  /** Folded, its shelf is at the edge of the screen all the time; else only while something goes on or waits there. */
+  readonly smallCorner: boolean
+  /** The edge of the screen it is folded to. */
+  readonly smallEdge: ShelfPlace
   /** Its shortcuts work over an app in full screen too; else that app has them (a game). */
-  readonly wingFull: boolean
-  /** The language, by its tag, a text of another app is translated into: the one chosen last. */
-  readonly translateInto: string
-  /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
-  readonly keepIdeas: boolean
-  readonly talksBy: TalksBy
+  readonly smallFull: boolean
+  /** Who answers aloud on a call (`voice/aloud.ts`): silence is the call's own, by its button there. */
+  readonly answersBy: VoiceSpeaker
 }
 
 export const DEFAULTS: Preferences = {
@@ -104,12 +101,11 @@ export const DEFAULTS: Preferences = {
   haptics: true,
   agentAccess: true,
   agentChrome: false,
-  wing: false,
-  wingCorner: true,
-  wingFull: true,
-  translateInto: 'en',
-  keepIdeas: false,
-  talksBy: 'keyboard',
+  smallWindow: null,
+  smallCorner: true,
+  smallEdge: 'right',
+  smallFull: true,
+  answersBy: 'female',
 }
 
 const KEPT = 'lx-preferences'
@@ -183,6 +179,14 @@ function objectOf(raw: string | null): Readonly<Record<string, unknown>> {
   }
 }
 
+/** The small window's switch. Until 0.24 it was off until chosen, and its "off" was kept whoever had chosen it: that says
+ *  nothing by itself. */
+function smallWindowIn(kept: Readonly<Record<string, unknown>>): boolean | null {
+  const chosen = kept['smallWindow']
+  if (typeof chosen === 'boolean') return chosen
+  return kept['small'] === true ? true : null
+}
+
 /** The preferences kept as one JSON object; what is missing or unknown takes its default. */
 function decodePreferences(raw: string | null): Preferences {
   const kept = objectOf(raw)
@@ -199,14 +203,11 @@ function decodePreferences(raw: string | null): Preferences {
       typeof kept['agentAccess'] === 'boolean' ? kept['agentAccess'] : DEFAULTS.agentAccess,
     agentChrome:
       typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
-    wing: kept['wing'] === true,
-    wingCorner: kept['wingCorner'] !== false,
-    wingFull: kept['wingFull'] !== false,
-    translateInto: isLanguage(kept['translateInto'])
-      ? kept['translateInto']
-      : DEFAULTS.translateInto,
-    keepIdeas: kept['keepIdeas'] === true,
-    talksBy: known(kept['talksBy'], TALKS_BY, DEFAULTS.talksBy),
+    smallWindow: smallWindowIn(kept),
+    smallCorner: (kept['smallCorner'] ?? kept['wingCorner']) !== false,
+    smallEdge: known(kept['smallEdge'], SHELF_PLACES, DEFAULTS.smallEdge),
+    smallFull: (kept['smallFull'] ?? kept['wingFull']) !== false,
+    answersBy: known(kept['answersBy'], VOICE_SPEAKERS, DEFAULTS.answersBy),
   }
 }
 

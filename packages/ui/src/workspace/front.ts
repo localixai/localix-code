@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { showToast } from '../toast/store.ts'
-import { listensNext } from '../voice/hands-free.ts'
+import { callGoesOn } from '../voice/call.ts'
 import type { PageStore } from '../page/store.ts'
 import type { Placed } from './asked-terminals.ts'
 import { useAskedTerminals } from './asked-terminals.ts'
@@ -93,7 +93,7 @@ export function useFront(work: Work, route: Route, shut: () => void, docsOver = 
 
 /** Starts a new session: the new chat's route, its chat in front and the keys in its field. */
 export function startSession(store: PageStore, front: Pick<Front, 'showChat'>): void {
-  listensNext()
+  callGoesOn()
   store.host.navigate({ kind: 'home' })
   front.showChat()
   store.receive({ type: 'focus' })

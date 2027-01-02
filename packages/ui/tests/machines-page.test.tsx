@@ -12,7 +12,7 @@ import { createRoot } from 'react-dom/client'
 import type { Intent, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { askMachine, askSettings } from '../src/home/settings-at.ts'
+import { askMachine, askSettings } from '../src/workspace/settings-at.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'

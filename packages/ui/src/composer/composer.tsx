@@ -20,15 +20,15 @@ import { Icon } from '../icons/icon.tsx'
 import { AskLaterProvider } from './ask-later.ts'
 import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
-import { useHandsAsks } from '../spot/hands-ask.ts'
-import { HandsAsked } from '../spot/hands-asked.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
+import { useKeysHome } from './keys-home.ts'
 import { OfferedRow } from './offered-row.tsx'
 import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
+import { CallStrip } from '../voice/call-strip.tsx'
 import { useHandsFree } from '../voice/hands-free.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { VoiceAsked } from '../voice/voice-asked.tsx'
@@ -97,18 +97,15 @@ function useAskDefer(
   return { deferred: next, setDeferred }
 }
 
-/** What stands in the field's place: a question, one of the agent's hands in an app first, else what the chat has there; `waits`: a question
+/** What stands in the field's place: a question, else what the chat has there; `waits`: a question
  *  that is put off. The small window has no room for both, and gives the words back after. */
 function useStanding(
-  session: string,
-  { ask: asked, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
+  { ask, askCount = 0, instead }: Pick<ComposerProps, 'ask' | 'askCount' | 'instead'>,
   sent: number,
   /** The person is in the middle of a message, by the keys or aloud. */
   begun: boolean,
 ) {
   const { small } = useSlots()
-  const hands = useHandsAsks().get(session)
-  const ask = hands === undefined ? asked : <HandsAsked ask={hands} />
   const { deferred, setDeferred } = useAskDefer(askCount, sent, small === undefined && begun)
   const later = useCallback(() => setDeferred(true), [setDeferred])
   const isAsked = Boolean(ask) && !deferred
@@ -181,6 +178,47 @@ function Instead(props: {
   )
 }
 
+type Composing = ReturnType<typeof useComposer>
+
+/** What shows that somebody is heard: the light round the composer, and the call they are on. */
+const Heard = (props: Parameters<typeof VoiceEdge>[0] & Parameters<typeof CallStrip>[0]) => (
+  <>
+    <VoiceEdge voice={props.voice} place={props.place} />
+    <CallStrip
+      covered={props.covered}
+      busy={props.busy}
+      session={props.session}
+      voice={props.voice}
+    />
+  </>
+)
+
+/** What is said in it: the voice of its microphone, or of a call with its agent. */
+function useHeard(
+  { session, draft }: ComposerProps,
+  c: Composing,
+  { covered, place }: { readonly covered: boolean; readonly place: Element | null },
+) {
+  useVoiceAround(c.voice, covered, session.id)
+  const { id, items, turn } = session
+  const written = isWritten(c.draft)
+  const halted = turn.stopReason === 'cancelled'
+  const fresh = draft !== undefined
+  const known = session.open === 'live'
+  return useHandsFree({
+    ...c,
+    session: id,
+    fresh,
+    items,
+    known,
+    written,
+    covered,
+    place,
+    turn,
+    halted,
+  })
+}
+
 export function Composer(props: ComposerProps) {
   const { session, settings, harnesses, draft, folder, head, askCount = 0, instead } = props
   const { small } = useSlots()
@@ -194,19 +232,16 @@ export function Composer(props: ComposerProps) {
     openModel: () => setModelOpen(true),
   })
   const { stands, waits, later, review } = useStanding(
-    session.id,
     { ask: props.ask, askCount, instead },
     c.sent,
     isWritten(c.draft) || (c.voice.phase !== 'idle' && !c.voice.waits()),
   )
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
+  useKeysHome(c.field)
   const covered = Boolean(stands)
-  useVoiceAround(c.voice, covered)
-  const { id, items } = session
-  const written = isWritten(c.draft)
   const [place, setPlace] = useState<Element | null>(null)
-  const free = useHandsFree({ ...c, session: id, items, written, covered, place })
+  const free = useHeard(props, c, { covered, place })
   useComposerHandle({
     write,
     mention: c.mention,
@@ -221,7 +256,7 @@ export function Composer(props: ComposerProps) {
     return (
       <Instead head={head} later={later} place={setPlace}>
         <VoiceAnswerProvider value={free.setAsks}>{stands}</VoiceAnswerProvider>
-        <VoiceEdge voice={c.voice} place={place} />
+        <Heard covered={covered} busy={c.busy} session={session.id} voice={c.voice} place={place} />
         <VoiceAsked {...free} voice={c.voice} foot={small !== undefined} />
       </Instead>
     )
@@ -229,7 +264,7 @@ export function Composer(props: ComposerProps) {
   return (
     <div ref={setPlace} className="lx-composer">
       {head}
-      <VoiceEdge voice={c.voice} place={place} />
+      <Heard covered={covered} busy={c.busy} session={session.id} voice={c.voice} place={place} />
       {waits ? <AskWaitingStrip count={askCount} review={review} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
       <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />

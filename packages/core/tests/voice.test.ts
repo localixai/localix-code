@@ -97,7 +97,7 @@ describe('a voice', () => {
     told(driver, 'ended', { voice: 'd1', why: 'too-long' })
     driver.fail('_ai.localix/voice/finish', -32_600, 'it ended')
     expect(said(driver)).toEqual([
-      { at: 'heard', settled: 'Hi', open: 'all', level: 0.5 },
+      { at: 'heard', settled: 'Hi', open: 'all', level: 0.5, done: null },
       { at: 'ended', why: 'too-long' },
     ])
   })
@@ -133,7 +133,7 @@ describe('one voice at a time', () => {
     told(driver, 'heard', { voice: 'd2', settled: 'Hi', open: '', level: 0.5, language: 'en' })
     expect([said(driver), said(driver, 'w')]).toEqual([
       [],
-      [{ at: 'heard', settled: 'Hi', open: '', level: 0.5 }],
+      [{ at: 'heard', settled: 'Hi', open: '', level: 0.5, done: null }],
     ])
   })
 
@@ -213,5 +213,96 @@ describe('a page that goes away', () => {
     closes(driver)
     driver.answer('_ai.localix/voice/start', { voice: 'd1' })
     expect(went(driver)).toEqual(['start', 'cancel'])
+  })
+})
+
+const cancels = (driver: Driver) =>
+  driver
+    .sent()
+    .filter(({ method }) => method === '_ai.localix/voice/cancel')
+    .map(({ params }) => params)
+
+const MODEL = {
+  name: 'Nets',
+  maker: 'Makers',
+  license: 'MIT',
+  page: 'https://a.example/nets',
+}
+
+describe('a text said aloud', () => {
+  const SAY = {
+    type: 'voice.say',
+    id: 'a',
+    text: 'Done.',
+    speaker: 'female',
+    language: 'en',
+  } as const
+
+  test('what it is said with is told, brought and removed', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/voice/read', {
+      ...STATE,
+      speech: { size: 59, state: { at: 'absent' }, languages: ['en'], model: MODEL },
+      hears: { ...MODEL, page: 'javascript:alert(1)' },
+    })
+    expect(driver.replayed().voice?.speech).toEqual({
+      size: 59,
+      state: { at: 'absent' },
+      languages: ['en'],
+      model: MODEL,
+    })
+    // Its page becomes a link: one that is no address of the web is none.
+    expect(driver.replayed().voice?.hears).toBeNull()
+    driver.intent({ type: 'voice.speech', on: true })
+    driver.answer('_ai.localix/voice/speech', STATE)
+    expect(driver.replayed().voice?.speech).toBeNull()
+  })
+
+  test('its sound goes to the page that asked, then its end', () => {
+    const driver = new Driver().ready()
+    driver.intent(SAY)
+    driver.answer('_ai.localix/voice/say', { voice: 's-1' })
+    told(driver, 'spoke', { voice: 's-1', data: 'AAA=' })
+    told(driver, 'spoke', { voice: 's-0', data: 'BBA=' })
+    told(driver, 'spoken', { voice: 's-1', why: null })
+    told(driver, 'spoke', { voice: 's-1', data: 'CCA=' })
+    expect(said(driver, 'a')).toEqual([
+      { at: 'spoke', data: 'AAA=' },
+      { at: 'spoken', failed: false },
+    ])
+  })
+
+  test('one that broke off is told as that, and one its connection took with it is not', () => {
+    const driver = new Driver().ready()
+    driver.intent(SAY)
+    driver.answer('_ai.localix/voice/say', { voice: 's-1' })
+    told(driver, 'spoken', { voice: 's-1', why: 'broken' })
+    expect(said(driver, 'a')).toEqual([{ at: 'spoken', failed: true }])
+    driver.intent({ ...SAY, id: 'b' })
+    driver.answer('_ai.localix/voice/say', { voice: 's-2' })
+    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
+    expect(said(driver, 'b')).toEqual([{ at: 'spoken', failed: false }])
+  })
+
+  test('one let go before it had a name is ended as the name comes, and the next one stands', () => {
+    const driver = new Driver().ready()
+    driver.intent(SAY)
+    driver.intent({ type: 'voice.hush', id: 'a' })
+    driver.answer('_ai.localix/voice/say', { voice: 's-1' })
+    expect(cancels(driver)).toEqual([{ voice: 's-1' }])
+    driver.intent({ ...SAY, id: 'b' })
+    driver.answer('_ai.localix/voice/say', { voice: 's-2' })
+    driver.intent({ type: 'voice.hush', id: 'a' })
+    expect(cancels(driver)).toHaveLength(1)
+    driver.intent({ type: 'voice.hush', id: 'b' })
+    expect(cancels(driver).at(-1)).toEqual({ voice: 's-2' })
+    expect(said(driver, 'b')).toEqual([])
+  })
+
+  test('a refusal and an old localixd end it for its page', () => {
+    const driver = new Driver().ready()
+    driver.intent(SAY)
+    driver.fail('_ai.localix/voice/say', -32_600, 'nothing to speak with is here')
+    expect(said(driver, 'a')).toEqual([{ at: 'spoken', failed: true }])
   })
 })

@@ -32,7 +32,9 @@ export function usePause(
       )
     }
     const hears = () => {
-      utterance.heard(textOf(dictation.now().words), Date.now())
+      const { words, done } = dictation.now()
+      utterance.heard(textOf(words), Date.now())
+      utterance.told(done)
       waits()
     }
     const stops = [

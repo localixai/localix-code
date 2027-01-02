@@ -413,7 +413,7 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   on it, and ⌃⌘A goes round the sessions that ask. A number picks, ↑ and ↓ move the mark, Return gives the marked one, Space ticks one of several, ← and →
   go between the steps (→ never sends the last), a letter or ↓ past the last row goes into an answer of the person's own and ↑ comes back out, Escape
   refuses. A question of two buttons has Return and Escape, said on them.
-- **In Wing too.** A question that comes up over another app has no keys, since the person may be typing there: its buttons promise none, and one quiet
+- **In the small window too.** A question that comes up over another app has no keys, since the person may be typing there: its buttons promise none, and one quiet
   line under it says what brings them (⌥Space). Then the question has them, before the field of the window under it, and gives them back once answered.
 - **↑ and ↓ in the field go through what was sent** (`composer/recall.ts`): from an empty field, or with the caret before the first letter; the chat's own
   messages first, then this device's last hundred, each once. ↓ past the newest puts back what was being written. Once the message brought back is
@@ -516,8 +516,9 @@ weight goes no further than 500 on a control and 600 on a title.
   (`composer/model/model-chip.tsx`: the agent's mark, 16 pt, the model's short name, the active
   effort level, a warning mode tag in `--orange` whenever the chosen mode lets the agent act
   unasked, and one down chevron — falling back to `composer/agent-options.tsx` only when an agent
-  exposes options without a model), then the usage ring and Send at the trailing end, and nothing
-  else. Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
+  exposes options without a model), then, from half the context used, the usage ring, and at the trailing end a call and the
+  microphone, or, with words or at work, the microphone and Send or Stop. Nothing else: what has nothing to
+  say is not there (owner, 2027-01-01). Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
   a bottom sheet under a finger): the model browser above
   (a provider's name a label in the list's flow, never a band of its own that rows scroll under)
   and under it the agent's options as one row of chips scrolled sideways (`AgentChips`): Mode,
@@ -531,12 +532,15 @@ weight goes no further than 500 on a control and 600 on a title.
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
   placeholder says what it takes: "Ask anything — / for commands, @ to attach" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
-  to queue…" while the agent works. A phone's window says no tip of its own over the composer.
+  to queue…" while the agent works. A phone's window says no tip of its own over the composer, and
+  none stands over a question of the agent's, which has the field's place.
 - **Send** is the composer's one accent (`.btn.go`, a 24 pt square, the chips' height; in a
   phone's window a 32 pt circle with an 18 pt arrow, centred in a 44 pt slot as the + is, its
   press reaching 44 round it): no heavier than the controls beside it. Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
-  (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
+  (Escape, said in its tooltip), and with words it queues them (Return). What comes up there
+  under the hand, Stop after a message is sent and the microphone after Stop, takes no press in its first
+  half second (`lib/meant.ts`): it is the second one of a double click. Queued messages wait
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
   (and, with two or more waiting, Merge, which makes one message of them all: the words in order
   with a blank line between, each file once);
@@ -667,7 +671,10 @@ weight goes no further than 500 on a control and 600 on a title.
   changed, what ran, then what was only read. A press unfolds its steps under it, in the chat, and
   turns the chevron down; a second press folds them away. Nothing opens over the chat. The steps'
   glyphs stand in one column under the chain's, one hairline running between them, and every step
-  that holds anything opens: a failed one, and the only call of a chain, open already.
+  that holds anything opens: a failed one, and the only call of a chain, open already. A chain may
+  hold thousands, so only the steps near the view are in the page (`activity/step-list.tsx`), and
+  nothing of it is seen: the rest keep their room, and what was opened, folded or marked stays as it
+  was left.
 - **A step's line says it in words** (`lib/tool-words.ts`): what the agent says a command is for
   ("Read the dataset card"), and the command itself, monospaced, only where it says nothing; a file
   by its folder and name, once (Read and `sync/retry.ts`, never cut on a phone); a search by what it
@@ -690,8 +697,9 @@ weight goes no further than 500 on a control and 600 on a title.
   of the window tall, and Show less folds it back.
 - **What was pressed stays where it was pressed** (`session/hold-place.ts`): a chat at its end lets
   go of it for a step the person opens, and the step's line does not move while it opens, however
-  much comes under it; Show all keeps the text's first line. Scrolling, or Jump to latest, gives the
-  end back. Only a chat shorter than its window, which stands at its foot, first takes the room over
+  much comes under it; Show all keeps the text's first line. Scrolling, Jump to latest, or a message
+  sent, gives the end back: what the person sends brings the chat to its end from wherever they read,
+  but not one that waited in the queue or came from another device (`session/sent-here.ts`). Only a chat shorter than its window, which stands at its foot, first takes the room over
   it.
 - **What can be done with a step is a glyph in its line**, there while the step is open
   (`session/tools/tool-acts.tsx`): open the file, open the diff, undo, copy the output, stop. Under a
@@ -737,6 +745,9 @@ weight goes no further than 500 on a control and 600 on a title.
   a tap opens the same lines as the ui's bottom sheet in the phone's type roles, Plan Usage a row
   of it; Back from Plan Usage is the chat (docs/windows.md, "A phone's map of places"). The
   composer's row has no plan chip.
+- **A card opens by pointing only as the mouse comes to its thing** (`usePointerAt`, `controls/in-page.tsx`): the usage ring's, a picture's and an answer's figures. What comes under a mouse at rest,
+  since a button beside it went or the talk scrolled, opens nothing: nobody has pointed at it. One that the keyboard has opened stays while the focus is in it, in a window that is left for another too
+  (`lib/focus-left.ts`): the focus is where it was as the person comes back.
 - **Near a plan limit** (a window at 80% or more), one line over the composer, its clock on "+"
   and its × on Send: the clock in `--orange` (`--red` from 95%), `Approaching weekly usage limit`
   (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the
@@ -860,6 +871,9 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
     keyboard is the accent, as the system's menus are.
   - In an inactive window every selection is grey
     (`-apple-system-unemphasized-selected-content-background`), with the normal ink.
+  - Words that are chosen (`--lx-selection`) stand on a grey as far from the ground as the system's own selection is: 20% of
+    the ink in light, 28% in dark, 12% and 16% in an inactive window, 40% under Increase Contrast. A thing among them (a
+    file, a picture) is in the same even stretch. A list's pick is the fainter fill (`--lx-suggest-selected-bg`).
 - **The inactive window recedes** (`data-inactive`):
   - glyphs drop to about 60% opacity;
   - the accent turns the system's grey, and selection turns grey;
@@ -883,6 +897,20 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
     held, or under the keyboard; their width never changes.
   - Under Increase Contrast the ring and the line are the text's colour in full, the line two
     points.
+- **The keys nobody holds are the chat's** (`composer/keys-home.ts`), wherever there is a keyboard:
+  - its field has the caret as the chat comes on the screen (the app opened, a chat chosen in the list or in ⌘P), and as
+    the window comes to the person;
+  - a press on the ground of its frame gives it the caret, and a press on a button there never takes it away, Send
+    the first of them;
+  - a press on what is read leaves the keys with nobody, so that words can be chosen and copied. The next letter, ⌘V, ⌘Z
+    or ⌘A goes to the field all the same, after what is written there and never in place of words chosen in it before;
+  - what holds the keys keeps them: a search, a list walked with the arrows, a menu, a dialog. A terminal or a file that
+    was written in last has them back before the chat, until the chat is pressed. A card that is open is open still as the
+    window comes to the person, and the first letter goes to the field and shuts it;
+  - under a finger nothing of this happens: a keyboard comes up by a tap in the field alone.
+- **What is let go over the window brings it the keys.** A drag begun in the Finder leaves the Finder in front, which would
+  have the next letters; the window comes forward as the drag ends in it (`drop.rs`, `followDrops`), and the small window takes the
+  keys and leaves the app under it in front. The layer that said where to let go is gone half a second later.
 - **The keyboard reaches everything:**
   - Tab and Shift-Tab move through the controls;
   - the arrow keys move inside a list or a menu;
@@ -972,12 +1000,10 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
   it, and Dismiss alone, since nothing there would make room. It goes when a terminal opens in
   that project again.
-- **One mark leads a session everywhere** (`controls/session-mark.tsx`): its row, the crumbs, its tab, the palette, Localix Wing, on a computer and a
-  phone alike. The first there is of: the app the person asks it from, by the app's own picture (its first letter until that comes); the agent's
-  mark; the neutral glyph of a chat. A session begun over an app in Wing is that app's, and goes along as it is asked from another; one of Localix Code's
-  own that is only taken into Wing stays its agent's. localixd keeps the app and its picture (`ai.localix/app`), so a phone shows them too. How a session
-  stands never takes the mark's place: a spinner at work, the warning glyph as it asks, a check once done stand at the row's end, or in Wing, whose
-  pictures have no row, in the picture's corner.
+- **One mark leads a session everywhere** (`controls/session-mark.tsx`): its row, the crumbs, its tab, the palette, the small window, on a computer and a
+  phone alike. It is its agent's mark, and before it has one the neutral glyph of a chat. How a session
+  stands never takes the mark's place: a spinner at work, the warning glyph as it asks, a check once done stand at the row's end, or in the small window, whose
+  marks have no row, in the mark's corner.
 - **What the person picks for a chat is what the next one starts with** (`packages/core/src/picks.ts`): the model of all, and by agent the mode, the thought level and
   each other option, whichever window or device it was picked on. A level the chosen model has not is kept for one that has. A chat that stands keeps
   its own, which localixd sets again whenever its agent has to be started anew or its model is changed.
@@ -1022,7 +1048,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   brings the window in front on it; one that is gone gives way to a new session. The list is the
   window's in front, and is emptied as the person signs out.
 - **Some shortcuts work in any app** (`anywhere.ts`, the Mac): New Session from Any App, ⌃⌥⌘N, and
-  while Localix Wing is on ([Over other apps](#over-other-apps)) a pair, Open Wing, ⌥Space, and the same with Shift, Open Localix Code,
+  while the small window is on ([Over other apps](#over-other-apps)) a pair, Open in Small Window, ⌥Space, and the same with Shift, Open Localix Code,
   ⌥⇧Space. They are in the one shortcut table and changed or taken off in Settings › Keyboard as any
   other. Each is listed only where the host takes it from the system and only while it is wanted,
   and is in no menu: in the window New Session is the first one's item. Chords another app holds are
@@ -1093,7 +1119,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **An offer is said over the chats, never in a bar of the window.** What the app offers (today
   Localix Code for Chrome, the first time an agent's page finds it not connected) is a tip over
   every chat's composer, before the chat's own, its button opening its page; × hides it in that
-  chat, and it goes everywhere once what it offers is done.
+  chat, and it goes everywhere once what it offers is done. The app's own update that waits for the person is said there too
+  (`dock/update-alert.ts`; owner, 2027-01-01), in every chat, with Update, or Try Again where it did not go; × puts it off until the app
+  starts again. A tip of the chat's own is for who begins: a chat under way says none.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;
@@ -1101,181 +1129,156 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 
 ### Over other apps
 
-**Localix Wing** is Localix Code's second shape: a small window over any other app (`packages/ui/src/spot/`, the Mac; TERM-196,
-TERM-203), where the chat that is open goes on: the text there put right, translated or answered, a form filled in, a page
-summed up, a thing done. It is one program with one set of chats, settings, models and leaves. It is off until
-the person opens it, and off means nothing of it is there: no key taken or listed, nothing told.
+**The small window** is Localix Code's chat made small, over any other app (`packages/ui/src/small-window/spot/`, the Mac; TERM-196, TERM-203, TERM-207): the one that is
+open goes on there, whatever the person is at. It is one program with one set of chats, settings and models. What the app under it
+shows is read by nobody and nothing is done in it, so the system is asked for no leave but the microphone's: which app is in front comes from the system's own
+notices. An agent that works in the Mac's apps does so by a plugin of its own, `computer-use`, which the person adds to it. The window is there from the first start; the first steps say what it is,
+with its switch, and the shelf is seen from the first chat on, never black and empty before that; who had turned it off before that was so keeps it off (`small-window/switch.ts`). Off means nothing of it is there: no key taken or listed, nothing told.
 
-- **Its door is a button at the sidebar's foot** (`wing/wing-button.tsx`), its icon's own mark, right after the
-  account's name: Open Wing. Where Wing may read other apps already the press opens it. Else one dialog leads through
-  what it needs: Accessibility, which it cannot do without, and Screen Recording, which can wait, each a
-  row with Allow… that turns to "Allowed" as the person allows it. Open Wing in the dialog is off
-  until the first is there; Cancel leaves Wing as it was, off.
-- **One key for each shape, and the same key back.** ⌥Space opens Wing over the app in front, and folds it. In Localix Code it takes the chat
-  out into Wing, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
-  with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never Wing.
+- **One key for each shape, and the same key back.** ⌥Space opens the small window over the app in front, and folds it. In Localix Code it takes the chat
+  out into the small window, over the app the person was in before. ⌥⇧Space, or the button before Fold in the window's first line, opens Localix Code
+  with the chat they are at; pressed there, it goes back to the app before. The Dock and ⌘Tab always bring Localix Code's own window, never the small one.
   Over a full screen both keys work, or are left to that app, by a switch in Settings.
-- **The chat goes from the one into the other** (`wing/wing-way.ts`, `glides.rs`): Wing comes out of the chat's own field and glides to its corner in
-  0.48 s; on the way back it glides into that field and is gone in 0.36 s, while Localix Code's window fades in under it. Under Reduce Motion only the
-  opacity changes. What is half written goes along, attachments too (`wing/draft-way.ts`), and the caret stands in the field. A new chat with words in it is
-  Localix Code's new chat; one with none leaves Localix Code at the chat it had. While Localix Code is in front there is
-  no Wing, folded or open.
-- **An app an agent opens takes the chat along.** Asked in Localix Code's window to do something in an app, the agent has the tool `app`
-  there as in any chat of this computer, one begun on a phone too (`apps/web/src/host/spot/app-tool.ts`). The app comes in front, and the chat before the
-  person goes into Wing over it: once in a turn, so who comes back is left alone. A chat they do not have before them has its app opened behind.
+- **While Localix Code is in front there is no small window**: it has the chat itself. The small window fades where it is in 0.18 s as Localix Code's comes in front, and
+  over the next app its shelf is there again; called from there, the chat comes out of the shelf. What is half written goes along, attachments too (`small-window/draft-way.ts`), and the caret
+  stands in the field (`small-window/window-way.ts`). A new chat with words in it is Localix Code's new chat; one with none leaves Localix Code at the chat it had.
 - **The chat it opens with is the one open in Localix Code** (`spot-here.ts`), until the person goes to another here or begins one, and that until
   they open something else there. Coming back they have the chat they were at. A new one is an ordinary chat of Localix Code's list, from its first message.
-- **It is always in one corner**, the screen's lower right one, whatever was pressed where. It grows up and
-  to the left, and that corner stays. Folded or open it can be dragged, by any ground of its own, to any other place in the lower part
-  of a screen (near an edge it goes to it), and opens there from then on.
+- **It is one body, the shelf and what comes out of that.** The window is a clear strip along the whole of an edge of the screen (`spot/edge.rs`, `Screen::strip`), and its page draws all
+  there is in it, so nothing that opens or moves is the window's own. It is on every desktop, and stationary there: the system would take a transient one for the app of an empty desktop and go to where Localix Code's window is. A card, a whole question, a call's words and the chat are one pane (`shelf/shelf-pane.tsx`) on one set of springs: it comes out of the
+  shelf's side as a drop does, its tip on the mark it is of, pours from a card's size to a chat's (`MOTION.pour`) and is drawn back where it points (`MOTION.drawn`). What is in it lies still in its place
+  and is uncovered, so no word moves. An open chat is on the shelf's black too. It is level with its mark as it opens; as it grows its foot stays, since that is where the person writes, but never so far
+  that its tip leaves it (`chatMiddle`). It leaves the Dock clear. A chat that is still to be fetched is waited for in the card for 0.4 s at most, so no other one is seen first (`spot-stays.ts`).
+- **The pointer has a look, a press goes to Localix Code** (`SpotTalk.peeks`, `goesTo`; owner, 2027-01-02). Who rests on a mark has that session's chat come out of the shelf at once, whole, with no card
+  before it and no keys, and it goes back as the pointer leaves; the chat they were at is theirs still, here and in Localix Code. A press in the chat makes it theirs,
+  with the keys, and it still goes back as the pointer leaves: what came by the pointer goes by it. It stays only where that would take something from under their hands: they write or speak in it, have
+  dropped a file there, or have selected words; the message sent, the pointer may take it back again. One they called by ⌥Space stays wherever the pointer goes. That it was left is told by what the pointer
+  is over next (`shelf-hand.ts`), since what it was on may be drawn anew meanwhile, and a chat that it left before it came is not opened at all. While the shelf is open nothing on it moves (`shelf-settled.ts`): each mark keeps its
+  place, whatever its session comes to, and one that comes meanwhile stands before the others, so neither a mark nor the chat goes from under the hand. A press on a mark, or on what looks out, shows that chat in Localix Code's own window.
+- **A file is brought to the shelf** (`card/carried.rs`, `useBrought`): dragged to within 170 points of it, it has the shelf open and the chat of now come out to meet it, and dropped in there it is in the message, with the
+  keys in the field. Over a mark that one's chat comes out, over the + a new one, so a file goes to whichever chat they bring it to: let go in the chat or on its mark (`One`, `puts`). At rest the shelf is a sliver nobody could hit with a file in the hand, so while a button is down in another app the window takes what comes near too;
+  what is not dropped there is that app's all along.
 - **It folds, and never closes** (`spot-fold.tsx`): − is the last button of its first line in every face, at the
   same place; Esc, ⌘W and ⌥Space do the same. There is no ×, since nothing is lost: the session goes on.
-- **Folded it is a small button in that corner** (`SpotFolded`), unless Settings turns the button off: a press, or the pointer that rests on it,
-  unfolds the window over the app in front. One the pointer unfolded folds again as it goes, unless something was done in it.
-  Before the button stand the sessions that are at work, ask, or have an answer nobody has read, each by the picture of its app and with its
-  mark. One the person has taken back to Localix Code is read there, and stands here no more. With the button off, or over a full screen, only those are seen; Hide Wing, the last row of …, puts it away until it is opened again.
-- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front:
-  its question unfolds over the folded button, or over the open window, by the chat's title and its project, and is answered there: a leave, or a
-  question with answers to choose from, by a press; words of the person's own in the chat itself, which Answer or a press in the field opens over the
-  app in front. One question stands at a time. − puts it behind the chat's picture until it is pressed, and it does not unfold again. Answered elsewhere it is
-  gone. With Notices off, or Wing put away, none comes. What Wing shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a
-  question that has not come up in Wing within a second and a half is.
-- **An answer unfolds it by itself** (`spot-coming.ts`), over the app in front, so the person goes on from there. It takes no keys then:
-  they may be typing, and for six seconds nothing they do in the app folds it. A question that stands unfolds alone, as before.
-- **It goes out of the way by itself.** The person who types or clicks in the app under it has gone on
-  with their work, and it folds. It stays where that was for the window: words or files are chosen there, a question is half
-  written, another field is gone to with nothing asked yet, or a text waits to be put in: the click is where it goes. Scrolling the app never folds it.
-- **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
-  - *fresh*, a head with the app's picture and name and what is open or chosen in it, the field under it ("Ask about this"),
-    three buttons in a line, and the composer's tools. While a command or a file is chosen from a list the three buttons are out of sight;
-  - *at work*, one line (`spot-line.tsx`): the app's picture with the turning mark, the agent's last words (till it
-    has any, what it was asked) and Stop. A press on the line, or a letter typed, opens the talk with its field;
-  - *asking*, the same line with the question under it, and the talk between them once the line is pressed;
-  - *an answer*, in its talk, with the field and the composer's tools below it, among them Copy, and Insert for a
-    text. A short answer stays short, and a long one is shown while it comes.
+- **Folded it says at a glance what goes on** (`shelf/shelf.tsx`, `shelf-digest.tsx`; owner, 2027-01-02): one sign and one word. A dot for what matters most of all its sessions, orange where an agent waits for the person, green for an
+  answer nobody has read, in an arc that turns while anything works; and how many there are of that, or, of the only one at work, how long it has been at it (`shortSpan`). With nothing of that it is a hairline four points deep and says nothing. At a side the word is under the sign, at the top and the bottom beside it. As the pointer rests on it the sliver grows out of the edge into a
+  shelf of their marks. The last mark is the way to a new session: the pointer on it has that come out, and a press has it there with the keys, in the small window and not in Localix Code's (`peeksNew`, `goesNew`). The pointer that goes past opens nothing.
+  - It is as black as the frame round the screen in both themes (`--lx-shelf-bg`), and its shoulders run into the edge. One spring moves its outline, its marks and how clear they are
+    (`MOTION.unfold`), and the card is one that travels along (`MOTION.glide`), its words changed in place. A state is told by its shape as well as its colour: a ring that turns is at work, a whole
+    orange one asks, a green one has answered. Under Reduce Motion each stage is there at once.
+  - **What comes looks out by itself**, once: an answer for five seconds, a question, which an agent waits with, for fourteen. No window opens over what the person is at, and while a hand is at the shelf or a chat is open nothing looks out: the mark alone tells it. What has looked out does not come again. The mark stays until they have gone to
+    that chat or come back to Localix Code. With Notices off nothing looks out. ⌥Space pressed while a question looks out has the chat that asks, its question with the keys.
+  - **A short question is answered on the shelf** (`askedIn`): Don't and Allow stand in the card where the whole of what is asked is read there: a leave of one line, with no files and nothing left out. The card stays under the
+    hand that comes to it. Any other question looks out with its gist, and has its chat come out as the pointer comes to it, with the question in the field's place. Answered, the card says how the work goes, with Stop.
+  - **It is dragged along its edge, or to another one** of any screen, by any part of its body (`spot/on/stands.rs`), with the chat that is open beside it: it never leaves the edge. At the top it hangs from the menu bar.
+  - **The notch is a place of its own** (`lib/screen-edge.ts`, `Edge::Notch`; owner, 2027-01-02): the shelf goes on from the camera's housing, as black as that, over the menu bar's empty middle. At rest nothing is seen of it until something goes on: then the sign stands on one side of the camera and the word on the other (`digestAt`), no deeper than the notch; open,
+    its marks and what stands beside them begin under it (`Full.notch`). It is where the notch is and nowhere along the edge; brought near the notch the shelf goes into it, and pulled well off it comes out. On a screen that has none it hangs in the middle of the top.
+  - The window takes the pointer only where something is drawn (`partsOf`, `card/parts.rs`): a press beside it is the app's under it.
+    Since it has no keys the page hears of the pointer from the shell (`tauri-hand.ts`), and marks the button under it (`data-over`).
+  - Settings › Small Window and the first steps have the place it is at chosen by pictures of the screen (`small-window/shelf-places.tsx`), drawn by the shelf's own measures (`shelf-picture.tsx`), as dragging it has; in the first steps the large picture shows the one that is chosen. The pictures move as the shelf does: the ring glides to the tile that is pressed, whose shelf opens as the last one's shuts, and in the large one the chat goes back, the shelf into its edge, and both come out at the new place. Under Reduce Motion all of it is there at once. With Always show the shelf off there, and over a full screen, it is there only while something goes on or waits. Hide Small Window, among the composer's tools, puts it away until the window is
+    opened again.
+- **Any chat of this computer asks here** (`spot-asked.ts`), one that is in no app too, whenever Localix Code's own window is not in front: at the shelf, by its mark, whatever is open beside that. While a chat is open
+  the mark turns orange and nothing takes the chat's place; a press on it has that chat with its question. Answered elsewhere it is gone. With Notices off, or the small window put away, none comes. What the small
+  window shows is not said by the system's notice as well (`workspace/shown-elsewhere.ts`); a question that has not come up in the small window within a second and a half is.
+- **On a call the shelf is the call's** (`shelf/shelf-live.tsx`, `spot-call.tsx`): at rest a little bar with the voice, as loud as it is, and the clock; what is heard or answered is read beside it, and gone with the words; what they say over an agent at work is heard by another microphone (`voice/stop-ear.ts`) and is read there as well.
+  What an agent asks, its own or another session's, the bar puts itself, and the answer is said or pressed. As it opens its own marks come first and stand apart: the voice, which has the chat come out, Hold and Hang Up. Begun in an open chat a call leaves that open, where it is; it is a bar once they have left it. The
+  chat goes on behind the bar, out of sight: its composer is the microphone (`useHeld` in `spot-window.tsx`), and it comes back with all it was at.
+- **It opens by itself only with a call** (`spot-coming.ts`), or a message that is being spoken, which goes with the person from app to app. It takes no keys then: they may be typing.
+- **It goes out of the way by itself.** The person who clicks in the app under it has gone on with their work, and it folds. It stays where something is half written, and where
+  they speak: they look at what they write or speak of. Typing there is not heard, since that would take a leave of the system's. Scrolling the app never folds it.
+- **It has three faces** (`spot-face.ts`): _fresh_, a head with the chat's mark and New Session, the field under it and the composer's tools; _the talk_, over the field, also while the agent works, whose Stop is the composer's; and
+  _asking_, with the question in the field's place and Stop in the head. A short answer stays short, and a long one is shown while it comes.
 - **The whole talk is there to scroll** (`talkOf` in `spot-face.ts`), its steps too, as in Localix Code, in a new window over a chat that was talked in before as well;
   no button shows or hides it. **An answer is read from its beginning** (`use-follow.ts`), also while the rest comes, with a line of what stands above it in
-  sight; the first scroll of the person's lets go of that. A text for the app is drawn as one in its place at the end. The question a talk began with is said by the
+  sight; the first scroll of the person's lets go of that. The question a talk began with is said by the
   head alone, until there is another.
-- **The field holds only what is written.** The app's picture, its name and every button of the window are in the head (`spot-first.tsx`);
-  the head's picture, the field's words, a list's marks and the tools under them begin on one line, and the last buttons of the head stand
+- **The field holds only what is written.** What leads the chat, its title and every button of the window are in the head (`spot-first.tsx`);
+  the head's mark, the field's words, a list's marks and the tools under them begin on one line, and the last buttons of the head stand
   over the last ones of the tools.
 - **A new chat says its project** (`spot-project.tsx`), among the tools: the agent works with its files and rules. A
   press shows the ones the person has sessions in, the last ones first and temporary folders left out; the new chat is
   of the one chosen.
-- **What is chosen in the app is what is asked about** (`spot-scope.ts`), as a selected line of a file
-  is in a chat. Chosen anew under the open window, it is taken as it is chosen; a text that waits to be
-  put in stands until then.
 - **The composer is the chat's own** (`spot-window.tsx`, `index.html?card=1`), with the same tools under its field in the same places: +, the model with its
-  effort and mode, the plan's usage, the microphone and Send. Wing's own stand before the usage (`spot-foot.tsx`): a new chat's project, …, Copy and Insert.
-  Over them is a line only where there is something to say: what can be done here at once, or what became of an answer. The field says what is asked of whom
-  ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
-- **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
-  the line under the field in every face, where Send and the check stand in their turn, all one size, so the line never changes
-  its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
-  the field to read over as it is let go (by voice they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
-  had not opened by then. A short press still opens and folds. At work the line opens for the words.
-  While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in
-  the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
-  voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
+  effort and mode, the plan's usage, the microphone and Send; the same words in an empty field, and the same message, with nothing of the app beside it. The window's own stand before the usage (`spot-foot.tsx`): a new chat's project, Hide Small Window and Copy.
+  Over them is a line only for a moment, where a voice has ended by itself. There is no tip or Git line, and no clock or tokens under an answer.
+- **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the call wave and microphone stay together
+  under the field, before Send or Stop. While recording the check stands alone, the same size and in the microphone's place, so the line
+  never changes its height and the chat over it never moves, in every window and on a phone, where the two ends of the line mirror each other. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
+  the field to read over as it is let go (on a call they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
+  had not opened by then. A short press still opens and folds. 
+  While a voice is heard the project is out of sight, Return ends it and Escape drops it, and a click in
+  the app does not fold the window: the person looks at what they speak of. One that is left keeps what was heard. Why a
+  voice ended stands over the tools for a moment, with Allow… where the system said no. On a Mac the app itself asks the
+  system before the page opens the microphone (`mayHear`, `small-window/switch.ts`): where the person has said no, WebKit leaves the page's own
+  question without any answer, and the field would say Listening… for good. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
-- **Who talks by voice needs no key** (`voice/hands-free.ts`; Settings › Voice, Talk by Voice in the palette, or … in Wing; in every composer alike):
-  a pause sends what was said (longer after a word nobody ends with), and after every answer, to a spoken message or a typed one, the
-  microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
-  for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
-  under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
-  there, and the field is written in as ever; any key typed, press, paste, drop or input method shuts it, and the keyboard does all it ever did.
-  Wing comes with an answer and without the keys, so there what the person types or clicks in the app under it shuts it too, and it listens as they come to Wing. "New session"
-  and "thanks" are the window's own; in Wing so are "previous session" and "insert".
-- **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), by who talks by voice and in the chat in front alone, with a microphone
-  apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
-  to do next. A short word may stand before it ("no, stop"); inside a sentence it stops nothing. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
-  it is not drawn, sent or kept. Typing does not shut it. For as long as it is open the field says "Type to queue, or say “stop”", and Wing's
-  line "Say “stop”"; folded, Wing does not listen. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
+- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer, until there is something to send or to stop (the handset is only the red one that ends it). The
+  microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no
+  setting for it. While it is on the microphone is open whenever the agent is not at work, wherever the person is: a pause sends what was said (longer after a word nobody
+  ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
+  What is written in the field, or a dialog's own, has the word before the voice. A question that stands is answered aloud, once. It goes on in a new session that is begun, waits on hold
+  where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
+  It goes with the person between the two windows (`small-window/call-way.ts`, `small-window/spot/spot-call-way.ts`): left for another app Localix Code offers it, and the small window takes it once it stands there; back in Localix Code it is
+  in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With the small window off it goes on in Localix Code, out of sight.
+  A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into the small window's field: the voice begins there first, then the one it was in ends, and what that had heard
+  comes with the draft and stands before the words that follow. On to a third app the small window stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. 
+  Both shapes show the same state: listening, working, speaking or held. A call waiting for its microphone says only On a call. The small window has the latest words beside its bar, in the direction of their text.
+  A settled phrase can go by the silence since the last sound, not a second full wait after the words arrived. A thought left open still gets the longer pause. Which of the two it is the computer
+  hears by the sound and the words, where it can for the language (`done`, `utterance.ts`), and else the last word tells: finished, it goes a second after the voice; who is thinking is waited for three.
+  Held or ended in the middle of a sentence, the microphone shuts with the call, and what was heard stays in the message, unsent. Where the small window is hidden, or cannot open, the call is on hold: nobody is heard by what they cannot see. So it is on the way from Localix Code
+  too: the shell tells the page where the small window does not open (`spot://unopened`), the page tells the window that has the call (`Handed.cannot`), and a session still being made is waited for three seconds.
+  Its answers are heard (`voice/aloud.ts`): up to two sentences of the opening paragraph and with nothing that is for the eye alone (`aloud-words.ts`), as soon as nothing that comes can change them, so a
+  long answer is heard while the agent still writes it; one that is short, as it is whole. What the agent says between its steps is an answer too, where it is as long as that. Each is said once, one after
+  another, and none that stood there before the call or came while it was muted or held (`Call.last`). They are said by a woman or a man, whichever is chosen in Settings, Voice, and with the first language; both are one download. There is no third choice that is silence: a call is made
+  silent by its own speaker, which is in sight on every call of a computer that can speak, and where the voice is not here yet leads to it, so a call is never silent for a reason nobody sees. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
+  loud as it is and taking the text's ink as it is heard. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
+  the person's words, and who speaks over it is heard as at work. A hold, the mute beside it, something written and the next message silence it at once, and an answer the person has stopped is not read. One that could not be said, or whose
+  sound the browser or the system holds back for three seconds, is over: a line says so once, and the call listens again. In the small window the agent is told
+  that its beginning is heard (`aloud-ask.ts`), by a chip that goes with the message, On a call, so it says there what matters. The player stays where the answer began. Its id travels with the call: Stop Speaking in either window skips just this answer,
+  and the microphone for a message waits for the last sample. The speaker mutes future answers as well; a download mark in its place means the voice is not installed.
+  In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In the small window it begins as a card (`call-card.tsx`, the face `call`): the chat's
+  mark, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it, but for a question of another chat that the person has called the small window to by ⌥Space, for as long as that stands; and it goes to
+  the next one with the person; the session unfolds by a press, and Fold, a click in the app under it or going to another app brings the card back; a message that is half written keeps it open over the same app while no agent is at work. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
+- **A few words are the window's own on a call**, in English alone (`voice/spoken-words.ts`): "new session", "stop listening", which holds the call, "hang up"; in a chat "thanks" ends it, and in
+  the small window it folds. There also "previous session", "show sessions", "open Localix Code" and "copy that". Only all that was said counts: all else in any language is the agent's.
+- **Pointing opens nothing in the small window** (`usePointing`, `controls/in-page.tsx`): a panel there is a page in place of the talk, so it would take what is pointed at from under the
+  pointer, shut, and open again. A picture, the usage ring and an answer's figures open by a press.
+- **Who speaks is listened to, and the agent gives way** (`voice/stop-ear.ts`, `voice/breaks-in.ts`; owner, 2027-01-01), on a call, with a microphone
+  of its own, apart from the message's: the first word hushes the answer being said, three end the work while more is still to come, or fewer once they are over, and
+  all of it goes as the next message. "Stop", "wait", «стоп», «подожди» and their like stop at once and are no message. An "uh-huh", a thank-you and the answer's own
+  words back from the speakers end nothing; a command of the window's is done and ends nothing either. What is heard stands where the field and the small window's line say what
+  they take: "Type to queue, or just speak", "Just speak". Typing does not shut it. Who goes to another window of the app
+  in the middle of a sentence is not cut off: what they had said goes with the call (`voice/carried.ts`), stands in the message there and goes with what
+  follows, or by itself after two and a half seconds of silence. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
   the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
-- **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat, in Wing and in its folded stack. A line under the
+- **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat and in the small window. One of another chat that stands over
+  a call in the small window has the word first, for its answers alone (`over-asked.ts`): all else, and what was begun before it came, goes to the call. A line under the
   question says what to say and shows what is heard; when nobody spoke, the microphone stays there to press. A permission takes yes (for this once), no, always, a number or
   an answer's words; questions the same step by step, any other words as the person's own answer where there is a field for one, and "next", "back", "skip"; a
   form value by value, or a field's name and its value. Only the whole of what was said counts, and what fits two answers, or may mean the opposite,
   answers nothing and is listened for again. The computer is told the answers ahead (`expects`), so a word alone is heard. A secret is typed and never said, and what guards the computer itself (a device let in, a thing deleted for good) is
-  pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. A question that comes in the middle of
+  pressed. Over a question Return and Escape are the voice's while somebody speaks, and the question's again after. An input method, another editor beside it and a dialog over it keep
+  theirs (`by-hand.ts`). A question that comes in the middle of
   a spoken message waits over the field, as it does for a typed one. One place listens at a time.
-- **It grows by what it holds**, up to a height it scrolls from, and never past its page. On the Mac a large change
-  of height glides in 200 ms from its foot; a line more, another width and anything under Reduce Motion is there at once. A text with no mistakes
-  is a word in the line and no more.
-- **The buttons are what can be done where the person is** (`kinds.ts`, `deeds.ts`): three at hand
-  and the rest under …, by the kind of place (a field with a text, an empty one, a
-  form, a table, a picture, an error, a page, files). Return is the first one's while nothing is
-  written, ⌘1–3 press them. A place the app gives no kind for is told by what it holds and what can be
-  done with it.
-- **A press is a message** of the chat it stands with. A new chat is made ahead, in the open chat's folder and with its
+- **It grows by what it holds**, up to a height it scrolls from, and never past its strip, on the springs of the pane; under Reduce Motion it is there at once.
+- **A message is one of the chat it stands with.** A new chat is made ahead, in the open chat's folder and with its
   agent, model and thought level; one that nothing was asked in is in no list, and its words wait for the next (`spot-fresh.ts`).
-- **One chat, in whatever app the window is opened over**: "open Cyprix", then "press Start" there. Only New Session (⌘N, +) begins another. An agent that failed
-  ends none. The last answer is still read for a quarter of an hour, in any app; then, or where words are chosen, the buttons are there, and the
-  chat goes on under them. A text to put in stands only where it is of what stands there now.
-- **The window's title is the way from one chat to another** (`spot-sessions.tsx`): the picture of the app in front, those other chats are at work in
-  peeking out behind it, the chat's title, and an arrow down. A press, or ⇧⌘A, lists Localix Code's chats, the last one first, each by its title, its project and
+- **One chat, in whatever app the window is opened over.** Only New Session (⌘N, +) begins another. An agent that failed ends none.
+- **The window's title is the way from one chat to another** (`spot-sessions.tsx`): the chat's own mark, its title, and an arrow down. A press, or ⇧⌘A, lists Localix Code's chats, the last one first, each by its title, its project and
   when; it is there at work too, and by voice "previous session" does it. With one alone it is a plain title, with no arrow.
-- **Its agent goes from app to app** (`spot-places.ts`): it opens one by its name with the `app` tool, and the window is there with it; the
-  apps it has been in stay tabs of the tool. Where the person is at something else by then, the app opens behind that.
-- **A text for the app is drawn as one** (`spot-result.tsx`): a corrected word on a veil, given back
-  by a click and then dotted under; a new one as it is, always one and never several to choose from. Insert is Return's.
-  Any other answer is the chat itself, and each text for the app that stands in it is a block with Copy and Insert at its side. Such a text goes
-  where the caret is by the time Insert is pressed. Is it nowhere, the text is copied, the window stays, and a line under the field says so; the person
-  clicks the place, in any app, and the window is there again over it, with the same answer
-  (`SpotSays`): what takes a sentence never stands in the buttons' row, whose field keeps two fifths of it.
-- **A question is about the very press that follows it** (`app-word.ts`, `app-keys.ts`): a choice in a menu is judged by the whole name of
-  what is chosen, a key by the control that has the focus as it is pressed, and nothing is pressed where the selection or the row it named has changed
-  while the person thought.
-- **Only what cannot be taken back is asked** (`apps/web/src/host/spot/press-rule.ts`): what sends, pays, publishes or deletes,
-  by a control, a command of the menu or a key. A question that need not be asked teaches the person to say yes unread, so a name counts by
-  what its press does, never by a word somewhere in it ("Post body text field", "Order by date"), and a switch, a field or a row is never asked. Return is asked
-  in a field that sends by it (a message, a comment). All else an agent does by itself, and never asks in words whether to go on. Passwords are never typed. In System Settings a switch and a
-  button are asked: "Change “Firewall” in System Settings?". A place pointed at in a picture is
-  the control that stands there and goes by its name; where none stands the person is asked once for that app:
-  "Press places that have no name in Preview?". **A question says what the act is done to** (`app-asked.ts`): the
-  file whose own menu it is in, or what is chosen, by name or by count: "Press “Move to Trash” for “note.txt” in
-  Finder?". What is dropped on the Trash is asked the same way: "Drop “note.txt” on “Trash” in Finder?".
-- **What the system shows over every app** (`system-page.ts`) is a second place its agent can name: the menu
-  bar's icons and what they have open, Notification Centre and Control Centre. An icon of the bar is opened with no
-  question, since that only shows something, but over another app than the one it was asked in only once the person says yes; a press in what it opened is asked as in any app: "Press “Clear All” in macOS?". A
-  question about a permission or a password is the person's alone, and a password manager's icon is not even told of. The Dock comes as a person brings it: the pointer
-  rests at an edge or a corner of the screen (`hover system bottom`, `plugins/desk/swift/Edge.swift`), and what is in it is told of while it is out. The pointer stays there for the next step, since the Dock goes
-  in as it leaves, then goes back to where the person had it, after 20 s at the latest. An item is pressed as an icon of the bar is.
-- **What its agent is told is what happened** (`plugins/desk/swift/Press.swift`, `Reach.swift`, `Stood.swift`). A control is pressed only where the person could press it: what another thing covers
-  is refused by the name of what lies over it, and one that goes from under the pointer is gone after three times, then told as moved. A place in a picture is pressed while what stood there in it
-  stands there still. "Not done" is said only of what is known to have failed; a thing done whose effect is not seen is told as that. A field that writes a text its own way, a phone number in brackets, has taken it, and the answer says what it shows.
-- **A press does all that a person's does.** A row of a sidebar is pressed and not only chosen; a pop-up opens with its app in front, and the keys go to its menu whoever draws it. A date is typed into
-  its parts, a number steps with the arrow keys where the app rounds what it is told. A ref holds as long as its control lives; one the app has drawn anew is found again by its role, its name and which of several it was.
-- **A row that is drawn only near what is in sight is found all the same** (`Seek.swift`): the list is turned to its beginning, and one in order is opened where the row would stand. It takes 8 seconds at most and then says that it did not look to the end. In Chrome such a list is not found yet.
-- **No app is opened by a guess** (`Named.swift`): a whole name, or whole first words that are one app's alone; else the answer has the closest names.
-- **A question stands in the field's place at once** (`hands-asked.tsx`, the chat's own `asks.tsx`), under
-  the line that has Stop: "Press “Submit” in Safari?", with Don’t and the act. Escape is Don’t. No answer to it is heard in its first half second (`lib/meant.ts`): it comes up where
-  another button may have stood, under a press already on its way.
 - **It is a window at just its page's size**: the page tells the shell what it measures, so nothing
   in it is laid out by the window's width, and it is never taken for a phone's (`data-frame`). Its
   ground is a menu's. The web view behind it never changes its size: the shell cuts the window out of
   it, with the 12 pt corner and the line round it, so they never wait for the page to be drawn
   (`card.rs`).
-- **Nothing floats in it** (`controls/in-page.tsx`): a panel (the model, …, what to attach) or a
+- **Nothing floats in it** (`controls/in-page.tsx`): a panel (the model, what to attach) or a
   picture opened large takes the window whole under a line that names it and goes back, and the talk is
   there again as it shuts. A picture's page is as tall as the picture.
   The `/` and `@` list stands in line with the field, over it, so the field
   stays where it is typed in.
-- **Going to another app folds it too**, and folding never stops an agent: only its Stop does. Where there is
-  nothing to do it is one line that says why: no leave to read yet, an app that is left alone (a
-  password manager).
-- **The other apps' talks stand with it in the same corner** (`spot-stack.tsx`), one for each app: by their pictures
-  in the open window's first line, each with how its talk stands (at work, asks, done), and folded as said above, where only what
-  works, asks or is done and not looked at yet is shown. A line has what its agent is at and Stop or ×. A press brings that app
-  in front with its talk.
-- **A question from another app unfolds in that corner** by itself and is answered there, over
-  whatever is in front; − folds it back, and a press on its app's picture unfolds it. It takes no key. One that is to be written to is
-  answered in its own window. Meanwhile an agent does only what takes neither the person's keys and pointer nor
-  what they have in front; for the rest it stops and says what is left.
-- **It has a section of Settings, Localix Wing** (`home/settings-wing.tsx`): the switch, what
-  the system allows it, its shortcuts and whether they work over a full screen, its button in the corner, and whether ideas are kept. The leave to see the screen is asked at the first picture, if not before. An idea an answer held for the project goes into its
-  `ideas` folder and is said in one line, with Undo.
+- **Going to another app folds it too**, and folding never stops an agent: only its Stop does.
+- **A call to an app is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in the line at work, whoever brought the tool. Opened, it is what was asked, read as code.
+- **It has a section of Settings, Small Window** (`home/settings-small-window.tsx`): the switch, its shortcuts, whether they work over a full screen, and the shelf: always there or not, and at which edge.
 
 ## Words
 
@@ -1291,9 +1294,13 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **A failure in the shared pages** (`packages/ui`: the browser, the Mac's and the phone's app) is
   their one toast (`toast/store.ts`, `showToast`), docked in the window's top corner under the bell, whose
   list keeps what waits, and at the top centre under the status bar on phone/compact touch, so it
-  never lies over the lists, the composer, the keyboard, or full-screen sheets. What a chat asks is
-  its name, the question and one line of what it is about, cut at its end: the whole is read in
-  the chat, and the toast goes as the question is answered anywhere; every element (leading glyph, title and optional muted detail,
+  never lies over the lists, the composer, the keyboard, or full-screen sheets. It lies over what the
+  person does, so it is a small card whatever it has to say (`ToastWords`). What a chat asks is its
+  name on one line, the question on two and one line of what it is about, each cut at its end: the
+  whole is read in the chat, and the toast goes as the question is answered anywhere. Something done
+  is two lines, and where it is. A failure is never cut: past the card's greatest height it scrolls
+  in it, the edge with more past it faded, and each scroll begins its time anew; a finger moves it up and down, and still throws
+  the toast away sideways. Every element (leading glyph, title and optional muted detail,
   optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
   closed only when serious; never a block drawn in the part's place. A field's own validation stays by
   its field, and a routine state (no repository, nothing to read) is no error at all.
@@ -1526,6 +1533,22 @@ wait.
   (`engine-step.tsx`), since the agents already on it are found by that and then nothing is asked; a
   browser the person's computer (`add-computer.tsx`); and a computer on which no project was ever
   opened ends on Open Your First Project, one act. How much is not known turns a quarter of the ring.
+- **The first steps are one set in every place** (`welcome/welcome.tsx`, TERM-105, TERM-201; owner, 2026-12-31): what this place does; the small window over other apps, where there is one (`small-window/small-window-step.tsx`): what the shelf is,
+  its key and its switch; the languages a person speaks, the models they bring and their first words; remote access; the four places. Each stands only where there is something to say of it. An extension has them in its panel, a computer's window on one
+  card that keeps its size from step to step, a phone on its whole screen (`steps-frame.tsx`, `steps-dialog.tsx`): Skip above, marks, Back and the way on at the foot, which
+  names what the press does where it does something ("Download 432 MB"). They come once a computer has its agent, and all of them again from Settings, General, with the agents
+  among them, whatever was answered before (`first-run/again.ts`). A step with a primary act of its own has a quiet way on (`FrameStep.on.quiet`), so a screen has one primary. Return is the way on, as → is, but never where that does something: a download is pressed.
+- **A language brings its models** (`voice/voice-setup.ts`; owner, 2026-12-31): voice is asked in one way wherever that is, in the first steps, where the microphone is pressed with no language
+  yet, and by Add a Language in Settings. First every language there is, those of the device on top, found by either name; then the models we advise for the ones chosen, what hears and what
+  answers, each with its maker, its licence and its size, all brought by one press. They come from their makers' own pages; this product gives out no copy.
+- **The first words are said where the languages are waited for** (`voice/step-words.tsx`, TERM-204): the third of those steps says how far they have come, and as soon as one is here, while the voice for
+  answers is still on its way, the person presses Speak, sees their words come and falls silent, which ends it as on a call. Nothing is sent. So the system's question about the microphone, a refusal (with
+  Allow… where the app can show the place) and a microphone that hears nothing are met there, and not in the middle of a message. Then it names the two buttons, Speak and Call, each by its glyph. The voice is
+  the step's picture, the five lines of the message's own button; it, the title and the button keep their places in every state. Speaking is the step's one primary act until it was done; going on is quiet.
+  A download that was left to go on by itself is told of once, as it is here ("You can speak now", with Try It) or did not come (with why, and Try Again), and never beside open steps (`voice/voice-came.tsx`).
+  What was asked for is on its way from the press on (`core/src/voice-brings.ts`); where the computer refuses it, the connection goes before the computer has heard, or it is stopped in the middle, by another device or by a
+  computer that began anew, it did not come, and the steps and Settings say why. One that was told as lost and came after all is told as here.
+  A device that may not add to the computer is offered no language to add, in Settings and in the first steps, nothing to remove, and, where that hears nothing yet, no microphone (`useMayBring`).
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the
@@ -1555,17 +1578,17 @@ wait.
   fades in, in the soft ink until it is sure, then the text's own. One the computer thinks better of is exchanged in place, so the
   line never jumps, and as the voice ends the same words are the message's in the same frame. The words are what a person
   watches: no strip of a wave runs under them and no clock counts (owner, 2026-12-28). The line under them
-  holds one button (`toolbar.tsx`, `RoundButton`): the microphone while nothing is written, Send once something is, and
+  keeps Call and Speak before Send as the person types (`toolbar.tsx`, `RoundButton`). A call waits for a draft to be sent or cleared. Dictation into that draft edits it without sending it. The line shows only one button
   while a voice is heard the voice itself (`voice-bars.tsx`; owner, 2026-12-29), with the other tools out of sight: five short lines as high as it is
   loud, the outer ones a moment behind the middle one; dots in silence, and a check under the pointer, which is what a press does.
   Under Reduce Motion they stand, and are the clearer the louder.
 - **It is seen when it is the person's turn, and what they may say** (owner, 2026-12-29): as the microphone opens by itself a thin light runs once round the
   edge of the place that listens (`voice-edge.tsx`), and no more; until the first word a low swell goes through the dots from the
   middle out every 2.4 s, and the words that say what may be said (`voice-hints.tsx`) stand where the message will, a light passing over them, the next line rising into
-  their place as it has gone by: "Listening…", "Ask about this", "Say “thanks” to stop". Under a question they are its answers, the one that
+  their place as it has gone by: "Listening…", "Ask about this", "Say “translate”". Under a question they are its answers, the one that
   is being said is lit in the list before it is given, and words that answer nothing are told: "Didn’t catch that". The first line is enough alone, and under
   Reduce Motion it stands. All of it goes with the first word. In a full field the lines glide up and the first fades as it leaves.
-  Escape drops a voice. Only a running turn's Stop has the microphone beside it.
+  Escape drops a voice.
 - **Frequent things don't animate:**
   - typing into suggestions;
   - moving between buttons;
@@ -1762,16 +1785,15 @@ yet, and its editor has no place for them then):
   browser." and Sign In…, a push button that starts the account's own sign-in
   (`home/sign-in-page.ts`); while signing in, "Signing in…" and no button. Signed out, the
   composer's Remote Access page says "Remote Access Is Off" with Sign In to Turn On… and
-  Settings…; the turn's hint and the first run wait until the account is signed in.
+  Settings…; the turn's hint waits until the account is signed in, and the first steps offer the sign-in.
 - **Remote Access in the composer** is the last row of the agent's options (`composer/
   remote-page.tsx`), Off or On; its page says what it does, or what the link is doing, then Turn
   On; or Open on Your Phone…, Turn Off and Settings….
 - **Asked once, at the moment** (TERM-150): a turn past a minute on a computer whose remote access
   is off shows one quiet line under the turn's time, "Turn on Remote Access to follow this from
   your phone.", Turn On and the close glyph (`session/remote-hint.tsx`, keyed off the turn line's
-  own clock); the Mac's window asks once after sign-in, as a story dialog (the phone's picture,
-  Turn On over Not Now; turned on, the address and its code; `first-run/remote-step.tsx`, drawn
-  by the window's foot with its other asks, `workspace/window-asks.tsx`). Each is kept answered
+  own clock); the Mac's window has it among its first steps (the phone's picture and
+  Turn On; turned on, the address and its code; `first-run/remote-step.tsx`). Each is kept answered
   by a page flag (`remote-access.hint-done`, `remote-access.asked`) on every client.
 - **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
   the title and its line, each step above the last a way back and Back one step up

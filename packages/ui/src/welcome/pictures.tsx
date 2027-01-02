@@ -1,7 +1,7 @@
 /**
  * The four places drawn in one line, in one hand: the app's window (files, a terminal, the
  * chat), the editor (its bar of views, code, the chat), the browser (a page and the side panel's
- * chat) and the phone (the chat alone). In each, three rows, one per agent, appear in turn and
+ * chat) and the phone (the chat alone); the shelf over them all is drawn by its own measures (`shelf/shelf-picture.tsx`). In each place, three rows, one per agent, appear in turn and
  * then write by turns, as agents at work, when the picture is `live`; small ones stand still.
  * Line and theme colour only, and with Reduce Motion every one stands still in its last frame.
  * Decorative: the words beside it say it.
@@ -144,8 +144,23 @@ const BOXES: { readonly [P in Product]: string } = {
   mobile: '70 4 60 112',
 }
 
-/** How large a picture is drawn: on a first screen, or on a card. */
-export type PictureSize = 'hero' | 'thumb'
+/** How large a picture is drawn: on a first screen, on a card, or as all of a tile. */
+export type PictureSize = 'hero' | 'thumb' | 'tile'
+
+/** What every picture is drawn in. */
+export function Picture(props: {
+  readonly box: string
+  readonly size: PictureSize
+  readonly live?: boolean
+  readonly children: ReactNode
+}) {
+  const classes = `lx-pic lx-pic-${props.size}${props.live === true ? ' lx-pic-live' : ''}`
+  return (
+    <svg className={classes} viewBox={props.box} aria-hidden="true" focusable="false">
+      {props.children}
+    </svg>
+  )
+}
 
 export function ProductPicture({
   product,
@@ -156,10 +171,9 @@ export function ProductPicture({
   readonly size: PictureSize
   readonly live?: boolean
 }) {
-  const classes = `lx-pic lx-pic-${size}${live ? ' lx-pic-live' : ''}`
   return (
-    <svg className={classes} viewBox={BOXES[product]} aria-hidden="true" focusable="false">
+    <Picture box={BOXES[product]} size={size} live={live}>
       {PICTURES[product]}
-    </svg>
+    </Picture>
   )
 }

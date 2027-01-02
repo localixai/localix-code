@@ -5,6 +5,27 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.24.0] - 2027-01-02
+
+### Added
+
+- Call your agent: press the wave beside the microphone and talk until you hang up. A pause sends what you said, and the
+  beginning of each answer is read to you. Speak over your agent and it falls silent, stops what it is doing and does what
+  you said.
+- Choose your languages and the voice that answers as you first set voice up. You are told when you can speak.
+
+### Changed
+
+- The composer is quieter: the folder, the frames round the branch and the changes and the empty ring are gone, and tips are
+  only for a new chat.
+
+### Fixed
+
+- A chat no longer freezes on a long run of tool calls.
+- The chat stays at its end when your agent asks something long.
+- A double click on Send no longer stops the agent.
+- A message you send while reading further up brings the chat to its end.
+
 ## [0.23.0] - 2026-12-30
 
 ### Added

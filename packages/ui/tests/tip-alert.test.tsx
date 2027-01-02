@@ -1,7 +1,7 @@
 /**
  * The tip over the composer as a person meets it: the chat's own when the host offers nothing;
  * what the host offers first while it stands, its action a link to its page; × hides that one,
- * and the chat's own comes back.
+ * and the chat's own comes back. Over a question of the agent's the chat says none of its own.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -62,12 +62,15 @@ function listening() {
   return { host, send }
 }
 
-const SESSION = { id: 's1', items: [], commands: [] } as unknown as SessionView
+const SESSION = { id: 's1', items: [], commands: [], asks: [] } as unknown as SessionView
+const ASKED = { ...SESSION, asks: [{ kind: 'permission' }] } as unknown as SessionView
 
-function Probe() {
-  const alert = useTipAlert(SESSION, true)
+function Probe({ session }: { readonly session: SessionView }) {
+  const alert = useTipAlert(session, true)
   return alert ? <AlertLine alert={alert} /> : null
 }
+
+const BEGUN = { ...SESSION, items: [{ kind: 'user', subagent: null }] } as unknown as SessionView
 
 const CHROME: HostTip = {
   id: 'chrome',
@@ -76,7 +79,7 @@ const CHROME: HostTip = {
   url: 'https://localix.ai/code/chrome',
 }
 
-async function drawn() {
+async function drawn(session = SESSION) {
   const fake = listening()
   const root = page.document.createElement('div') as unknown as Element
   page.document.body.append(root as never)
@@ -85,7 +88,7 @@ async function drawn() {
     createRoot(root).render(
       <HostProvider value={fake.host}>
         <ComposerSlot slot={slot}>
-          <Probe />
+          <Probe session={session} />
         </ComposerSlot>
       </HostProvider>,
     ),
@@ -99,6 +102,20 @@ test('with nothing offered by the host, the chat says a tip of its own', async (
   const { root } = await drawn()
   expect(words(root)).not.toBe('')
   expect(words(root)).not.toBe(CHROME.text)
+})
+
+test('while the agent asks, its question stands in the field’s place and no tip of the field’s over it', async () => {
+  const { root, send } = await drawn(ASKED)
+  expect(words(root)).toBe('')
+  await send({ type: 'tips', tips: [CHROME] })
+  expect(words(root)).toBe(CHROME.text)
+})
+
+test('once the chat has begun it says no tip of its own, and what the host offers still', async () => {
+  const { root, send } = await drawn(BEGUN)
+  expect(words(root)).toBe('')
+  await send({ type: 'tips', tips: [CHROME] })
+  expect(words(root)).toBe(CHROME.text)
 })
 
 test('what the host offers comes first, its action a link to its page', async () => {

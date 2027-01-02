@@ -2,7 +2,8 @@
  * A turn as agents really work: commands with a line saying what they are for and a script of many
  * lines under it, one with none, one that failed, a file read, an edit, a search and a server's tool
  * asked with fields of its own. `?story=calls` is the turn done, `?story=calls-live` the same at
- * work, a command of its own still running beside the chat.
+ * work, a command of its own still running beside the chat; `?story=calls-many` a turn of hundreds
+ * of calls in one run, one in twenty-five of which failed and so stands open.
  */
 import type { Item, SessionView, ToolItem } from '@localix-code/contracts'
 
@@ -144,6 +145,43 @@ export function callsTurn(now: number): readonly Item[] {
     user('u1', ASKED, now - 60_000),
     ...calls(now - 58_000),
     text('a1', 'The retry now doubles its delay up to a cap. Two lint errors were there before.'),
+  ]
+}
+
+/** How many calls the long run has. */
+const MANY = 600
+
+/** A turn that ran for hours: one run of calls with nothing said between them. */
+export function callsMany(now: number): readonly Item[] {
+  const at = (step: number) => now - (MANY - step) * 4000
+  const run = Array.from({ length: MANY }, (_, step) => {
+    const number = step + 1
+    const times = { startedAt: at(step), endedAt: at(step) + 1200 }
+    if (number % 25 === 0) {
+      const command = `bun test src/sync/case-${number}.test.ts`
+      return tool(`m${number}`, {
+        title: command,
+        tool: 'execute',
+        status: 'failed',
+        input: input({ command }),
+        body: [terminal(command, LINT, 1)],
+        ...times,
+      })
+    }
+    const path = `${CWD}/src/sync/module-${number}.ts`
+    return tool(`m${number}`, {
+      title: `Read ${path}`,
+      tool: 'read',
+      input: input({ file_path: path }),
+      locations: [{ path, line: 1 }],
+      body: [{ kind: 'text', markdown: SOURCE }],
+      ...times,
+    })
+  })
+  return [
+    user('u1', 'Go through every module and its test.', at(0) - 2000),
+    ...run,
+    text('a1', 'Every module was read; the tests that failed are listed above.'),
   ]
 }
 

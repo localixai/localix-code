@@ -7,9 +7,10 @@
  * rule would read its words as crowding the line's glyphs. With `&devices=<state>` the computer has
  * the devices of that frame (`device-frame.tsx`), their view chosen in the side; with
  * `&beside=<before|after>` the shop's file and its checkout on an iPhone stand beside the chat
- * (`shop-desk.ts`).
+ * (`shop-desk.ts`), and with `&hears` the computer hears what is said, so the field has its call and
+ * its microphone; with `&update=<ready|failed>` it has an update of the app there.
  */
-import { CWD, SHOP_CHANGES, story } from '@localix-code/fixtures'
+import { CWD, SHOP_CHANGES, story, VOICES } from '@localix-code/fixtures'
 import { createWorkspaceAsks, DevicesContext } from '@localix-code/ui'
 import { useState } from 'react'
 
@@ -17,6 +18,7 @@ import { devicesOf } from './device-frame.tsx'
 import type { Beside } from './shop-desk.ts'
 import { DESK_CHAT, DESK_DOCS, DESK_READERS, deskDevices } from './shop-desk.ts'
 import { ProjectWindow } from './away-frame.tsx'
+import { updatingApp } from './updating-app.ts'
 import { computersSlot, partsOf } from './window-parts.tsx'
 
 /** `changes` opens what the shop's task changed, as Open diff and Review all do. */
@@ -25,6 +27,9 @@ export function ChatWindow(props: {
   readonly changes: boolean
   readonly devices: string | null
   readonly beside: Beside | null
+  readonly hears: boolean
+  /** The app's own update, as it stands: `ready`, `failed`. */
+  readonly update: string | null
 }) {
   const [{ parts, folder, asks, devices }] = useState(() => {
     const { state, route } = story(props.story, Date.now())
@@ -33,6 +38,7 @@ export function ChatWindow(props: {
     const name = at.split('/').at(-1) ?? 'project'
     const made = partsOf({
       ...state,
+      ...(props.hears ? { voice: VOICES.ready } : {}),
       workspace: { ...state.workspace, folders: [{ path: at, name }] },
     })
     made.store.receive({ type: 'route', route })
@@ -65,6 +71,7 @@ export function ChatWindow(props: {
         folder={folder}
         asks={asks}
         {...(props.beside === null ? {} : { readers: DESK_READERS })}
+        {...(props.update === null ? {} : { app: updatingApp(props.update) })}
         computer={folder === CWD ? 'Studio' : 'MacBook Pro'}
       />
     </DevicesContext.Provider>

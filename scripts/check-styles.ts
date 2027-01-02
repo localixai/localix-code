@@ -33,7 +33,7 @@
  * The stylesheets and components of the TypeScript workspace are read (`files.ts`); the token
  * sheets, which name the sizes, are not. A comment is not code.
  */
-import { WORKSPACE, repoFiles } from './files.ts'
+import { WORKSPACE, repoFiles, textOf } from './files.ts'
 import { ratchet, tally } from './ratchet.ts'
 
 /** The sheets that define the tokens: sizes are named there, once. */
@@ -131,8 +131,11 @@ const add = (rule: string, file: string, times: number) => {
 }
 for (const file of repoFiles()) {
   if (!WORKSPACE.test(file) || /\/(?:tests|generated|dist)\//.test(file)) continue
-  if (file.endsWith('.css') && !TOKEN_SHEETS.has(file)) {
-    const css = withoutComments(await Bun.file(file).text())
+  if (!/\.(?:css|tsx?)$/.test(file) || TOKEN_SHEETS.has(file)) continue
+  const text = await textOf(file)
+  if (text === null) continue
+  if (file.endsWith('.css')) {
+    const css = withoutComments(text)
     add('raw-px', file, rawPx(css))
     if (UI_SHEETS.test(file)) add('own-scale', file, ownScale(css))
     add('width-media', file, css.match(WIDTH_MEDIA)?.length ?? 0)
@@ -140,8 +143,8 @@ for (const file of repoFiles()) {
     add('touch-hover', file, touchHover(css))
     if (!UI_SHEETS.test(file) && !file.startsWith(DEV_FRAME))
       add('ui-restyle', file, css.match(UI_SELECTOR)?.length ?? 0)
-  } else if (file.endsWith('.tsx') || file.endsWith('.ts')) {
-    const code = withoutComments(await Bun.file(file).text())
+  } else {
+    const code = withoutComments(text)
     if (file.endsWith('.tsx')) {
       add('tw-space', file, code.match(TW_SPACE)?.length ?? 0)
       add('tw-colour', file, code.match(TW_COLOUR)?.length ?? 0)

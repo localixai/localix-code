@@ -95,47 +95,30 @@ export type { WorkNow } from './workspace/work-notice.ts'
 export { takeAnywhereKeys } from './workspace/anywhere.ts'
 export type { AnywhereKeyId } from './workspace/key-table.ts'
 export { keyLabel } from './workspace/keys.ts'
-// The text of other apps, where the host's shell has a way there: its small window, and what is open.
-export type { WingNow, WingPlace, WingPort, WingTold } from './wing/wing-port.ts'
-export { followOpenNow } from './wing/open-now.ts'
-export { setWing, wingOn } from './wing/wing-on.ts'
-export { followWingWay } from './wing/wing-way.ts'
-export { chatPlace } from './wing/chat-place.ts'
+// The small window over other apps, where the host's shell has one, and what is open.
+export type {
+  SmallWindowNow,
+  SmallWindowPort,
+  SmallWindowThere,
+  SmallWindowTold,
+} from './small-window/port.ts'
+export { followOpenNow } from './small-window/open-now.ts'
+export { setSmallWindow, smallWindowOn } from './small-window/switch.ts'
+export { followCallWay } from './small-window/call-way.ts'
+export { followSmallWindowWay } from './small-window/window-way.ts'
 export { chatOf as routeChat } from './workspace/route.ts'
-export {
-  answerHandsAsk,
-  askHands,
-  dropHandsAsk,
-  followHandsAsks,
-  handsAskNow,
-  handsAsksNow,
-  mirrorHandsAsks,
-} from './spot/hands-ask.ts'
-export type { HandsAskTold } from './spot/hands-ask.ts'
-export type { Idea } from './spot/idea.ts'
-export { isSettings } from './spot/places.ts'
 export { atPage } from './lib/at-page.ts'
 export { pageChannel } from './lib/page-channel.ts'
 export type { PageChannel } from './lib/page-channel.ts'
-export { followDraftWay } from './wing/draft-way.ts'
-export { CANS, PARTS } from './spot/spot.ts'
-export type { Spot } from './spot/spot.ts'
-export { mountSpot } from './spot/spot-page.tsx'
-export { SPOT_REFUSALS } from './spot/spot-port.ts'
-export type {
-  Around,
-  Look,
-  MenuCommand,
-  SpotHow,
-  SpotLeaves,
-  SpotNow,
-  SpotPort,
-  SpotPut,
-  SpotShot,
-  SpotTold,
-} from './spot/spot-port.ts'
-export { SpotTalk } from './spot/spot-talk.ts'
-export { chatsShown } from './spot/spot-asked.ts'
+export { followDraftWay } from './small-window/draft-way.ts'
+export { mountSpot } from './small-window/spot/spot-page.tsx'
+export { SHELF_PLACES } from './lib/screen-edge.ts'
+export { setMicrophone } from './voice/microphone-leave.ts'
+export type { MicrophonePort } from './voice/microphone-leave.ts'
+export type { SpotNow, SpotOpened, SpotPort, SpotTold } from './small-window/spot/spot-port.ts'
+export { chipText } from './small-window/spot/spot-turns.ts'
+export { SpotTalk } from './small-window/spot/spot-talk.ts'
+export { chatsShown } from './small-window/spot/spot-asked.ts'
 export type { RecentChat } from './workspace/recent-chats.ts'
 export { followRecents } from './workspace/recent-chats.ts'
 export type { SharedIn } from './workspace/shared-in.ts'
@@ -181,7 +164,8 @@ export { bindings, followBindings } from './workspace/shortcuts.ts'
 export { menuFired } from './workspace/use-workspace-keys.ts'
 export { eventFired } from './workspace/event-center.tsx'
 export type { OnDisk } from './workspace/tree-ways.ts'
-export { setComputerFiles } from './drag/computer.ts'
+export { followDrops, setComputerFiles } from './drag/computer.ts'
+export { BUSY } from './lib/session-facts.ts'
 export type { ComputerFiles, ComputerPlace, Walked } from './drag/computer.ts'
 export { DevicesContext } from './device/devices-port.ts'
 export type { DevicesPort, LiveScreen } from './device/devices-port.ts'

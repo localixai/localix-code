@@ -1,121 +1,109 @@
 /**
- * The welcome: the same steps in every product that shows it, once after it first reached
- * localixd: what this place does (its picture, a title, one sentence), then speaking a message,
- * where one can be spoken, then the four places
- * Localix Code is in, this one marked and the others a link, for information only.
- * Skip at the top, the steps' marks and Back and Next at the foot, which stays at the thumb on a
- * phone; Escape skips and the arrow keys step. One column on a narrow panel, more room and the
- * cards side by side as the place grows (container queries in `welcome.css`).
+ * The welcome (TERM-105, TERM-201): the first steps of Localix Code, the same in every place it is in, each step where there is
+ * something to say of it: what this place does, the agents (as the steps are gone through again: a first start has just asked for
+ * one), the small window over other apps, the languages a person speaks and the models they bring, remote access, and the four places. Shown once
+ * after a place first reached localixd, and again at the person's word in Settings. An extension has it in its panel, a window
+ * over itself (`WelcomeOver`).
  */
-import type { FC, KeyboardEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import type { VoiceView } from '@localix-code/contracts'
+import { useState } from 'react'
 
-import { Button } from '../controls/button.tsx'
+import { AgentsStep } from '../first-run/agents-step.tsx'
+import { RemoteStep } from '../first-run/remote-step.tsx'
+import { usePageFlag } from '../flags.tsx'
+import { REMOTE_FLAGS, useRemoteAccess } from '../machines/remote-access.tsx'
+import { useMayBring, useVoice } from '../voice/voice-context.tsx'
+import { useVoiceSetup } from '../voice/voice-setup.ts'
+import { VOICE_FLAG, voiceSteps } from '../voice/voice-step.tsx'
 import { Everywhere } from './everywhere.tsx'
 import { ProductPicture } from './pictures.tsx'
-import { useVoice } from '../voice/voice-context.tsx'
-import { VoiceWelcome } from '../voice/voice-step.tsx'
-import type { Welcomed } from './products.ts'
+import type { Product } from './products.ts'
 import { hereStep } from './products.ts'
+import { StepsDialog } from './steps-dialog.tsx'
+import type { FrameStep } from './steps-frame.tsx'
+import { StepsFrame, StepWords } from './steps-frame.tsx'
 
-/** Every step, in order. */
-const STEPS = ['here', 'voice', 'everywhere'] as const
-type Step = (typeof STEPS)[number]
+import { SmallWindowStep } from '../small-window/small-window-step.tsx'
+import { useSmallWindow } from '../small-window/switch.ts'
 
-/** Which way the last move went, for the step's slide. */
-type Way = 'on' | 'back'
-
-function Here({ here }: { readonly here: Welcomed }) {
-  const step = hereStep(here)
-  return (
-    <>
-      <ProductPicture product={here} size="hero" live />
-      <h1 id="lx-welcome-title" className="lx-welcome-title">
-        {step.title}
-      </h1>
-      <p className="lx-welcome-lead">{step.lead}</p>
-    </>
-  )
+/** A computer that hears nothing, for a place with no voice: its steps are not shown. */
+const NO_VOICE: VoiceView = {
+  engine: { at: 'absent' },
+  packs: [],
+  languages: [],
+  microphone: false,
+  speech: null,
+  hears: null,
 }
 
-/** Each step's view, a registry over them (S5). */
-const VIEWS: { readonly [S in Step]: FC<{ readonly here: Welcomed }> } = {
-  here: Here,
-  voice: VoiceWelcome,
-  everywhere: Everywhere,
+export interface WelcomeProps {
+  readonly here: Product
+  /** The page is in a browser's tab, which is none of the places. */
+  readonly browser?: boolean
+  readonly done: () => void
+  /** Gone through once more: the agents are there to look at too. */
+  readonly again?: boolean
 }
 
-/** The steps' marks: one short line a step, the current one in the text's colour. */
-function Marks({ steps, at }: { readonly steps: readonly Step[]; readonly at: number }) {
-  return (
-    <ol className="lx-welcome-marks" aria-label="Steps">
-      {steps.map((step, index) => (
-        <li
-          key={step}
-          className="lx-welcome-mark"
-          aria-current={index === at ? 'step' : undefined}
-          aria-label={`Step ${index + 1} of ${steps.length}`}
-        >
-          <span className="lx-sr">{index + 1}</span>
-        </li>
-      ))}
-    </ol>
-  )
+/** Every step there is something to say in, in order; which they are is settled as the welcome opens, so one that is answered
+ *  meanwhile does not go from under the person. */
+function useSteps({ here, browser, again, done }: WelcomeProps): readonly FrameStep[] {
+  const voice = useVoice()
+  const mayBring = useMayBring()
+  const setup = useVoiceSetup(voice?.view ?? NO_VOICE)
+  const remote = useRemoteAccess()
+  const small = useSmallWindow()
+  const all: readonly (FrameStep | null)[] = [
+    {
+      id: 'here',
+      view: (
+        <>
+          <ProductPicture product={here} size="hero" live />
+          <StepWords {...hereStep(here)} />
+        </>
+      ),
+    },
+    again === true ? { id: 'agents', view: <AgentsStep leave={done} /> } : null,
+    small === null ? null : { id: 'small-window', view: <SmallWindowStep on={small} /> },
+    ...(voice === null || !mayBring ? [] : voiceSteps(setup)),
+    remote && { id: 'remote', view: <RemoteStep remote={remote} /> },
+    { id: 'everywhere', view: <Everywhere here={browser === true ? null : here} /> },
+  ]
+  const now = all.flatMap((step) => step ?? [])
+  const [shown] = useState(() => new Set(now.map(({ id }) => id)))
+  return now.filter(({ id }) => shown.has(id))
 }
 
-export function Welcome({ here, done }: { readonly here: Welcomed; readonly done: () => void }) {
-  const [at, setAt] = useState<{ index: number; way: Way }>({ index: 0, way: 'on' })
-  const root = useRef<HTMLElement>(null)
-  // Speaking is a step only where a message can be spoken; asked once as the welcome opens, so a
-  // language that comes meanwhile does not take the step from under the person.
-  const voice = useVoice() !== null
-  const [steps] = useState(() => STEPS.filter((each) => each !== 'voice' || voice))
-  const step: Step = steps[at.index] ?? 'here'
-  const View = VIEWS[step]
-  const last = at.index === steps.length - 1
-  const go = (index: number): void =>
-    setAt({
-      index: Math.max(0, Math.min(steps.length - 1, index)),
-      way: index > at.index ? 'on' : 'back',
-    })
-  // The welcome takes the keys from the first frame, so Escape and the arrows work at once.
-  useEffect(() => root.current?.focus(), [])
-  const keys = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') done()
-    else if (event.key === 'ArrowRight' && !last) go(at.index + 1)
-    else if (event.key === 'ArrowLeft' && at.index > 0) go(at.index - 1)
-    else return
-    event.preventDefault()
+/** What the steps asked is answered, whichever way they were left. */
+function useAnswered(done: () => void): () => void {
+  const voice = usePageFlag(VOICE_FLAG)
+  const remote = usePageFlag(REMOTE_FLAGS.step)
+  const hears = useVoice() !== null
+  const reaches = useRemoteAccess() !== null
+  return () => {
+    if (hears && !voice.on) voice.set(true)
+    if (reaches && !remote.on) remote.set(true)
+    done()
   }
+}
+
+/** In the place's own panel. */
+export function Welcome(props: WelcomeProps) {
+  const done = useAnswered(props.done)
+  return <StepsFrame steps={useSteps({ ...props, done })} done={done} leave="Skip" end="Start" />
+}
+
+/** Over a window. */
+export function WelcomeOver(props: WelcomeProps) {
+  const done = useAnswered(props.done)
   return (
-    <section
-      ref={root}
-      className="lx-welcome"
-      aria-labelledby="lx-welcome-title"
-      tabIndex={-1}
-      onKeyDown={keys}
-    >
-      <header className="lx-welcome-top">
-        <Button look="quiet" onClick={done}>
-          Skip
-        </Button>
-      </header>
-      <div key={step} className="lx-welcome-body" data-way={at.way} data-step={step}>
-        <View here={here} />
-      </div>
-      <footer className="lx-welcome-foot">
-        <Marks steps={steps} at={at.index} />
-        <div className="lx-welcome-moves">
-          {at.index > 0 ? (
-            <Button look="quiet" onClick={() => go(at.index - 1)}>
-              Back
-            </Button>
-          ) : null}
-          <Button look="ink" onClick={last ? done : () => go(at.index + 1)}>
-            {last ? 'Start' : 'Next'}
-          </Button>
-        </div>
-      </footer>
-    </section>
+    <StepsDialog
+      open
+      name="Welcome to Localix Code"
+      steps={useSteps({ ...props, done })}
+      done={done}
+      leave="Skip"
+      end="Start"
+    />
   )
 }

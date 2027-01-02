@@ -30,7 +30,7 @@ between them and the hosts; it does not repeat them.
 | 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport`                                  | contracts, the SDK                                   |
 | 2     | `packages/editor`                           | The code editor and the difference of two texts, for any page of the lab: all it needs comes by a prop. Its look is one sheet on the kit's tokens; React a peer                  | patch                                                |
 | 2.2   | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                                                | contracts, view, ui-kit, editor                      |
-| 2.5   | `packages/hands`                            | A browser's hands with no platform: the in-page probe and its one build, the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`  | runtime (the window tool's types)                    |
+| 2.5   | `packages/hands`                            | An agent's hands in a browser, with no platform: the in-page probe and its one build, the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts` | runtime (the window tool's types)                    |
 | 2.5   | `packages/local-daemon`                     | localixd on this computer, for a host with Node beside it: found, installed from its signed release, kept current, started over stdio; what it says goes through the host's port | core, runtime, the SDK                               |
 | 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                                                             | contracts, view, ui (types)                          |
 | 3     | `apps/*`                                    | One host each: composition, the platform's adapters; `apps/catalog` is the stand the shared UI is proven on (TERM-119)                                                           | the packages above                                   |
@@ -177,6 +177,20 @@ The primitives are `packages/ui/src/layout/layout.tsx` and `styles/layout.css`; 
 stories of `packages/fixtures`; its layout tests (`bun run test:layout`, Playwright) run every
 story at container widths 320, 380, 720 and 1024. The details, and the checks that hold them, are
 TERM-119.
+
+### The small window
+
+One feature in three parts, each with one name on both sides of the shell ([ui.md](ui.md), Over other apps):
+
+| Name | What it is | The page | The shell |
+| --- | --- | --- | --- |
+| small window | The feature, and what Localix Code's own window has of it: the switch, the button, and the chat that goes on there and back here | `packages/ui/src/small-window/`, `tauri-small.ts` | `platform/macos/small.rs`, `small_*`, `small://` |
+| spot | The window itself: a page of its own (`index.html?card=1`) with a store of its own | `packages/ui/src/small-window/spot/`, `apps/web/src/host/spot/`, `tauri-spot.ts` | `src/spot/`, which is any system's, `spot_*`, `spot://` |
+| card | The system's panel that page stands in, behind the trait `Over` | | `platform/macos/over.rs`, `plugins/macos/src/card/` |
+
+Spot draws all there is in its window, which is a clear strip at an edge of the screen: the shelf of sessions (`packages/ui/src/shelf/`), which knows nothing of the window it stands in, and the chat that comes out of that. The shell says
+where the strip is and how far along it the shelf (`spot://place`), and is told what is drawn, and where (`spot_stands`, `spot_parts`). The system's leave to hear the microphone is the
+voice's own (`voice/microphone-leave.ts`), since every window speaks.
 
 ## Moving the existing clients
 

@@ -9,7 +9,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { NO_PLACE } from '@localix-code/contracts'
 
-import { askSettings, useSettingsAt } from '../src/home/settings-at.ts'
+import { askSettings, useSettingsAt } from '../src/workspace/settings-at.ts'
 import {
   HistoryProvider,
   useShowAgents,

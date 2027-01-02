@@ -576,11 +576,10 @@
   background: var(--lx-veil-1);
 }
 
-/* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,
-   framed as the composer under them is (no fill: an edge at rest, firmer pointed at), so the row
-   reads as one with it. The row is the sideways row (`.lx-across`): where the chat is narrow it
-   scrolls, and no chip gives up its width; only a branch's name past 240 px is cut at its end,
-   its whole name in the chip's tooltip, as a draft's chip is. */
+/* The Git chips over the composer (`dock/git-chips.tsx`): the composer's own chips' look, words with
+   no edge, lit as they are pointed at, so the field is the one frame there. The row is the sideways row
+   (`.lx-across`): where the chat is narrow it scrolls, and no chip gives up its width; only a branch's name
+   past 240 px is cut at its end, its whole name in the chip's tooltip, as a draft's chip is. */
 .lx-git-chips {
   display: flex;
   align-items: center;
@@ -624,7 +623,6 @@
   border: 0;
   border-radius: var(--lx-radius-2);
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-variant-numeric: tabular-nums;
@@ -632,12 +630,12 @@
   line-height: var(--lx-chip-line, var(--lx-leading-tight));
   white-space: nowrap;
   transition:
-    box-shadow var(--lx-duration-micro) var(--lx-ease-standard),
+    background-color var(--lx-duration-micro) var(--lx-ease-standard),
     color var(--lx-duration-micro) var(--lx-ease-standard);
 }
 @media (hover: hover) {
   .lx-git-chip:hover {
-    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+    background: var(--lx-veil-2);
     color: var(--lx-fg);
     transition: none;
   }

@@ -24,6 +24,14 @@ export const MOTION = {
   pop: { type: 'spring', stiffness: 520, damping: 44 },
   /** A larger thing coming to rest (panel, chosen mark, toast): bounce-0 critical damping. */
   settle: { type: 'spring', stiffness: 420, damping: 39 },
+  /** A body that grows out of the edge of the screen: it has weight, and comes to rest past its end by a little, once. */
+  unfold: { type: 'spring', stiffness: 190, damping: 21.5 },
+  /** What pours out of it, from a card to a chat: the same weight over a longer way, and hardly past its end. */
+  pour: { type: 'spring', stiffness: 175, damping: 23.5 },
+  /** What is taken back into it: it hastens, and is gone into the rest. */
+  drawn: { duration: 0.24, ease: [0.45, 0, 0.7, 0.4] },
+  /** What travels along it, larger and further: it only arrives. */
+  glide: { type: 'spring', stiffness: 230, damping: 27 },
   /** A thing flung by a finger running on to its rest: bounce-0, slower than a settle. */
   coast: { type: 'spring', stiffness: 180, damping: 27 },
   roll: { type: 'spring', stiffness: 280, damping: 26, mass: 0.8 },

@@ -102,15 +102,14 @@ for (const [layout, width] of Object.entries({ window: 750, phone: 390 }))
       }),
     )
     expect(covered).toEqual([])
-    // The room over the chips is the conversation's between them: only a chip takes a tap there.
-    const between = await page.locator('.lx-git-chips').evaluate((row) => {
+    // The room over the chips is the conversation's between them: only a chip, whose reach may be wider than itself, takes a tap there.
+    const isRows = await page.locator('.lx-git-chips').evaluate((row) => {
       const [first, next] = [...row.children].map((chip) => chip.getBoundingClientRect())
       if (first === undefined || next === undefined) return null
-      return row.contains(
-        document.elementFromPoint((first.right + next.left) / 2, first.bottom - 40),
-      )
+      const at = document.elementFromPoint((first.right + next.left) / 2, first.bottom - 40)
+      return at === row
     })
-    expect(between).toBe(false)
+    expect(isRows).toBe(false)
   })
 
 test('a page’s buttons part by a finger’s width, and give it up before the address does', async ({

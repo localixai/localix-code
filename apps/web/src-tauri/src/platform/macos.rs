@@ -8,8 +8,8 @@
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
 //! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the
-//! shortcuts that work in any app (`chords.rs`); Localix Wing, the small window over other apps, one
-//! more window of this app (`crate::anywhere`, `wing.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
+//! shortcuts that work in any app (`chords.rs`); the small window over other apps, one
+//! more window of this app (`crate::spot`, `small.rs`, `over.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -30,6 +30,7 @@ mod machine;
 mod menu;
 mod menu_off;
 mod menu_symbols;
+mod microphone;
 mod notice_answers;
 mod notices;
 mod open;
@@ -39,11 +40,11 @@ mod pick;
 mod placement;
 mod presence;
 mod quarantine;
+mod small;
 mod told;
 mod typing;
 mod update;
 mod windows;
-mod wing;
 
 use std::sync::Arc;
 
@@ -51,7 +52,7 @@ use localix_steady::steady;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Window, WindowEvent, Wry};
 
 use super::Platform;
-use crate::anywhere::{self, Anywhere};
+use crate::spot::{self, Spot};
 use crate::{commands, loopback};
 
 /// The app on macOS.
@@ -72,9 +73,9 @@ impl Platform for Macos {
             .manage(notices::Told::default())
             .manage(dock::Told::default())
             .manage(presence::Leaving::default())
-            .manage(Anywhere::of(over::SYSTEM))
-            .manage(wing::Wing::default())
-            .manage(wing::front::Full::default())
+            .manage(Spot::of(over::SYSTEM))
+            .manage(small::Small::default())
+            .manage(small::front::Full::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
             .setup(|app| begin(app.handle()))
             .invoke_handler(commands::answered(tauri::generate_handler![
@@ -91,38 +92,27 @@ impl Platform for Macos {
                 menu::menu,
                 dock::recents,
                 chords::anywhere,
-                wing::wing_there,
-                wing::wing_on,
-                wing::wing_from,
-                wing::wing_open,
-                wing::wing_lands,
-                wing::wing_allow,
-                wing::wing_look,
-                wing::wing_now,
-                wing::front::wing_full,
-                anywhere::anywhere_hears,
-                anywhere::anywhere_look,
-                anywhere::anywhere_ask,
-                anywhere::anywhere_shot,
-                anywhere::anywhere_release,
-                anywhere::anywhere_bring,
-                anywhere::anywhere_open,
-                anywhere::anywhere_go,
-                anywhere::anywhere_drag,
-                anywhere::anywhere_home,
-                anywhere::anywhere_voices,
-                anywhere::anywhere_keep,
-                anywhere::anywhere_unkeep,
-                anywhere::anywhere_files,
-                anywhere::write_allow,
-                anywhere::write_leave,
-                anywhere::write_size,
-                anywhere::write_put,
+                small::small_there,
+                small::small_on,
+                small::small_open,
+                small::small_now,
+                small::front::small_full,
+                spot::spot_hears,
+                spot::spot_look,
+                microphone::microphone_heard,
+                microphone::microphone_settings,
+                spot::spot_open,
+                spot::spot_parts,
+                spot::spot_home,
+                spot::spot_voices,
+                spot::spot_leave,
+                spot::spot_stands,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,
                 drop::dropped_read,
                 drop::dropped_walk,
+                drop::dropped_here,
                 update::commands::update_state,
                 update::commands::update_check,
                 update::commands::update_app,
@@ -159,7 +149,7 @@ impl Platform for Macos {
             })
             .on_window_event(|window, event| {
                 // Each by itself: a place that could not be kept closes no window.
-                for part in [kept, closing, told_of, wing::of_window] {
+                for part in [kept, closing, told_of, small::of_window] {
                     steady(|| part(window, event));
                 }
             })
@@ -189,7 +179,8 @@ impl Platform for Macos {
         "notices",
         "recents",
         "anywhere-key",
-        "wing",
+        "small",
+        "microphone",
         "on-disk",
         "updates",
         "windows",
@@ -213,8 +204,8 @@ fn begin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let updater = Arc::new(update::commands::of_this_app(app));
     update::commands::begin(app, &updater);
     app.manage(updater);
-    // Localix Wing, which the page turns on where the person has it so.
-    wing::begin(app);
+    // The small window, which the page turns on where the person has it so.
+    small::begin(app);
     // The first window where the person left it, before it is first drawn, with its
     // vibrancy aligned to the window's theme so Light mode never flashes dark.
     if let Some(main) = app.get_webview_window("main") {

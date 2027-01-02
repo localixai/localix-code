@@ -17,7 +17,7 @@ import { ProgressBar } from '../controls/progress-bar.tsx'
 import { DEFAULTS, setPreference, TEXT_SIZES, usePreferences } from '../lib/preferences.ts'
 import type { AppUpdates, AppUpdateState } from './app-updates.ts'
 import { updateAction, updateSaid } from './app-updates.ts'
-import { SwitchRow } from './daemon-rows.tsx'
+import { SwitchRow } from '../controls/setting-rows.tsx'
 import { Choice } from './settings-controls.tsx'
 
 /** What an app gives Settings of its own. */

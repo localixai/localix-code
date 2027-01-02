@@ -50,6 +50,17 @@ export function offered(view: VoiceView, device: readonly string[]): readonly Vo
   return [...new Set(codes)].flatMap((code) => all.get(code) ?? []).slice(0, 4)
 }
 
+/** What a language calls itself, where that is not its English name; null where the system does not know it. */
+export function ownName({ code, name }: VoiceLanguage): string | null {
+  // A language the system does not write in would be named in the system's own.
+  if (Intl.DisplayNames.supportedLocalesOf([code]).length === 0) return null
+  const own = new Intl.DisplayNames([code], { type: 'language', fallback: 'none' }).of(code)
+  if (own === undefined) return null
+  const [first = '', ...rest] = own
+  const written = first.toLocaleUpperCase(code) + rest.join('')
+  return written === name ? null : written
+}
+
 /** "English, Russian and Ukrainian". */
 export const named = (languages: readonly VoiceLanguage[]): string =>
   new Intl.ListFormat('en', { type: 'conjunction' }).format(languages.map(({ name }) => name))
@@ -57,7 +68,7 @@ export const named = (languages: readonly VoiceLanguage[]): string =>
 export const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1e6))} MB`
 
 /** How much of a pack is here: all of its size, or what came of it so far. */
-export const brought = ({ size, state }: VoicePack): string =>
+export const brought = ({ size, state }: Pick<VoicePack, 'size' | 'state'>): string =>
   state.at === 'coming'
     ? `${Math.round(state.got / 1e6)} of ${megabytes(state.size)}`
     : megabytes(size)

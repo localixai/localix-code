@@ -17,7 +17,7 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{NSNotification, NSRect};
 
-use super::{HAS, Keys, with};
+use super::{Frame, HAS, Keys, with};
 
 thread_local! {
     /// What hears that another space is shown: a full screen is one of its own.
@@ -69,6 +69,19 @@ pub(crate) fn in_order() -> Vec<i64> {
     apps.map(|one| one.app).collect()
 }
 
+/// Where the first window of that app stands, by its process; none, it has none on a screen.
+pub(crate) fn window_of(app: i32) -> Option<Frame> {
+    let mut shown = shown().into_iter();
+    let CGRect { origin, size } =
+        (shown.find(|one| one.layer == 0 && one.app == i64::from(app)))?.at;
+    Some(Frame {
+        x: origin.x,
+        y: origin.y,
+        width: size.width,
+        height: size.height,
+    })
+}
+
 /// Whether an app has the whole of `screen`: there is no menu bar over it, and a window of the app in front is as wide and
 /// reaches its foot. Where the screen has a camera in its edge the window begins under that. The system tells nobody
 /// but the app itself.
@@ -104,14 +117,17 @@ pub fn is_full() -> bool {
     })
 }
 
-/// Has the card seen, or not, by what is in front. On a long way it comes and goes by that.
+/// Whether the card has nothing to say to who looks at a full screen.
+pub(super) fn is_unwanted(panel: &NSPanel) -> bool {
+    HAS.get() == Keys::Quiet && (panel.screen()).is_some_and(|screen| is_whole(&screen, &shown()))
+}
+
+/// Has the card seen, or not, by what is in front. As it comes and goes that is its way's to say.
 pub(super) fn minds(panel: &NSPanel) {
-    if super::glides::is_on() {
+    if super::clear::is_on() {
         return;
     }
-    let unseen = HAS.get() == Keys::Quiet
-        && (panel.screen()).is_some_and(|screen| is_whole(&screen, &shown()));
-    // Clear, it lets every press through, as its margins always do; told to, it would keep those of the margins after.
+    let unseen = is_unwanted(panel);
     panel.setAlphaValue(if unseen { 0.0 } else { 1.0 });
 }
 

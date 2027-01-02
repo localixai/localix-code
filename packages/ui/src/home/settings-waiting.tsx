@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 import { SkeletonBar, useArrives } from '../controls/skeleton.tsx'
 import { accountRead } from './account-foot.tsx'
 import { DOWN } from './connection-face.ts'
-import type { SettingsPlace } from './settings-at.ts'
+import type { SettingsPlace } from '../workspace/settings-at.ts'
 import { MachineWait } from './machine-wait.tsx'
 
 /** A row each, by its label, of a length a label has: a bar's width in the text's own measure. */

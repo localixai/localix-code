@@ -381,7 +381,6 @@
   width: calc(var(--lx-space-8) * 2 + var(--lx-space-4));
   aspect-ratio: 4 / 3;
   padding: 0;
-  overflow: hidden;
   border: 0;
   border-radius: var(--lx-radius-4);
   background: none;
@@ -395,10 +394,20 @@
   }
 }
 
-.lx-mode[aria-checked='true'] {
-  box-shadow:
-    0 0 0 2px var(--lx-bg),
-    0 0 0 4px var(--lx-fg);
+.lx-mode-in {
+  position: relative;
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.lx-mode-ring {
+  position: absolute;
+  inset: calc(-1 * var(--lx-space-1));
+  border: 2px solid var(--lx-fg);
+  border-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
+  pointer-events: none;
 }
 
 .lx-mode:focus-visible {
@@ -421,7 +430,7 @@
 }
 
 /* As the system is: the light window's left half beside the dark one's right half. */
-.lx-mode[data-mode='system'] > .lx-mini {
+.lx-mode[data-choice='system'] .lx-mini {
   position: absolute;
   inset: 0;
 }
@@ -700,7 +709,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   }
 }
 
-/* The ui's own rows (`daemon-rows.tsx`: a switch, a row that opens something, a fact) in a
+/* The ui's own rows (`setting-rows.tsx`: a switch, a row that opens something, a fact) in a
    settings section, on every page that has one (Settings, a machine's pages, a phone's server
    sheet), are the kit's row: the name over its words on the left, the value or the
    control on the right, as tall, as spaced and with the same hairlines between as `SettingsRow`.
@@ -816,7 +825,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
    the value, the switch or the chevron on the right at the line's middle; what the row does is a
    footnote under that line across the row's whole width, in the second role. One grid for the
    kit's rows (`SettingsRow` with a small control, `SettingsItemRow`) and the ui's own
-   (`daemon-rows.tsx`): the text's box steps aside (`display: contents`) so its two lines are the
+   (`setting-rows.tsx`): the text's box steps aside (`display: contents`) so its two lines are the
    grid's (an item with its mark keeps its own line). A row whose control is wide (the colour mode's pictures, a sign-in's buttons) keeps it
    under its words. The desktop's rows are not touched. */
 .lx-window[data-phone] .lx-settings-row[data-inline='true'],

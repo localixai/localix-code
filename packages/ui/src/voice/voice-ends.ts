@@ -1,13 +1,17 @@
 /**
- * Why a voice ended by itself, said to the person: one toast, for every host but the small window
- * over another app, which has no room for one and says it in its own line (`Small.fell`).
+ * What a voice came to by itself, the person's or the computer's, said to the person: one toast, for every host but the small
+ * window over another app, which has no room for one and says it in its own line (`Small.fell`).
  */
 import type { VoiceEnd } from '@localix-code/contracts'
 
 import { showToast } from '../toast/store.ts'
+import { allowHearing, canAllow } from './microphone-leave.ts'
+
+/** Why the person is heard no more; `unsaid`, an answer on a call could not be said aloud. */
+export type Fell = VoiceEnd | 'unsaid'
 
 /** Why it ended, to a person. */
-const SAYS: { readonly [E in VoiceEnd]: readonly [text: string, detail: string] } = {
+const SAYS: { readonly [E in Fell]: readonly [text: string, detail: string] } = {
   offline: ['The computer went away', 'What was heard until then is in the message.'],
   damaged: ['The language did not load', 'Remove it in Settings, Voice, and add it again.'],
   space: ['No room on the computer', 'Free some space there and try again.'],
@@ -20,11 +24,15 @@ const SAYS: { readonly [E in VoiceEnd]: readonly [text: string, detail: string] 
   ],
   'no-microphone': ['No microphone found', 'Connect one and try again.'],
   'too-long': ['Ten minutes is the most at once', 'What was heard is in the message.'],
+  unsaid: ['The answer was not read aloud', 'It is in the chat. The call goes on.'],
 }
 
-export const wordsOf = (why: VoiceEnd): readonly [text: string, detail: string] => SAYS[why]
+export const wordsOf = (why: Fell): readonly [text: string, detail: string] => SAYS[why]
 
-export function sayEnd(why: VoiceEnd): void {
+export function sayEnd(why: Fell): void {
   const [text, detail] = wordsOf(why)
-  showToast(text, 'error', { detail })
+  const isMended = why === 'microphone-refused' && canAllow()
+  const action = isMended ? { label: 'Allow…', run: allowHearing } : undefined
+  // The answer itself is there to read: nothing is wrong with it.
+  showToast(text, why === 'unsaid' ? 'calm' : 'error', { detail, action })
 }

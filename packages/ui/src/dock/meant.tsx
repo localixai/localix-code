@@ -4,15 +4,13 @@
  * moment of its own.
  */
 import type { KeyboardEvent, ReactNode, SyntheticEvent } from 'react'
-import { useRef } from 'react'
 
-import { MEANT_AFTER } from '../lib/meant.ts'
+import { useMeant } from '../lib/meant.ts'
 
 export function Meant({ of, children }: { readonly of: string; readonly children: ReactNode }) {
-  const stands = useRef({ of: '', since: 0 })
-  if (stands.current.of !== of) stands.current = { of, since: performance.now() }
+  const isMeant = useMeant(of, true)
   const hold = (event: SyntheticEvent) => {
-    if (performance.now() - stands.current.since >= MEANT_AFTER) return
+    if (isMeant()) return
     event.preventDefault()
     event.stopPropagation()
   }

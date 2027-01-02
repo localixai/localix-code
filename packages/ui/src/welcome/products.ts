@@ -1,15 +1,14 @@
 /**
  * The four places Localix Code is in, a closed set (LS-TYPE-4), and what the welcome says of
  * each: its name, its place in a word or two and where to get it, for the welcome's cards; the
- * pictures are `pictures.tsx`. The welcome opens only in the extensions (`WELCOMED`, the hosts
- * that name themselves, `Slots.here`), so only they have a first step of their own. Nothing here
- * asks which host runs the page.
+ * pictures are `pictures.tsx`. An extension names itself (`Slots.here`) and has the welcome in its
+ * panel; a window has it over itself (`workspace/window-asks.tsx`). Nothing here asks which host runs the page.
  */
 
 export const PRODUCTS = ['desktop', 'vscode', 'chrome', 'mobile'] as const
 export type Product = (typeof PRODUCTS)[number]
 
-/** The places the welcome opens in: each names itself to the ui (`Slots.here`). */
+/** The places that are a panel of another program: each names itself to the ui (`Slots.here`). */
 export const WELCOMED = ['vscode', 'chrome'] as const
 export type Welcomed = (typeof WELCOMED)[number]
 
@@ -47,7 +46,11 @@ const FACES: { readonly [P in Product]: ProductFace } = {
   },
 }
 
-const HERE: { readonly [P in Welcomed]: HereStep } = {
+const HERE: { readonly [P in Product]: HereStep } = {
+  desktop: {
+    title: 'Welcome to Localix Code',
+    lead: 'Every task gets a session: the agent’s chat beside its terminals, files and changes.',
+  },
   vscode: {
     title: 'Your agents beside your code',
     lead: 'Chat with your agents, with what the editor knows about your project.',
@@ -56,6 +59,10 @@ const HERE: { readonly [P in Welcomed]: HereStep } = {
     title: 'Your agents beside any page',
     lead: 'Ask about the page, or let the agent work in it while you watch.',
   },
+  mobile: {
+    title: 'Your agents on your phone',
+    lead: 'Start a chat, answer an agent’s question and follow its work, wherever you are.',
+  },
 }
 
 export function productFace(product: Product): ProductFace {
@@ -63,6 +70,6 @@ export function productFace(product: Product): ProductFace {
 }
 
 /** The welcome's first step in `here`. */
-export function hereStep(here: Welcomed): HereStep {
+export function hereStep(here: Product): HereStep {
   return HERE[here]
 }

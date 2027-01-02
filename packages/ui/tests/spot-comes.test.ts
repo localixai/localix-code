@@ -1,149 +1,238 @@
 /**
- * The window comes and goes by itself: with an answer, under the pointer that rests on the folded one, and
- * over the app its agent opens; and it never takes the keys of who types, nor comes once it is put away.
+ * What comes while the person is in another app looks out at the edge of the screen and opens no window: an answer stays there unread until they
+ * go to it or come back to Localix Code. The window itself comes along by itself only with a call, and then takes no keys.
  */
-import { afterEach, expect, setSystemTime, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
-import type { SpotPut } from '../src/spot/spot-port.ts'
-import { LOOK, opened, turns } from './support/spot.ts'
-import { begun, inApp, turn } from './support/spot-begun.ts'
+import { NOW, opened, says } from './support/spot.ts'
+import { begun } from './support/spot-begun.ts'
 
-afterEach(() => void setSystemTime())
+const ids = (of: Iterable<string>) => Array.from(of, String)
+const at = (turn: 'idle' | 'running' | 'waiting', id = 'far') => [{ id, turn }]
 
-const run = (due: (() => void)[]) => {
-  for (const each of due.splice(0)) each()
-}
-
-test('an answer that comes while it is folded unfolds it, with no keys taken', async () => {
-  const { tell, tells, talk, asks, due, called, now } = begun()
-  await asks(LOOK, 1, 's1', false)
-  due.length = 0
-  tells('s1', turn('idle'))
-  expect(talk.state().news).toBe(true)
-  expect(called.at(-1)).toBe('open 1 unasked')
-  tell(opened(inApp('Slack'), 2, 1, false))
-  expect([talk.state().by, ...now()]).toEqual(['answer', 's1', 'fix'])
-  // They were typing in the app as it came.
-  tell({ kind: 'touched', desk: 2 })
-  await turns()
-  expect(talk.state().stage).toBe('open')
-  setSystemTime(Date.now() + 10_000)
-  run(due)
-  expect(talk.state().news).toBe(false)
+test('an answer that comes while it is folded opens nothing, and is unread until they go to it', () => {
+  const { tell, talk, lists, called } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  const { unread, came } = talk.state()
+  expect([ids(unread), String(came?.id), called]).toEqual([['far'], 'far', []])
+  tell({ kind: 'now', now: NOW })
+  talk.pick('far')
+  tell(opened(1))
+  expect([String(talk.state().current), talk.state().unread.size]).toEqual(['far', 0])
 })
 
-test('who types in the app as it came is not listened to there, until they come to the window', async () => {
-  const { tell, tells, talk, asks } = begun()
-  await asks(LOOK, 1, 's1', false)
-  tells('s1', turn('idle'))
-  tell(opened(inApp('Slack'), 2, 1, false))
-  expect(talk.state().aside).toBe(false)
-  const speaks = { finish: () => undefined, cancel: () => undefined, keep: () => undefined }
-  // Who speaks points at what they speak of.
-  talk.voice.heard({ ...speaks, waits: () => false })
-  tell({ kind: 'touched', desk: 2 })
-  await turns()
-  expect(talk.state().aside).toBe(false)
-  talk.voice.heard({ ...speaks, waits: () => true })
-  tell({ kind: 'touched', desk: 2 })
-  await turns()
-  expect([talk.state().stage, talk.state().aside]).toEqual(['open', true])
-  talk.coming.stay()
-  expect([talk.state().by, talk.state().aside]).toEqual(['person', false])
+test('a question looks out as well, and answered it is no more than at work', () => {
+  const { talk, lists } = begun()
+  lists(at('running'))
+  lists(at('waiting'))
+  const asked = talk.state().came
+  expect([String(asked?.id), talk.state().unread.size]).toEqual(['far', 0])
+  lists(at('running'))
+  expect(talk.state().came).toBe(asked)
+  // The next one is told anew, though it is of the same session.
+  lists(at('waiting'))
+  expect(talk.state().came).not.toBe(asked)
 })
 
-test('put away, it stays away as an answer comes', async () => {
-  const { tells, talk, asks, called } = begun()
-  await asks(LOOK, 1, 's1', false)
-  talk.hide()
-  tells('s1', turn('idle'))
-  expect(called.at(-1)).toBe('leave')
+test('of what was over before the page was there nothing is told', () => {
+  const { talk, lists } = begun()
+  lists([...at('idle'), ...at('waiting', 'near')])
+  expect([talk.state().unread.size, talk.state().came]).toEqual([0, null])
 })
 
-test('the pointer that rests on the folded window unfolds it, and gone again folds it', () => {
-  const { tell, talk, due, called } = begun()
-  const points = (is: boolean) => {
-    tell({ kind: 'pointed', is })
-    run(due)
-  }
-  // On its way past it changes nothing.
-  tell({ kind: 'pointed', is: true })
-  tell({ kind: 'pointed', is: false })
-  run(due)
-  expect(called).toEqual([])
-  points(true)
-  expect(called).toEqual(['open null unasked'])
-  tell(opened(LOOK, 1, null, false))
-  expect(talk.state().by).toBe('pointer')
-  points(false)
-  expect(talk.state().stage).toBe('gone')
-  run(due)
-  // Something was done in it: it is the person's.
-  points(true)
-  tell(opened(LOOK, 2, null, false))
-  talk.coming.stay()
-  points(false)
-  expect([talk.state().stage, talk.state().by]).toEqual(['open', 'person'])
+test('what they have open before them is read as it comes', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('running'))
+  talk.pick('far')
+  tell(opened(1))
+  lists(at('idle'))
+  expect(talk.state().unread.size).toBe(0)
 })
 
-test.each([
-  { kind: 'touched', desk: 2 },
-  // In another app than the window is over.
-  { kind: 'closed' },
-] as const)(
-  'a text with no place waits for the click that shows it, and is there again over it: $kind',
-  async (clicks) => {
-    const puts: SpotPut[] = [{ kind: 'nowhere' }, { kind: 'done' }]
-    const { tell, tells, talk, asks, due, called, now } = begun(
-      undefined,
-      undefined,
-      () => puts.shift() ?? { kind: 'done' },
-    )
-    await asks(LOOK, 1, 's1', true)
-    tell(opened(LOOK, 2, 1))
-    tells('s1', turn('idle'))
-    talk.puts.put('Hello', 'here')
-    await turns()
-    expect([talk.state().stage, talk.state().note]).toEqual([
-      'open',
-      'Copied. Click where it goes, then press Insert.',
-    ])
-    tell(clicks)
-    await turns()
-    run(due)
-    expect(called.at(-1)).toBe('open null unasked')
-    tell(opened(inApp('Slack'), 3, null, false))
-    expect([now()[0], talk.state().look?.spot.app.name]).toEqual(['s1', 'Slack'])
-    talk.puts.put('Hello', 'here')
-    await turns()
-    expect(talk.state().stage).toBe('gone')
-  },
-)
-
-test('its agent opens an app, and the window is there with it', async () => {
-  const { tell, talk, asks, called } = begun(undefined, () => ({ desk: 9, look: inApp('Notes') }))
-  await asks(LOOK, 1, 's1', false)
-  tell(opened(LOOK, 2, 1))
-  await talk.places.go('s1', 'Notes')
-  expect(called).toContain('go Notes')
-  expect([talk.state().desk, talk.state().look?.spot.app.name]).toEqual([9, 'Notes'])
-  expect(talk.places.under('s1').map(({ app }) => app.name)).toEqual(['Mail', 'Notes'])
+test('folded with what had come before, it does not look out with that again', () => {
+  const { tell, talk, lists } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  tell(opened(1))
   talk.leave()
-  // They are elsewhere by now: nothing comes in front of them.
-  await talk.places.go('s1', 'Notes')
-  expect(called.at(-1)).toBe('go Notes quiet')
+  expect([ids(talk.state().unread), talk.state().came]).toEqual([['far'], null])
 })
 
-test('opened by the person while the app still starts, it goes over there with the one chat it has', async () => {
-  const { tell, talk, asks, called } = begun(undefined, () => ({ desk: 9, look: inApp('Notes') }))
-  await asks(LOOK, 1, 's1', false)
-  talk.places.sees('s1', true)
-  const comes = talk.places.go('s1', 'Notes')
-  tell(opened(LOOK, 2, 1))
-  await comes
-  expect(called.at(-1)).toBe('bring 9')
-  expect(talk.state().works).toEqual([])
-  tell(opened(inApp('Notes'), 9, 9))
-  const { session, desk, works } = talk.state()
-  expect([String(session), desk, works.length]).toEqual(['s1', 9, 0])
+test('back in Localix Code all of it is read', () => {
+  const { tell, talk, lists } = begun()
+  lists(at('running'))
+  lists(at('idle'))
+  tell({ kind: 'home' })
+  expect(talk.state().unread.size).toBe(0)
+})
+
+test('opened with nobody asking it is theirs as soon as they do something in it', () => {
+  const { tell, talk } = begun()
+  tell(opened(1, 'along'))
+  expect(talk.state().by).toBe('itself')
+  talk.stay()
+  expect(talk.state().by).toBe('person')
+})
+
+test('where the pointer rests they have a look at that chat, and are at their own still', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('own')
+  opens('far')
+  lists([{ id: 'own' }, ...at('idle')])
+  tell({ kind: 'now', now: { ...NOW, session: 'own' } })
+  talk.peeks('far')
+  expect(called).toEqual(['open to look'])
+  tell(opened(1, 'pointed'))
+  const { session, current, by } = talk.state()
+  expect([String(session), String(current), by]).toEqual(['far', 'own', 'pointer'])
+  talk.unpeeks()
+  expect([talk.state().stage, called.at(-1)]).toEqual(['gone', 'folds'])
+  // Localix Code is come back to with the chat it has.
+  tell({ kind: 'home' })
+  expect(called.some((each) => each.startsWith('home'))).toBe(false)
+})
+
+test('what has looked out once does not come again as another session goes on', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('own')
+  opens('far')
+  const rows = (own: 'idle' | 'running', far: 'idle' | 'running') =>
+    lists([
+      { id: 'own', turn: own },
+      { id: 'far', turn: far },
+    ])
+  rows('idle', 'running')
+  rows('idle', 'idle')
+  expect(talk.state().came?.id).toBe('far')
+  talk.peeks('own')
+  tell(opened(1, 'pointed'))
+  expect(talk.state().came).toBe(null)
+  talk.unpeeks()
+  rows('running', 'idle')
+  expect([talk.state().came, ids(talk.state().unread)]).toEqual([null, ['far']])
+})
+
+test('a chat the pointer has left before it came is not opened at all', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('far')
+  lists(at('idle'))
+  talk.peeks('far')
+  talk.unpeeks()
+  tell(opened(1, 'pointed'))
+  expect([talk.state().stage, called.at(-1)]).toEqual(['gone', 'folds'])
+})
+
+test('pressed it has the keys, and goes back all the same as the pointer leaves', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: NOW })
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.presses()
+  expect([String(talk.state().current), talk.state().by]).toEqual(['far', 'person'])
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('what they write holds it, and sent, the pointer may take it back', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.stay()
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('open')
+  talk.post({
+    type: 'prompt',
+    session: 'far' as never,
+    key: 'k' as never,
+    parts: [{ kind: 'text', text: 'Go on' }],
+  })
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('on the way to a new one a new chat is looked at, and the one they are at is theirs still', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.peeksNew()
+  tell(opened(1, 'pointed'))
+  const { session, current, by } = talk.state()
+  expect([session === null || String(session) !== 'far', String(current), by]).toEqual([
+    true,
+    'far',
+    'pointer',
+  ])
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('gone')
+})
+
+test('pressed, the new one is theirs there, with the keys, though the window comes only after', () => {
+  const { tell, talk, lists, opens, called } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.goesNew()
+  tell(opened(1, 'pointed'))
+  talk.unpeeks()
+  const { session, by, stage } = talk.state()
+  expect([String(session) === 'far', by, stage]).toEqual([false, 'person', 'open'])
+  expect(called.some((each) => each.startsWith('home'))).toBe(false)
+})
+
+test('with a new one begun the chat they were at last stays on the shelf, until something is asked in that', async () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: { ...NOW, session: 'far' } })
+  talk.goesNew()
+  tell(opened(1, 'pointed'))
+  opens('fresh')
+  expect([String(talk.state().session), String(talk.state().current)]).toEqual(['fresh', 'far'])
+  tell({ kind: 'now', now: NOW })
+  expect(String(talk.state().current)).toBe('far')
+  await says(talk, 'Go on')
+  expect(String(talk.state().current)).toBe('fresh')
+})
+
+test('called by its keys it stays wherever the pointer goes, a message sent or not', async () => {
+  const { tell, talk, opens } = begun()
+  tell(opened(1))
+  opens('fresh')
+  await says(talk, 'Go on')
+  talk.unpeeks()
+  expect(talk.state().stage).toBe('open')
+})
+
+test('written in, the chat they only looked at is theirs, and the pointer may go', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('far')
+  lists(at('idle'))
+  tell({ kind: 'now', now: NOW })
+  talk.peeks('far')
+  tell(opened(1, 'pointed'))
+  talk.stay()
+  talk.unpeeks()
+  const { stage, current, by } = talk.state()
+  expect([stage, String(current), by]).toEqual(['open', 'far', 'person'])
+  // And nothing that is pointed at takes its place.
+  talk.peeks('other')
+  expect(String(talk.state().session)).toBe('far')
+})
+
+test('called while a question looks out, the window is for that question', () => {
+  const { tell, talk, lists, opens } = begun()
+  opens('own')
+  opens('far')
+  tell({ kind: 'now', now: { ...NOW, session: 'own' } })
+  lists([{ id: 'own' }, ...at('running')])
+  lists([{ id: 'own' }, ...at('waiting')])
+  tell(opened(1))
+  expect(String(talk.state().session)).toBe('far')
 })

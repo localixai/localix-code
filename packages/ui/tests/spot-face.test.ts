@@ -6,7 +6,15 @@ import { describe, expect, test } from 'bun:test'
 
 import type { Item, SessionId, SessionRow } from '@localix-code/contracts'
 
-import { askedIn, faceOf, isLong, projectsOf, saysOf, talkOf } from '../src/spot/spot-face.ts'
+import {
+  answeredIn,
+  askedIn,
+  faceOf,
+  projectsOf,
+  repliedIn,
+  saysOf,
+  talkOf,
+} from '../src/small-window/spot/spot-face.ts'
 
 const user = (words: string) =>
   ({ kind: 'user', echo: 'confirmed', parts: [{ kind: 'text', text: words }] }) as unknown as Item
@@ -15,26 +23,15 @@ const thought = (markdown: string) =>
   ({ kind: 'thought', markdown, startedAt: 1, subagent: null }) as unknown as Item
 const tool = (title: string) => ({ kind: 'tool', tool: 'read', title }) as unknown as Item
 
-const at = { asks: false, busy: false, asked: true, open: false }
-
 describe('the face', () => {
-  test('nothing asked yet, it is a field; asked, a line, and then the answer', () => {
-    expect(faceOf({ ...at, asked: false })).toBe('fresh')
-    expect(faceOf({ ...at, busy: true })).toBe('works')
-    expect(faceOf(at)).toBe('answer')
+  test('nothing asked yet, it is a field; then the talk, also while the agent works', () => {
+    expect(faceOf({ asks: false, talks: false })).toBe('fresh')
+    expect(faceOf({ asks: false, talks: true })).toBe('answer')
   })
 
-  test('a question comes before all else, whether the talk is unfolded or not', () => {
-    expect(faceOf({ ...at, busy: true, asks: true })).toBe('asks')
-    expect(faceOf({ ...at, busy: true, asks: true, open: true })).toBe('asks')
-  })
-
-  test('unfolded, the talk is read while the agent works on', () => {
-    expect(faceOf({ ...at, busy: true, open: true })).toBe('answer')
-  })
-
-  test('an agent begun by another device works in a window where nothing was asked', () => {
-    expect(faceOf({ ...at, asked: false, busy: true })).toBe('works')
+  test('a question comes before all else', () => {
+    expect(faceOf({ asks: true, talks: true })).toBe('asks')
+    expect(faceOf({ asks: true, talks: false })).toBe('asks')
   })
 })
 
@@ -51,13 +48,15 @@ describe('the line', () => {
   test('a step of a server’s tool is said by a name, never by its tool’s own', () => {
     const uses = (input: unknown) =>
       ({ ...tool('mcp__window__app'), input: JSON.stringify(input) }) as unknown as Item
-    expect(
-      saysOf([user('a'), uses({ action: 'steps', steps: ['open Calculator', 'click 3'] })]),
-    ).toBe('Use Calculator')
-    expect(saysOf([user('a'), uses({ action: 'open', app: 'Notes' })])).toBe('Use Notes')
-    expect(saysOf([user('a'), uses({ action: 'steps', steps: ['press Enter'] })])).toBe(
-      'Use an app',
-    )
+    const said = (program: string) => saysOf([user('a'), uses({ program })])
+    expect(said("open('Calculator'); click('3')")).toBe('Use Calculator')
+    expect(said("Application('Notes'); Application('Notes').notes.name()")).toBe('Use Notes')
+    expect(said("Application('Mail'); open('Safari')")).toBe('Use Mail and Safari')
+    expect(said("open('A'); open('B'); open('C')")).toBe('Use A and 2 more')
+    expect(said("open('~/Letters/letter.txt'); click('Save')")).toBe('Use letter.txt')
+    expect(said("open('https://example.com/a?b=1')")).toBe('Use example.com')
+    expect(said("press('Enter'); reopen('x')")).toBe('Use an app')
+    expect(saysOf([user('a'), uses({ stop: true })])).toBe('Stop the program')
     expect(saysOf([user('a'), tool('mcp__tracker__create_issue')])).toBe('Create issue')
   })
 
@@ -65,30 +64,24 @@ describe('the line', () => {
     expect(saysOf([user('a'), text('Old.'), user('b')])).toBeNull()
     expect(saysOf([user('a'), thought('hm')])).toBeNull()
   })
-
-  test('words past a line or two are read as an answer', () => {
-    expect(isLong('Done.')).toBe(false)
-    expect(isLong('One paragraph.\n\nAnother.')).toBe(true)
-    expect(isLong('word '.repeat(60))).toBe(true)
-  })
 })
 
 describe('the answer', () => {
   test('it stands in the whole talk, every question and step in its place', () => {
     const items = [text('Hello.'), user('a'), text('Old.'), user('b'), tool('Edit'), text('Done.')]
-    expect(talkOf(items, false)).toEqual(items)
+    expect(talkOf(items)).toEqual(items)
   })
 
   test('the question a talk began with is not said twice: the head says it, until there is another', () => {
     const items = [user('a'), tool('Edit'), text('Done.')]
-    expect(talkOf(items, false)).toEqual(items.slice(1))
-    expect(talkOf([...items, user('b')], false)).toEqual([...items, user('b')])
+    expect(talkOf(items)).toEqual(items.slice(1))
+    expect(talkOf([...items, user('b')])).toEqual([...items, user('b')])
   })
 
-  test('a text for the app is drawn as one, so its words are not among the rest', () => {
-    const items = [user('a'), text('Old.'), user('Fix'), text('1| the cat')]
-    expect(talkOf(items, true)).toEqual(items.slice(0, 3))
-    expect(talkOf([user('Fix'), text('1| the cat')], true)).toEqual([])
+  test('an answer is copied whole, from after the last step', () => {
+    const items = [user('a'), text('I look.'), tool('Edit'), text('Done.\n'), text('\nAll of it.')]
+    expect(answeredIn(items)).toBe('Done.\n\nAll of it.')
+    expect(answeredIn([...items, user('b')])).toBe('')
   })
 
   test('the head says what was asked, the app’s chip left out', () => {
@@ -117,4 +110,11 @@ describe('the projects', () => {
       '/a/site',
     ])
   })
+})
+
+test('an answer is read on a call from its beginning, as plain words', () => {
+  expect(repliedIn([user('a'), text('**Done**: it is dark.\n\n- Shall I go on?')])).toBe(
+    'Done: it is dark. Shall I go on?',
+  )
+  expect(repliedIn([text('Before.'), user('a')])).toBeNull()
 })

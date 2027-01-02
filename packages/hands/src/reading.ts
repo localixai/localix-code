@@ -24,8 +24,6 @@ export interface PageView {
   readonly title: string
   readonly url: string
   readonly outline: string
-  /** No page of a browser: it has no Back, Forward or Reload (an app's window). */
-  readonly bare?: true
   /** Where the page is scrolled to, in screens, and how many it holds. */
   readonly stand?: { readonly at: number; readonly of: number }
 }
@@ -73,7 +71,7 @@ function below({ stand }: PageView): string {
 
 /** The page as the agent reads it: where it is, then its outline with each control's ref. */
 export function outlineText(view: PageView): string {
-  const outline = shortRefs(view.bare ? view.outline : `${TOOLBAR_OUTLINE}\n${view.outline}`)
+  const outline = shortRefs(`${TOOLBAR_OUTLINE}\n${view.outline}`)
   const shown = head(outline, OUTLINE_LIMIT)
   const more =
     shown.length < outline.length ? '\n… (cut here: `scroll` down, or `find` a text)' : below(view)

@@ -2,7 +2,7 @@
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
  * primitives, the dialogs (stories and questions), the steps of signing in, the phone's server
  * and the first agent, the terminal's states, the code editor's,
- * a web page's, the window over other apps, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
+ * a web page's, the window over other apps, the toast, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
  * a new one is never lost (`entries.test.ts` keeps Other empty).
@@ -19,6 +19,7 @@ import { SERVER_STATES } from './server-story.tsx'
 import type { Shown } from './shown-entries.ts'
 import { SHOWN } from './shown-entries.ts'
 import { SPOT_FRAMES } from './spot-states.ts'
+import { TOAST_FRAMES } from './toast-frame.tsx'
 import { VOICE_FIT, VOICE_FRAMES } from './voice-frame.tsx'
 import { WINDOWS } from './window-entries.ts'
 
@@ -109,8 +110,8 @@ const OPENED: readonly (Shown & {
     label: 'Add to the message',
     group: 'Opened',
   },
-  { story: 'composer', point: '17% context used', label: 'Context used', group: 'Opened' },
-  { story: 'list', press: ['Usage'], label: 'Usage', group: 'Opened' },
+  { story: 'composer', point: '69% context used', label: 'Context used', group: 'Opened' },
+  { story: 'long', press: ['69% context used'], label: 'Usage', group: 'Opened' },
   {
     story: 'account-request',
     press: ['Limit this device'],
@@ -235,6 +236,13 @@ export const ENTRIES: readonly Entry[] = [
     group: 'Voice',
     src: `?voice=${state}`,
     fit: VOICE_FIT[draws],
+  })),
+  ...TOAST_FRAMES.map(([state, label]) => ({
+    id: `toast:${state}`,
+    label,
+    group: 'Toast',
+    src: `?toast=${state}`,
+    fit: 'window' as const,
   })),
   ...WINDOWS.map(([state, press, label]) => ({
     id: `window:${label}`,

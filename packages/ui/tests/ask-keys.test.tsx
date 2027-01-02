@@ -17,7 +17,6 @@ import { AbilitiesProvider } from '../src/abilities.tsx'
 import { FormAskCard } from '../src/dock/form-ask.tsx'
 import { PermissionAskCard } from '../src/dock/permission-ask.tsx'
 import { HostProvider } from '../src/host.tsx'
-import { HandsAsked } from '../src/spot/hands-asked.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { openPage, typeInto } from './support/page.ts'
 
@@ -206,20 +205,6 @@ test('↓ past the last answer, or a letter, goes into an answer of one’s own,
   expect(box.querySelector('.lx-choice[data-marked]')?.textContent).toContain('y')
   press('h')
   expect(document.activeElement === own).toBe(true)
-})
-
-test('the agent’s hands are let by Return and refused by Escape', () => {
-  const said: string[] = []
-  const ask = {
-    words: 'Send it?',
-    yes: 'Send',
-    allow: () => said.push('yes'),
-    refuse: () => said.push('no'),
-  }
-  shown(<HandsAsked ask={ask} />)
-  press('Enter')
-  press('Escape')
-  expect(said).toEqual(['yes', 'no'])
 })
 
 for (const type of ['integer', 'number'] as const)

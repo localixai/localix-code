@@ -17,7 +17,7 @@ import type { MachinesSlot } from '../src/machines/machine-list.ts'
 import { MachinesPage } from '../src/machines/machines-page.tsx'
 import { machineRows } from '../src/machines/machine-rows.ts'
 import { UiScope } from '../src/scope.tsx'
-import { askMachine } from '../src/home/settings-at.ts'
+import { askMachine } from '../src/workspace/settings-at.ts'
 import { stopRoute } from '../src/workspace/window-router.ts'
 import { openPage } from './support/page.ts'
 

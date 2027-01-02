@@ -1,8 +1,7 @@
 /**
  * The window over other apps as a person uses it, in a browser that draws it: an answer is asked for
- * where the field was, under the line that has Stop; at work it is one line, which a press unfolds and
- * typing gives its field back; a long answer opens at its top; another project is a press away; a question from another app comes out of the
- * stack and folds back into it; the sessions before are a press away; folded it is a small button in the corner; a picture opened large goes
+ * where the field was, under a head that has Stop, and the talk over it; a long answer opens at its top; another project is a press away; a question from another session is a mark of
+ * the shelf; the sessions before are a press away; left, the chat goes back into the shelf; a picture opened large goes
  * back to the talk.
  */
 import type { Page } from '@playwright/test'
@@ -11,69 +10,85 @@ import { expect, test } from '@playwright/test'
 const opened = async (page: Page, state: string): Promise<void> => {
   await page.goto(`/?spot=${state}`)
   await page.waitForSelector('html[data-pressed]')
-  // As the shell's own page is, whose rules lay the window out from its foot.
-  await page.evaluate(() => document.documentElement.setAttribute('data-card', ''))
 }
 
-test('a question stands in the field’s place at once, under the line that can stop the work', async ({
+/** What is seen of a mark of the shelf: its button has no size of its own. */
+const markOf = (page: Page, name: string | RegExp) =>
+  page.locator('.lx-shelf').getByRole('button', { name }).locator('.lx-shelf-mark')
+
+test('a question stands in the field’s place at once, under a head that can stop the work', async ({
   page,
 }) => {
-  await opened(page, 'asks')
-  await expect(page.getByText('Press “Submit registration” in Safari?')).toBeVisible()
+  await opened(page, 'runs')
   await expect(page.locator('.lx-composer-input')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
 })
 
-test('over a question the talk is a press on the line away', async ({ page }) => {
-  await opened(page, 'asks')
-  const said = page.locator('.lx-log').getByText('Everything is filled in')
-  await expect(said).toHaveCount(0)
-  await page.getByTitle('Show the session').click()
-  await expect(said).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
-})
-
-test('at work the window is one line, and typing gives it its field back', async ({ page }) => {
+test('over a question the whole talk stands, as it does while the agent works', async ({
+  page,
+}) => {
+  await opened(page, 'runs')
+  await expect(page.locator('.lx-log').getByText('The rounding is one now')).toBeVisible()
   await opened(page, 'working')
-  const field = page.locator('.lx-composer-input')
-  await expect(page.getByText('I have the company’s papers')).toBeVisible()
-  await expect(field).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(1)
-  await page.keyboard.type('and the address')
-  await expect(field).toHaveText('and the address')
+  await expect(page.locator('.lx-log').getByText('I read how the cart')).toBeVisible()
+  await expect(page.locator('.lx-composer-input')).toBeVisible()
+  await expect(page.locator('.lx-spot').getByRole('button', { name: /^Stop/ })).toHaveCount(1)
 })
 
 test('all of the talk is there to scroll, and an answer is read from its beginning', async ({
   page,
 }) => {
   await opened(page, 'whole')
-  const first = page.getByText('it registers the company as an employer')
+  const first = page.getByText('each line by itself')
   const starts = page.locator('.lx-scroller')
   const top = await starts.evaluate((node) => node.scrollTop)
   expect(top).toBeGreaterThan(0)
-  await expect(page.getByText('And what do they need', { exact: false }).last()).toBeInViewport()
+  await expect(page.getByText('And why does the receipt', { exact: false }).last()).toBeInViewport()
   await expect(first).not.toBeInViewport()
   await starts.hover()
   await page.mouse.wheel(0, -1000)
   await expect(first).toBeInViewport()
 })
 
-for (const state of ['whole-short', 'whole-fixed'])
-  test(`what was said before stands over the last answer: ${state}`, async ({ page }) => {
-    await opened(page, state)
-    await expect(page.getByText('it registers the company as an employer')).toBeInViewport()
-    await expect(page.locator('.lx-composer-input')).toBeVisible()
-  })
+test('what was said before stands over the last answer', async ({ page }) => {
+  await opened(page, 'whole-short')
+  await expect(page.getByText('each line by itself')).toBeInViewport()
+  await expect(page.locator('.lx-composer-input')).toBeVisible()
+})
 
-test('a chat that is in no app asks here, and is answered by a press', async ({ page }) => {
-  await opened(page, 'other-runs')
-  const ask = page.getByRole('region', { name: /asks you$/ })
-  await expect(ask.getByText('Yes, proceed')).toBeVisible()
-  await ask.getByRole('button', { name: 'Fold' }).click()
-  await expect(ask).toHaveCount(0)
-  await page.getByRole('button', { name: /: Asks you$/ }).click()
-  await expect(ask).toBeVisible()
+test('another session asks by its mark, and who comes to that has its chat with the question', async ({
+  page,
+}) => {
+  await opened(page, 'works-open-asks')
+  await page.getByRole('button', { name: 'Fold' }).click()
+  await page.mouse.move(4, 4)
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf).toHaveAttribute('data-stage', 'rest')
+  const { x = 0, y = 0, width = 0, height = 0 } = (await shelf.boundingBox()) ?? {}
+  await page.mouse.move(x + width - 3, y + height / 2)
+  await expect(shelf).toHaveAttribute('data-stage', 'marks')
+  await markOf(page, 'Why does the total differ?: Asks you').hover()
+  const chat = page.locator('.lx-shelf-chat')
+  await expect(chat.getByRole('button', { name: /^Allow/ })).toBeVisible()
+  // It stays for who crosses over to it.
+  await chat.getByRole('button', { name: /^Allow/ }).hover()
+  await expect(chat).toBeVisible()
+})
+
+test('resting on a session has its chat beside the shelf, and leaving takes it back', async ({
+  page,
+}) => {
+  await opened(page, 'folded')
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  const { x = 0, y = 0, width = 0, height = 0 } = (await shelf.boundingBox()) ?? {}
+  await page.mouse.move(x + width - 3, y + height / 2)
+  await expect(shelf).toHaveAttribute('data-stage', 'marks')
+  await markOf(page, /: Working$/).hover()
+  await expect(page.locator('.lx-shelf-chat .lx-spot-open')).toBeVisible()
+  await page.mouse.move(4, 4)
+  await expect(page.locator('.lx-spot-open')).toHaveCount(0)
+  await expect(shelf).toHaveAttribute('data-stage', 'rest')
 })
 
 test('a long answer opens at its top', async ({ page }) => {
@@ -98,26 +113,11 @@ test('another project is chosen in the window, and the next question is of it', 
   await expect(page.locator('.lx-composer-input')).toBeVisible()
 })
 
-test('a question from another app comes out of the stack, and folds back into it', async ({
-  page,
-}) => {
-  await opened(page, 'works-open-asks')
-  const ask = page.getByRole('region', { name: 'Safari asks you' })
-  await expect(ask).toBeVisible()
-  // The window under it is as it was: its field, and the answer its own session goes on from.
-  await expect(page.locator('.lx-composer-input')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Insert' })).toBeVisible()
-  await ask.getByRole('button', { name: 'Fold' }).click()
-  await expect(ask).toHaveCount(0)
-  await page.getByRole('button', { name: 'Safari: Asks you' }).click()
-  await expect(ask).toBeVisible()
-})
-
 test('Fold is the last button of the first line, at one place whatever the window shows', async ({
   page,
 }) => {
   const places: number[] = []
-  for (const state of ['typed', 'chosen', 'working', 'says']) {
+  for (const state of ['fresh', 'working', 'says']) {
     await opened(page, state)
     const window = await page.locator('.lx-spot').boundingBox()
     const fold = await page.getByRole('button', { name: 'Fold' }).boundingBox()
@@ -126,21 +126,21 @@ test('Fold is the last button of the first line, at one place whatever the windo
   }
   expect(new Set(places).size).toBe(1)
   await page.getByRole('button', { name: 'Fold' }).click()
-  await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Sessions' })).toBeVisible()
   await expect(page.locator('.lx-spot-open')).toHaveCount(0)
 })
 
 test('the picture, the field and the tools begin on one line, and nothing but words is in the field', async ({
   page,
 }) => {
-  for (const state of ['typed', 'chosen', 'words', 'commands']) {
+  for (const state of ['fresh', 'words', 'commands', 'says']) {
     await opened(page, state)
     const starts = await page.evaluate(() => {
       const window = document.querySelector('.lx-spot-open')
       const range = document.createRange()
       range.selectNodeContents(document.querySelector('.lx-composer-input .cm-line') ?? document)
       const begins = [
-        document.querySelector('.lx-spot-head .lx-app-icon')?.getBoundingClientRect(),
+        document.querySelector('.lx-spot-head .lx-spot-icon')?.getBoundingClientRect(),
         range.getBoundingClientRect(),
         document.querySelector('.lx-foot-icon .lx-icon')?.getBoundingClientRect(),
       ]
@@ -151,24 +151,34 @@ test('the picture, the field and the tools begin on one line, and nothing but wo
       Math.max(...starts) - Math.min(...starts),
       `${state}: ${starts.join()}`,
     ).toBeLessThanOrEqual(1)
-    await expect(page.locator('.lx-dock').locator('.lx-app-icon, .lx-spot-note')).toHaveCount(0)
+    await expect(page.locator('.lx-dock').locator('.lx-spot-icon, .lx-spot-note')).toHaveCount(0)
   }
 })
 
-test('folded it is one small button, with nothing else to press', async ({ page }) => {
+test('folded, a shelf has the sessions that go on or wait, and the chat one press away', async ({
+  page,
+}) => {
   await opened(page, 'folded')
-  await expect(page.getByRole('button', { name: 'Open Wing' })).toBeVisible()
-  await expect(page.getByRole('button')).toHaveCount(1)
-  const small = await page.locator('.lx-spot').boundingBox()
-  expect(small?.width).toBe(small?.height)
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf).toHaveAttribute('data-stage', 'rest')
+  await expect(shelf.getByRole('button', { name: /: Working$/ })).toHaveCount(1)
+  await expect(shelf.getByRole('button', { name: /: Asks you$/ })).toHaveCount(1)
+  await expect(shelf.getByRole('button', { name: 'New Session' })).toHaveCount(1)
 })
 
-test('with the button turned off nothing is left folded but what is at work', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"wingCorner":false}'))
-  await opened(page, 'folded')
-  await expect(page.locator('.lx-spot')).toHaveCount(0)
+test('an answer that comes looks out by itself with its words, and goes back', async ({ page }) => {
   await opened(page, 'works')
-  await expect(page.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
+  const shelf = page.getByRole('navigation', { name: 'Sessions' })
+  await expect(shelf).toHaveAttribute('data-stage', 'card')
+  await expect(shelf.getByText('The receipt rounds once more.')).toBeVisible()
+  await expect(shelf).toHaveAttribute('data-stage', 'rest', { timeout: 8000 })
+  await expect(shelf.getByRole('button', { name: /: Done$/ })).toHaveCount(1)
+})
+
+test('with the shelf turned off it is there while something goes on or waits', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lx-preferences', '{"smallCorner":false}'))
+  await opened(page, 'works')
+  await expect(page.getByRole('navigation', { name: 'Sessions' })).toBeVisible()
 })
 
 test('an answer has the way to Localix Code at hand, and the chat’s own tools under it', async ({
@@ -180,18 +190,6 @@ test('an answer has the way to Localix Code at hand, and the chat’s own tools 
   await expect(
     page.locator('.lx-composer-foot .lx-model-chip, .lx-composer-foot .lx-pickers'),
   ).not.toHaveCount(0)
-})
-
-test('folded, the other sessions are the pictures of their apps, and it is no taller', async ({
-  page,
-}) => {
-  const height = async () => (await page.locator('.lx-spot').boundingBox())?.height
-  await opened(page, 'folded')
-  const alone = await height()
-  await opened(page, 'works')
-  const stack = page.getByRole('group', { name: 'Sessions in other apps' })
-  await expect(stack.getByRole('button', { name: 'Safari: Working' })).toBeVisible()
-  expect(await height()).toBe(alone)
 })
 
 test('the sessions before are listed by the stack, and one that is picked goes on', async ({
@@ -231,3 +229,24 @@ for (const [way, back] of [
     await expect(page.locator('.lx-composer-input')).toBeVisible()
   })
 }
+
+test('what is only pointed at takes no one’s place: the window stands still under the pointer', async ({
+  page,
+}) => {
+  await opened(page, 'whole-sent')
+  const window = page.locator('.lx-spot')
+  for (const [name, at] of [
+    ['the picture', page.locator('.lx-chip-image')],
+    ['the usage', page.locator('.lx-usage-button')],
+  ] as const) {
+    await expect(at).toBeVisible()
+    await at.hover()
+    const before = await window.boundingBox()
+    const { x = 0, y = 0, width = 0, height = 0 } = (await at.boundingBox()) ?? {}
+    for (const step of [1, 2, 3]) {
+      await page.mouse.move(x + width / 2 + step, y + height / 2)
+      expect([name, await page.locator('.lx-in-page').count()]).toEqual([name, 0])
+    }
+    expect(await window.boundingBox()).toEqual(before)
+  }
+})

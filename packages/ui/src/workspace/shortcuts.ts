@@ -34,6 +34,9 @@ function fits(id: string, keys: unknown): boolean {
   return typeof keys === 'string' && isChord(keys) && keys.endsWith('+digit') === isRow(key)
 }
 
+/** Shortcuts that had another id, by that. */
+const RENAMED: Readonly<Record<string, string>> = { 'open-wing': 'open-small' }
+
 /** The kept overrides, each checked: an unknown id or a chord this grammar cannot read is dropped. */
 function decode(raw: string | null): Overrides {
   let kept: unknown = {}
@@ -43,7 +46,8 @@ function decode(raw: string | null): Overrides {
     kept = {}
   }
   if (typeof kept !== 'object' || kept === null) return {}
-  const entries = Object.entries(kept).filter(([id, keys]) => fits(id, keys))
+  const all = Object.entries(kept).map(([id, keys]) => [RENAMED[id] ?? id, keys] as const)
+  const entries = all.filter(([id, keys]) => fits(id, keys))
   return Object.fromEntries(entries) as Overrides
 }
 

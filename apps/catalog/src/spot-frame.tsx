@@ -1,93 +1,45 @@
 /**
  * The window over other apps, alone (`?spot=<state>`): the ui's own page of it over a stand-in for
- * the shell and for the machine, told what each would tell for the state: where the person is, what
- * they press, and what the agent has answered by then. Settings' section of it and its first steps are here too.
+ * the shell and for the machine, told what each would tell for the state: what
+ * the person asks, and what the agent has answered by then. Settings' section of it is here too.
  */
-import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
-import { askHands, mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
-import { setPreference, WingButton, WingSection } from '@localix-code/ui/catalog'
+import type { SpotPort, SpotTold } from '@localix-code/ui'
+import { mountSpot, setSmallWindow, SpotTalk, UiScope } from '@localix-code/ui'
+import {
+  beginCall,
+  edgeOf,
+  setPreference,
+  shrinkCall,
+  SmallWindowSection,
+} from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
+import { NOTCH } from './shelf-frame.tsx'
 import { asksToRun, machineOf } from './spot-machine.ts'
 import type { SettingsFrame } from './spot-settings.ts'
-import { SETTINGS } from './spot-settings.ts'
+import { NO_SHELL, SETTINGS } from './spot-settings.ts'
 import type { SpotFrame } from './spot-states.ts'
 import { opened, STATES } from './spot-states.ts'
 
 const none = () => undefined
 /** The window's own moments are shorter; an agent may take longer to begin. */
 const MOMENT_MS = 10_000
-const forever = () => new Promise<never>(none)
 
-/** Settings' section of Wing, or the button that opens it and the first steps it leads to. */
-function drawSettings(root: HTMLElement, { steps, there, later }: SettingsFrame): void {
-  let tell: Parameters<WingPort['hear']>[0] = none
-  // One that runs is on, as the person has it.
-  setPreference('wing', there.runs)
-  setWing({
-    there: () => Promise.resolve(there),
-    hear: (heard) => {
-      tell = heard
-      return none
-    },
-    on: none,
-    full: none,
-    open: none,
-    from: none,
-    lands: none,
-    look: none,
-    allow: none,
-    now: none,
-  })
+/** Settings' section of it. */
+function drawSettings(root: HTMLElement, { on }: SettingsFrame): void {
+  setPreference('smallWindow', on)
+  setSmallWindow(NO_SHELL)
   const store = machineOf({ label: '', told: null })
   createRoot(root).render(
     <UiScope state={store.snapshot().view} host={store.host} place="editor">
-      <div className="catalog-wide">{steps ? <WingButton /> : <WingSection />}</div>
+      <div className="catalog-wide">
+        <SmallWindowSection />
+      </div>
     </UiScope>,
   )
-  void (async () => {
-    if (steps) (await button(root, '.lx-icon-button'))?.click()
-    if (later !== undefined) {
-      await button(document.body, '.lx-dialog-card')
-      tell({ kind: 'there', there: later })
-    }
-    if (!steps) await button(root, '[role="switch"]')
-    // The switch is this device's preference: the frame leaves none behind.
-    localStorage.removeItem('lx-preferences')
-  })()
-}
-
-async function pressed(root: HTMLElement, name: string): Promise<void> {
-  const control = await comes(() =>
-    [...root.querySelectorAll<HTMLElement>('.lx-spot-row button, .lx-composer-foot button')].find(
-      (each) => each.textContent?.startsWith(name),
-    ),
-  )
-  control?.click()
-}
-
-async function pickRow(root: HTMLElement, name: string): Promise<void> {
-  const row = await comes(() =>
-    [...root.querySelectorAll<HTMLElement>('.lx-in-page [role="option"], [role="menuitem"]')].find(
-      (each) => each.textContent?.startsWith(name),
-    ),
-  )
-  row?.click()
-}
-
-/** A page of text, a letter and a table. */
-const PICTURES = [
-  ['#e08a2c', 'M12 13h16M12 18h16M12 23h16M12 28h9'],
-  ['#2f7cf6', 'M10 13h20v14H10zM10 14l10 8 10-8'],
-  ['#3aa76d', 'M11 12h18v16H11zM11 18h18M11 23h18M18 12v16'],
-] as const
-
-/** An app's picture, as a Mac's are: a rounded square of a colour of its own, with what the app is for. */
-const appPicture = (desk: number): string => {
-  const [colour, glyph] = PICTURES[desk % PICTURES.length] ?? PICTURES[0]
-  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="${colour}"/><path d="${glyph}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-  return `data:image/svg+xml,${encodeURIComponent(icon)}`
+  // The switch is this device's preference: the frame leaves none behind.
+  void button(root, '[role="switch"]').then(() => localStorage.removeItem('lx-preferences'))
 }
 
 const button = (root: HTMLElement, selector: string) =>
@@ -118,51 +70,57 @@ async function says(talk: SpotTalk, text: string): Promise<void> {
 
 /** What is asked in it, and what is opened then. */
 async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promise<void> {
-  if (frame.press !== undefined) await pressed(root, frame.press)
   if (frame.own !== undefined) await says(talk, frame.own)
   if (frame.anew !== undefined) {
     await begins(talk)
     await says(talk, frame.anew)
   }
   const presses = [
-    frame.nowhere && '.lx-code-actions .lx-button',
     frame.sessions && '.lx-spot-switch[aria-haspopup]',
     frame.project && '.lx-spot-project',
   ].filter((each) => typeof each === 'string')
   for (const each of presses) (await button(root, each))?.click()
 }
 
-/** The window is left for another app, and maybe opened in a third. */
+/** The window is left, and another session begun in it and left, and maybe it is opened again. */
 async function leaves(
-  root: HTMLElement,
-  { leaves: other, next }: SpotFrame,
+  { leaves: isLeft, next }: SpotFrame,
   talk: SpotTalk,
   tell: (told: SpotTold) => void,
 ): Promise<void> {
-  if (other !== undefined) {
+  if (isLeft) {
     talk.leave()
-    tell(opened(other, 2))
+    tell(opened(2))
     await begins(talk)
-    await pressed(root, 'Fix')
+    await says(talk, 'Draft a reply to the invoice')
   }
-  if (other !== undefined || next !== undefined) talk.leave()
-  if (next !== undefined) tell(opened(next, 3))
+  if (isLeft || next) talk.leave()
+  if (next) tell(opened(3))
 }
 
-/** What the first app's agent asks, or the picture it took opened large. */
+/** What the first session's agent asks, or the picture it took opened large. */
 async function stands(
   root: HTMLElement,
   { asks, enlarges }: SpotFrame,
   first: string | null,
   store: ReturnType<typeof machineOf>,
 ): Promise<void> {
-  if (asks === 'press')
-    void askHands(String(first), 'Press “Submit registration” in Safari?', 'Press')
   const asking = Object.values(store.snapshot().view.open).find(({ id }) => id === first)
   if (asks === 'run' && asking !== undefined) {
     const turn = { ...asking.turn, state: 'waiting' } as const
     const waits = { ...asking, asks: asksToRun(), turn }
-    store.receive({ type: 'ops', ops: [{ op: 'session.open', session: waits }] })
+    const rows = store
+      .snapshot()
+      .view.sessions.map((row) =>
+        row.id === asking.id ? { ...row, turn: 'waiting' as const } : row,
+      )
+    store.receive({
+      type: 'ops',
+      ops: [
+        { op: 'sessions', rows, listing: 'complete' },
+        { op: 'session.open', session: waits },
+      ],
+    })
   }
   if (!enlarges) return
   // Its step is opened first, as a person would.
@@ -180,41 +138,43 @@ export function drawSpot(root: HTMLElement, name: string): void {
   if (settings !== undefined) return drawSettings(root, settings)
   const frame = STATES[name]
   if (frame === undefined) return
+  root.className = 'catalog-screen'
+  root.dataset['at'] = 'right'
   // As its own page is (`apps/web` `card.tsx`): the room's width says nothing of the window's type.
   document.documentElement.dataset['frame'] = ''
-  setPreference('talksBy', frame.byVoice ? 'voice' : 'keyboard')
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
+  let placed = ''
+  /** Past those a frame tells by itself. */
+  let opening = 10
   const port: SpotPort = {
-    again: () => Promise.resolve(null),
-    icon: (desk) => Promise.resolve(appPicture(desk)),
     hear: (heard) => {
       tell = heard
       if (frame.told !== null) queueMicrotask(() => heard(frame.told as SpotTold))
       return none
     },
-    around: () => Promise.resolve({ before: '', after: '', page: '' }),
-    commands: () => Promise.resolve([]),
-    files: () => Promise.resolve([]),
-    shot: () => Promise.resolve({ kind: 'unseen' }),
-    put: frame.nowhere ? () => Promise.resolve({ kind: 'nowhere' }) : forever,
-    size: none,
-    open: none,
+    // The shell gives it the whole of an edge.
+    stands: ({ deep, edge }) => {
+      const isUpright = edge === 'left' || edge === 'right'
+      const long = isUpright ? innerHeight : innerWidth
+      const notch = edge === 'notch' ? NOTCH : null
+      const said = `${deep} ${long}`
+      if (said === placed) return
+      placed = said
+      root.dataset['at'] = edgeOf(edge)
+      queueMicrotask(() =>
+        tell({ kind: 'place', place: { deep, long, middle: long / 2, dock: 0, notch } }),
+      )
+    },
+    open: (how) => queueMicrotask(() => tell(opened((opening += 1), how))),
     leave: none,
-    release: none,
-    bring: none,
-    go: forever,
-    where: forever,
-    drag: none,
+    parts: none,
     home: none,
-    allow: none,
     voices: none,
-    keep: forever,
-    unkeep: none,
     warn: none,
   }
   // What stands only for a moment is over at once, and the frame is of what stays.
-  const talk = new SpotTalk(store, port, undefined, (run, ms) => {
+  const talk = new SpotTalk(store, port, (run, ms) => {
     const stays = ms > MOMENT_MS || frame.fell !== undefined
     const timer = setTimeout(run, stays ? Math.max(ms, MOMENT_MS) : 0)
     return () => clearTimeout(timer)
@@ -222,17 +182,14 @@ export function drawSpot(root: HTMLElement, name: string): void {
   mountSpot(root, { store, port, talk, microphone: 'computer' })
   void (async () => {
     await drawn()
+    if (frame.calls !== undefined) beginCall(await sessionOf(talk))
     await asked(root, frame, talk)
     const first = talk.state().session
-    await leaves(root, frame, talk, (told) => tell(told))
+    await leaves(frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
+    shrinkCall(frame.calls === 'card')
     if (frame.speaks) tell({ kind: 'held', is: true })
     if (frame.fell !== undefined) talk.voice.fell(frame.fell)
-    if (frame.more !== undefined) {
-      const dots = await comes(() => root.querySelector<HTMLElement>('[aria-label="More"]'))
-      dots?.click()
-      if (frame.more !== '') await pickRow(root, frame.more)
-    }
     if (frame.types !== undefined) {
       const input = await comes(() =>
         root.querySelector<HTMLElement>('.lx-composer [contenteditable], .lx-composer textarea'),
@@ -241,6 +198,8 @@ export function drawSpot(root: HTMLElement, name: string): void {
       document.execCommand('insertText', false, frame.types)
     }
     await drawn()
+    // What goes back into the shelf is gone, and only what stays is looked at.
+    await comes(() => (root.querySelectorAll('.lx-shelf-lies').length < 2 ? root : undefined))
     document.documentElement.dataset['pressed'] = ''
   })()
 }

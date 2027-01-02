@@ -10,16 +10,14 @@ import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 
 import { usePageSelector } from './snapshot.ts'
-import { picturesOf } from '../controls/session-mark.tsx'
+import { svgOf } from '../controls/session-mark.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { PaletteCommand, PaletteSources } from '../palette/palette-entries.ts'
 import type { Scope } from '../palette/palette.tsx'
 import { Palette } from '../palette/palette.tsx'
 import { chatsOfProject } from './chat-project.ts'
 import type { Terminals } from './front.ts'
-import { setPreference, usePreferences } from '../lib/preferences.ts'
-import { listensNext } from '../voice/hands-free.ts'
-import { useVoice } from '../voice/voice-context.tsx'
+import { callGoesOn } from '../voice/call.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import type { SideView } from './side-views.ts'
 
@@ -54,10 +52,7 @@ const command = ({
 }
 
 /** What the palette does of the workspace's own. */
-function commandsOf(
-  props: WorkspacePaletteProps,
-  talk: PaletteCommand | null,
-): readonly PaletteCommand[] {
+function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
   const { store, showSide, terminal, reopen } = props
   return [
     command({
@@ -66,7 +61,7 @@ function commandsOf(
       icon: 'plus',
       key: 'new-work-session',
       run: () => {
-        listensNext()
+        callGoesOn()
         store.host.navigate({ kind: 'home' })
       },
     }),
@@ -99,42 +94,26 @@ function commandsOf(
       key: 'reopen-tab',
       run: reopen,
     }),
-    ...(talk === null ? [] : [talk]),
   ]
-}
-
-/** Between the keyboard and the voice, where a voice can be heard at all. */
-function useTalk(): PaletteCommand | null {
-  const canSpeak = useVoice() !== null
-  const byVoice = usePreferences().talksBy === 'voice'
-  if (!canSpeak) return null
-  return {
-    id: 'talk-by',
-    title: byVoice ? 'Talk by Keyboard' : 'Talk by Voice',
-    icon: 'mic',
-    run: () => setPreference('talksBy', byVoice ? 'keyboard' : 'voice'),
-  }
 }
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   const { find, store, folder, openFile, openProject } = props
-  const { sessions, harnesses, apps, projects } = usePageSelector(store, (snap) => ({
+  const { sessions, harnesses, projects } = usePageSelector(store, (snap) => ({
     sessions: snap.view.sessions,
     harnesses: snap.view.connection.harnesses,
-    apps: snap.view.apps,
     projects: snap.view.projects,
   }))
-  const talk = useTalk()
   const sources: PaletteSources = {
     folder,
     sessions: chatsOfProject(sessions, folder, projects).map((row) => ({
       id: row.id,
       title: row.title,
       updatedAt: row.updatedAt,
-      mark: { of: row, ...picturesOf(row, { harnesses, apps }) },
+      mark: { of: row, svg: svgOf(row, harnesses) },
     })),
     projects,
-    commands: commandsOf(props, talk),
+    commands: commandsOf(props),
     openSession: (id) => store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
     openProject,
     openFile,

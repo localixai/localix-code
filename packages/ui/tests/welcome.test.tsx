@@ -5,35 +5,30 @@
  * product; only the words of the first and the mark of the second follow where it is shown.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { isFlagName } from '@localix-code/contracts'
 
+import type { UiHost } from '../src/host.tsx'
+import { HostProvider } from '../src/host.tsx'
 import { hereStep, PRODUCTS, productFace, WELCOMED } from '../src/welcome/products.ts'
 import type { Welcomed } from '../src/welcome/products.ts'
 import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
+import { setSmallWindow, smallWindowOn } from '../src/small-window/switch.ts'
+import { openPage } from './support/page.ts'
+import { fakeSmallWindow } from './support/small-window.ts'
 
-const page = new Window()
+const page = openPage()
 
 beforeAll(() => {
-  Object.assign(globalThis, {
-    window: page,
-    document: page.document,
-    HTMLElement: page.HTMLElement,
-    Element: page.Element,
-    Node: page.Node,
-    KeyboardEvent: page.KeyboardEvent,
-    MutationObserver: page.MutationObserver,
-    // The places' row watches its size for its edges; the test page has no layout to watch.
-    ResizeObserver: class {
-      observe(): void {}
-      disconnect(): void {}
-    },
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  // The places' row watches its size for its edges; the test page has no layout to watch.
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
 })
 afterAll(async () => {
   await page.happyDOM.close()
@@ -45,7 +40,11 @@ async function drawn(here: Welcomed): Promise<{ root: Element; done: () => numbe
   page.document.body.append(root)
   let done = 0
   await act(async () => {
-    createRoot(root as unknown as Element).render(<Welcome here={here} done={() => (done += 1)} />)
+    createRoot(root as unknown as Element).render(
+      <HostProvider value={{ post: () => undefined } as unknown as UiHost}>
+        <Welcome here={here} done={() => (done += 1)} />
+      </HostProvider>,
+    )
   })
   return { root: root as unknown as Element, done: () => done }
 }
@@ -88,6 +87,38 @@ test('the first step says what this place does, the second shows all four', asyn
     const card = root.querySelector(`[data-product="${product}"]`)
     expect(card?.querySelector('a')?.getAttribute('href')).toBe(productFace(product).url)
   }
+})
+
+const returns = (root: Element) =>
+  act(async () => {
+    const event = new page.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    root.querySelector('.lx-welcome')?.dispatchEvent(event as unknown as Event)
+  })
+
+test('Return is the way on, and the end at the last step', async () => {
+  const { root, done } = await drawn('chrome')
+  await returns(root)
+  expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('2')
+  await returns(root)
+  expect(done()).toBe(1)
+})
+
+test('where there is a small window a step says what it is, with its switch', async () => {
+  const { port } = fakeSmallWindow()
+  const stop = setSmallWindow(port)
+  await act(async () => Promise.resolve())
+  const { root } = await drawn('chrome')
+  await press(root, 'Next')
+  expect(root.querySelector('h1')?.textContent).toBe('Your Chats over Any App')
+  const control = root.querySelector<HTMLElement>('[role="switch"]')
+  expect(control?.getAttribute('aria-checked')).toBe('true')
+  await act(async () => control?.click())
+  expect(smallWindowOn()).toBe(false)
+  stop()
 })
 
 test('Back returns, Start and Skip finish, Escape skips', async () => {

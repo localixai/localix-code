@@ -10,7 +10,7 @@ import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { setComputerFiles } from '../src/drag/computer.ts'
+import { followDrops, setComputerFiles } from '../src/drag/computer.ts'
 import type { FilesPort } from '../src/files/files-port.ts'
 import { FileTree } from '../src/files/file-tree.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
@@ -208,6 +208,7 @@ test('from the Finder, with real places: a file and a folder are written whole, 
       { path: 'lib', folder: true, size: 0 },
       { path: 'lib/a.ts', folder: false, size: 9 },
     ],
+    takesKeys: () => undefined,
   })
   const t = await drawn()
   const files = ['note.txt', 'kit', 'huge.bin'].map(
@@ -242,6 +243,7 @@ test('a Finder folder alone, which brings the page no file, is written by its pl
       names.length === 0 ? [{ path: '/Users/a/kit', name: 'kit', folder: true, size: 0 }] : [],
     read: async () => 'aGk=',
     walk: async () => [{ path: 'a.ts', folder: false, size: 2 }],
+    takesKeys: () => undefined,
   })
   const t = await drawn()
   const dt = transfer([], true)
@@ -255,6 +257,24 @@ test('a Finder folder alone, which brings the page no file, is written by its pl
   expect(t.done).toEqual(['create folder src/kit', 'upload src/kit/a.ts 4'])
   setComputerFiles(null)
   await act(async () => t.root.unmount())
+})
+
+const letGo = () => window.dispatchEvent(new page.Event('drop') as unknown as Event)
+
+test('a drop from another app brings the window the keys; one from the window itself asks for none', () => {
+  const real = document.hasFocus.bind(document)
+  let asked = 0
+  const stop = followDrops({ takesKeys: () => (asked += 1) })
+  document.hasFocus = () => true
+  letGo()
+  expect(asked).toBe(0)
+  document.hasFocus = () => false
+  letGo()
+  expect(asked).toBe(1)
+  stop()
+  letGo()
+  expect(asked).toBe(1)
+  document.hasFocus = real
 })
 
 test('entries chosen with ⌘ are dragged together; one already in the folder stays', async () => {

@@ -1,6 +1,7 @@
 /**
  * The tip over the composer, the quietest thing said there and only when nothing else is
- * (`alerts.ts` puts it last); in a phone's window only the host's. A new one is picked when a
+ * (`alerts.ts` puts it last), in a chat that has not begun; in a phone's window, and over a question that has the field's place
+ * (the agent's own, or one of what it does in an app), only the host's. A new one is picked when a
  * chat opens and when the person sends a message, the least seen first (`lib/tips.ts`); a tip
  * with words to try types them into the composer for the person to finish, and × hides tips while
  * this chat screen is open. What the host offers (`tips` it says) comes before the chat's own,
@@ -46,9 +47,13 @@ export function useTipAlert(session: SessionView, enterSends: boolean): Alert | 
   // A phone's composer says nothing over itself unasked: its screen is the chat's, as a phone's
   // chat apps keep theirs. What the host offers (an action of its own) still says itself.
   const phone = usePhoneWindow()
+  // A question stands where the field does, and the chat's tips are of that field.
+  const isAsked = session.asks.length > 0
   // A window of the composer alone has no line over it to say one.
   const { small } = useSlots()
-  return small ? null : (offered ?? (phone ? null : own))
+  // They are for who begins: under way, what stands over the field is the work.
+  const isBegun = session.items.length > 0
+  return small ? null : (offered ?? (phone || isAsked || isBegun ? null : own))
 }
 
 /** The first of the host's tips the person did not hide. */
@@ -78,7 +83,6 @@ function useOwnTip(session: SessionView, enterSends: boolean): Alert | null {
     const pool = tipPool({
       commands: session.commands,
       enterSends,
-      agent: session.harness !== null,
       touch: matches(COARSE_QUERY),
     })
     setShown({ at, tip: pickTip(pool, seen.current, shown?.tip?.id ?? null) })

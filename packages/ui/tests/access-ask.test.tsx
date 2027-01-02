@@ -6,7 +6,7 @@
  * drawn when none waits.
  */
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import type { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -16,20 +16,13 @@ import { AccessAsks } from '../src/home/access-ask.tsx'
 import { reviewJoins } from '../src/home/join-hold.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import { openPage } from './support/page.ts'
 
 let window: Window
 let root: Root
 
 beforeEach(() => {
-  window = new Window()
-  Object.assign(globalThis, {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    KeyboardEvent: window.KeyboardEvent,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  window = openPage()
   const element = window.document.createElement('div') as unknown as HTMLElement
   window.document.body.append(element as never)
   root = createRoot(element)

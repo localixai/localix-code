@@ -4,8 +4,8 @@
  * topic, so the short form and the action never drift apart. A verb Chrome cannot do (a script, a
  * size, a terminal) is not in it, nor `list`, the tool's own call.
  */
-import type { KeyPrefix, TabWords } from './keys.ts'
-import { CHROMES, tabKey, tabWords } from './keys.ts'
+import type { KeyPrefix } from './keys.ts'
+import { isTabWord, tabKey } from './keys.ts'
 import { distance, words } from './short-words.ts'
 
 type Action = Record<string, unknown>
@@ -75,13 +75,6 @@ function places(given: Given): string | string[] {
   return out.length === 1 ? (out[0] ?? '') : out
 }
 
-/** A corner of the screen, which only the system's own place has, is two words and one place. */
-function cornerOf({ tab, words: said }: Given): string | null {
-  const corner = said.join(' ')
-  const isCorner = /^(top|bottom) (left|right)$/i.test(corner)
-  return isCorner && tab?.toLowerCase() === 'system' ? corner : null
-}
-
 /** A verb that does one thing to the controls it names. */
 const pointer = (name: string, field: string, says: string): Verb => ({
   synopsis: `${name} [TAB] REF…`,
@@ -113,10 +106,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   click: pointer('click', 'click', 'click controls in order'),
   double: pointer('double', 'double_click', 'double-click'),
   right: pointer('right', 'right_click', 'right-click'),
-  hover: {
-    ...pointer('hover', 'hover', 'rest the pointer: a menu that opens on hover'),
-    build: (g) => action('interact', g, { hover: cornerOf(g) ?? places(g) }),
-  },
+  hover: pointer('hover', 'hover', 'rest the pointer: a menu that opens on hover'),
   drag: {
     synopsis: 'drag [TAB] REF REF',
     says: 'drag the first onto the second',
@@ -233,28 +223,23 @@ const KEYS = new Set(
   ).split(' '),
 )
 
-/** `rest`, the words after the verb, read by its row: flags by name, the tab (one of `tabs`) first. */
-function read(name: string, row: Verb, rest: readonly string[], tabs: TabWords): Given {
+/** `rest`, the words after the verb, read by its row: flags by name, the tab (under `prefix`) first. */
+function read(name: string, row: Verb, rest: readonly string[], prefix: KeyPrefix): Given {
   const usage = (why: string) => new Error(`${name}: ${why}: ${row.synopsis}`)
   const { flags, kept, literal } = split(row, rest, usage)
   const [first = ''] = kept
-  const count = row.tab ? tabWords(kept.slice(0, literal), tabs) : 0
-  const isTab = count > 0 && kept.length - count >= row.needs
-  // Half of an app's name may be a tab too, and is not meant.
-  if (count > 1 && !isTab) throw usage('needs more')
-  const tab = isTab ? kept.splice(0, count).join(' ') : null
+  const isTab = row.tab && isTabWord(first, prefix) && literal > 0 && kept.length > row.needs
+  const tab = isTab ? (kept.shift() ?? null) : null
   if (kept.length < row.needs) throw usage('needs more')
   const isWord = /^[a-z]{3,}$/.test(first) && !KEYS.has(first)
-  if (name === 'press' && tab === null && kept.length > 1 && isWord) {
-    const all = tabs.names === undefined ? '' : `, which are ${tabs.names.join(' and ')}`
-    throw usage(`\`${first}\` is no key and none of the tabs${all}`)
-  }
+  if (name === 'press' && tab === null && kept.length > 1 && isWord)
+    throw usage(`\`${first}\` is no key and none of the tabs`)
   return { tab, words: kept, flags, usage }
 }
 
-/** One step written as a string, as its action, its tab one of `tabs`; an `Error` that
+/** One step written as a string, as its action, its tab a key under `prefix`; an `Error` that
  *  says how it is written. */
-export function stepOf(line: string, tabs: TabWords = CHROMES): Action {
+export function stepOf(line: string, prefix: KeyPrefix = ''): Action {
   const [name, ...rest] = words(line)
   if (name === undefined) throw new Error('a step is empty')
   const row = VERBS[name]
@@ -267,7 +252,7 @@ export function stepOf(line: string, tabs: TabWords = CHROMES): Action {
     const guess = near === undefined ? '' : `, did you mean \`${near.one}\`?`
     throw new Error(`no command \`${name}\`${guess} The commands: ${names.join(', ')}`)
   }
-  return row.build(read(name, row, rest, tabs))
+  return row.build(read(name, row, rest, prefix))
 }
 
 const LEAD = `Short steps: each a \`window\` action in a few words, given as a string in \`steps\`.
@@ -295,26 +280,9 @@ is an error. The answer is a line a step and, once, the last step's tab: a page'
 against what you last read whole. At most 16 steps, a \`shot\` only last.`
 }
 
-/** The table, a line a verb. */
-const listed = (verbs: Readonly<Record<string, Pick<Verb, 'synopsis' | 'says'>>> = VERBS): string =>
-  Object.values(verbs)
-    .map(({ synopsis, says }) => `- \`${synopsis}\`: ${says}.`)
-    .join('\n')
-
-/** What `open` opens where there are no addresses. */
-const OPENS_APP = {
-  synopsis: 'open APP',
-  says: 'an app by its name, running or not; what follows is done there',
-}
-
 /** The guide's topic of the short commands: the table, then how steps find their tab (a key under
  *  `prefix`) and run. */
 export function commandsGuide(prefix: KeyPrefix = ''): string {
-  return `${LEAD}\n${listed()}\n\n${rules(prefix)}`
-}
-
-/** The same where the hands act in an app, which has no address: how steps run is `said` by it. */
-export const appCommands = (said: string): string => {
-  const { goto: _, ...verbs } = VERBS
-  return `${LEAD}\n${listed({ ...verbs, open: OPENS_APP })}\n\n${said}`
+  const listed = Object.values(VERBS).map((one) => `- \`${one.synopsis}\`: ${one.says}.`)
+  return `${LEAD}\n${listed.join('\n')}\n\n${rules(prefix)}`
 }

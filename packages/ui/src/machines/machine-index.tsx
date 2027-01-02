@@ -8,7 +8,7 @@
 import { useState } from 'react'
 
 import { SearchField } from '../controls/fields.tsx'
-import { Group, Row } from '../home/daemon-rows.tsx'
+import { Group, Row } from '../controls/setting-rows.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { MachineRow } from './machine-rows.ts'
 import { isOwn, matching, REACHED } from './machine-rows.ts'

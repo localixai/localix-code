@@ -1,67 +1,59 @@
 /**
- * The desktop's first run of remote access (TERM-150): once the window has its computer (signed
- * in, its engine set up and answering), one step, drawn as the product's stories are (the ui's one
- * dialog with the app's picture in motion): what remote access is for in one sentence, Turn On
- * first and Not Now beside it. Turned on, it shows the address a phone opens and its QR code, and
- * Done. Answered either way, a page flag keeps it from asking again on every client of the
- * computer. It reads the one model of remote access (`machines/remote-access.tsx`), so it is only
- * where the window can turn it on; the workspace's foot draws it, which only a desktop's window
- * has (the editor's panel turns it on from Settings, as the design has it).
+ * Remote access as one of the first steps (TERM-150): what it is for in one sentence and the one button that turns it on; once it
+ * is, the address a phone opens and its code. It reads the one model of remote access (`machines/remote-access.tsx`), so it is
+ * only where the window can turn it on. Going past it is an answer too.
  */
-import { useState } from 'react'
-
-import { Dialog } from '../controls/dialog.tsx'
-import { usePageFlag } from '../flags.tsx'
+import { Button } from '../controls/button.tsx'
 import { AddressCode } from '../machines/address-code.tsx'
-import { REMOTE_FLAGS, REMOTE_WORDS, useRemoteAccess } from '../machines/remote-access.tsx'
+import type { RemoteAccess } from '../machines/remote-access.tsx'
+import { REMOTE_WORDS } from '../machines/remote-access.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
+import { StepWords } from '../welcome/steps-frame.tsx'
 
-/** Where the step stands in this window: asking, showing the address once turned on, or put by. */
-type Stage = 'ask' | 'on' | 'done'
-
-export function RemoteStep() {
-  const remote = useRemoteAccess()
-  const asked = usePageFlag(REMOTE_FLAGS.step)
-  const [stage, setStage] = useState<Stage>('ask')
-  const asks = remote?.account === 'in' && !remote.on && asked.known && !asked.on
-  if (stage === 'on')
+function Act({ remote }: { readonly remote: RemoteAccess }) {
+  if (remote.account === 'in')
     return (
-      <Dialog
-        open
-        tone="neutral"
-        icon="phone"
-        title="Remote Access Is On"
-        detail={
-          remote?.address
-            ? 'Open the address on your phone, or point its camera at the code, and sign in with this account.'
-            : 'Sign in with this account on your phone to reach this computer.'
-        }
-        yes="Done"
-        solo
-        {...(remote?.address ? { body: <AddressCode address={remote.address} /> } : {})}
-        onYes={() => setStage('done')}
-        onClose={() => setStage('done')}
-      />
+      <Button look="ink" onClick={() => remote.set(true)}>
+        {REMOTE_WORDS.turnOn}
+      </Button>
     )
-  if (stage !== 'ask' || !asks || remote === null) return null
-  const answer = (on: boolean) => {
-    if (on) remote.set(true)
-    asked.set(true)
-    setStage(on ? 'on' : 'done')
-  }
+  return remote.account === 'signing' ? (
+    <p className="lx-quiet">{REMOTE_WORDS.signingIn}</p>
+  ) : (
+    <Button look="ink" onClick={remote.signIn}>
+      {REMOTE_WORDS.signInToTurnOn}
+    </Button>
+  )
+}
+
+export function RemoteStep({ remote }: { readonly remote: RemoteAccess }) {
+  if (remote.on)
+    return (
+      <>
+        <StepWords
+          title="Remote Access Is On"
+          lead={
+            remote.address === null
+              ? 'Sign in with this account on your phone to reach this computer.'
+              : 'Open the address on your phone, or point its camera at the code, and sign in with this account.'
+          }
+        />
+        {remote.address === null ? null : <AddressCode address={remote.address} />}
+      </>
+    )
   return (
-    <Dialog
-      open
-      tone="neutral"
-      icon="globe"
-      title={REMOTE_WORDS.name}
-      detail={REMOTE_WORDS.what}
-      yes={REMOTE_WORDS.turnOn}
-      no="Not Now"
-      picture={<ProductPicture product="mobile" size="hero" live />}
-      onYes={() => answer(true)}
-      onNo={() => answer(false)}
-      onClose={() => answer(false)}
-    />
+    <>
+      <ProductPicture product="mobile" size="hero" live />
+      <StepWords
+        title={REMOTE_WORDS.name}
+        lead={remote.account === 'in' ? REMOTE_WORDS.what : REMOTE_WORDS.needsAccount}
+      />
+      <Act remote={remote} />
+      {remote.problem === null ? null : (
+        <p className="lx-quiet" role="alert">
+          {remote.problem}
+        </p>
+      )}
+    </>
   )
 }

@@ -38,6 +38,7 @@ import { useSlots } from '../slots.tsx'
 import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
+import { useSentHere } from './sent-here.ts'
 import { useFollow } from './use-follow.ts'
 import { fillsScreen, wantsOlder } from './older-history.ts'
 import { useRowWindow } from './row-window.ts'
@@ -72,9 +73,6 @@ function useRows(
     return memo.current.rows
   }, [items, launches, anchors])
 }
-
-/** The row of what stands for the last answer. */
-const LAST = 'last'
 
 /** Where the last turn's summary goes: after every row. */
 const END = 'end'
@@ -240,22 +238,14 @@ function End(props: {
   )
 }
 
-/** The row the chat rests at; undefined, its end. */
-const restsAt = (isSmall: boolean, last: ReactNode, rows: readonly Row[]): string | undefined => {
-  if (!isSmall) return undefined
-  return last === null ? answerStart(rows) : LAST
-}
-
 export function Transcript(props: {
   readonly session: SessionView
   readonly icon: string | null
   readonly className?: string | undefined
   /** What a chat with nothing said shows in its middle (a new chat's own start). */
   readonly empty: ReactNode
-  /** What stands for the last answer, after every row (a small window's text for an app). */
-  readonly last?: ReactNode
 }) {
-  const { session, icon, className, last = null } = props
+  const { session, icon, className } = props
   const { small } = useSlots()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -274,18 +264,15 @@ export function Transcript(props: {
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, {
     firstId: rows[0]?.id,
-    start: restsAt(small !== undefined, last, all),
+    // A small window rests at the beginning of the answer; any other at the chat's end.
+    start: small === undefined ? undefined : answerStart(all),
+    sent: useSentHere(session),
   })
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   // The live failure is said over the composer, with what can be done about it.
   const failure = liveError(items, !running && session.asks.length === 0)
-  const face = emptyFace(
-    all.length + (last === null ? 0 : 1),
-    session.history,
-    session.open,
-    running,
-  )
+  const face = emptyFace(all.length, session.history, session.open, running)
   const activity = useActivityHost(session.id)
   return (
     <ActivityProvider value={activity}>
@@ -308,7 +295,6 @@ export function Transcript(props: {
               settled={settled}
               answer={answer}
             />
-            {last === null ? null : <div data-row-id={LAST}>{last}</div>}
             {small ? null : <End session={session} icon={icon} said={all.length > 0} />}
           </div>
         </div>

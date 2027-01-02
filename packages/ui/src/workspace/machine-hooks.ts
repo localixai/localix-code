@@ -6,7 +6,7 @@
  */
 import type { ViewState } from '@localix-code/contracts'
 
-import { askMachine } from '../home/settings-at.ts'
+import { askMachine } from './settings-at.ts'
 import type { MachineRow } from '../machines/machine-rows.ts'
 import { machineRows, REACHED } from '../machines/machine-rows.ts'
 import { usePlaces, useSlots } from '../slots.tsx'

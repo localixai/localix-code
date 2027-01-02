@@ -180,7 +180,8 @@ export function toRows(
   return placeRows(items, 0, rowsContext(items, launches, anchors)).rows
 }
 
-function sameStep(a: Step, b: Step): boolean {
+/** Two steps draw the same: the same call with the same calls under it, or the same thought. */
+export function sameStep(a: Step, b: Step): boolean {
   if (a === b) return true
   if ('thought' in a && 'thought' in b) return a.thought === b.thought
   if ('tool' in a && 'tool' in b) {

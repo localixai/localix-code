@@ -7,32 +7,28 @@
 import { answerIn, bare } from './spoken-words.ts'
 
 const NUMBERS: readonly string[] = [
-  'one first 1st один одна одно первый первая первое первую перший перша eins erste',
-  'two second 2nd два две второй вторая второе вторую другий друга zwei zweite',
-  'three third 3rd три третий третья третье третью третій drei dritte',
-  'four fourth 4th четыре четвертый четвертая четвертое четвертую чотири vier vierte',
-  'five fifth 5th пять пятый пятая пятое пятую пʼять funf fünf',
-  'six sixth 6th шесть шестой шестая шестое шестую шість sechs',
-  'seven seventh 7th семь седьмой седьмая седьмое седьмую сім sieben',
-  'eight eighth 8th восемь восьмой восьмая восьмое восьмую вісім acht',
-  'nine ninth 9th девять девятый девятая девятое девятую дев’ять neun',
+  'one first 1st',
+  'two second 2nd',
+  'three third 3rd',
+  'four fourth 4th',
+  'five fifth 5th',
+  'six sixth 6th',
+  'seven seventh 7th',
+  'eight eighth 8th',
+  'nine ninth 9th',
 ]
 
 const NUMBER_OF: ReadonlyMap<string, number> = new Map(
   NUMBERS.flatMap((line, at) => line.split(' ').map((word) => [word, at + 1] as const)),
 )
 
-const LAST = new Set('last последний последняя последнее последнюю останній letzte'.split(' '))
+const LAST = 'last'
 
 /** Said around a pick, and never the pick itself. */
 const AROUND = new Set(
-  [
-    'the a an option number answer choice i want choose pick take use please go with let’s lets let us me it',
-    'вариант номер ответ пункт я хочу выбираю выбери выбрать беру бери возьми давай лучше пожалуйста',
-    'варіант відповідь обираю будь ласка',
-  ]
-    .flatMap((line) => line.split(' '))
-    .map(bare),
+  "the a an option number answer choice i want choose pick take use please go with let's lets let us me it".split(
+    ' ',
+  ),
 )
 
 const wordsIn = (text: string): readonly string[] => bare(text).split(' ').filter(Boolean)
@@ -50,14 +46,14 @@ function meant(text: string): readonly string[] {
 export function numberIn(text: string): number | null {
   const [word, ...more] = meant(text)
   if (word === undefined || more.length > 0) return null
-  const digits = /^(\d+)(?:st|nd|rd|th|й|я|е|ю)?$/u.exec(word)?.[1]
+  const digits = /^(\d+)(?:st|nd|rd|th)?$/u.exec(word)?.[1]
   return digits === undefined ? (NUMBER_OF.get(word) ?? null) : Number(digits)
 }
 
 /** Which row a number names, of so many. */
 function rowIn(text: string, count: number): number | null {
   const words = meant(text)
-  if (words.length === 1 && LAST.has(words[0] ?? '')) return count - 1
+  if (words.length === 1 && words[0] === LAST) return count - 1
   const number = numberIn(text)
   return number !== null && number >= 1 && number <= count ? number - 1 : null
 }
@@ -96,12 +92,10 @@ export function choiceIn(text: string, labels: readonly string[]): number | null
   return only(labels, (label) => ` ${bare(label)} `.includes(` ${said} `))
 }
 
-const ALL = new Set(
-  ['all', 'all of them', 'everything', 'все варианты', 'выбери все', 'все сразу', 'усі'].map(bare),
-)
+const ALL = new Set(['all', 'all of them', 'everything'])
 
 /** Between two answers said together. */
-const BETWEEN = /\s*(?:[,;]|\s(?:and|plus|и|та|und|y|et|e)\s)\s*/iu
+const BETWEEN = /\s*(?:[,;]|\s(?:and|plus)\s)\s*/iu
 
 /** Which of them were said, where several may be; null, one of the words was none. */
 export function choicesIn(text: string, labels: readonly string[]): readonly number[] | null {

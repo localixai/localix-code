@@ -92,6 +92,9 @@
   --lx-popover-border: var(--lx-line-strong);
   --lx-shadow-color: rgb(0 0 0 / 0.45);
   --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px -8px var(--lx-shadow-color);
+  /* The shelf at the edge of a screen: as black as the frame of the screen it grows out of, in either theme. */
+  --lx-shelf-bg: #000;
+  --lx-shelf-shadow: rgb(0 0 0 / 0.28);
   /* A row pointed at or chosen in a menu: the panel's own tint. A host whose panels are glass
      also sets `--lx-popover-backdrop` (the blur) and `--lx-popover-solid` (the fill without it). */
   --lx-popover-hover: var(--lx-veil-3);
@@ -484,7 +487,10 @@
   --lx-shadow-card: 0 0 0 0.5px var(--lx-veil-3);
   --lx-suggest-fg: var(--lx-fg);
   --lx-suggest-border: var(--lx-veil-3);
-  --lx-suggest-selected-bg: var(--lx-selection);
+  --lx-suggest-selected-bg: light-dark(
+    color-mix(in srgb, var(--lx-tone) 12%, transparent),
+    color-mix(in srgb, var(--lx-tone) 8%, transparent)
+  );
   --lx-suggest-selected-fg: var(--lx-tone);
   --lx-suggest-selected-icon: var(--lx-tone);
   --lx-suggest-highlight: var(--lx-tone);
@@ -497,9 +503,10 @@
   --lx-focus: color-mix(in srgb, var(--lx-tone) 50%, transparent);
   --lx-link: var(--lx-tone);
   --lx-link-active: var(--lx-tone);
+  /* Words that are chosen: as far from the ground as the system's own selection is, still a grey. */
   --lx-selection: light-dark(
-    color-mix(in srgb, var(--lx-tone) 12%, transparent),
-    color-mix(in srgb, var(--lx-tone) 8%, transparent)
+    color-mix(in srgb, var(--lx-tone) 20%, transparent),
+    color-mix(in srgb, var(--lx-tone) 28%, transparent)
   );
   --lx-scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
 
@@ -562,6 +569,7 @@
     --lx-suggest-border: var(--lx-popover-border);
     --lx-shadow-pop: 0 0 0 1px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
     --lx-focus: var(--lx-tone);
+    --lx-selection: var(--lx-veil-4);
     --lx-error: light-dark(#a1121b, #ff9b9b);
     --lx-warning: light-dark(#8a3d00, #ffb46b);
     --lx-ok: light-dark(#0f6b2c, #6ee08f);
@@ -585,6 +593,7 @@
   --lx-suggest-border: var(--lx-popover-border);
   --lx-shadow-pop: 0 0 0 1px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
   --lx-focus: var(--lx-tone);
+  --lx-selection: var(--lx-veil-4);
   --lx-error: light-dark(#a1121b, #ff9b9b);
   --lx-warning: light-dark(#8a3d00, #ffb46b);
   --lx-ok: light-dark(#0f6b2c, #6ee08f);
@@ -596,7 +605,11 @@
    resting edge, and lines lighten. */
 :root[data-look='window'][data-inactive] {
   --lx-ink: light-dark(#8e8e93, #98989d);
-  --lx-selection: color-mix(in srgb, var(--lx-tone) 8%, transparent);
+  --lx-selection: light-dark(
+    color-mix(in srgb, var(--lx-tone) 12%, transparent),
+    color-mix(in srgb, var(--lx-tone) 16%, transparent)
+  );
+  --lx-suggest-selected-bg: color-mix(in srgb, var(--lx-tone) 8%, transparent);
   --lx-focus: color-mix(in srgb, var(--lx-tone) 28%, transparent);
   --lx-composer-border-focus: var(--lx-edge);
   --lx-line: color-mix(in srgb, var(--lx-tone) 13%, transparent);

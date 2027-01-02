@@ -16,7 +16,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CrumbPath } from '../controls/crumb-path.tsx'
 import { AccountFoot } from './account-foot.tsx'
 import { SettingsPage } from './settings-page.tsx'
-import { askSettingsFor } from './settings-at.ts'
+import { askSettingsFor } from '../workspace/settings-at.ts'
 import { crumbSteps, PanelHeadContext, type PanelHead } from './panel-head.tsx'
 import type { AskedScreen } from '../host.tsx'
 import { useHost } from '../host.tsx'
@@ -122,7 +122,6 @@ function PanelBody({ shown, state, close }: PanelProps) {
           rows={state.sessions}
           listing={state.listing}
           harnesses={state.connection.harnesses}
-          apps={state.apps}
           folders={folders}
           open={open}
           start={start}

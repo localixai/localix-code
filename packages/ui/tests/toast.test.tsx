@@ -3,7 +3,7 @@
  * touch viewports, the window's top corner elsewhere, swipe dismissal up or sideways, an optional
  * second line and a glance of what it is about, and action button semantics.
  */
-import { afterAll, beforeEach, expect, test } from 'bun:test'
+import { afterAll, beforeEach, expect, jest, test } from 'bun:test'
 import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -124,6 +124,38 @@ test('renders title, optional detail line, and action button cleanly inside .lx-
   await act(async () => action?.click())
   expect(ran).toBe(1)
   expect(toastNow()).toBeNull()
+  await unmount()
+})
+
+const passes = (ms: number) => act(async () => void jest.advanceTimersByTime(ms))
+
+test('one that is scrolled is read, and has all of its time again from the last of it', async () => {
+  const unmount = await mountToasts()
+  jest.useFakeTimers()
+  try {
+    await act(async () => {
+      showToast('The device did not stop', 'calm', { detail: 'It said a good deal. '.repeat(40) })
+    })
+    const card = document.body.querySelector('.lx-toast')
+    const words = document.body.querySelector('.lx-toast-body')
+    const scroll = new page.Event('scroll') as never
+    const scrolls = () => act(async () => void words?.dispatchEvent(scroll))
+    // The browser takes the finger for the scroll, and tells the page that it has left.
+    await act(async () => {
+      card?.dispatchEvent(new page.PointerEvent('pointerover', { bubbles: true }) as never)
+      card?.dispatchEvent(new page.PointerEvent('pointerout', { bubbles: true }) as never)
+    })
+    await scrolls()
+    await passes(5_000)
+    await scrolls()
+    await passes(5_000)
+    expect(toastNow()?.text).toBe('The device did not stop')
+    // Nobody is at it any more: it goes as any other.
+    await passes(2_000)
+    expect(toastNow()).toBeNull()
+  } finally {
+    jest.useRealTimers()
+  }
   await unmount()
 })
 

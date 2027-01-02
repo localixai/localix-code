@@ -1,7 +1,6 @@
 /**
- * The small window over the shell's commands and events: where the person is parsed as it is told, a
- * picture that may not be taken told apart from one there is not, an idea kept with its day and
- * page, and what cannot be read said and never drawn.
+ * The small window over the shell's commands and events: what it tells is parsed as it is told, and what cannot be
+ * read is said and never drawn.
  */
 import { expect, test } from 'bun:test'
 
@@ -10,18 +9,9 @@ import type { SpotTold } from '@localix-code/ui'
 import type { ShellCalls } from '../src/host/platform/port.ts'
 import { tauriSpot } from '../src/host/platform/tauri-spot.ts'
 
-const LOOK = {
-  text: 'Helo',
-  window: '7',
-  spot: {
-    app: { id: 'com.apple.Safari', name: 'Safari' },
-    window: { title: 'Ticket', file: null, address: 'https://shop.example/t/1' },
-    path: [{ part: 'line', name: 'Comment', value: 'Helo', can: ['write'] }],
-    chosen: { text: '', editable: true, files: [], rows: 0 },
-    fields: 1,
-  },
-}
-const NOW = { project: '/w/shop', folder: '/w/shop', harness: null, options: [] }
+const NOW = { session: null, project: '/w/shop', folder: '/w/shop', harness: null, options: [] }
+const OPENED = { now: NOW, opening: 1, by: 'called' as const }
+const PLACE = { deep: 600, long: 870, middle: 435, dock: 80, notch: null }
 
 function shell(answer: (command: string) => Promise<unknown> = () => Promise.resolve(null)) {
   const asked: (readonly [string, unknown])[] = []
@@ -38,7 +28,7 @@ function shell(answer: (command: string) => Promise<unknown> = () => Promise.res
     },
   }
   const spot = tauriSpot(calls, (text) => warned.push(text))
-  const tell = (name: string, payload?: unknown) => hearers.get(`anywhere://${name}`)?.(payload)
+  const tell = (name: string, payload?: unknown) => hearers.get(`spot://${name}`)?.(payload)
   return { spot, asked, warned, hearers, tell }
 }
 
@@ -51,14 +41,21 @@ test('what the shell tells is heard until stopped, once the page says it hears',
   const heard: SpotTold[] = []
   const stop = spot.hear((told) => heard.push(told))
   await turns()
-  expect(asked).toEqual([['anywhere_hears', null]])
-  tell('opened', { look: LOOK, now: NOW, desk: 1, from: null, asked: true })
-  tell('refused', { why: 'closed' })
-  tell('pointed', { is: true })
+  expect(asked).toEqual([['spot_hears', null]])
+  tell('opened', OPENED)
+  tell('touched', { opening: 1 })
+  tell('unopened')
+  tell('place', PLACE)
+  tell('edge', { edge: 'left' })
   tell('closed')
-  expect(heard.map(({ kind }) => kind)).toEqual(['opened', 'refused', 'pointed', 'closed'])
-  const [first] = heard
-  expect(first?.kind === 'opened' ? first.look.spot.app.name : '').toBe('Safari')
+  expect(heard).toEqual([
+    { kind: 'opened', ...OPENED },
+    { kind: 'touched', opening: 1 },
+    { kind: 'unopened' },
+    { kind: 'place', place: PLACE },
+    { kind: 'edge', edge: 'left' },
+    { kind: 'closed' },
+  ])
   stop()
   await turns()
   expect(hearers.size).toBe(0)
@@ -69,76 +66,35 @@ test('what cannot be read is said and never told to the page', async () => {
   const heard: SpotTold[] = []
   spot.hear((told) => heard.push(told))
   await turns()
-  tell('opened', { look: { text: 1 }, now: NOW, desk: 1, from: null, asked: true })
-  tell('refused', { why: 'no such reason' })
+  tell('opened', { ...OPENED, now: { session: 1 } })
+  tell('touched', {})
+  tell('opened', { ...OPENED, by: 'chance' })
+  tell('edge', { edge: 'middle' })
   expect(heard).toEqual([])
   expect(warned).toEqual([
-    'anywhere://opened could not be read',
-    'anywhere://refused could not be read',
+    'spot://opened could not be read',
+    'spot://touched could not be read',
+    'spot://opened could not be read',
+    'spot://edge could not be read',
   ])
 })
 
-test('the app is looked at again as the person has touched it, and may have nothing new', async () => {
-  const answers: unknown[] = []
-  const { spot, tell } = shell(() => Promise.resolve(answers.shift() ?? null))
-  const heard: SpotTold[] = []
-  spot.hear((told) => heard.push(told))
-  await turns()
-  tell('touched', { desk: 1 })
-  expect(heard).toEqual([{ kind: 'touched', desk: 1 }])
-  answers.push(LOOK, null)
-  expect((await spot.again(1, false))?.text).toBe('Helo')
-  expect(await spot.again(1, true)).toBeNull()
-})
-
-test('a picture the system does not allow is told apart from one there is not', async () => {
-  const taken = shell(() => Promise.resolve('anBlZw=='))
-  expect(await taken.spot.shot(1)).toEqual({ kind: 'shot', mime: 'image/jpeg', data: 'anBlZw==' })
-  // oxlint-disable-next-line prefer-promise-reject-errors
-  const refused = shell(() => Promise.reject('sees'))
-  expect(await refused.spot.shot(1)).toEqual({ kind: 'sees' })
-  expect(refused.warned).toEqual([])
-  const failed = shell(() => Promise.reject(new Error('gone')))
-  expect(await failed.spot.shot(1)).toEqual({ kind: 'unseen' })
-  expect(failed.warned).toEqual(['anywhere_shot: Error: gone'])
-})
-
-test('the words round the place and the app’s commands are asked of the desk', async () => {
-  const words = { before: 'a', after: 'b', page: 'a b' }
-  const near = shell(() => Promise.resolve(words))
-  expect(await near.spot.around(1)).toEqual(words)
-  expect(near.asked).toEqual([
-    ['anywhere_ask', { desk: 1, what: 'around', args: { most: 12_000 } }],
-  ])
-  const unread = await shell(() => Promise.resolve({}))
-    .spot.around(1)
-    .catch(String)
-  expect(unread).toBe('Error: around could not be read')
-})
-
-test('an idea is kept with its day, and with its page where it has one', async () => {
-  const { spot, asked } = shell(() => Promise.resolve({ file: '/w/ideas/a.md', again: false }))
-  const idea = {
-    category: 'feature',
-    priority: 'P1',
-    area: '',
-    title: 'A',
-    thought: 'B',
+test('what the page asks is the shell’s command of its name', async () => {
+  const { spot, asked } = shell()
+  const drawn = {
+    edge: 'right',
+    deep: 600,
+    span: 300,
+    open: true,
+    keys: true,
+    quiet: false,
   } as const
-  await spot.keep('/w/shop', idea, 'https://shop.example/t/1')
-  await spot.keep('/w/shop', idea, 'Notes')
-  const sent = asked.map(([, args]) => (args as { idea: Record<string, string> }).idea)
-  expect(sent.map(({ place, page }) => [place, page])).toEqual([
-    ['shop.example', 'https://shop.example/t/1'],
-    ['Notes', ''],
+  spot.stands(drawn)
+  spot.open('pointed')
+  spot.leave(1, 'folds')
+  expect(asked).toEqual([
+    ['spot_stands', { drawn }],
+    ['spot_open', { how: 'pointed' }],
+    ['spot_leave', { opening: 1, how: 'folds' }],
   ])
-  expect(sent[0]?.['date']).toMatch(/^\d{4}-\d\d-\d\d$/)
-})
-
-test('one command of the app’s menu is asked for by its path, and no other menu', async () => {
-  const items = [{ path: ['File', 'Export As…'], keys: '', on: true }]
-  const { spot, asked } = shell(() => Promise.resolve({ items }))
-  expect(await spot.command(1, ['File', 'Export As…'])).toEqual(items)
-  const args = { path: ['File', 'Export As…'] }
-  expect(asked).toEqual([['anywhere_ask', { desk: 1, what: 'commands', args }]])
 })

@@ -1,5 +1,5 @@
-//! The shortcuts that work in any app: New Session from Any App, the one that opens Localix Wing (`crate::anywhere`), and the one
-//! that goes to Localix Code and back (`wing/front.rs`). The page
+//! The shortcuts that work in any app: New Session from Any App, the one that opens the small window (`crate::spot`), and the one
+//! that goes to Localix Code and back (`small/front.rs`). The page
 //! tells each one's chord from the one shortcut table as it starts and whenever the person changes it or takes it off, and
 //! the system gives its press to the app alone. Needs no permission of the person's: the system tells the app of these
 //! chords and of no other key. Two of them can be lent to an app in full screen: the system has them back for as long.
@@ -12,11 +12,11 @@ use tauri::{AppHandle, Manager as _, Wry};
 use tauri_plugin_global_shortcut::{Builder, GlobalShortcutExt as _, Shortcut, ShortcutState};
 
 use super::keeper::held;
-use super::wing::front;
+use super::small::front;
 use super::{dock, menu};
 
 /// The shortcuts that are lent.
-const LENT: [&str; 2] = [crate::anywhere::KEY, front::KEY];
+const LENT: [&str; 2] = [crate::spot::KEY, front::KEY];
 
 /// Chords, each with the id it is of.
 type Named = Vec<(String, Shortcut)>;
@@ -99,7 +99,7 @@ pub(super) fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
 
 /// The shortcut `id` went `down`, or was let go, which is something for one that is held alone.
 fn does(app: &AppHandle, id: &str, down: bool) {
-    if crate::anywhere::pressed(app, id, down) || !down {
+    if crate::spot::pressed(app, id, down) || !down {
         return;
     }
     if id == front::KEY {
@@ -170,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn the_space_bar_with_option_opens_wing_and_with_shift_too_localix_code() {
+    fn the_space_bar_with_option_opens_the_small_window_and_with_shift_too_localix_code() {
         let (alt, both) = (Modifiers::ALT, Modifiers::ALT | Modifiers::SHIFT);
         assert_eq!(
             shortcut("alt+space"),
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn a_full_screen_has_the_two_keys_and_the_app_has_them_again_after() {
         let all = [
-            ("open-wing", "alt+space"),
+            ("open-small", "alt+space"),
             ("open-code", "alt+shift+space"),
             ("new-work-session-anywhere", "ctrl+alt+cmd+n"),
         ];
@@ -225,7 +225,7 @@ mod tests {
     fn another_chord_takes_the_place_of_the_one_before() {
         let one = |keys| {
             shortcut(keys)
-                .map(|chord| ("open-wing".to_owned(), chord))
+                .map(|chord| ("open-small".to_owned(), chord))
                 .into_iter()
                 .collect::<HashMap<_, _>>()
         };

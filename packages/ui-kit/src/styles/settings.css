@@ -117,6 +117,11 @@
   }
 }
 
+.lx-settings-row[data-under] > .lx-settings-row-control {
+  align-items: stretch;
+  margin-block-start: var(--lx-space-2);
+}
+
 /* A small control stays beside its label at every width. */
 .lx-settings-row[data-inline='true'] {
   flex-direction: row;
@@ -158,17 +163,33 @@
 }
 
 @container (min-width: 34rem) {
-  .lx-settings-row {
+  .lx-settings-row:not([data-under]) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: var(--lx-space-8);
   }
 
-  .lx-settings-row-control {
+  .lx-settings-row:not([data-under]) > .lx-settings-row-control {
     flex-shrink: 0;
     align-items: flex-end;
     max-width: min(26rem, 60%);
+  }
+}
+
+/* A long set of pictures has room beside its words only in a column this wide. */
+@container (min-width: 46rem) {
+  .lx-settings-row[data-under] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lx-space-8);
+  }
+
+  .lx-settings-row[data-under] > .lx-settings-row-control {
+    flex-shrink: 0;
+    align-items: flex-end;
+    margin-block-start: 0;
   }
 }
 

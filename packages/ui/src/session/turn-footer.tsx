@@ -8,6 +8,7 @@ import type { TokenUsage, TurnState } from '@localix-code/contracts'
 import { useCallback, useRef, useState } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { BUSY } from '../lib/session-facts.ts'
@@ -18,6 +19,8 @@ function Metrics({ tokens }: { readonly tokens: TokenUsage }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   const close = useCallback(() => setOpen(false), [])
+  const pointing = usePointing()
+  const at = usePointerAt(() => setOpen(true), close)
   const text = turnMetrics(tokens)
   return (
     <span
@@ -25,8 +28,7 @@ function Metrics({ tokens }: { readonly tokens: TokenUsage }) {
       className="lx-turn-metrics"
       // A finger's tap enters and presses at once: only a mouse opens it by pointing, or the
       // press would shut what the tap had just opened.
-      onPointerEnter={(event) => (event.pointerType === 'mouse' ? setOpen(true) : undefined)}
-      onPointerLeave={(event) => (event.pointerType === 'mouse' ? close() : undefined)}
+      {...(pointing ? at : {})}
     >
       <button
         type="button"

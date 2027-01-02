@@ -376,3 +376,28 @@ body {
   flex-direction: column;
   gap: var(--lx-space-8);
 }
+
+/* A screen of somebody's, with the shelf at one edge of it. */
+.catalog-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(150deg, light-dark(#c9dcef, #16283c), light-dark(#eef0e6, #2c2733));
+}
+
+.catalog-screen[data-at='right'] {
+  justify-content: flex-end;
+}
+
+.catalog-screen:is([data-at='top'], [data-at='bottom']) {
+  justify-content: center;
+}
+
+.catalog-screen[data-at='top'] {
+  align-items: flex-start;
+}
+
+.catalog-screen[data-at='bottom'] {
+  align-items: flex-end;
+}

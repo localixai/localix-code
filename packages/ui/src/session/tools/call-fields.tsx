@@ -1,16 +1,20 @@
 /**
  * What a call was asked, where nothing else on it says so: its fields by name, a value as words
  * (a list by commas, the rest as it is written), never the harness's JSON. A command, a file read
- * and an edit say their own; an input that was cut no longer reads as fields, and shows as it came.
+ * and an edit say their own, and a program that works in the person's apps is read as code; an input
+ * that was cut no longer reads as fields, and shows as it came.
  */
 import type { ToolItem } from '@localix-code/contracts'
 
+import { codeText } from '../../lib/code-text.ts'
 import { relativeTo } from '../../lib/paths.ts'
 import { inputCommand, inputFields, namesFile, toolFilePath } from '../../lib/tool-input.ts'
 import { searchedFor } from '../../lib/tool-words.ts'
+import { appProgram } from '../../lib/window-face.ts'
 import { LinkedText } from '../links/path-link.tsx'
 import { useSessionScope } from '../session-context.tsx'
 import { Clip, ClipPart } from './clip.tsx'
+import { CodeView } from './code-view.tsx'
 
 /** Whether the call's own body or line already says what it was asked. */
 function saidElsewhere(tool: ToolItem): boolean {
@@ -52,6 +56,9 @@ export function CallFields({ tool }: { readonly tool: ToolItem }) {
       </Clip>
     )
   }
+  const program = appProgram(tool.title, tool.input)
+  if (program !== null)
+    return <CodeView code={codeText(program, 'javascript', null)} id={`${tool.id}:program`} />
   const shown = shownFields(tool, cwd)
   if (shown.length === 0) return null
   return (

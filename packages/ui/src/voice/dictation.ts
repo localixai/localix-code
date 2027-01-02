@@ -14,19 +14,27 @@ export type VoicePhase = 'idle' | 'opening' | 'listening' | 'finishing'
 interface Dictating {
   readonly phase: VoicePhase
   readonly words: HeardWords
+  /** How likely who speaks has finished (`VoiceSaid`); null, nobody knows. */
+  readonly done: number | null
   /** When the microphone opened. */
   readonly since: number | null
   /** It opened by itself, hands free (`hands-free.ts`), and nobody has asked for it. */
   readonly alone: boolean
 }
 
-const REST: Dictating = { phase: 'idle', words: NO_WORDS, since: null, alone: false }
+const REST: Dictating = {
+  phase: 'idle',
+  words: NO_WORDS,
+  done: null,
+  since: null,
+  alone: false,
+}
 
 export interface Dictation {
   readonly now: () => Dictating
   readonly subscribe: (heard: () => void) => () => void
   readonly put: (change: Partial<Dictating>) => void
-  readonly hear: (settled: string, open: string) => void
+  readonly hear: (settled: string, open: string, done?: number | null) => void
   readonly rest: () => void
   /** The loudness as it comes, 0 to 1: for the wave alone. */
   readonly loud: (level: number) => void
@@ -37,8 +45,8 @@ export interface Dictation {
 export interface Dictate {
   readonly dictation: Dictation
   readonly phase: VoicePhase
-  /** `alone`: it opens by itself; `spares`: for long, so a page sends what is said and no silence. */
-  readonly start: (alone?: boolean, spares?: boolean) => void
+  /** `alone`: it opens by itself and for long, so a page sends what is said and no silence. */
+  readonly start: (alone?: boolean) => void
   /** What was said goes on to its last words; before the microphone has opened that is nothing, and it is dropped. */
   readonly finish: () => void
   readonly cancel: () => void
@@ -82,7 +90,7 @@ export function createDictation(): Dictation {
       return () => listeners.delete(listener)
     },
     put,
-    hear: (settled, open) => put({ words: heard(state.words, settled, open) }),
+    hear: (settled, open, done = null) => put({ words: heard(state.words, settled, open), done }),
     rest: () => put(REST),
     loud: (level) => {
       for (const ear of ears) ear(level)

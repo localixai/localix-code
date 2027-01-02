@@ -30,7 +30,7 @@ import {
   useSectionOver,
   useSectionPath,
   useSettingsAt,
-} from '../home/settings-at.ts'
+} from './settings-at.ts'
 import {
   EventCenter,
   eventEntry,

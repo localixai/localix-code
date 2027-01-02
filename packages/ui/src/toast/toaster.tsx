@@ -2,8 +2,8 @@
  * The one toast on the screen (`store.ts`): a quiet notice in the window's top corner, under the
  * bell whose list keeps what it says, and at the top centre on phones, in a polite live region,
  * over the page, taking the pointer only where it is drawn: clear of the lists, the message's
- * field and the chat's end. The sentence wraps and is never cut; what it is about (`glance`) is one
- * line. It arrives on the settle spring, dropping gently from above, from 94%, and only fades under
+ * field and the chat's end. It stays a small card whatever it says (`ToastWords`). It arrives on
+ * the settle spring, dropping gently from above, from 94%, and only fades under
  * reduced motion. Something done shows a check
  * and leaves after a glance; a calm failure an info glyph and leaves once read; a serious failure
  * the warning glyph in red, and stays until its close button. The time of a timed one pauses while
@@ -11,12 +11,14 @@
  * host, whatever number of scopes a page draws (`Toasts`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { focusLeft } from '../lib/focus-left.ts'
 import type { IconName } from '../lib/icon-names.ts'
+import { useEdges } from '../lib/use-edges.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { LEAVE_MS, useLeaveAfter } from './leave.ts'
 import type { Toast, ToastLook } from './store.ts'
@@ -51,13 +53,41 @@ function toastMs(toast: Toast | null, look: Look | undefined): number | undefine
   return toast?.action || toast?.detail ? Math.max(look.ms, LEAVE_MS.read) : look.ms
 }
 
+/**
+ * What the toast says. Of a chat that asks, a glance: its name on one line, the question on two and what it is about on one, each
+ * cut at its end, for the whole is read where View leads; of something done, two lines and where it is. A failure is said here
+ * alone and never cut: what is longer than the card is read by scrolling in it, the edge with more past it faded.
+ */
+function ToastWords({ toast, reads }: { readonly toast: Toast; readonly reads: () => void }) {
+  const box = useRef<HTMLSpanElement>(null)
+  const edges = useEdges(box, 'y')
+  return (
+    <span
+      ref={box}
+      className="lx-toast-body lx-scroll-down"
+      data-has-detail={toast.detail ? '' : undefined}
+      data-fade-start={edges.start ? '' : undefined}
+      data-fade-end={edges.end ? '' : undefined}
+      // Words longer than the card take the keyboard's arrows: they are focusable when they scroll.
+      tabIndex={edges.start || edges.end ? 0 : undefined}
+      // A finger is taken from the page as it scrolls: they read on, though it has left.
+      onScroll={reads}
+    >
+      <span className="lx-toast-text">{toast.text}</span>
+      {toast.detail ? <span className="lx-toast-detail">{toast.detail}</span> : null}
+      {toast.glance ? <code className="lx-toast-glance">{toast.glance}</code> : null}
+    </span>
+  )
+}
+
 /** One toast: held while it is pointed at or focused, so it does not leave under the reader. */
 function ToastCard(props: {
   readonly toast: Toast
   readonly look: Look
   readonly hold: (on: boolean) => void
+  readonly reads: () => void
 }) {
-  const { toast, look, hold } = props
+  const { toast, look, hold, reads } = props
   const still = useReducedMotion() ?? false
   const swipe = useToastSwipe(() => dismissToast(toast.id), still)
   return (
@@ -77,19 +107,13 @@ function ToastCard(props: {
         onFocus={(event) => {
           if (event.target.matches(':focus-visible')) hold(true)
         }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) hold(false)
-        }}
+        onBlur={focusLeft(() => hold(false))}
         className="lx-toast"
       >
         <span className="lx-toast-glyph" aria-hidden="true">
           <Icon name={look.icon} size={15} />
         </span>
-        <span className="lx-toast-body" data-has-detail={toast.detail ? '' : undefined}>
-          <span className="lx-toast-text">{toast.text}</span>
-          {toast.detail ? <span className="lx-toast-detail">{toast.detail}</span> : null}
-          {toast.glance ? <code className="lx-toast-glance">{toast.glance}</code> : null}
-        </span>
+        <ToastWords toast={toast} reads={reads} />
         {toast.action ? (
           <button
             type="button"
@@ -118,7 +142,8 @@ function Toaster() {
   // The toast held, by id: a new toast is never held by the old one's pointer.
   const [heldId, setHeldId] = useState<number>()
   const held = toast !== null && heldId === toast.id
-  useLeaveAfter(toast?.id, toastMs(toast, look), () => toast && dismissToast(toast.id), held)
+  const leave = () => toast && dismissToast(toast.id)
+  const reads = useLeaveAfter(toast?.id, toastMs(toast, look), leave, held)
   const place = useToastPlace()
   return createPortal(
     <div
@@ -135,6 +160,7 @@ function Toaster() {
             toast={toast}
             look={look}
             hold={(on) => setHeldId(on ? toast.id : undefined)}
+            reads={reads}
           />
         ) : null}
       </AnimatePresence>

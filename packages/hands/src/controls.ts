@@ -6,35 +6,15 @@
  * map, a canvas), by a point of the view (`at 640,380`); the closest names are said when none has
  * it.
  */
+import type { ActOp, Control, Purpose } from './control.ts'
+import { nearest } from './near.ts'
 import { TOOLBAR } from './reading.ts'
-
-/** What an act does once its control is found, as the probe's `act` names it. */
-export type ActOp = 'type' | 'select' | 'upload' | 'hover' | 'click' | 'double' | 'context' | 'drag'
 
 /** One act on a control: as the call named it, the value it takes, where a drag lets go. */
 export interface ControlAct {
   readonly op: ActOp
   readonly at: string
   readonly value?: string
-  readonly to?: string
-}
-
-/** A control of the probe's snapshot, as far as finding one by name needs. */
-export interface Control {
-  readonly ref: string
-  readonly role: string
-  readonly name: string
-  /** What one with no name holds: a file in a list is a field with its name in it. */
-  readonly says?: string
-  readonly dialog?: boolean
-  /** That dialog says it keeps nobody from the rest. */
-  readonly loose?: boolean
-  /** It is a whole line that leads on to what it names, and does nothing by itself. */
-  readonly leads?: boolean
-  /** Further off than the screen below this one. */
-  readonly away?: boolean
-  /** Where several have the name: the words of its row, and where a link leads. */
-  readonly of?: string
   readonly to?: string
 }
 
@@ -146,14 +126,14 @@ const said1 = (element: Control): string =>
   element.of === undefined ? element.ref : `${element.ref} (${element.of})`
 
 /** The ones `keep` keeps, or all when it keeps none. */
-const narrowed = (found: readonly Control[], keep: (one: Control) => boolean) => {
+const narrowed = <T>(found: readonly T[], keep: (one: T) => boolean): readonly T[] => {
   const kept = found.filter(keep)
   return kept.length > 0 ? kept : found
 }
 
 /** Whether a control is one the act `op` is for, not words that only say a name. */
-const fits = (one: Control, op: ActOp): boolean =>
-  one.role !== 'text' && (MEANT[op]?.test(one.role) ?? true)
+const fits = (one: Pick<Control, 'role' | 'holds'>, op: Purpose): boolean =>
+  op === 'in' ? one.holds === true : one.role !== 'text' && (MEANT[op]?.test(one.role) ?? true)
 
 /** The frame of another site a control is in, as its ref carries it (`f2` of `f2e12`); none for the
  *  page's own. */
@@ -176,11 +156,9 @@ const reachable = (site: readonly Control[]): readonly Control[] => {
 const CELLS = ' | '
 
 /** What a person calls a control whose name does not tell: a row by its first cell (a file's name,
- *  not its date and size with it), and one with no name by what it holds. */
-export function shortName({ role, name, says }: Pick<Control, 'role' | 'name' | 'says'>): string {
-  if (name === '') return says ?? ''
-  return role === 'row' ? (name.split(CELLS)[0] ?? name) : name
-}
+ *  not its date and size with it). */
+export const shortName = ({ role, name }: Pick<Control, 'role' | 'name'>): string =>
+  role === 'row' ? (name.split(CELLS)[0] ?? name) : name
 
 const alike = (one: string, other: string): boolean =>
   one === other || (plain(other) !== '' && plain(one) === plain(other))
@@ -189,9 +167,10 @@ const alike = (one: string, other: string): boolean =>
 const answers = (one: Control, name: string): boolean =>
   alike(one.name, name) || alike(shortName(one), name)
 
-/** The ones called `name`: exactly, else loosely, else by their short names. A row and the field in it
- *  say the same: the row is meant, but where something is to be written. */
-function called(open: readonly Control[], name: string, op: ActOp): readonly Control[] {
+/** The ones called `name`: exactly, else loosely, else by their short names, of those the act is for where any is called so. A row
+ *  and the field in it say the same: the row is meant, but where something is to be written. */
+function called(all: readonly Control[], name: string, op: Purpose): readonly Control[] {
+  const open = narrowed(all, (one) => answers(one, name) && fits(one, op))
   const exact = open.filter((one) => one.name === name)
   if (exact.length > 0) return exact
   const loose = open.filter((one) => alike(one.name, name))
@@ -207,32 +186,23 @@ const isBare = ({ name, role }: Control, sought: string): boolean => {
   return name === '' && word !== '' && (role === word || role === `${word}box`)
 }
 
-/** What parts a menu command's path, whose last part is its own name. */
-const STEP = ' › '
-const lastOf = (name: string): string => name.split(STEP).at(-1) ?? name
+/** Whether a name has the other in it. */
+const isNear = (name: string, sought: string): boolean => name.toLowerCase().includes(sought)
 
-/** Whether a name has the other in it, or is the same command of another menu. */
-const isNear = (name: string, sought: string): boolean =>
-  name !== '' &&
-  (name.toLowerCase().includes(sought) ||
-    (sought.includes(STEP) && lastOf(name).toLowerCase() === lastOf(sought)))
+/** What a name has come to: a control, `near` where only a part of what it is called is the name; or why
+ *  there is none. */
+export type Named = { readonly ref: string; readonly near?: string } | { readonly why: string }
 
 /** The one control named `name` for an act `op`, chosen among one site's: while a dialog covers it,
  *  only among the dialog's; the near ones before those far down. A name is the page's own first; a
  *  frame of another site is meant only when the page has no such control and no dialog open, and no
- *  other frame has one. None (`none`: it may still come) or several: what there is instead. */
-export function named(
-  elements: readonly Control[],
-  name: string,
-  op: ActOp = 'click',
-): { readonly ref: string } | { readonly why: string; readonly none?: true } {
+ *  other frame has one. None or several: what there is instead. */
+export function named(elements: readonly Control[], name: string, op: Purpose = 'click'): Named {
   const frames = eachFrame(elements)
   const offers = (site: readonly Control[]) =>
     site.some((one) => answers(one, name) && fits(one, op))
   const own = elements.filter((one) => frameOf(one) === undefined)
-  const over = reachable(own)
-  // The dialog's are meant first; one that leaves the rest in reach hides none of it.
-  const open = !offers(over) && over.some((one) => one.loose === true) ? own : over
+  const open = reachable(own)
   if (!offers(open) && open.every((one) => one.dialog !== true)) {
     const theirs = frames.map(reachable).filter(offers)
     const [first] = theirs
@@ -253,13 +223,15 @@ export function named(
   // A field by the outline's own word for it: "searchbox", "slider". What is pressed is not guessed at.
   const field = op === 'type' ? alone(open, op, (one) => one.role === plain(name)) : null
   if (field !== null) return field
+  const near = nearest(open, name, op)
+  if (near !== null) return { ref: near.ref, near: `${near.role} “${shortName(near)}”` }
   return missing([...open, ...frames.flat()], name)
 }
 
 /** The one control of them that is so and takes the act; null, none is or several are. */
 function alone(
   all: readonly Control[],
-  op: ActOp,
+  op: Purpose,
   isIt: (one: Control) => boolean,
 ): { readonly ref: string } | null {
   const [one, ...others] = all.filter((each) => isIt(each) && fits(each, op))
@@ -267,34 +239,37 @@ function alone(
 }
 
 /** No control has that name: the ones that come near. */
-function missing(
-  all: readonly Control[],
-  name: string,
-): { readonly why: string; readonly none: true } {
+function missing(all: readonly Control[], name: string): { readonly why: string } {
   const lower = name.toLowerCase()
   const near = all
-    .filter((element) => isNear(element.name === '' ? shortName(element) : element.name, lower))
+    .filter((element) => isNear(element.name, lower))
     .slice(0, 5)
-    .map(
-      (element) => `"${element.name === '' ? shortName(element) : element.name}" [${element.ref}]`,
-    )
+    .map((element) => `"${element.name}" [${element.ref}]`)
   const instead =
     near.length === 0
       ? 'read the page for its refs, or `find` it: a long list draws a row only near it'
       : `the closest: ${near.join(', ')}`
-  return { why: `no control is named "${name}"; ${instead}`, none: true }
+  return { why: `no control is named "${name}"; ${instead}` }
+}
+
+/** What is written in, and is meant by a press only where nothing else is called so. */
+const WRITTEN = /^(textbox|searchbox)$/
+
+/** Of those that are called the same the ones `op` is likelier for. */
+function likelier<T extends Pick<Control, 'role' | 'holds' | 'away'>>(
+  all: readonly T[],
+  op: Purpose,
+): readonly T[] {
+  let found = narrowed(all, (one) => fits(one, op))
+  // What only says the name (a card, a row's words) is meant when no control has it.
+  found = narrowed(found, (one) => one.role !== 'text')
+  if (op !== 'type') found = narrowed(found, (one) => !WRITTEN.test(one.role))
+  return narrowed(found, (one) => one.away !== true)
 }
 
 /** The one meant of one site's controls of a name, or that they are several. */
-function chosen(
-  all: readonly Control[],
-  name: string,
-  op: ActOp,
-): { readonly ref: string } | { readonly why: string } {
-  // What only says the name (a card, a row's words) is meant when no control has it.
-  let found = narrowed(all, (one) => one.role !== 'text')
-  found = narrowed(found, (one) => fits(one, op))
-  found = narrowed(found, (one) => one.away !== true)
+function chosen(all: readonly Control[], name: string, op: Purpose): Named {
+  const found = likelier(all, op)
   const [one] = found
   // Links of one name that lead to one place (a picture and its title) are one link.
   const isOneLink = one?.to !== undefined && found.every((other) => other.to === one.to)
@@ -307,12 +282,6 @@ const tooMany = (found: readonly Control[], name: string): { readonly why: strin
   why: `${found.length} controls are named "${name}": ${found.slice(0, 12).map(said1).join(', ')}: name one by its ref`,
 })
 
-/** What a page tells of an act that was done. */
-interface Told {
-  readonly on?: string
-  readonly adds?: string
-}
-
 const DONE: Readonly<Record<ActOp, (at: string, act: ControlAct) => string>> = {
   type: (at) => `Filled ${at}.`,
   select: (at, act) => `Selected "${act.value ?? ''}" in ${at}.`,
@@ -324,13 +293,10 @@ const DONE: Readonly<Record<ActOp, (at: string, act: ControlAct) => string>> = {
   drag: (at, act) => `Dragged ${at} to ${act.to ?? ''}.`,
 }
 
-/** How a done act is said: by its ref, and by the name it was found by; a point, by what was `on`
- *  it, where that is known; then what the page `adds` to that. */
-export function saidAct(act: ControlAct, ref: string, { on, adds }: Told = {}): string {
+/** How a done act is said: by its ref, and by the name it was found by, with what that really is where only a part of
+ *  it was given (`near`). */
+export function saidAct(act: ControlAct, ref: string, near?: string): string {
   const name = act.at.trim()
-  // An app's own "back" has the word a browser's has for a ref, and is found by its name.
-  const isRef = controlRef(act.at) !== null && (!isToolbar(name) || isToolbar(ref))
-  const at = isRef ? ref : name === ref ? `"${ref}"` : `"${name}" (${ref})`
-  const did = DONE[act.op](on === undefined ? at : `${at} (${on})`, act)
-  return adds === undefined ? did : `${did} ${adds}`
+  const at = controlRef(act.at) !== null ? ref : name === ref ? `"${ref}"` : `"${name}" (${ref})`
+  return DONE[act.op](near === undefined ? at : `${at} (${near})`, act)
 }

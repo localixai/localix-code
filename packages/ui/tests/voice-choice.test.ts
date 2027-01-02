@@ -10,15 +10,7 @@ import { isAlways, stepIn } from '../src/voice/spoken-words.ts'
 const STORES = ['Postgres (Recommended)', 'SQLite', 'Keep it in memory', 'Do not use a store']
 
 test('an answer is picked by its number, however it is said', () => {
-  for (const said of [
-    '2',
-    'two',
-    'The second one.',
-    'option two',
-    'Второй',
-    'вариант 2',
-    'давай второй',
-  ])
+  for (const said of ['2', 'two', 'The second one.', 'option two', 'go with 2'])
     expect([said, choiceIn(said, STORES)]).toEqual([said, 1])
   expect(choiceIn('the last one', STORES)).toBe(3)
   expect(choiceIn('one', STORES)).toBe(0)
@@ -29,8 +21,7 @@ test('an answer is picked by words that are of it alone', () => {
   expect(choiceIn('Postgres', STORES)).toBe(0)
   expect(choiceIn("let's go with SQLite", STORES)).toBe(1)
   expect(choiceIn('in memory', STORES)).toBe(2)
-  expect(choiceIn('Да', ['Yes', 'No'])).toBe(0)
-  expect(choiceIn('Нет.', ['Да, продолжай', 'Нет'])).toBe(1)
+  expect(choiceIn('Yep', ['Yes', 'No'])).toBe(0)
 })
 
 test('what may say the opposite, or fits two, is no pick', () => {
@@ -41,7 +32,7 @@ test('what may say the opposite, or fits two, is no pick', () => {
 
 test('several are said together, and one that is none spoils them all', () => {
   expect(choicesIn('one and three', STORES)).toEqual([0, 2])
-  expect(choicesIn('первый, второй и третий', STORES)).toEqual([0, 1, 2])
+  expect(choicesIn('first, second and third', STORES)).toEqual([0, 1, 2])
   expect(choicesIn('SQLite and in memory', STORES)).toEqual([1, 2])
   expect(choicesIn('all of them', STORES)).toEqual([0, 1, 2, 3])
   expect(choicesIn('one and mysql', STORES)).toBeNull()
@@ -49,13 +40,13 @@ test('several are said together, and one that is none spoils them all', () => {
 })
 
 test('numbers, a yes for good, and the way through steps', () => {
-  expect([numberIn('42'), numberIn('пять'), numberIn('a lot')]).toEqual([42, 5, null])
-  expect([isAlways('Always allow'), isAlways('Всегда.'), isAlways('yes')]).toEqual([
+  expect([numberIn('42'), numberIn('five'), numberIn('a lot')]).toEqual([42, 5, null])
+  expect([isAlways('Always allow'), isAlways('Allow always.'), isAlways('yes')]).toEqual([
     true,
     true,
     false,
   ])
-  expect(['Next', 'готово', 'назад', 'skip it', 'one'].map(stepIn)).toEqual([
+  expect(['Next', 'done', 'go back', 'skip it', 'one'].map(stepIn)).toEqual([
     'next',
     'next',
     'back',

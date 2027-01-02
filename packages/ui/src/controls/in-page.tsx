@@ -3,13 +3,36 @@
  * float over the rest, so where a window gives a place for it (`PanelPage`) each panel takes that
  * window whole, one at a time, under a line that names it and goes back.
  */
-import type { ReactNode, Ref } from 'react'
-import { createContext, use, useCallback } from 'react'
+import type { PointerEvent, ReactNode, Ref } from 'react'
+import { createContext, use, useCallback, useRef } from 'react'
 
 import { Codicon } from '../icons/icon.tsx'
 
 /** Where the window's panels are drawn; null, they float. */
 export const PanelPage = createContext<HTMLElement | null>(null)
+
+/** Whether a panel may open by pointing alone. Not where panels are pages: one stands in place of what is pointed at, which
+ *  shuts it, brings that back under the pointer and opens it again, over and over. There a press opens it. */
+export const usePointing = (): boolean => use(PanelPage) === null
+
+/** Calls `enter` once as a mouse comes to a thing, and `leave` as it goes. A thing that came under a mouse at rest, because
+ *  something on the page went or moved, is not pointed at: the browser says then that the mouse is over it, and never that it
+ *  moved. Nor is one under a finger, which leaves it before each press: that would shut what the press is to shut. */
+export function usePointerAt(enter: () => void, leave: () => void) {
+  const isAt = useRef(false)
+  return {
+    onPointerMove: ({ pointerType }: PointerEvent): void => {
+      if (isAt.current || pointerType !== 'mouse') return
+      isAt.current = true
+      enter()
+    },
+    onPointerLeave: (): void => {
+      if (!isAt.current) return
+      isAt.current = false
+      leave()
+    },
+  }
+}
 
 /**
  * `run`, which gives the focus to something behind the panels: at once where they float, and where

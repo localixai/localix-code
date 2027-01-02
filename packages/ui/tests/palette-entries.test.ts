@@ -13,7 +13,7 @@ const sources: PaletteSources = {
     id: `s${n}`,
     title: `Cart fix ${n}`,
     updatedAt: n,
-    mark: { of: undefined, svg: n === 6 ? '<svg/>' : null, picture: null },
+    mark: { of: undefined, svg: n === 6 ? '<svg/>' : null },
   })),
   projects: [
     { path: '/w/shop', name: 'shop' },
@@ -42,8 +42,8 @@ describe('the palette', () => {
 
   test('a chat is drawn by its agent’s mark, and as a plain chat before one has it', () => {
     const [first, second] = all.filter((entry) => entry.scope === 'Sessions')
-    expect(first?.look).toEqual({ mark: { of: undefined, svg: '<svg/>', picture: null } })
-    expect(second?.look).toEqual({ mark: { of: undefined, svg: null, picture: null } })
+    expect(first?.look).toEqual({ mark: { of: undefined, svg: '<svg/>' } })
+    expect(second?.look).toEqual({ mark: { of: undefined, svg: null } })
   })
 
   test('the project open is no project to go to', () => {

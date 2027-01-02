@@ -97,19 +97,19 @@ export const WORKSPACE_KEYS = [
     keys: 'ctrl+alt+cmd+n',
     anywhere: true,
   },
-  // Localix Wing's window over any other app, while the person has that on (`wing/wing-on.ts`).
+  // The small window over any other app, while the person has that on (`small-window/switch.ts`).
   {
-    id: 'open-wing',
-    title: 'Open Wing',
-    group: 'Localix Wing',
+    id: 'open-small',
+    title: 'Open in Small Window',
+    group: 'Small Window',
     keys: 'alt+space',
     anywhere: true,
   },
-  // The same with Shift is this app's own window, from any app and from Wing, with the chat it is at.
+  // The same with Shift is this app's own window, from any app and from the small one, with the chat it is at.
   {
     id: 'open-code',
     title: 'Open Localix Code',
-    group: 'Localix Wing',
+    group: 'Small Window',
     keys: 'alt+shift+space',
     anywhere: true,
   },

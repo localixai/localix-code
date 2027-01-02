@@ -6,7 +6,8 @@
  */
 import type { ViewState } from '@localix-code/contracts'
 
-import { FactRow, Group, Page } from '../home/daemon-rows.tsx'
+import { Page } from '../home/panel-page.tsx'
+import { FactRow, Group } from '../controls/setting-rows.tsx'
 import { factsOf } from '../home/machine-section.tsx'
 import { machineFacts } from './machine-facts.ts'
 import type { MachineEntry } from './machine-list.ts'

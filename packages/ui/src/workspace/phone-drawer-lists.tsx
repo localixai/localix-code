@@ -49,7 +49,7 @@ export function DrawerChats(props: {
   const { store, folder, close, openProject } = props
   // The lists' own slices, as the side beside the panes reads them (`side.tsx`): a streamed word
   // changes none of them, so the drawer's lists stay as they are while a chat writes.
-  const { route, sessions, projects, listing, harnesses, apps, terminals } = usePageSelector(
+  const { route, sessions, projects, listing, harnesses, terminals } = usePageSelector(
     store,
     (snap) => ({
       route: snap.route,
@@ -57,7 +57,6 @@ export function DrawerChats(props: {
       projects: snap.view.projects,
       listing: snap.view.listing,
       harnesses: snap.view.connection.harnesses,
-      apps: snap.view.apps,
       terminals: snap.view.terminals.list,
     }),
   )
@@ -84,7 +83,6 @@ export function DrawerChats(props: {
         rows={mine}
         listing={listing}
         harnesses={harnesses}
-        apps={apps}
         // No project open: the sessions of every project, each with its folder's name.
         folders={folder === '' ? [] : [folder]}
         open={(row) => {

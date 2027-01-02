@@ -1,0 +1,146 @@
+//! The small window over other apps (`crate::spot`) as Localix Code's own windows have it (TERM-203, TERM-207): it is one more
+//! window of this app, made and closed by the person's switch. Here is what the chat's windows ask of it, who is told that the
+//! chat comes home, and which app is in front. The way between
+//! Localix Code's own window and the other apps is `front`. The one of an earlier release, which was a program of its own, is
+//! ended (`old`).
+
+pub(super) mod front;
+mod old;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use localix_macos::apps;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter as _, Manager as _, State, WebviewWindow, Window, WindowEvent};
+
+use super::keeper::held;
+use super::{presence, windows};
+use crate::spot::{CARD, Home, Now, Spot};
+
+/// What one window hears: it is to show this chat.
+const HOME: &str = "small://home";
+/// What the window in front hears as the shortcut is pressed there: its chat goes on over the app the person was in.
+const FOLDS: &str = "small://folds";
+/// Localix Code's Settings at the languages that can be spoken, as its own links open a place there.
+const VOICES: &str = "ai.localix.code://settings/voice";
+/// How the pages hear of a link of the app's own (`tauri-returns.ts`).
+const LINK: &str = "deep-link://new-url";
+
+/// How it stood as the app was started.
+#[derive(Serialize)]
+pub(crate) struct There {
+    before: bool,
+}
+
+/// What is known of it.
+#[derive(Default)]
+pub(crate) struct Small {
+    /// It had been made on this computer before this start of the app.
+    before: AtomicBool,
+    /// The window that had the focus last.
+    last: Mutex<Option<String>>,
+}
+
+/// From the app's start, whether the person has the window on or not: the app they were in is known then as it is turned on.
+pub(super) fn begin(app: &AppHandle) {
+    old::ends(app);
+    let state = app.state::<Small>();
+    (state.before).store(Spot::was_on(app), Ordering::Relaxed);
+    front::begin(app);
+    let heard = app.clone();
+    apps::follow_front(Box::new(move |own| {
+        heard.state::<Spot>().fronts(own);
+        front::minds(&heard);
+    }));
+}
+
+/// Which window was in front last, and that the small one is closed.
+pub(super) fn of_window(window: &Window, event: &WindowEvent) {
+    let (app, label) = (window.app_handle(), window.label());
+    match event {
+        WindowEvent::Focused(true) if label != CARD => {
+            *held(&app.state::<Small>().last) = Some(label.to_owned());
+        }
+        WindowEvent::Destroyed if label == CARD => {
+            let app = app.clone();
+            // Its name is free only once this is over.
+            tauri::async_runtime::spawn(async move {
+                let shell = app.clone();
+                if let Err(why) = app.run_on_main_thread(move || {
+                    localix_steady::steady(|| shell.state::<Spot>().closed(&shell));
+                }) {
+                    eprintln!("the small window: the app is ending: {why}");
+                }
+            });
+        }
+        _ => {}
+    }
+}
+
+/// Localix Code's window in front, else the one that was last, else its first.
+fn window(app: &AppHandle) -> Option<WebviewWindow> {
+    let last = held(&app.state::<Small>().last).clone();
+    windows::in_front(app)
+        .or_else(|| app.get_webview_window(&last?))
+        .or_else(|| windows::first(app))
+}
+
+/// Has that window show the chat; `front`, it comes in front first, and the windows put away come back.
+pub(super) fn home(app: &AppHandle, home: Home, front: bool) {
+    let Some(window) = window(app) else { return };
+    if front {
+        front::comes(app, &window);
+    }
+    if let Err(why) = app.emit_to(window.label(), HOME, home) {
+        eprintln!("the small window: the page was not told of its chat: {why}");
+    }
+}
+
+/// Has the window in front turn its chat into the small one.
+pub(super) fn folds(app: &AppHandle) {
+    let told = window(app).map(|window| app.emit_to(window.label(), FOLDS, ()));
+    if let Some(Err(why)) = told {
+        eprintln!("the small window: the page was not told of the shortcut: {why}");
+    }
+}
+
+/// Shows the languages that can be spoken in Localix Code's Settings.
+pub(super) fn voices(app: &AppHandle) {
+    match tauri::Url::parse(VOICES) {
+        Ok(url) => presence::opened(app, &[url]),
+        Err(why) => eprintln!("the small window: {VOICES} is no address: {why}"),
+    }
+    if let Err(why) = app.emit(LINK, [VOICES]) {
+        eprintln!("the small window: the page was not told of the place: {why}");
+    }
+}
+
+/// Whether there is one, and whether the person had it on here before this start: what was chosen then is kept apart by that
+/// from what nobody ever chose.
+#[tauri::command]
+pub(crate) fn small_there(state: State<'_, Small>) -> There {
+    There {
+        before: state.before.load(Ordering::Relaxed),
+    }
+}
+
+/// The person's switch, told as each page starts too.
+#[tauri::command]
+pub(crate) fn small_on(app: AppHandle, on: bool) -> Result<(), String> {
+    app.state::<Spot>().turn(&app, on)
+}
+
+/// Opens it over the app the person was in before Localix Code, which has the front again; the windows here stay where they are.
+#[tauri::command]
+pub(crate) fn small_open(app: AppHandle) {
+    if app.state::<Spot>().is_on() {
+        apps::give_back(Box::new(move || app.state::<Spot>().open()));
+    }
+}
+
+/// What is open in the window that tells it, which is the one in front, or was last.
+#[tauri::command]
+pub(crate) fn small_now(state: State<'_, Spot>, now: Now) {
+    state.opened(now);
+}
