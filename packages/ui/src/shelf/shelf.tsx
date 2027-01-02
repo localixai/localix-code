@@ -1,5 +1,5 @@
 /**
- * The chat made small, folded to the edge of the screen (docs/ui.md "Over other apps"): a sliver with a speck for each session, which grows, as the
+ * The chat made small, folded to the edge of the screen (docs/ui.md "Over other apps"): a sliver that says at a glance what goes on (`shelf-digest.tsx`), which grows, as the
  * pointer comes to it, into a shelf of their marks, and a card of the one that is pointed at, which travels along with the pointer. It is black whatever
  * the theme, as the edge of the screen is that it grows out of. One spring moves all of it: the outline, the marks and how much of them is seen are read from the same number at each
  * frame, so nothing arrives before anything else. The window it stands in is as large as it gets (`shelf-room.ts`), and is never resized.
@@ -19,6 +19,7 @@ import { MOTION } from '../motion/transitions.ts'
 import type { Edge } from '../lib/screen-edge.ts'
 import type { Now } from './shelf-beside.tsx'
 import { besideOf, isAct, marksOf } from './shelf-beside.tsx'
+import { digestOf, ShelfDigest } from './shelf-digest.tsx'
 import type { OnCall, ShelfItem, Stage } from './shelf-item.ts'
 import { onShelf } from './shelf-item.ts'
 import { Live, useLoud, useWords } from './shelf-live.tsx'
@@ -116,6 +117,7 @@ function useStage(
 interface BodyProps {
   readonly open: MotionValue<number>
   readonly live: MotionValue<number>
+  readonly busy: MotionValue<number>
   readonly edge: Edge
   readonly full: Full
   readonly room: Room
@@ -123,9 +125,9 @@ interface BodyProps {
 }
 
 /** The black of it, its outline read from the spring at each frame. */
-function Body({ open, live, edge, full, room, enter }: BodyProps) {
-  const outline = useTransform([open, live], ([wide = 0, bar = 0]: number[]) =>
-    bodyPath(bodyAt(wide, full, { live: bar, edge })),
+function Body({ open, live, busy, edge, full, room, enter }: BodyProps) {
+  const outline = useTransform([open, live, busy], ([wide = 0, bar = 0, tab = 0]: number[]) =>
+    bodyPath(bodyAt(wide, full, { live: bar, busy: tab, edge })),
   )
   const path = useRef<SVGPathElement>(null)
   useMotionValueEvent(outline, 'change', (d) => path.current?.setAttribute('d', d))
@@ -219,15 +221,20 @@ function useStays(props: ShelfProps) {
 /** Tells what is drawn in its room, each time that changes. */
 function useDraws(
   { edge, draws }: Pick<ShelfProps, 'edge' | 'draws'>,
-  now: { readonly stage: Stage; readonly pane: Pane | null; readonly live: boolean },
-  { count, specks, middle, first, notch = null }: Full,
+  now: {
+    readonly stage: Stage
+    readonly pane: Pane | null
+    readonly live: boolean
+    readonly busy: boolean
+  },
+  { count, middle, first, notch = null }: Full,
   { deep, long }: Room,
 ): void {
-  const { stage, pane, live } = now
+  const { stage, pane, live, busy } = now
   useEffect(() => {
-    const full = { count, specks, middle, first: first ?? 0, notch }
-    draws?.(partsOf(edge, { stage, pane, live }, full, { deep, long }))
-  }, [draws, edge, stage, pane, live, count, specks, first, deep, long, middle, notch])
+    const full = { count, middle, first: first ?? 0, notch }
+    draws?.(partsOf(edge, { stage, pane, live, busy }, full, { deep, long }))
+  }, [draws, edge, stage, pane, live, busy, count, first, deep, long, middle, notch])
 }
 
 /** What stands on it, and where. */
@@ -240,17 +247,16 @@ function useLaid(props: ShelfProps, now: Now) {
   const marks = marksOf(props, shown)
   const own = roomOf(edge)
   const room = props.room ?? { ...own, middle: own.long / 2 }
-  const specks = call === null ? Math.max(1, shown.length) : 0
   const first = call === null ? 0 : marks.length - shown.length - 1
   // What has come since it was opened makes it longer at that end alone.
   const middle = room.middle - (came * PITCH) / 2
   const { notch = null } = room
-  const full = { count: marks.length, specks, middle, first, notch }
+  const full = { count: marks.length, middle, first, notch }
   const beside = besideOf(props, shown, marks, { ...now, words })
   // What is said stands by the bar itself, and not by a mark.
   const at = beside.at < 0 ? room.middle : markAt(1, beside.at, full).along
   const isAsked = shown.some(({ is }) => is === 'asks')
-  return { marks, room, full, beside, at, isAsked }
+  return { marks, room, full, beside, at, isAsked, digest: call === null ? digestOf(shown) : null }
 }
 
 /** What was let go on a mark is for its chat, whose own place for that takes it. */
@@ -262,15 +268,20 @@ function puts(shelf: HTMLElement | null, dataTransfer: DataTransfer): void {
 export function Shelf(props: ShelfProps) {
   const { edge, call = null, chat = null } = props
   const { stage, by, pointed, isPeeking, comes, enters, points, goes } = useStays(props)
-  const { marks, room, full, beside, at, isAsked } = useLaid(props, { stage, pointed, isPeeking })
+  const { marks, room, full, beside, at, isAsked, digest } = useLaid(props, {
+    stage,
+    pointed,
+    isPeeking,
+  })
   const [pane, setPane] = useState<Pane | null>(null)
   const open = useGrown(stage !== 'rest', pane !== null)
   const live = useGrown(call !== null)
+  const busy = useGrown(digest !== null)
   const isBar = call !== null && stage === 'rest'
   const box = useRef<HTMLElement>(null)
   useLoud(box, call?.loud)
   useHand(box, { enters, leaves: by.leaves })
-  useDraws(props, { stage, pane, live: call !== null }, full, room)
+  useDraws(props, { stage, pane, live: call !== null, busy: digest !== null }, full, room)
   return (
     <nav
       ref={box}
@@ -287,7 +298,7 @@ export function Shelf(props: ShelfProps) {
       }
       onKeyDown={(event) => (event.key === 'Escape' ? by.folds() : undefined)}
     >
-      <Body open={open} live={live} edge={edge} full={full} room={room} enter={comes} />
+      <Body open={open} live={live} busy={busy} edge={edge} full={full} room={room} enter={comes} />
       <ShelfPane
         card={beside.card}
         chat={chat?.draws ?? null}
@@ -308,6 +319,9 @@ export function Shelf(props: ShelfProps) {
           room={room}
           isAsked={isAsked}
         />
+      )}
+      {digest === null ? null : (
+        <ShelfDigest digest={digest} open={open} edge={edge} middle={room.middle} room={room} />
       )}
       {marks.map((mark, index) => (
         <One

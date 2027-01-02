@@ -44,7 +44,7 @@ export function marksOf(
   shown: readonly ShelfItem[],
 ): readonly Mark[] {
   const sessions = shown.map((item) => sessionMark(item, pick))
-  const way = newMark(begin, shown.length === 0)
+  const way = newMark(begin)
   if (call === null) return [...sessions, way]
   const { of } = call
   return [...callMarks(call, () => (of === null ? undefined : pick(of))), ...sessions, way]

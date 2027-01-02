@@ -15,7 +15,7 @@ const item = (id: string, is: Standing = 'works'): ShelfItem => ({
 })
 const said = ({ shown }: ReturnType<typeof settle>) => shown.map(({ id, is }) => `${id} ${is}`)
 const along = (index: number, count: number, came: number) =>
-  markAt(1, index, { count, specks: 1, middle: 400 - (came * PITCH) / 2 }).along
+  markAt(1, index, { count, middle: 400 - (came * PITCH) / 2 }).along
 const begun = { shown: [item('a'), item('b'), item('c')], came: 0 }
 
 test('one that comes first in the list, and one that has nothing more to say, keep their places', () => {

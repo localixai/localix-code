@@ -60,23 +60,64 @@
   background: var(--lx-fg-faint);
 }
 
-/* A state is told by its shape as well: at work it is a dash along the edge, and one that waits for the person a longer one. */
-.lx-shelf-speck[data-is='works'] {
-  height: var(--lx-space-3);
-  background: var(--lx-fg-soft);
-}
-
 .lx-shelf-speck[data-is='asks'] {
-  height: var(--lx-space-4);
   background: var(--lx-warning);
 }
 
-.lx-shelf-speck[data-is='said'] {
-  background: var(--lx-ok);
+/* At rest: one sign and one word, one under the other at a side, in a line at the top and the bottom. */
+.lx-shelf-digest {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
 }
 
-.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-speck {
-  rotate: 90deg;
+.lx-shelf-digest > span {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  translate: -50% -50%;
+}
+
+.lx-shelf:is([data-edge='top'], [data-edge='bottom']) .lx-shelf-digest > span {
+  flex-direction: row;
+  gap: var(--lx-space-2);
+}
+
+.lx-shelf-word {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lx-shelf-sign {
+  width: var(--lx-space-4);
+  height: var(--lx-space-4);
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lx-shelf-sign-way {
+  stroke: var(--lx-veil-3);
+}
+
+/* It is there all day: it turns by steps, as every small spinner does. */
+.lx-shelf-sign-turns {
+  stroke: var(--lx-fg);
+  stroke-dasharray: 28 72;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation: lx-turn var(--lx-loop-turn) var(--lx-steps-turn) infinite;
+}
+
+.lx-shelf-sign-dot {
+  fill: var(--lx-ok);
+}
+
+.lx-shelf-sign[data-is='asks'] > .lx-shelf-sign-dot {
+  fill: var(--lx-warning);
 }
 
 .lx-shelf-mark {

@@ -6,13 +6,14 @@
  * the value it holds, the whole row opening the system's picker.
  */
 import { SettingsRow } from '@localix-code/ui-kit'
+import type { ReactNode } from 'react'
 import { useId, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { Choices } from '../controls/fields.tsx'
 import { PickField, Stepper } from '../controls/fields.tsx'
+import { PictureChoice } from '../controls/picture-choice.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { feelTouch } from '../lib/feel.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { Preferences } from '../lib/preferences.ts'
 import { setPreference, THEMES } from '../lib/preferences.ts'
@@ -97,27 +98,12 @@ export function Choice(props: {
 export function ColorMode({ theme }: { readonly theme: Preferences['theme'] }) {
   return (
     <SettingsRow label="Color mode" hint="Light, dark, or as the system is." wide>
-      <span className="lx-modes" role="radiogroup" aria-label="Color mode">
-        {THEMES.map((each) => (
-          <button
-            key={each}
-            type="button"
-            role="radio"
-            aria-checked={each === theme}
-            aria-label={THEME_WORDS[each]}
-            title={THEME_WORDS[each]}
-            className="lx-mode"
-            data-mode={each}
-            onClick={() => {
-              if (each !== theme) feelTouch('choice')
-              setPreference('theme', each)
-            }}
-          >
-            <Miniature scheme={each === 'dark' ? 'dark' : 'light'} />
-            {each === 'system' ? <Miniature scheme="dark" half /> : null}
-          </button>
-        ))}
-      </span>
+      <PictureChoice
+        label="Color mode"
+        value={theme}
+        choices={THEMES.map((id) => ({ id, name: THEME_WORDS[id], draws: THEME_DRAWN[id] }))}
+        set={(next) => setPreference('theme', next)}
+      />
     </SettingsRow>
   )
 }
@@ -135,6 +121,17 @@ function Miniature(props: { readonly scheme: 'light' | 'dark'; readonly half?: b
       </span>
     </span>
   )
+}
+
+const THEME_DRAWN: { readonly [T in Preferences['theme']]: ReactNode } = {
+  system: (
+    <>
+      <Miniature scheme="light" />
+      <Miniature scheme="dark" half />
+    </>
+  ),
+  light: <Miniature scheme="light" />,
+  dark: <Miniature scheme="dark" />,
 }
 
 /** The terminals' font size: − and + by one, and two lines of a shell in the code font at it. */

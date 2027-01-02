@@ -17,6 +17,8 @@ export interface ShelfItem {
   readonly answers?: { readonly yes: string; readonly say: (is: boolean) => void }
   /** What it asks is known here; until it is, there is nothing to put. */
   readonly isAsked?: true
+  /** When the person asked for what it is at, ms since the epoch. */
+  readonly since?: number
   /** Ends its work. */
   readonly stop?: () => void
 }

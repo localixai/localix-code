@@ -80,3 +80,32 @@ test('while on it leads to its shortcuts, found there, and says no chord itself'
   expect(node.querySelectorAll('.lx-pref-chord').length).toBeGreaterThan(20)
   stop()
 })
+
+test('where the shelf is, is chosen by its picture or the arrows, and said in words', async () => {
+  setPreference('smallWindow', true)
+  setPreference('smallEdge', 'right')
+  gone = setSmallWindow(fakeSmallWindow().port)
+  const node = await drawn()
+  const places = () => [...node.querySelectorAll<HTMLElement>('[role="radio"]')]
+  const chosen = () =>
+    places()
+      .filter((each) => each.getAttribute('aria-checked') === 'true')
+      .map((each) => each.getAttribute('aria-label'))
+  expect(places().map((each) => each.getAttribute('aria-label'))).toEqual([
+    'Left',
+    'Top',
+    'Notch',
+    'Bottom',
+    'Right',
+  ])
+  expect(places().every((each) => each.querySelector('svg') !== null)).toBe(true)
+  await act(async () => places()[2]?.click())
+  expect([preferences().smallEdge, ...chosen()]).toEqual(['notch', 'Notch'])
+  expect(node.textContent).toContain('Round the notch')
+  const key = new page.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+  await act(async () => void places()[2]?.dispatchEvent(key as unknown as Event))
+  expect([preferences().smallEdge, ...chosen()]).toEqual(['bottom', 'Bottom'])
+  // One stop of the Tab key.
+  expect(places().filter((each) => each.tabIndex === 0)).toHaveLength(1)
+  await act(async () => setPreference('smallEdge', 'right'))
+})

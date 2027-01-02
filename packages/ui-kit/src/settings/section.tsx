@@ -49,14 +49,19 @@ export function SettingsRow(props: {
   readonly hint?: ReactNode
   /** A small control (a picture, a switch) stays on the right at every width, never under. */
   readonly inline?: boolean
-  /** A control as wide as it can be (a set of pictures): under its words, the column's width. */
-  readonly wide?: boolean
+  /** A control as wide as it can be (a set of pictures): under its words, the column's width, in a narrow column; `under`, in every one. */
+  readonly wide?: boolean | 'under'
   readonly children: ReactNode
 }) {
   const Label = props.labelFor === undefined ? 'p' : 'label'
   return (
     <div
-      className={props.wide === true ? 'lx-settings-row lx-settings-row-wide' : 'lx-settings-row'}
+      className={
+        props.wide === undefined || props.wide === false
+          ? 'lx-settings-row'
+          : 'lx-settings-row lx-settings-row-wide'
+      }
+      data-under={props.wide === 'under' || undefined}
       data-inline={props.inline === true ? 'true' : undefined}
     >
       <div className="lx-settings-row-text">

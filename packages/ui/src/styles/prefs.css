@@ -421,7 +421,7 @@
 }
 
 /* As the system is: the light window's left half beside the dark one's right half. */
-.lx-mode[data-mode='system'] > .lx-mini {
+.lx-mode[data-choice='system'] > .lx-mini {
   position: absolute;
   inset: 0;
 }

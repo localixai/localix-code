@@ -1,12 +1,12 @@
 /**
  * The chat folded to an edge of the screen (`?shelf=<stage>&edge=<edge or notch>`, `shelf/shelf.tsx`), held at one stage, or, as `live`, as the pointer has it. With the chat beside it, it is the window's own (`?spot=<state>`). Under it a
  * screen of somebody's, light or dark, since it stands over whatever they are at; `&many` has more sessions than it shows, with names as long as they come, `&on=<number>` the card of that one, which looks out by itself where the
- * frame is not held, `&call=<phase|acted>` a call (`shelf-call.tsx`), and `&none` no session.
+ * frame is not held, `&call=<phase|acted>` a call (`shelf-call.tsx`), `&only=<states>` those of its sessions that stand so, and `&none` no session.
  */
 import { listState } from '@localix-code/fixtures'
 import type { Edge, ShelfItem, Stage } from '@localix-code/ui/catalog'
 import { edgeOf, Shelf, SHELF_PLACES } from '@localix-code/ui/catalog'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { useAsking } from './shelf-asks.ts'
@@ -35,7 +35,7 @@ function itemsOf(many: boolean): readonly ShelfItem[] {
     const title = row.title ?? 'New Session'
     return {
       ...(is === 'asks' ? { answers: { yes: 'Allow', say: none } } : {}),
-      ...(is === 'works' ? { stop: none } : {}),
+      ...(is === 'works' ? { stop: none, since: Date.now() - 14 * 60_000 } : {}),
       id: row.id,
       name: many ? `${title}, ${title}` : title,
       is,
@@ -70,7 +70,13 @@ function Frame({
   readonly query: URLSearchParams
 }) {
   const [plain] = useState(() => (query.has('none') ? [] : itemsOf(query.has('many'))))
-  const items = useAsking(plain, query.get('asks'))
+  const only = query.get('only')?.split(',')
+  const all = useAsking(plain, query.get('asks'))
+  const items = useMemo(
+    () => (only === undefined ? all : all.filter(({ is }) => only.includes(is))),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [all],
+  )
   const place = SHELF_PLACES.find((each) => each === query.get('edge')) ?? 'right'
   const edge = edgeOf(place)
   const notch = place === 'notch' ? NOTCH : null

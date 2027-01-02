@@ -79,7 +79,12 @@ function itemOf(
     says: last ?? folderName(row.cwd),
     led: { of: row, svg: svgOf(row, view.connection.harnesses) },
   }
-  if (is === 'works') return { ...item, stop: () => host.post({ type: 'cancel', session: row.id }) }
+  if (is === 'works')
+    return {
+      ...item,
+      since: row.orderAt,
+      stop: () => host.post({ type: 'cancel', session: row.id }),
+    }
   return is === 'asks' && session !== undefined && ask !== undefined
     ? { ...item, ...askedIn(session, ask, host) }
     : item

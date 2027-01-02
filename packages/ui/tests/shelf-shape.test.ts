@@ -1,12 +1,21 @@
 /** The shelf's outline and where things stand on it: it grows out of the edge with no step, and every mark is on the body at each moment of a spring. */
 import { expect, test } from 'bun:test'
 
-import { bodyAt, cardOf, FROM, markAt, partsOf, roomOf, sizeOf } from '../src/shelf/shelf-room.ts'
+import {
+  bodyAt,
+  cardOf,
+  digestAt,
+  FROM,
+  markAt,
+  partsOf,
+  roomOf,
+  sizeOf,
+} from '../src/shelf/shelf-room.ts'
 import { bodyPath, cardMiddle, chatMiddle, placed } from '../src/shelf/shelf-shape.ts'
 
 const COUNT = 5
 const ROOM = roomOf('right')
-const FULL = { count: COUNT, specks: COUNT - 1, middle: ROOM.long / 2 }
+const FULL = { count: COUNT, middle: ROOM.long / 2 }
 const numbers = (path: string) => path.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? []
 
 test('the outline begins and ends on the edge, and is never deeper than its body, whatever a spring makes of it', () => {
@@ -30,14 +39,24 @@ test('between two moments close to one another no point of it jumps', () => {
   }
 })
 
-test('at rest the sessions stand in the middle of the sliver, and all of them on the shelf once it is open', () => {
-  const sessions = [0, 1, 2, 3].map((at) => markAt(0, at, FULL).along)
-  expect((sessions[0] ?? 0) + (sessions[3] ?? 0)).toBeCloseTo(ROOM.long, 5)
+test('every mark is on the shelf once it is open, and they come from the middle of what it is at rest', () => {
+  const ends = [0, COUNT - 1].map((at) => markAt(0, at, FULL).along)
+  expect((ends[0] ?? 0) + (ends[1] ?? 0)).toBeCloseTo(ROOM.long, 5)
   const { middle, length, depth } = bodyAt(1, FULL)
   for (let at = 0; at < COUNT; at += 1) {
     const { along, across } = markAt(1, at, FULL)
     expect(Math.abs(along - middle)).toBeLessThan(length / 2 - 50)
     expect(across + 19).toBeLessThan(depth)
+  }
+})
+
+test('at rest it is a hairline, and as large as what it says once something goes on', () => {
+  for (const edge of ['right', 'top'] as const) {
+    const [idle, busy] = [0, 1].map((share) => bodyAt(0, FULL, { edge, busy: share }))
+    expect(idle?.depth).toBe(4)
+    expect((busy?.depth ?? 0) < 30 && (busy?.length ?? 0) < 80).toBe(true)
+    const [only] = digestAt(edge, FULL.middle, null)
+    expect([only.across * 2, only.along]).toEqual([busy?.depth ?? 0, FULL.middle])
   }
 })
 
@@ -76,9 +95,9 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
     const full = { ...FULL, middle: place.long / 2 }
     const [rest, none] = partsOf(edge, { stage: 'rest', pane: null, live: false }, full, place)
     expect(none).toBeUndefined()
-    // No deeper than the sliver is, and at the edge itself.
+    // Never so thin that it is not hit, and at the edge itself.
     const { x = 0, y = 0, width = 0, height = 0 } = rest ?? {}
-    expect(Math.min(width, height)).toBe(7)
+    expect(Math.min(width, height)).toBe(10)
     const ends = { right: x + width === room.width, left: x === 0, top: y === 0 }
     expect({ ...ends, bottom: y + height === room.height }[edge]).toBe(true)
     const open = partsOf(
@@ -100,17 +119,24 @@ test('only what is drawn takes the pointer: the body at the edge, and the card t
   }
 })
 
-test('at a notch it goes on from that: nothing is drawn where the notch is, and none of its outline is seen', () => {
+test('at a notch it is behind that with nothing going on, on both sides of it with something, and under it once it is open', () => {
   const notch = { deep: 32, long: 185 }
   const there = { ...FULL, middle: 600, notch }
-  const rest = bodyAt(0, there, { edge: 'top' })
-  expect(rest.depth).toBe(32 + bodyAt(0, { ...there, notch: null }, { edge: 'top' }).depth)
-  expect(rest.length).toBeGreaterThan(185 + 2 * 20)
-  // A speck stands in what is seen under the notch, and a mark under that as it does under an edge.
-  expect(markAt(0, 0, there).across).toBeGreaterThan(32)
+  const of = (open: number, busy: number) => bodyAt(open, there, { edge: 'top', busy })
+  const [idle, busy, open] = [of(0, 0), of(0, 1), of(1, 1)]
+  expect([idle.depth < 32, idle.length < 185]).toEqual([true, true])
+  expect(busy.depth).toBe(32)
+  const [sign, word] = digestAt('top', 600, notch)
+  // Each is past the notch and on the body, whose shoulder is a part of its end.
+  const off = [sign, word].map((each) => Math.abs((each?.along ?? 600) - 600))
+  expect(Math.min(...off)).toBeGreaterThan(185 / 2 + 8)
+  expect(Math.abs(sign.along - 600) + 20).toBeLessThan(busy.length / 2)
+  expect(open.depth).toBe(32 + bodyAt(1, FULL, { edge: 'top' }).depth)
+  // A mark stands under the notch as it does under an edge.
   expect(markAt(1, 0, there).across - markAt(1, 0, { ...there, notch: null }).across).toBe(32)
   // With many marks it is as long as those need.
-  expect(bodyAt(1, { ...there, count: 9 }, { edge: 'top' }).length).toBe(
-    bodyAt(1, { ...there, count: 9, notch: null }, { edge: 'top' }).length,
+  const many = { ...there, count: 9 }
+  expect(bodyAt(1, many, { edge: 'top' }).length).toBe(
+    bodyAt(1, { ...many, notch: null }, { edge: 'top' }).length,
   )
 })

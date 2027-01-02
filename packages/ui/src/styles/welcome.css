@@ -72,6 +72,16 @@
 }
 
 /* The one setting a step has, as wide as its words. */
+.lx-welcome-places {
+  width: 100%;
+  max-width: 26rem;
+  margin-block-start: var(--lx-space-5);
+}
+
+.lx-welcome-places > .lx-modes {
+  justify-content: center;
+}
+
 .lx-welcome-switch {
   width: 100%;
   max-width: 20rem;
@@ -358,6 +368,12 @@
   color: var(--lx-fg-soft);
 }
 
+/* As large as what holds it, which is its frame. */
+.lx-pic-tile {
+  width: 100%;
+  height: 100%;
+}
+
 .lx-pic-frame,
 .lx-pic-composer,
 .lx-pic-tab,
@@ -422,6 +438,17 @@
   stroke-width: 1.5;
 }
 
+/* The same in a tile, where a ring would be a blot. */
+.lx-pic-full {
+  fill: var(--lx-on-ink);
+}
+
+/* The camera in the notch. */
+.lx-pic-lens {
+  fill: var(--lx-on-ink);
+  opacity: 0.5;
+}
+
 .lx-pic-said {
   stroke: var(--lx-on-ink);
   stroke-linecap: round;
@@ -441,6 +468,11 @@
 
 .lx-pic-live .lx-pic-row {
   animation: lx-pic-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
+}
+
+/* Another one is chosen: it comes at once, with nothing else of the picture. */
+.lx-pic-comes {
+  animation: lx-fade var(--lx-duration-item) var(--lx-ease-soft) both;
 }
 
 .lx-pic-live .lx-pic-write {

@@ -12,7 +12,7 @@ On a call the shelf is a small bar with the voice and the clock, and goes with y
 
 ## The shelf
 
-Folded, the window is a thin black shelf at the edge of the screen, on every desktop. It has a mark for each session that is at work, asks you something or has an answer you have not read. Move the pointer to it and it opens.
+Folded, the window is a thin black shelf at the edge of the screen, on every desktop. It says at a glance what goes on: a turning ring and the minutes while an agent works, an orange dot and how many wait for you, a green one and how many are done. With nothing of that it is a hairline. Move the pointer to it and it opens, with a mark for each session.
 
 - Point at a mark and its chat comes out of the shelf. It goes back as you leave. While you write or speak in it, it stays.
 - Press a mark and Localix Code shows that chat in its large window.

@@ -1,4 +1,4 @@
-/** A mark on the shelf (`shelf.tsx`): a session by what leads it, in a ring that says how it stands; a call's voice, hold and end; the way to a new one. At rest, a speck. */
+/** A mark on the shelf (`shelf.tsx`): a session by what leads it, in a ring that says how it stands; a call's voice, hold and end; the way to a new one. */
 import type { MotionValue } from 'motion/react'
 import { motion, useTransform } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -29,8 +29,6 @@ export interface Mark {
   readonly id: string
   readonly name: string
   readonly draws: ReactNode
-  /** How it is told at rest; null, not at all. */
-  readonly speck: Standing | null
   readonly press: () => void
 }
 
@@ -49,16 +47,13 @@ export const sessionMark = (item: ShelfItem, pick: (id: string) => void): Mark =
       <SessionMark {...item.led} size={14} />
     </>
   ),
-  speck: item.is,
   press: () => pick(item.id),
 })
 
-export const newMark = (begin: () => void, isAlone: boolean): Mark => ({
+export const newMark = (begin: () => void): Mark => ({
   id: NEW,
   name: 'New Session',
   draws: <Icon name="plus" size={15} />,
-  // With no session the sliver still says where the shelf is.
-  speck: isAlone ? 'rests' : null,
   press: begin,
 })
 
@@ -70,7 +65,6 @@ export function callMarks(call: OnCall, open: () => void): readonly Mark[] {
       id: CALL,
       name: `${call.name}: ${CALL_WORDS[call.phase]}`,
       draws: <CallWave phase={isHeld ? 'ready' : call.phase} />,
-      speck: null,
       press: open,
     },
     {
@@ -81,7 +75,6 @@ export function callMarks(call: OnCall, open: () => void): readonly Mark[] {
           <Icon name={isHeld ? 'mic' : 'pause'} size={14} />
         </span>
       ),
-      speck: null,
       press: call.hold,
     },
     {
@@ -92,7 +85,6 @@ export function callMarks(call: OnCall, open: () => void): readonly Mark[] {
           <Icon name="call" size={14} />
         </span>
       ),
-      speck: null,
       press: call.end,
     },
   ]
@@ -114,11 +106,10 @@ function usePlace({ open, edge, at, full, deep }: Stands) {
   }
   const x = useTransform(open, (value) => spot(value).x)
   const y = useTransform(open, (value) => spot(value).y)
-  // The specks are gone before the marks are there, and the marks grow as the body does.
+  // The marks grow as the body does.
   return {
     x,
     y,
-    speck: useTransform(open, (value) => 1 - share(0.05, 0.35)(value)),
     mark: useTransform(open, share(0.3, 0.85)),
     scale: useTransform(open, (value) => 0.5 + 0.5 * Math.min(1.06, Math.max(0, value))),
   }
@@ -134,7 +125,7 @@ interface OneProps extends Stands {
 }
 
 export function One({ mark, isPointed, points, press, takes, ...stands }: OneProps) {
-  const { x, y, speck, mark: seen, scale } = usePlace(stands)
+  const { x, y, mark: seen, scale } = usePlace(stands)
   return (
     <motion.button
       type="button"
@@ -153,9 +144,6 @@ export function One({ mark, isPointed, points, press, takes, ...stands }: OnePro
       onFocus={() => (document.hasFocus() ? points() : undefined)}
       onClick={press}
     >
-      {mark.speck === null || stands.at >= stands.full.specks ? null : (
-        <motion.span className="lx-shelf-speck" data-is={mark.speck} style={{ opacity: speck }} />
-      )}
       <motion.span className="lx-shelf-mark" style={{ opacity: seen, scale }}>
         {mark.draws}
       </motion.span>

@@ -9,10 +9,13 @@ export const PITCH = 38
 const PITCH_REST = 14
 /** From an end of the body to the first of them, the shoulder with it. */
 const END = 35
-const END_REST = 26
 
 const DEPTH = 44
-const DEPTH_REST = 7
+/** At rest: a hairline with nothing going on, and with something a tab as large as what says it (`shelf-digest.tsx`). */
+const IDLE = { deep: 4, long: 46 } as const
+const BUSY = { upright: { deep: 25, long: 66 }, flat: { deep: 18, long: 78 } } as const
+/** What the pointer is to hit at rest is never less than that. */
+const HIT = 10
 /** On a call it is a little bar at rest as well, with the voice and the clock in it. */
 const DEPTH_LIVE = 30
 const LONG_LIVE = { upright: 118, flat: 136 } as const
@@ -20,7 +23,7 @@ const LONG_LIVE = { upright: 118, flat: 136 } as const
 const APART = 14
 /** The marks stand a little nearer to the edge than to the body's own side, as their weight is seen. */
 const ACROSS = 21
-const ACROSS_REST = 3.5
+const ACROSS_REST = 3
 
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share
 
@@ -79,6 +82,8 @@ export interface Notch {
 
 /** So much longer than the notch the body is, its shoulders with it, so that none of the notch's own outline is seen beside it. */
 const ROUND_NOTCH = 50
+/** At rest what goes on is said on both sides of the notch: so much of the body is on each, and there is the middle of that. */
+const WING = { long: 50, middle: 17 } as const
 
 /** How long and how deep the place is that the shelf stands in. */
 export interface Room {
@@ -98,10 +103,9 @@ export const tallOf = (edge: Edge, { deep, long, dock = 0, notch }: Room): numbe
     ? long - dock - 2 * CHAT_AIR
     : deep - (notch?.deep ?? 0) - FROM.open - TIP - CHAT_AIR
 
-/** All there is on it: how many marks, how many of them are told at rest, and where along the edge its middle is. */
+/** All there is on it: how many marks, and where along the edge its middle is. */
 export interface Full {
   readonly count: number
-  readonly specks: number
   readonly middle: number
   /** So many of the first are a call's own. */
   readonly first?: number
@@ -109,17 +113,61 @@ export interface Full {
   readonly notch?: Notch | null
 }
 
-/** The body as it is `open`, 0 at rest and 1 open, and as much of it a call's bar at rest as it is `live`; a spring may take it past either. */
+interface Extent {
+  readonly deep: number
+  readonly long: number
+}
+const between = (from: Extent, to: Extent, share: number): Extent => ({
+  deep: mix(from.deep, to.deep, share),
+  long: mix(from.long, to.long, share),
+})
+
+/** The body at rest: as it is with nothing going on, with something, and on a call. With nothing it is behind the notch where there is one. */
+function restsOf(edge: Edge, notch: Notch | null) {
+  const side = isUpright(edge) ? 'upright' : 'flat'
+  const bar = { deep: DEPTH_LIVE, long: LONG_LIVE[side] }
+  if (notch === null) return { idle: IDLE, busy: BUSY[side], bar }
+  const { deep, long } = notch
+  return {
+    idle: { deep: deep - 3, long: long - 24 },
+    busy: { deep, long: long + 2 * WING.long },
+    bar: { deep: deep + bar.deep, long: Math.max(bar.long, long + ROUND_NOTCH) },
+  }
+}
+
+/** The body as it is `open`, 0 at rest and 1 open; at rest as much of a tab as something goes on (`busy`), and of a call's bar as it is `live`; a spring may
+ *  take it past either. */
 export const bodyAt = (
   open: number,
-  { count, specks, middle, first, notch }: Full,
-  { live = 0, edge = 'right' }: { readonly live?: number; readonly edge?: Edge } = {},
+  { count, middle, first, notch = null }: Full,
+  {
+    live = 0,
+    busy = 0,
+    edge = 'right',
+  }: { readonly live?: number; readonly busy?: number; readonly edge?: Edge } = {},
 ) => {
-  const bar = isUpright(edge) ? LONG_LIVE.upright : LONG_LIVE.flat
-  const length = mix(mix(2 * END_REST + specks * PITCH_REST, bar, live), ownOf(count, first), open)
-  const depth = Math.max(0, mix(mix(DEPTH_REST, DEPTH_LIVE, live), DEPTH, open))
-  if (notch === undefined || notch === null) return { middle, length, depth }
-  return { middle, length: Math.max(length, notch.long + ROUND_NOTCH), depth: notch.deep + depth }
+  const rests = restsOf(edge, notch)
+  const own = ownOf(count, first)
+  const whole =
+    notch === null
+      ? { deep: DEPTH, long: own }
+      : { deep: notch.deep + DEPTH, long: Math.max(own, notch.long + ROUND_NOTCH) }
+  const rest = between(between(rests.idle, rests.busy, busy), rests.bar, live)
+  const { deep, long } = between(rest, whole, open)
+  return { middle, length: long, depth: Math.max(0, deep) }
+}
+
+/** Where what goes on is said at rest: how it stands, and in a word how much; one under the other or side by side, or on both sides of a notch. */
+export const digestAt = (edge: Edge, middle: number, notch: Notch | null) => {
+  if (notch === null) {
+    const across = BUSY[isUpright(edge) ? 'upright' : 'flat'].deep / 2
+    return [{ across, along: middle }] as const
+  }
+  const [across, off] = [notch.deep / 2, notch.long / 2 + WING.middle]
+  return [
+    { across, along: middle - off },
+    { across, along: middle + off },
+  ] as const
 }
 
 /** The middle of the bar that a call is at rest. */
@@ -170,7 +218,13 @@ export function partsOf(
     stage,
     pane,
     live,
-  }: { readonly stage: Stage; readonly pane: Pane | null; readonly live: boolean },
+    busy = false,
+  }: {
+    readonly stage: Stage
+    readonly pane: Pane | null
+    readonly live: boolean
+    readonly busy?: boolean
+  },
   full: Full,
   room: Room,
 ): readonly Part[] {
@@ -186,8 +240,12 @@ export function partsOf(
       height: Math.abs(near.y - far.y),
     }
   }
-  const body = bodyAt(stage === 'rest' ? 0 : 1, full, { live: live ? 1 : 0, edge })
-  const own = part(0, body.depth, body.middle, body.length)
+  const body = bodyAt(stage === 'rest' ? 0 : 1, full, {
+    live: live ? 1 : 0,
+    busy: busy ? 1 : 0,
+    edge,
+  })
+  const own = part(0, Math.max(body.depth, HIT, full.notch?.deep ?? 0), body.middle, body.length)
   if (pane === null) return [own]
   return [
     own,
@@ -197,14 +255,10 @@ export function partsOf(
 }
 
 /** The middle of the mark `at`, along the edge and inward from it. */
-export const markAt = (
-  open: number,
-  at: number,
-  { count, specks, middle, first = 0, notch }: Full,
-) => ({
-  // At rest only those with a speck are seen, and stand in the middle.
+export const markAt = (open: number, at: number, { count, middle, first = 0, notch }: Full) => ({
+  // At rest none of them is seen, and they stand close together in the middle, where they come from.
   along: mix(
-    middle + (at - (specks - 1) / 2) * PITCH_REST,
+    middle + (at - (count - 1) / 2) * PITCH_REST,
     middle +
       (at - (count - 1) / 2) * PITCH +
       (first > 0 ? (at < first ? -APART / 2 : APART / 2) : 0),
