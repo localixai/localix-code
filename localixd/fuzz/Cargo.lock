@@ -1228,7 +1228,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "localixd-account"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "localixd-e2e",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "futures",
  "localixd-contracts",
@@ -1254,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp1"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-contracts",
@@ -1264,7 +1264,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-channels"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "miniz_oxide",
  "thiserror 2.0.21",
@@ -1272,7 +1272,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-config"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "localixd-harness",
@@ -1285,7 +1285,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-contracts"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "agent-client-protocol-schema",
  "serde",
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-core"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "localixd-vt",
@@ -1305,7 +1305,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-e2e"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1322,7 +1322,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-files"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "thiserror 2.0.21",
@@ -1355,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-git"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "thiserror 2.0.21",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-harness"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1373,7 +1373,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-link"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-nets"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "blas-src",
  "memmap2",
@@ -1394,7 +1394,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-registry"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "localixd-contracts",
  "localixd-harness",
@@ -1405,7 +1405,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-speech"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "bytemuck",
  "localixd-contracts",
@@ -1420,7 +1420,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-trust"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "hkdf",
  "localixd-contracts",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-voice"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "cpal",
  "localixd-contracts",
@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-vt"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "ghostty-vt-sys",
  "localixd-contracts",

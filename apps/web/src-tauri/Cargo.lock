@@ -2238,7 +2238,7 @@ version = "0.1.0"
 
 [[package]]
 name = "localixd-sdk"
-version = "0.23.0"
+version = "0.23.1"
 
 [[package]]
 name = "lock_api"

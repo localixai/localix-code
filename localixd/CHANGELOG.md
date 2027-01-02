@@ -4,7 +4,9 @@ Every change a person who runs localixd would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.23.0] - 2027-01-02
+## [0.23.1] - 2027-01-02
+
+0.23.0 was tagged and never released: its Mac build did not say why it asks for the microphone.
 
 ### Added
 
