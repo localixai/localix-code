@@ -26,8 +26,6 @@ Drag the shelf along the edge or to another one, or into your Mac's notch, where
 
 Nothing of the app under it. macOS asks you for the microphone when you first speak, and for nothing else.
 
-If you want your agent to read the screen, press and type in your Mac's apps, add the plugin `computer-use` to it. It works in any agent that takes plugins, and asks you for its own permissions.
-
 ## Turn it off
 
 Settings › Small Window has the switch. There you also choose whether the shelf is always shown or only while something goes on, at which side of the screen it is, and whether the keys are left to an app in full screen.
